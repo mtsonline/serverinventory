@@ -1,0 +1,44 @@
+# Nur zum Ausprobieren auf dem eigenen Rechner (nicht für den Betrieb):
+#   docker compose -f docker-compose.local.yml up -d
+# Dann http://localhost:8087 öffnen. Mails werden nicht verschickt, sondern als .eml-Dateien
+# in den Ordner ./mails geschrieben (mit Doppelklick im Mailprogramm öffnen, Link anklicken).
+# Alles ist nur auf diesem Rechner erreichbar (127.0.0.1). Entfernen samt Daten:
+#   docker compose -f docker-compose.local.yml down -v
+name: serverinventory-local
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: serverinventory
+      POSTGRES_DB: serverinventory
+      POSTGRES_PASSWORD: nur-lokal-zum-ausprobieren
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U serverinventory -d serverinventory"]
+      interval: 5s
+      retries: 20
+
+  app:
+    image: ghcr.io/mtsonline/serverinventory:${SI_IMAGE_TAG:-latest}
+    pull_policy: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SI_DATABASE_URL: postgres://serverinventory:nur-lokal-zum-ausprobieren@db:5432/serverinventory?sslmode=disable
+      SI_BASE_URL: http://localhost:8087
+      SI_SMTP_URL: file:///mails
+      SI_MAIL_FROM: Serverinventar <serverinventory@example.com>
+      SI_REGISTRATION: open
+    ports:
+      - "127.0.0.1:8087:8080"
+    volumes:
+      - ./mails:/mails
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+volumes:
+  db:

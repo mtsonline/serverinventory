@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Serverinventar",
+  "short_name": "Serverinventar",
+  "description": "Anmeldelisten, Checklisten, Umfragen und Terminfindung",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "categories": ["productivity"],
+  "background_color": "#f4f3f8",
+  "theme_color": "#2f2a8f",
+  "lang": "de",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
