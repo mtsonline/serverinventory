@@ -1,0 +1,10 @@
+node_modules/
+/test-results/
+/playwright-report/
+*.log
+.env
+.env.bak-*
+.env.neu.*
+/mails/
+/keys/
+*.key
