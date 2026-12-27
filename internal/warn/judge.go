@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -28,7 +29,7 @@ func (t Thresholds) steps() [4]*float64 { return [4]*float64{nil, t.Soft, t.Hard
 // Rule is something that can be a warning.
 type Rule struct {
 	ID   string  `json:"id"`
-	Unit string  `json:"unit"` // days, percent, times, seconds, yes
+	Unit string  `json:"unit"` // days, left (days that are left), percent, times, seconds, yes
 	Max  float64 `json:"max"`
 	Thresholds
 }
@@ -46,6 +47,9 @@ var Rules = []Rule{
 	{"login", "times", 1000, Thresholds{true, at(1), at(3), nil}},
 	{"list_age", "days", 3650, Thresholds{true, at(7), at(30), nil}},
 	{"clock", "seconds", 1e9, Thresholds{true, at(60), at(300), nil}},
+	{"certificate", "left", 3650, Thresholds{true, at(30), at(7), at(0)}},
+	{"support", "left", 3650, Thresholds{true, at(90), at(0), nil}},
+	{"wordpress", "yes", 1, Thresholds{true, nil, nil, at(1)}},
 }
 
 func rule(id string) (Rule, bool) {
@@ -74,7 +78,7 @@ func (t Thresholds) level(unit string, value float64, was int) int {
 		if unit == "percent" && l <= was {
 			limit -= slack
 		}
-		if value >= limit {
+		if value >= limit && unit != "left" || value <= limit && unit == "left" {
 			return l
 		}
 	}
@@ -82,7 +86,7 @@ func (t Thresholds) level(unit string, value float64, was int) int {
 }
 
 // strictest joins what two lists say about the same rule.
-func strictest(a, b Thresholds) Thresholds {
+func strictest(unit string, a, b Thresholds) Thresholds {
 	if !a.Enabled {
 		return b
 	}
@@ -90,7 +94,7 @@ func strictest(a, b Thresholds) Thresholds {
 		return a
 	}
 	low := func(x, y *float64) *float64 {
-		if x == nil || y != nil && *y < *x {
+		if x == nil || y != nil && (*y < *x) != (unit == "left") {
 			return y
 		}
 		return x
@@ -100,6 +104,7 @@ func strictest(a, b Thresholds) Thresholds {
 
 // host is what is known about a server.
 type host struct {
+	now      time.Time
 	ID       int64
 	State    string
 	Detail   string
@@ -108,6 +113,37 @@ type host struct {
 	HasKey   bool // a host key was confirmed once
 	System   facts
 	Updates  facts
+	Web      facts
+	Sites    []website
+	Support  []supported
+	// WordPress installations, and whether their files can be compared at all.
+	WordPress facts
+	Compare   bool
+}
+
+// website with encryption.
+type website struct {
+	Name   string
+	Until  *time.Time // of the certificate; nil: not readable
+	Issuer string
+}
+
+// supported is something with a version whose support has an end.
+type supported struct {
+	Name, Place, Version string
+	Ended                bool
+	Ends                 *time.Time
+}
+
+type install struct {
+	Directory string `json:"directory"`
+	Version   string `json:"version"`
+	Core      string `json:"core"`
+}
+
+type coreFile struct {
+	Directory string `json:"directory"`
+	File      string `json:"file"`
 }
 
 // facts of one check module.
@@ -130,6 +166,7 @@ type finding struct {
 	Days    bool           // the value is how long it has been so
 	Names   []string       // each with a time of its own: the oldest counts
 	Detail  map[string]any // for the text
+	Unsure  bool           // not known right now: an open warning stays as it is
 }
 
 func good(state string) bool { return state == "ok" || state == "partial" }
@@ -181,7 +218,72 @@ func (h *host) observe() map[string][]finding {
 	}
 	h.system(out)
 	h.updates(out)
+	h.websites(out)
+	h.support(out)
 	return out
+}
+
+// left are the days until t, 0 or less when it is over.
+func left(now, t time.Time) float64 { return math.Ceil(t.Sub(now).Hours() / 24) }
+
+func (h *host) websites(out map[string][]finding) {
+	if h.Web.Checked != nil {
+		list := []finding{}
+		for _, s := range h.Sites {
+			f := finding{Subject: s.Name, Unsure: s.Until == nil}
+			if s.Until != nil {
+				f.Value, f.Detail = left(h.now, *s.Until), map[string]any{"until": s.Until.Unix(), "issuer": s.Issuer}
+			}
+			// the same name at two web servers: the one that ends first
+			if i := slices.IndexFunc(list, func(o finding) bool { return o.Subject == f.Subject }); i < 0 {
+				list = append(list, f)
+			} else if !f.Unsure && (list[i].Unsure || f.Value < list[i].Value) {
+				list[i] = f
+			}
+		}
+		out["certificate"] = list
+	}
+	if h.WordPress.Checked == nil {
+		return
+	}
+	installs, ok := read[[]install](h.WordPress, "installs")
+	if !ok {
+		return
+	}
+	files, _ := read[[]coreFile](h.WordPress, "files")
+	out["wordpress"] = nil
+	for _, i := range installs {
+		names := []string{}
+		for _, f := range files {
+			if f.Directory == i.Directory {
+				names = append(names, f.File)
+			}
+		}
+		if i.Core != "ok" {
+			out["wordpress"] = append(out["wordpress"], finding{Subject: i.Directory, Value: 1, Unsure: i.Core != "changed",
+				Detail: map[string]any{"count": len(names), "files": names[:min(len(names), 3)]}})
+		}
+	}
+}
+
+func (h *host) support(out map[string][]finding) {
+	if h.System.Checked == nil {
+		return
+	}
+	out["support"] = nil
+	for _, s := range h.Support {
+		f := finding{Subject: strings.TrimSpace(s.Name + " " + s.Place), Detail: map[string]any{"name": s.Name, "version": s.Version, "place": s.Place}}
+		switch {
+		case s.Ends != nil:
+			f.Value, f.Detail["until"] = left(h.now, *s.Ends), s.Ends.Unix()
+		case !s.Ended:
+			continue
+		}
+		if s.Ended {
+			f.Value = min(f.Value, 0)
+		}
+		out["support"] = append(out["support"], f)
+	}
 }
 
 func (h *host) system(out map[string][]finding) {
@@ -266,6 +368,12 @@ func (h *host) unknown(now time.Time, stale time.Duration) []string {
 	if _, ok := read[[]filesystem](h.System, "filesystems"); !ok || h.System.Unread["filesystems"] != "" {
 		why = append(why, "disk")
 	}
+	if slices.ContainsFunc(h.Sites, func(s website) bool { return s.Until == nil }) {
+		why = append(why, "certificate")
+	}
+	if installs, _ := read[[]install](h.WordPress, "installs"); h.Compare && slices.ContainsFunc(installs, func(i install) bool { return i.Core == "unknown" }) {
+		why = append(why, "wordpress")
+	}
 	return why
 }
 
@@ -300,6 +408,7 @@ type next struct {
 
 // judge compares what is so now with the open warnings.
 func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []next {
+	h.now = now
 	seenNow := h.observe()
 	out := []next{}
 	for _, r := range Rules {
@@ -315,6 +424,10 @@ func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []n
 			}
 		}
 		for _, f := range found {
+			if f.Unsure && t.Enabled {
+				left = slices.DeleteFunc(left, func(o *open) bool { return o.Subject == f.Subject })
+				continue
+			}
 			n := next{rule: r.ID, subject: f.Subject, since: now, value: f.Value, detail: f.Detail}
 			if i := slices.IndexFunc(left, func(o *open) bool { return o.Subject == f.Subject }); i >= 0 {
 				n.old, n.since = left[i], left[i].Since

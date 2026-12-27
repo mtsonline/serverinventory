@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/plugin"
+	"github.com/mtsonline/serverinventory/internal/versions"
 )
 
 //go:embed plugin.json
@@ -132,17 +133,62 @@ func judgeHosts(ctx context.Context, tx pgx.Tx, ids []int64) error {
 
 func loadHosts(ctx context.Context, q db.Querier, ids []int64) ([]*host, error) {
 	rows, err := q.Query(ctx, `SELECT k.host_id, k.state, k.detail, k.failures, k.finished_at, EXISTS (SELECT 1 FROM host_keys t WHERE t.host_id=k.host_id AND t.state='trusted'),
-		s.data, s.unread, s.checked_at, u.data, u.unread, u.checked_at FROM host_checks k
+		s.data, s.unread, s.checked_at, u.data, u.unread, u.checked_at, w.checked_at, p.data, p.unread, p.checked_at, (SELECT online_versions FROM settings) FROM host_checks k
 		LEFT JOIN host_results s ON s.host_id=k.host_id AND s.module='system' LEFT JOIN host_results u ON u.host_id=k.host_id AND u.module='updates'
+		LEFT JOIN host_results w ON w.host_id=k.host_id AND w.module='web' LEFT JOIN host_results p ON p.host_id=k.host_id AND p.module='wordpress'
 		WHERE k.host_id = ANY($1) ORDER BY k.host_id`, ids)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (*host, error) {
+	hosts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*host, error) {
 		var h host
-		err := r.Scan(&h.ID, &h.State, &h.Detail, &h.Failures, &h.Finished, &h.HasKey, &h.System.Data, &h.System.Unread, &h.System.Checked, &h.Updates.Data, &h.Updates.Unread, &h.Updates.Checked)
+		err := r.Scan(&h.ID, &h.State, &h.Detail, &h.Failures, &h.Finished, &h.HasKey, &h.System.Data, &h.System.Unread, &h.System.Checked, &h.Updates.Data, &h.Updates.Unread, &h.Updates.Checked,
+			&h.Web.Checked, &h.WordPress.Data, &h.WordPress.Unread, &h.WordPress.Checked, &h.Compare)
 		return &h, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return hosts, loadFound(ctx, q, ids, hosts)
+}
+
+// loadFound adds the websites with encryption and what has an end of support:
+// the operating system and what is not kept up to date by it.
+func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) error {
+	at := map[int64]*host{}
+	systems, products, numbers, names := []int64{}, []string{}, []string{}, []string{}
+	for _, h := range hosts {
+		at[h.ID] = h
+		id, _ := read[string](h.System, "os_id")
+		name, _ := read[string](h.System, "os_name")
+		if v, ok := read[string](h.System, "os_version"); ok {
+			systems, products, numbers, names = append(systems, h.ID), append(products, versions.System(id, name)), append(numbers, v), append(names, name)
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT host_id, name, cert_until, cert_issuer FROM sites WHERE host_id = ANY($1) AND gone_at IS NULL AND tls AND running IS DISTINCT FROM false AND kind <> 'java' ORDER BY id`, ids)
+	if err != nil {
+		return err
+	}
+	var id int64
+	var s website
+	if _, err := pgx.ForEachRow(rows, []any{&id, &s.Name, &s.Until, &s.Issuer}, func() error {
+		at[id].Sites = append(at[id].Sites, s)
+		return nil
+	}); err != nil {
+		return err
+	}
+	rows, err = q.Query(ctx, `SELECT o.host, o.name, '', o.version, coalesce(r.ended, false), r.ends_on::timestamptz FROM unnest($2::bigint[], $3::text[], $4::text[], $5::text[]) o(host, product, version, name), release_of(o.product, o.version) r
+		UNION ALL SELECT a.host_id, a.name, a.place, a.version, coalesce(r.ended, false), r.ends_on::timestamptz FROM apps a, release_of(a.product, a.version) r WHERE a.host_id = ANY($1) AND a.gone_at IS NULL AND a.source <> 'package'
+		ORDER BY 1, 2, 3`, ids, systems, products, numbers, names)
+	if err != nil {
+		return err
+	}
+	var x supported
+	_, err = pgx.ForEachRow(rows, []any{&id, &x.Name, &x.Place, &x.Version, &x.Ended, &x.Ends}, func() error {
+		at[id].Support = append(at[id].Support, x)
+		return nil
+	})
+	return err
 }
 
 func loadOpen(ctx context.Context, q db.Querier, ids []int64, now time.Time) (map[int64][]*open, error) {
@@ -252,10 +298,15 @@ func loadRules(ctx context.Context, q db.Querier, ids []int64) (ruleSet, error) 
 		case !set:
 			out.hosts[h][id], from[h][id] = t, rank
 		case before == rank: // two lists
-			out.hosts[h][id] = strictest(out.hosts[h][id], t)
+			out.hosts[h][id] = strictest(unitOf(id), out.hosts[h][id], t)
 		}
 	}
 	return out, rows.Err()
+}
+
+func unitOf(id string) string {
+	r, _ := rule(id)
+	return r.Unit
 }
 
 const ruleCols = `s.rule, s.enabled, s.soft, s.hard, s.critical`

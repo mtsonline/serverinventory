@@ -92,6 +92,16 @@ func (s speaker) bytes(n float64) string {
 	return s.num(n, digits) + " " + units[i]
 }
 
+func (s speaker) day(t time.Time) string {
+	if zone, err := time.LoadLocation(s.zone); err == nil {
+		t = t.In(zone)
+	}
+	if s.lang == "de" {
+		return t.Format("02.01.2006")
+	}
+	return t.Format("2 Jan 2006")
+}
+
 func (s speaker) days(n float64) string {
 	switch {
 	case n < 1:
@@ -139,6 +149,29 @@ func (s speaker) describe(w *About) string {
 		return s.t("warn.text_list_age", "time", s.days(w.Value))
 	case "clock":
 		return s.t("warn.text_clock", "n", s.num(math.Round(w.Value), 0))
+	case "certificate", "support":
+		what, over := clean(w.Subject), ""
+		if w.Rule == "support" {
+			what = strings.TrimSpace(clean(w.Detail["name"]) + " " + clean(w.Detail["version"]))
+			if place, _ := w.Detail["place"].(string); place != "" {
+				what += " (" + clean(place) + ")"
+			}
+		}
+		if w.Value <= 0 {
+			over = "_over"
+		}
+		until, ok := w.Detail["until"].(float64)
+		if !ok {
+			return s.t("warn.text_support_ended", "name", what)
+		}
+		return s.t("warn.text_"+w.Rule+over, "name", what, "date", s.day(time.Unix(int64(until), 0)), "time", s.days(w.Value))
+	case "wordpress":
+		files := []string{}
+		list, _ := w.Detail["files"].([]any)
+		for _, f := range list {
+			files = append(files, clean(f))
+		}
+		return s.t("warn.text_wordpress", "name", clean(w.Subject), "n", s.num(number("count"), 0), "files", strings.Join(files, ", "))
 	}
 	return s.num(w.Value, 0)
 }

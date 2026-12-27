@@ -2003,6 +2003,30 @@
       "description": "exactly this operating system"
      },
      {
+      "name": "app",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has this application"
+     },
+     {
+      "name": "app_version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "with app: in this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "site",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has a website of this kind, see /site-kinds"
+     },
+     {
       "name": "trash",
       "in": "query",
       "schema": {
@@ -4642,7 +4666,10 @@
         "unreachable",
         "login",
         "list_age",
-        "clock"
+        "clock",
+        "certificate",
+        "support",
+        "wordpress"
        ]
       },
       "description": "only this rule"
@@ -5427,6 +5454,942 @@
       "description": "OK"
      },
      "400": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites": {
+   "get": {
+    "operationId": "sites",
+    "summary": "Websites found on the hosts the person may see (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "wordpress",
+        "joomla",
+        "drupal",
+        "typo3",
+        "nextcloud",
+        "owncloud",
+        "mediawiki",
+        "moodle",
+        "php",
+        "cgi",
+        "java",
+        "proxy",
+        "redirect",
+        "html",
+        "other",
+        "empty",
+        "unknown"
+       ]
+      },
+      "description": "kind of website"
+     },
+     {
+      "name": "certificate",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "expired",
+        "soon",
+        "ok",
+        "unknown",
+        "none"
+       ]
+      },
+      "description": "soon = within 30 days; unknown = not readable; none = not encrypted"
+     },
+     {
+      "name": "core",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "changed",
+        "unknown"
+       ]
+      },
+      "description": "files of WordPress compared with the published ones"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "kind",
+        "version",
+        "host",
+        "directory",
+        "certificate",
+        "-name",
+        "-kind",
+        "-version",
+        "-host",
+        "-directory",
+        "-certificate"
+       ],
+       "default": "name"
+      },
+      "description": "with a leading - descending"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ],
+       "default": 50
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WebsitePage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}": {
+   "get": {
+    "operationId": "website",
+    "summary": "One website (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SiteDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "forgetWebsite",
+    "summary": "Delete a website that is no longer found, with its comments (inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/responsible": {
+   "get": {
+    "operationId": "siteResponsible",
+    "summary": "Who is responsible for a website, with where that is set (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Responsible"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/comments": {
+   "get": {
+    "operationId": "siteComments",
+    "summary": "Comments on a website (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Comment"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addWebsiteComment",
+    "summary": "Comment on a website or one of its details (inventory.comment)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/duties": {
+   "get": {
+    "operationId": "siteDuties",
+    "summary": "Who is responsible, set at this website (inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DutyEntry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveWebsiteDuties",
+    "summary": "Set who is responsible at this website (inventory.edit and inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Duty"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps": {
+   "get": {
+    "operationId": "apps",
+    "summary": "Applications found on the hosts the person may see (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this application"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown",
+        "package"
+       ]
+      },
+      "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "version",
+        "host",
+        "support",
+        "-name",
+        "-version",
+        "-host",
+        "-support"
+       ],
+       "default": "name"
+      },
+      "description": "with a leading - descending"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ],
+       "default": 50
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApplicationPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/{id}": {
+   "get": {
+    "operationId": "app",
+    "summary": "One application (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Application"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "forgetApplication",
+    "summary": "Delete a application that is no longer found, with its comments (inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/{id}/responsible": {
+   "get": {
+    "operationId": "appResponsible",
+    "summary": "Who is responsible for a application, with where that is set (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Responsible"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/{id}/comments": {
+   "get": {
+    "operationId": "appComments",
+    "summary": "Comments on a application (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Comment"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addApplicationComment",
+    "summary": "Comment on a application or one of its details (inventory.comment)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/{id}/duties": {
+   "get": {
+    "operationId": "appDuties",
+    "summary": "Who is responsible, set at this application (inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DutyEntry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveApplicationDuties",
+    "summary": "Set who is responsible at this application (inventory.edit and inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Duty"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/site-kinds": {
+   "get": {
+    "operationId": "siteKinds",
+    "summary": "Kinds and versions of the websites, with how many there are (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/VersionCount"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/app-versions": {
+   "get": {
+    "operationId": "appVersions",
+    "summary": "All applications and their versions, with how many there are (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/VersionCount"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/online": {
+   "get": {
+    "operationId": "online",
+    "summary": "What the app gets from the internet (connect.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Online"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveOnline",
+    "summary": "Choose what the app gets from the internet (connect.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnlineChoice"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
       "$ref": "#/components/responses/Error"
      }
     }
@@ -6757,7 +7720,9 @@
         "check",
         "old",
         "updates",
-        "disk"
+        "disk",
+        "certificate",
+        "wordpress"
        ]
       }
      }
@@ -7035,6 +8000,8 @@
      },
      "from": {
       "enum": [
+       "site",
+       "app",
        "host",
        "list",
        "network"
@@ -7408,6 +8375,18 @@
         "nothing": {
          "type": "integer",
          "description": "exit code that means: nothing found"
+        },
+        "each": {
+         "type": "string",
+         "description": "runs for the values of this list, put in for {each}: only paths and local addresses of a strict form"
+        },
+        "single": {
+         "type": "boolean",
+         "description": "one run for each value"
+        },
+        "errors": {
+         "type": "boolean",
+         "description": "the answer comes from the error output"
         }
        }
       }
@@ -7544,6 +8523,10 @@
         }
        }
       }
+     },
+     "hours": {
+      "type": "integer",
+      "description": "read again only after so many hours, or on request"
      }
     }
    },
@@ -8063,7 +9046,8 @@
            "failed",
            "timeout",
            "too_large",
-           "incomplete"
+           "incomplete",
+           "part_root"
           ]
          },
          "description": "fields that could not be read, with the reason; their value is the last known one"
@@ -8331,12 +9315,16 @@
        "unreachable",
        "login",
        "list_age",
-       "clock"
+       "clock",
+       "certificate",
+       "support",
+       "wordpress"
       ]
      },
      "unit": {
       "enum": [
        "days",
+       "left",
        "percent",
        "times",
        "seconds",
@@ -8399,7 +9387,9 @@
         "check",
         "old",
         "updates",
-        "disk"
+        "disk",
+        "certificate",
+        "wordpress"
        ]
       },
       "description": "why it does not count as in order even without a warning"
@@ -8439,7 +9429,10 @@
        "unreachable",
        "login",
        "list_age",
-       "clock"
+       "clock",
+       "certificate",
+       "support",
+       "wordpress"
       ]
      },
      "subject": {
@@ -8681,7 +9674,10 @@
          "unreachable",
          "login",
          "list_age",
-         "clock"
+         "clock",
+         "certificate",
+         "support",
+         "wordpress"
         ]
        },
        "subject": {
@@ -8723,6 +9719,707 @@
       "type": "integer"
      }
     }
+   },
+   "Website": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown",
+       "package",
+       ""
+      ],
+      "description": "'' = nothing that has versions"
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "latest": {
+      "type": "string",
+      "description": "newest version of this series, '' = not known"
+     },
+     "running": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "responsible": {
+      "type": "boolean"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     },
+     "server": {
+      "enum": [
+       "nginx",
+       "apache",
+       "tomcat"
+      ]
+     },
+     "aliases": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "wordpress",
+       "joomla",
+       "drupal",
+       "typo3",
+       "nextcloud",
+       "owncloud",
+       "mediawiki",
+       "moodle",
+       "php",
+       "cgi",
+       "java",
+       "proxy",
+       "redirect",
+       "html",
+       "other",
+       "empty",
+       "unknown"
+      ]
+     },
+     "ports": {
+      "type": "string"
+     },
+     "directory": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "tls": {
+      "type": "boolean"
+     },
+     "cert_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "cert_issuer": {
+      "type": "string"
+     },
+     "cert_names": {
+      "type": "string"
+     },
+     "config": {
+      "type": "string"
+     },
+     "core": {
+      "enum": [
+       "ok",
+       "changed",
+       "unknown",
+       ""
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "name",
+     "version",
+     "support",
+     "support_ends",
+     "latest",
+     "running",
+     "first_seen",
+     "last_seen",
+     "gone_at",
+     "comments",
+     "responsible",
+     "can_edit",
+     "can_comment",
+     "server",
+     "aliases",
+     "kind",
+     "ports",
+     "directory",
+     "target",
+     "tls",
+     "cert_until",
+     "cert_issuer",
+     "cert_names",
+     "config",
+     "core"
+    ]
+   },
+   "SiteDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown",
+       "package",
+       ""
+      ],
+      "description": "'' = nothing that has versions"
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "latest": {
+      "type": "string",
+      "description": "newest version of this series, '' = not known"
+     },
+     "running": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "responsible": {
+      "type": "boolean"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     },
+     "server": {
+      "enum": [
+       "nginx",
+       "apache",
+       "tomcat"
+      ]
+     },
+     "aliases": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "wordpress",
+       "joomla",
+       "drupal",
+       "typo3",
+       "nextcloud",
+       "owncloud",
+       "mediawiki",
+       "moodle",
+       "php",
+       "cgi",
+       "java",
+       "proxy",
+       "redirect",
+       "html",
+       "other",
+       "empty",
+       "unknown"
+      ]
+     },
+     "ports": {
+      "type": "string"
+     },
+     "directory": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "tls": {
+      "type": "boolean"
+     },
+     "cert_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "cert_issuer": {
+      "type": "string"
+     },
+     "cert_names": {
+      "type": "string"
+     },
+     "config": {
+      "type": "string"
+     },
+     "core": {
+      "enum": [
+       "ok",
+       "changed",
+       "unknown",
+       ""
+      ]
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "file": {
+         "type": "string"
+        },
+        "change": {
+         "enum": [
+          "changed",
+          "missing",
+          "extra"
+         ]
+        }
+       },
+       "required": [
+        "file",
+        "change"
+       ]
+      }
+     },
+     "extensions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "plugin",
+          "theme"
+         ]
+        },
+        "name": {
+         "type": "string"
+        },
+        "slug": {
+         "type": "string"
+        },
+        "version": {
+         "type": "string"
+        },
+        "latest": {
+         "type": "string"
+        },
+        "known": {
+         "type": [
+          "boolean",
+          "null"
+         ],
+         "description": "false = not at wordpress.org; null = not asked"
+        }
+       },
+       "required": [
+        "kind",
+        "name",
+        "slug",
+        "version",
+        "latest",
+        "known"
+       ]
+      }
+     },
+     "compared_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "name",
+     "version",
+     "support",
+     "support_ends",
+     "latest",
+     "running",
+     "first_seen",
+     "last_seen",
+     "gone_at",
+     "comments",
+     "responsible",
+     "can_edit",
+     "can_comment",
+     "server",
+     "aliases",
+     "kind",
+     "ports",
+     "directory",
+     "target",
+     "tls",
+     "cert_until",
+     "cert_issuer",
+     "cert_names",
+     "config",
+     "core",
+     "files",
+     "extensions",
+     "compared_at"
+    ]
+   },
+   "Application": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown",
+       "package",
+       ""
+      ],
+      "description": "'' = nothing that has versions"
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "latest": {
+      "type": "string",
+      "description": "newest version of this series, '' = not known"
+     },
+     "running": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "responsible": {
+      "type": "boolean"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     },
+     "place": {
+      "type": "string",
+      "description": "folder, where there can be several on a host"
+     },
+     "source": {
+      "enum": [
+       "package",
+       "other",
+       ""
+      ]
+     },
+     "account": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "name",
+     "version",
+     "support",
+     "support_ends",
+     "latest",
+     "running",
+     "first_seen",
+     "last_seen",
+     "gone_at",
+     "comments",
+     "responsible",
+     "can_edit",
+     "can_comment",
+     "place",
+     "source",
+     "account"
+    ]
+   },
+   "WebsitePage": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Website"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "limit"
+    ]
+   },
+   "ApplicationPage": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Application"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "limit"
+    ]
+   },
+   "VersionCount": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "hosts": {
+      "type": "integer"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown",
+       "package",
+       ""
+      ]
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    },
+    "required": [
+     "name",
+     "version",
+     "count",
+     "hosts",
+     "support",
+     "support_ends"
+    ]
+   },
+   "OnlineChoice": {
+    "type": "object",
+    "properties": {
+     "versions": {
+      "type": "boolean",
+      "description": "endoflife.date and the checksums of WordPress"
+     },
+     "plugins": {
+      "type": "boolean",
+      "description": "current versions of WordPress plugins and themes; sends the names of their folders"
+     }
+    },
+    "required": [
+     "versions",
+     "plugins"
+    ]
+   },
+   "Online": {
+    "type": "object",
+    "properties": {
+     "versions": {
+      "type": "boolean"
+     },
+     "plugins": {
+      "type": "boolean"
+     },
+     "versions_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "plugins_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "versions_failed": {
+      "type": "boolean"
+     },
+     "plugins_failed": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "versions",
+     "plugins",
+     "versions_at",
+     "plugins_at",
+     "versions_failed",
+     "plugins_failed"
+    ]
    }
   },
   "responses": {

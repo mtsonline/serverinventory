@@ -39,6 +39,10 @@ func TestPace(t *testing.T) {
 		`INSERT INTO warnings (host_id, rule, subject, since, value, detail, seen, level, raised_at, resolved_at) SELECT h.id, 'disk', '/' || n, now(), 90, '{"free": 1}', '{}', h.id % 3 + 1, now(), CASE WHEN n > 3 THEN now() END FROM hosts h, generate_series(1, 6) n`,
 		`INSERT INTO warning_events (warning_id, kind, level, told_at) SELECT id, 'raised', level, now() FROM warnings`,
 		`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT 1, id, level, true, false, 'off' FROM warning_events`,
+		`INSERT INTO product_releases (product, release, position, ended, ends_on, latest) SELECT p, n::text, 30 - n, n < 10, current_date + (n - 10) * 60, n || '.9' FROM unnest('{mariadb,nodejs,wordpress,php}'::text[]) p, generate_series(1, 30) n`,
+		`INSERT INTO sites (host_id, server, name, kind, version, running, directory, tls, cert_until) SELECT h.id, 'nginx', 'www' || n || '.kunde' || h.id || '.example.com', (ARRAY['wordpress','html','php','proxy'])[n], CASE WHEN n = 1 THEN h.id % 30 || '.1' ELSE '' END, true, '/srv/' || n, true, now() + h.id % 100 * interval '1 day' FROM hosts h, generate_series(1, 4) n`,
+		`INSERT INTO apps (host_id, name, version, source, running, product) SELECT h.id, (ARRAY['MariaDB','Node.js','nginx','PHP','OpenSSH-Server','Postfix'])[n], h.id % 30 || '.' || n, CASE WHEN n > 2 THEN 'package' ELSE 'other' END, true, (ARRAY['mariadb','nodejs','','php','',''])[n] FROM hosts h, generate_series(1, 6) n`,
+		`INSERT INTO host_results (host_id, module, data) SELECT id, 'wordpress', jsonb_build_object('installs', jsonb_build_array(jsonb_build_object('directory', '/srv/1', 'core', CASE WHEN id % 9 = 0 THEN 'changed' ELSE 'ok' END))) FROM hosts`,
 		`ANALYZE`,
 	} {
 		e.exec(q)
@@ -57,6 +61,9 @@ func TestPace(t *testing.T) {
 		"/hosts?limit=50", "/hosts?limit=100&sort=-updated", "/hosts?q=server77", "/hosts?q=nummer+9999", "/hosts?state=trouble&sort=os", "/hosts?os=Linux+3&sort=-checked", "/hosts?contact=none", "/hosts?network=none",
 		fmt.Sprintf("/hosts?network=%d", net), fmt.Sprintf("/hosts?list=%d", list), "/hosts?tag=prod&sort=address&offset=2000", "/networks", "/lists", "/tags", "/systems", "/host-keys", "/found",
 		"/hosts?level=critical", "/hosts?level=warning&sort=-level", "/warnings", "/warnings?state=resolved&page=20", "/warnings?level=3&rule=disk", "/warnings/summary", "/me/notices", "/me/notices?page=40", "/me/notices/count",
+		"/sites", "/sites?q=kunde77&sort=-host", "/sites?kind=wordpress&version=12", "/sites?support=ended", "/sites?core=changed", "/sites?certificate=soon&sort=certificate", "/sites?contact=none&page=400", "/site-kinds",
+		"/apps", "/apps?q=maria", "/apps?name=PHP&version=12", "/apps?support=ended&sort=support", "/apps?contact=none&sort=host&page=900", "/app-versions", "/hosts?app=PHP&app_version=12", "/hosts?site=wordpress",
+		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),
 	}
 	for who, c := range map[string]*client{"all rights": a, "one network": b} {

@@ -128,6 +128,27 @@ curl -sf -H "$H" $B/hosts/$HOST/responsible   # vom Netz übernommen
 - Rollen nur für einen Bereich setzt `PUT /{hosts|lists|networks}/{id}/access` (Recht `core.admin`, frische
   Anmeldung nötig).
 
+## Webseiten und Anwendungen
+
+Sie werden bei jeder Prüfung gefunden; anlegen lassen sie sich nicht. Es gelten die Rechte für ihren Server.
+
+```sh
+curl -sf -H "$H" "$B/sites?kind=wordpress&version=6"             # WordPress 6 und alle 6.x
+curl -sf -H "$H" "$B/sites?certificate=soon&sort=certificate"    # Zertifikate, die binnen 30 Tagen enden
+curl -sf -H "$H" "$B/sites?core=changed"                         # WordPress mit veränderten Kerndateien
+curl -sf -H "$H" "$B/apps?support=ended"                         # Anwendungen ohne Support
+curl -sf -H "$H" "$B/apps?host=$HOST"                            # was auf einem Server ist
+curl -sf -H "$H" $B/site-kinds                                   # Arten mit Version und Anzahl
+curl -sf -H "$H" $B/app-versions                                 # Anwendungen mit Version und Zahl der Server
+curl -sf -H "$H" "$B/hosts?app=nginx"                            # Server mit dieser Anwendung
+curl -sf -H "$H" $B/online                                       # was aus dem Internet geladen wird
+```
+
+- `support` ist `package`, wenn das Betriebssystem das Programm pflegt, und `unknown`, wenn nichts bekannt ist.
+- `GET /sites/{id}` nennt bei WordPress auch Plugins, Themes und die Dateien, die nicht dem Original entsprechen.
+- Kommentare und Zuständige: dieselben Aufrufe wie bei Servern unter `/sites/{id}` und `/apps/{id}`.
+- Nicht mehr Gefundenes liefert `gone=true`. Nur das lässt sich mit `DELETE` entfernen; sonst antwortet die API mit 409.
+
 ## Verbindungen, Host-Keys und Ergebnisse
 
 Rechte: `connect.view` (Verbindungen und Zugänge ansehen, nie die Geheimnisse), `connect.edit` (ändern, nur für alles),

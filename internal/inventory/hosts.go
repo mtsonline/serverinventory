@@ -117,6 +117,9 @@ type Filter struct {
 	Tag         string
 	State       string // how the last check ended; "trouble": everything but ok, partial, new and off
 	OS          string
+	App         string // has this application, AppVersion: in this version or a series of it ("10" is also 10.6)
+	AppVersion  string
+	Site        string // has a website of this kind
 	Level       string // ok, soft, hard, critical, unknown; "warning": any of the three
 	Contact     int64  // this contact is responsible; -1: nobody is
 	Trash       bool
@@ -213,6 +216,14 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 	if f.OS != "" {
 		a["os"] = f.OS
 		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE os=@os)`)
+	}
+	if f.App != "" {
+		a["app"], a["app_version"] = f.App, f.AppVersion
+		c = append(c, `h.id IN (SELECT host_id FROM apps WHERE gone_at IS NULL AND name=@app AND `+inSeries("version", "@app_version")+`)`)
+	}
+	if f.Site != "" {
+		a["site"] = f.Site
+		c = append(c, `h.id IN (SELECT host_id FROM sites WHERE gone_at IS NULL AND kind=@site)`)
 	}
 	if f.Level != "" {
 		cond, ok := levels[f.Level]
@@ -592,7 +603,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 	if err != nil {
 		return err
 	}
-	duties, err := s.duties(ctx, p, where, a)
+	duties, err := s.duties(ctx, p, where, "", a)
 	if err != nil {
 		return err
 	}

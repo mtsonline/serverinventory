@@ -42,9 +42,23 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 		h("POST /api/v1/"+kind+"/{id}/comments", s.user(s.addComment(kind)))
 		h("GET /api/v1/"+kind+"/{id}/duties", s.user(s.objectDuties(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/duties", s.user(s.saveDuties(kind)))
+	}
+	for _, kind := range inventory.Areas {
 		h("GET /api/v1/"+kind+"/{id}/access", s.user(s.access(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/access", s.fresh(s.saveAccess(kind)))
 	}
+	for _, kind := range []string{"sites", "apps"} {
+		h("DELETE /api/v1/"+kind+"/{id}", s.user(s.forget(kind)))
+		h("GET /api/v1/"+kind+"/{id}/responsible", s.user(s.itemDuties(kind)))
+	}
+	h("GET /api/v1/sites", s.user(s.sites))
+	h("GET /api/v1/sites/{id}", s.user(s.website))
+	h("GET /api/v1/site-kinds", s.user(s.siteKinds))
+	h("GET /api/v1/apps", s.user(s.apps))
+	h("GET /api/v1/apps/{id}", s.user(s.app))
+	h("GET /api/v1/app-versions", s.user(s.appVersions))
+	h("GET /api/v1/online", s.user(s.online))
+	h("PUT /api/v1/online", s.user(s.saveOnline))
 }
 
 func ok(w http.ResponseWriter, err error) error {
@@ -81,7 +95,7 @@ func number(r *http.Request, name string) (int64, error) {
 
 func hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
-	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), OS: q.Get("os"), Level: q.Get("level")}
+	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), OS: q.Get("os"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
 	var page, limit int64
 	for name, dst := range map[string]*int64{"network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)

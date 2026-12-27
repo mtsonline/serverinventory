@@ -75,5 +75,21 @@ PR 3 ist gemergt.
 - Texte in Mails kommen aus denselben Sprachdateien wie die Oberfläche (`internal/notice/text.go`).
 - Steht der Sammler 10 Minuten still, erfahren es alle mit `connect.view`; ebenso, wenn er wieder läuft.
 
+PR 5 ist gemergt.
+
+## Etappe 4: Anwendungen und Webseiten (Version 0.6.0, Branch `anwendungen`)
+- Module `services.json`, `web.json`, `wordpress.json`. Neu im Manifest: `each` (ein Befehl für Werte, die vorher gefunden
+  wurden, nur in strenger Form), `single`, `errors`, `hours`. Der Sammler geht nicht ins Internet.
+- Funde bekommen in `sites` und `apps` eine feste Nummer (`internal/collect/found.go`), damit Kommentare und Zuständige
+  daran hängen. Verschwundenes bleibt mit `gone_at`, und nur, wenn alles lesbar war.
+- `internal/versions` lädt endoflife.date und die Daten von wordpress.org; Spiegel über `SI_ENDOFLIFE_URL` und
+  `SI_WORDPRESS_URL`. Eine leere oder fehlerhafte Antwort löscht nie, was bekannt ist.
+- Warnregeln Zertifikat, Supportende, WordPress. Wer nur an einer Webseite oder Anwendung zuständig ist, bekommt deren
+  Warnungen auch mit „nur wofür ich zuständig bin“ (`inventory.ResponsibleItem`).
+- Schleifen über Objekte mit eigenen Rechten nehmen `inventory.Areas`, nicht `inventory.Kinds`: Webseiten und Anwendungen
+  haben keine eigenen Rechte, es gelten die ihres Servers.
+- `tests/ssh/web.sh`: echte nginx-, Apache- und WordPress-Installationen. `sshtest.Shop` und `sshtest.Internet` spielen
+  beides für die übrigen Tests.
+
 ## Als Nächstes
-- Etappe 4: Anwendungen und Webseiten (siehe Plan).
+- Etappe 5: Container (siehe Plan).

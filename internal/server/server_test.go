@@ -45,22 +45,24 @@ import (
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
 	"github.com/mtsonline/serverinventory/web"
 )
 
 // env is a running server on a fresh database.
 type env struct {
-	t      *testing.T
-	srv    *httptest.Server
-	pool   *pgxpool.Pool
-	auth   *auth.Service
-	manage *manage.Service
-	sender *mail.Sender
-	push   *push.Service
-	mails  string
-	inv    *inventory.Service
-	dir    *fakeDir // the directory the sync reads (TestDirectorySync)
+	t        *testing.T
+	srv      *httptest.Server
+	pool     *pgxpool.Pool
+	auth     *auth.Service
+	manage   *manage.Service
+	sender   *mail.Sender
+	push     *push.Service
+	mails    string
+	inv      *inventory.Service
+	versions *versions.Service
+	dir      *fakeDir // the directory the sync reads (TestDirectorySync)
 }
 
 // newEnv needs SI_TEST_DATABASE_URL (a PostgreSQL user that may create databases).
@@ -123,6 +125,9 @@ func newEnv(t *testing.T) *env {
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	s.Connect = &connect.Service{Pool: pool}
 	s.Warn = &warn.Service{Pool: pool}
+	s.Versions = versions.New(pool)
+	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own
+	e.versions = s.Versions
 	s.Notice = &notice.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
 	e.srv.Config.Handler = s.Handler()
 	e.srv.Start()
@@ -379,9 +384,16 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 	if err := json.Unmarshal(web.OpenAPI, &doc); err != nil {
 		t.Fatal(err)
 	}
-	described := map[string]bool{}
+	described, ids := map[string]bool{}, map[string]bool{}
 	for p, ops := range doc.Paths {
-		for m := range ops {
+		for m, op := range ops {
+			if o, ok := op.(map[string]any); ok && o["operationId"] != nil { // tools name their functions after it
+				id := o["operationId"].(string)
+				if ids[id] {
+					t.Errorf("two routes are called %s", id)
+				}
+				ids[id] = true
+			}
 			described[strings.ToUpper(m)+" "+p] = true
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -33,7 +34,10 @@ type Command struct {
 	After    string `json:"after"`
 	With     string `json:"with"`
 	Optional bool   `json:"optional"`
-	Nothing  int    `json:"nothing"` // exit code for "nothing found"
+	Each     string `json:"each,omitempty"` // the list whose values stand for {each}
+	Errors   bool   `json:"errors,omitempty"`
+	Single   bool   `json:"single,omitempty"` // one run for every value
+	Nothing  int    `json:"nothing"`          // exit code for "nothing found"
 }
 
 // Option is one value of a choice.
@@ -68,6 +72,7 @@ type Manifest struct {
 	ID       string      `json:"id"`
 	Name     plugin.Text `json:"name"`
 	Version  string      `json:"version"`
+	Hours    int         `json:"hours,omitempty"`
 	Commands []Command   `json:"commands"`
 	Fields   []Field     `json:"fields"`
 }
@@ -81,10 +86,48 @@ type Row map[string]any
 // Parse turns the answers (by command, only those that worked) into values.
 type Parse func(out map[string]string, env Env) Values
 
+// Lists give the values for commands with "each", from the answers so far.
+type Lists map[string]func(out map[string]string, env Env) []string
+
 // Module is a manifest with its parser.
 type Module struct {
 	Manifest
 	parse Parse
+	lists Lists
+	// digest shortens the answer of a command for one value before it is kept.
+	digest map[string]func(out map[string]string, env Env, value, text string, complete bool) string
+}
+
+// A value may be put into a command only in this form: an absolute path or
+// an address of the host itself with the name to ask for. No character in it
+// means anything to a shell.
+var (
+	pathValue   = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*[A-Za-z0-9._@+-]$`)
+	serverValue = regexp.MustCompile(`^([0-9]{1,3}(\.[0-9]{1,3}){3}|\[[0-9a-f:]+\]):[0-9]{1,5}( -servername [a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?)?$`)
+)
+
+func goodValue(s string) bool {
+	return len(s) <= 300 && (serverValue.MatchString(s) || pathValue.MatchString(s) && !slices.Contains(strings.Split(s, "/"), ".."))
+}
+
+const (
+	maxValues = 500 // of one list
+	perRun    = 50  // values in one command line
+)
+
+// fill puts values into a command: every word with {each} is repeated for each of them.
+func fill(run string, values []string) string {
+	words := []string{}
+	for _, w := range strings.Split(run, " ") {
+		if !strings.Contains(w, "{each}") {
+			words = append(words, w)
+			continue
+		}
+		for _, v := range values {
+			words = append(words, strings.ReplaceAll(w, "{each}", v))
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 var (
@@ -135,7 +178,11 @@ func parseManifest(raw []byte) (Manifest, error) {
 				return m, fmt.Errorf("command %s: %s must come before it", c.ID, before)
 			}
 		}
-		if c.Root && strings.ContainsAny(c.Run, "'\"|") {
+		if (c.Each != "") != strings.Contains(c.Run, "{each}") || c.Single && c.Each == "" {
+			return m, fmt.Errorf("command %s: {each} needs a list, and a list {each}", c.ID)
+		}
+		// with changing paths there is no exact rule for sudo anyway
+		if c.Root && c.Each == "" && strings.ContainsAny(c.Run, "'\"|") {
 			return m, fmt.Errorf("command %s: commands for root must be simple enough for a sudo rule", c.ID)
 		}
 		seen[c.ID] = true
@@ -169,8 +216,19 @@ func parseManifest(raw []byte) (Manifest, error) {
 	return m, nil
 }
 
+// The modules in the order they run and are shown. The first finds out what
+// the host is.
+func init() {
+	register(systemManifest, parseSystem, nil)
+	register(updatesManifest, parseUpdates, nil)
+	register(servicesManifest, parseServices, nil)
+	register(webManifest, parseWeb, webLists)
+	register(wordpressManifest, parseWordPress, wordpressLists)
+	modules[len(modules)-1].digest = wordpressDigest
+}
+
 // register adds a module; an invalid manifest stops the program at start.
-func register(raw []byte, parse Parse) {
+func register(raw []byte, parse Parse, lists Lists) {
 	m, err := parseManifest(raw)
 	if err != nil {
 		panic(fmt.Sprintf("check module: %v", err))
@@ -178,7 +236,12 @@ func register(raw []byte, parse Parse) {
 	if slices.ContainsFunc(modules, func(o *Module) bool { return o.ID == m.ID }) {
 		panic("check module registered twice: " + m.ID)
 	}
-	modules = append(modules, &Module{m, parse})
+	for _, c := range m.Commands {
+		if c.Each != "" && lists[c.Each] == nil {
+			panic("check module " + m.ID + ": no list " + c.Each)
+		}
+	}
+	modules = append(modules, &Module{Manifest: m, parse: parse, lists: lists})
 }
 
 // Manifests lists what all modules do, for the page that shows it.

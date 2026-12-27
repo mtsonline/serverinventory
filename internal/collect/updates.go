@@ -12,8 +12,6 @@ import (
 //go:embed modules/updates.json
 var updatesManifest []byte
 
-func init() { register(updatesManifest, parseUpdates) }
-
 // newest reads lines "1700000000 /path" and returns the latest time and the paths.
 func newest(s string) (at int64, paths []string) {
 	for line := range strings.Lines(s) {

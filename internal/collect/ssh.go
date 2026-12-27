@@ -374,7 +374,7 @@ type answer struct {
 	reason string // why it did not work; "" if it did; "incomplete": it answered, but not everything
 }
 
-const path = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin"
+const searchPath = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin"
 
 // line builds what is executed for a command.
 func (l *link) line(cmd Command) (line, stdin string, ok bool) {
@@ -392,15 +392,22 @@ func (l *link) line(cmd Command) (line, stdin string, ok bool) {
 			return "", "", false
 		}
 	}
-	return "env LC_ALL=C LANG=C " + path + " " + prefix + cmd.Run, stdin, true
+	return "env LC_ALL=C LANG=C " + searchPath + " " + prefix + cmd.Run, stdin, true
 }
 
 // run executes a command of a module: the only way to execute something, and
 // only by the id in the manifest. The error is for a broken connection.
-func (l *link) run(ctx context.Context, m *Module, id string) (answer, error) {
+// values are put in for {each}.
+func (l *link) run(ctx context.Context, m *Module, id string, values ...string) (answer, error) {
 	cmd, ok := m.command(id)
 	if !ok {
 		return answer{}, errors.New("collect: command " + m.ID + "/" + id + " is not registered")
+	}
+	if cmd.Each != "" {
+		if len(values) == 0 || slices.ContainsFunc(values, func(v string) bool { return !goodValue(v) }) {
+			return answer{}, errors.New("collect: command " + m.ID + "/" + id + ": bad value")
+		}
+		cmd.Run = fill(cmd.Run, values)
 	}
 	line, stdin, ok := l.line(cmd)
 	if !ok {
@@ -465,6 +472,9 @@ func judge(cmd Command, out, errs string, err error) (answer, error) {
 		return answer{reason: "too_large"}, nil
 	}
 	if err == nil {
+		if cmd.Errors {
+			out += errs
+		}
 		return answer{out: out}, nil
 	}
 	var exit *ssh.ExitError
@@ -476,6 +486,18 @@ func judge(cmd Command, out, errs string, err error) (answer, error) {
 		return answer{out: out, reason: "incomplete"}, nil
 	}
 	errs = strings.ToLower(errs)
+	if cmd.Optional { // what is not there is no problem, what cannot be read is
+		left := ""
+		for l := range strings.Lines(errs) {
+			if !strings.Contains(l, "no such file or directory") {
+				left += l
+			}
+		}
+		if errs != "" && left == "" && strings.TrimSpace(out) == "" {
+			return answer{reason: "missing"}, nil
+		}
+		errs = left
+	}
 	denied := strings.Contains(errs, "permission denied") || strings.Contains(errs, "not permitted")
 	switch {
 	case cmd.Nothing != 0 && exit.ExitStatus() == cmd.Nothing && strings.TrimSpace(out+errs) == "":

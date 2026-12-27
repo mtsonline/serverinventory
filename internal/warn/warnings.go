@@ -259,7 +259,7 @@ func (s *Service) Handle(ctx context.Context, p *auth.Principal, in Handling) er
 // HostHealth is the state of one host with its open warnings.
 type HostHealth struct {
 	Level   int        `json:"level"`
-	Unknown []string   `json:"unknown"` // why it does not count as in order: new, off, check, old, updates, disk
+	Unknown []string   `json:"unknown"` // why it does not count as in order: new, off, check, old, updates, disk, certificate, wordpress
 	Judged  *time.Time `json:"judged_at"`
 	Pending bool       `json:"pending"` // something changed, it is judged again within seconds
 }
@@ -360,17 +360,18 @@ func (s *Service) SaveSetting(ctx context.Context, p *auth.Principal, kind strin
 		return apperr.NotFound("err.not_found")
 	}
 	if in != nil {
-		last := -1.0
+		var last *float64
 		for _, v := range in.steps() {
 			if v == nil {
 				continue
 			}
-			if *v < 0 || *v > r.Max || *v != float64(int64(*v)) || *v <= last {
+			// every higher level later; for what is left, earlier
+			if *v < 0 || *v > r.Max || *v != float64(int64(*v)) || last != nil && (*v == *last || (*v < *last) != (r.Unit == "left")) {
 				return apperr.BadRequest("err.warning_rule")
 			}
-			last = *v
+			last = v
 		}
-		if in.Enabled && last < 0 {
+		if in.Enabled && last == nil {
 			return apperr.BadRequest("err.warning_rule")
 		}
 	}

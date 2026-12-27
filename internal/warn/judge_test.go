@@ -3,6 +3,7 @@ package warn
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -138,10 +139,10 @@ func TestRules(t *testing.T) {
 	w.step(with("ok", "", packages(1, "openssl")), after(10), "raised security 2") // since when is still known
 	a := Thresholds{Enabled: true, Soft: at(80), Critical: at(95)}
 	b := Thresholds{Enabled: true, Soft: at(85), Hard: at(90)}
-	if s := strictest(a, b); *s.Soft != 80 || *s.Hard != 90 || *s.Critical != 95 {
+	if s := strictest("days", a, b); *s.Soft != 80 || *s.Hard != 90 || *s.Critical != 95 {
 		t.Errorf("%v", s)
 	}
-	if s := strictest(Thresholds{}, b); !s.Enabled || *s.Soft != 85 {
+	if s := strictest("days", Thresholds{}, b); !s.Enabled || *s.Soft != 85 {
 		t.Errorf("%v", s)
 	}
 }
@@ -166,5 +167,46 @@ func TestUnknown(t *testing.T) {
 		if got := strings.Join(h.unknown(t0, 48*time.Hour), " "); got != x.want {
 			t.Errorf("%s: %q, want %q", name, got, x.want)
 		}
+	}
+}
+
+func TestFound(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	in := func(d float64) *time.Time { x := now.Add(time.Duration(d*24) * time.Hour); return &x }
+	h := &host{State: "ok", System: facts{Checked: &now}, Web: facts{Checked: &now},
+		Sites:   []website{{Name: "a", Until: in(40)}, {Name: "b", Until: in(29.5)}, {Name: "c", Until: in(0.2)}, {Name: "d", Until: in(-1)}, {Name: "e"}, {Name: "two", Until: in(60)}, {Name: "two", Until: in(5)}},
+		Support: []supported{{Name: "OS 1", Ends: in(400)}, {Name: "OS 2", Ends: in(90)}, {Name: "OS 3", Ended: true, Ends: in(-9)}, {Name: "App", Place: "/x", Ended: true}, {Name: "Open"}},
+		WordPress: facts{Checked: &now, Data: map[string]json.RawMessage{"installs": json.RawMessage(`[{"directory":"/ok","core":"ok"},{"directory":"/bad","core":"changed"},{"directory":"/dark","core":"unknown"}]`),
+			"files": json.RawMessage(`[{"directory":"/bad","file":"wp-login.php"}]`)}}}
+	rules := map[string]Thresholds{}
+	for _, r := range Rules {
+		rules[r.ID] = r.Thresholds
+	}
+	open1 := &open{ID: 1, Rule: "certificate", Subject: "e", Level: Hard}
+	open2 := &open{ID: 2, Rule: "wordpress", Subject: "/dark", Level: Critical}
+	open3 := &open{ID: 3, Rule: "wordpress", Subject: "/ok", Level: Critical}
+	got := map[string]int{}
+	for _, n := range judge(h, rules, []*open{open1, open2, open3}, now) {
+		if n.old == open1 || n.old == open2 {
+			t.Errorf("not known now, so it must stay: %+v", n)
+		}
+		if n.old == open3 && !n.over {
+			t.Error("not resolved")
+		}
+		if n.old == nil {
+			got[n.rule+" "+n.subject] = n.level
+		}
+	}
+	want := map[string]int{"certificate b": Soft, "certificate c": Hard, "certificate d": Critical, "certificate two": Hard, "support OS 2": Soft, "support OS 3": Hard, "support App /x": Hard, "wordpress /bad": Critical}
+	if !maps.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+	// of two lists the one that warns earlier counts
+	if s := strictest("left", Thresholds{true, at(30), at(7), nil}, Thresholds{true, at(14), at(10), at(0)}); *s.Soft != 30 || *s.Hard != 10 || *s.Critical != 0 {
+		t.Errorf("%v %v %v", *s.Soft, *s.Hard, *s.Critical)
+	}
+	h.Compare = true
+	if why := h.unknown(now, time.Hour); !slices.Contains(why, "certificate") || !slices.Contains(why, "wordpress") {
+		t.Error(why)
 	}
 }

@@ -418,7 +418,7 @@ test('messages: read, done, and how they come', async ({ page }) => {
   await soft.getByLabel('Per Mail').selectOption('daily');
   await soft.getByLabel('Als Mitteilung').check();
   await box.getByLabel('Uhrzeit der Tagesübersicht').selectOption('6');
-  await box.getByLabel('Nur für Server, für die ich zuständig bin').check();
+  await box.getByLabel('Nur für das, wofür ich zuständig bin').check();
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'how messages come');
   await box.screenshot({ path: '/tmp/n2.png' });
@@ -427,7 +427,130 @@ test('messages: read, done, and how they come', async ({ page }) => {
   await page.reload();
   await expect(soft.getByLabel('Per Mail')).toHaveValue('daily');
   await expect(box.getByLabel('Uhrzeit der Tagesübersicht')).toHaveValue('6');
-  await expect(box.getByLabel('Nur für Server, für die ich zuständig bin')).toBeChecked();
+  await expect(box.getByLabel('Nur für das, wofür ich zuständig bin')).toBeChecked();
+});
+
+test('websites and applications: find, comment, forget', async ({ page, request }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Webseiten');
+  await h1(page, 'Webseiten');
+  await expect(page.getByText('Noch wurde keine Webseite gefunden.')).toBeVisible();
+  await addServer(page, '127.0.0.9', 'ssh3');
+  await state(page, '○ Host-Key bestätigen');
+  await card(page, 'Prüfung').getByRole('button', { name: 'Bestätigen' }).click();
+  await confirm(page, 'Bestätigen');
+  await state(page, '✓ Vollständig gelesen');
+  await page.reload();
+  await expect(card(page, 'Webseiten und Anwendungen').getByRole('link', { name: 'shop.example.com' })).toBeVisible();
+  await expect(card(page, 'Webseiten und Anwendungen').getByRole('listitem').filter({ hasText: 'WordPress' }).last()).toContainText('Support beendet');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'server with websites');
+
+  // the list of websites
+  await menu(page, 'Webseiten');
+  const row = (name) => page.getByRole('row', { name });
+  await expect(row(/^shop\.example\.com/)).toContainText('WordPress 6.8.1');
+  await expect(row(/^app\.example\.com/)).toContainText('http://127.0.0.1:3000');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'websites');
+  await page.screenshot({ path: '/tmp/s1.png', fullPage: true });
+  await page.getByLabel('Art der Webseite', { exact: true }).selectOption('wordpress');
+  await expect(row(/^app\.example\.com/)).toHaveCount(0);
+  await page.getByLabel('Version', { exact: true }).selectOption('6.8');
+  await expect(row(/^shop\.example\.com/)).toBeVisible();
+  await expect(page).toHaveURL(/kind=wordpress&version=6\.8/);
+  await page.getByLabel('Art der Webseite', { exact: true }).selectOption('');
+  await page.getByRole('button', { name: 'Server', exact: false }).filter({ hasText: '↕' }).click();
+  await expect(page.getByRole('columnheader', { name: /^Server/ })).toHaveAttribute('aria-sort', 'ascending');
+
+  // one website: comment, people, plugins
+  await row(/^shop\.example\.com/).getByRole('link', { name: 'shop.example.com' }).click();
+  await h1(page, 'shop.example.com');
+  const facts = card(page, 'Angaben');
+  await expect(facts).toContainText('Support beendet');
+  await expect(facts).toContainText('Example');
+  const plugins = card(page, 'Plugins und Themes');
+  await expect(async () => {
+    await page.reload();
+    await expect(plugins.getByRole('row', { name: /^Akismet/ })).toContainText('5.5', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(plugins.getByRole('row', { name: /^Own shop/ })).toContainText('dort nicht zu finden');
+  await facts.getByRole('button', { name: 'Kommentieren zu Art der Webseite' }).click();
+  await dialog(page).getByLabel('Kommentar').fill('Umzug im Mai');
+  await confirm(page);
+  await expect(card(page, 'Angaben')).toContainText('Umzug im Mai');
+  await page.request.post('/api/v1/contacts', { data: { kind: 'unit', name: 'Webteam' }, headers: { 'X-Requested-With': 'serverinventory' } });
+  await card(page, 'Zuständig').getByRole('button', { name: 'Zuständige ändern' }).click();
+  await dialog(page).getByRole('button', { name: /hinzufügen/ }).click();
+  await dialog(page).getByRole('combobox').last().selectOption({ label: 'Webteam' });
+  await checkA11y(page, 'people of a website');
+  await confirm(page);
+  await expect(card(page, 'Zuständig')).toContainText('Webteam');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'website');
+  await page.screenshot({ path: '/tmp/s2.png', fullPage: true });
+
+  // the applications, and which servers have which version
+  await menu(page, 'Anwendungen');
+  await h1(page, 'Anwendungen');
+  await expect(row(/^nginx/).first()).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'applications');
+  await page.screenshot({ path: '/tmp/s3.png', fullPage: true });
+  await card(page, 'Alle Versionen').getByRole('row', { name: /^WordPress/ }).getByRole('link').click();
+  await h1(page, 'Server');
+  await expect(page.getByRole('link', { name: 'ssh3', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ssh1', exact: true })).toHaveCount(0);
+  await menu(page, 'Anwendungen');
+  await page.getByLabel('Support', { exact: true }).selectOption('ended');
+  await page.getByRole('link', { name: 'WordPress', exact: true }).click();
+  await h1(page, 'WordPress');
+  await card(page, 'Angaben').getByRole('button', { name: 'Kommentieren zu Version' }).click();
+  await dialog(page).getByLabel('Kommentar').fill('Update ist geplant');
+  await confirm(page);
+  await expect(card(page, 'Angaben')).toContainText('Update ist geplant');
+  await card(page, 'Zuständig').getByRole('button', { name: 'Zuständige ändern' }).click();
+  await dialog(page).getByRole('button', { name: /hinzufügen/ }).click();
+  await dialog(page).getByRole('combobox').last().selectOption({ label: 'Webteam' });
+  await confirm(page);
+  await expect(card(page, 'Zuständig')).toContainText('Webteam');
+  await checkA11y(page, 'application');
+
+  // somebody changes a file, and a website is taken away
+  await request.post('http://127.0.0.1:8094/shop');
+  await page.getByRole('link', { name: 'ssh3', exact: true }).click();
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(card(page, 'Warnungen').getByRole('row', { name: /WordPress/ }).filter({ hasText: 'Critical' })).toContainText('wp-login.php', { timeout: 30_000 });
+  await menu(page, 'Webseiten');
+  await expect(row(/^shop\.example\.com/)).toContainText('verändert');
+  await page.getByLabel('Nur nicht mehr gefundene').check();
+  await page.getByRole('link', { name: 'app.example.com', exact: true }).click();
+  await expect(page.getByText('nicht mehr gefunden').first()).toBeVisible();
+  await checkA11y(page, 'website that is gone');
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await checkA11y(page, 'forget a website');
+  await confirm(page, 'Löschen');
+  await h1(page, 'Webseiten');
+  await page.getByRole('link', { name: 'shop.example.com', exact: true }).click();
+  await expect(card(page, 'Veränderte Kerndateien').getByRole('row', { name: /wp-login\.php/ })).toBeVisible();
+  await checkA11y(page, 'website with changed files');
+
+  await menu(page, 'Anwendungen');
+  await page.getByLabel('Nur nicht mehr gefundene').check();
+  await page.getByRole('link', { name: 'Redis', exact: true }).click();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await confirm(page, 'Löschen');
+  await h1(page, 'Anwendungen');
+
+  // what may be fetched from the internet
+  await menu(page, 'Verbindungen');
+  const online = card(page, 'Abrufe aus dem Internet');
+  await expect(online).toBeVisible();
+  await online.getByRole('button').click();
+  await checkA11y(page, 'what is fetched');
+  await dialog(page).getByRole('checkbox').last().uncheck();
+  await confirm(page);
+  await expect(page.locator('#live')).toHaveText('Gespeichert.');
 });
 
 test('connections on a small screen', async ({ page }) => {
@@ -438,11 +561,15 @@ test('connections on a small screen', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
   };
-  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen', 'Webseiten', 'Anwendungen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
   await page.goto('/#/hosts?q=ssh1');
   await page.getByRole('link', { name: 'ssh1' }).click();
   await noOverflow('ssh1');
   await checkA11y(page, 'server with data on a small screen, dark');
+  await page.goto('/#/sites');
+  await page.getByRole('link', { name: 'shop.example.com', exact: true }).click();
+  await noOverflow('shop.example.com');
+  await checkA11y(page, 'website on a small screen, dark');
 });

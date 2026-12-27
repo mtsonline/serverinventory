@@ -118,6 +118,18 @@ var Kinds = map[string]Kind{
 	"hosts":    {"hosts", "h", "host_id", "host", hostsWith},
 	"lists":    {"host_lists", "l", "list_id", "host_list", listsWith},
 	"networks": {"networks", "n", "network_id", "network", networksWith},
+	"sites":    {"sites", "w", "site_id", "site", onHosts("w")},
+	"apps":     {"apps", "a", "app_id", "app", onHosts("a")},
+}
+
+// Areas are the kinds a role can be limited to.
+var Areas = []string{"hosts", "lists", "networks"}
+
+// onHosts: what a person may do with something on a host follows from the host.
+func onHosts(alias string) func(p *auth.Principal, perm string) string {
+	return func(p *auth.Principal, perm string) string {
+		return alias + `.host_id IN (SELECT h.id FROM hosts h WHERE h.deleted_at IS NULL AND ` + hostsWith(p, perm) + `)`
+	}
 }
 
 // may checks that the object exists, is visible and the person has perm for
@@ -204,6 +216,15 @@ const Responsible = `EXISTS (SELECT 1 FROM (
 	FROM duties d LEFT JOIN networks dn ON dn.id=d.network_id
 	WHERE d.host_id=h.id OR d.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=h.id) OR h.ip <<= dn.cidr) o
 	JOIN contacts oc ON oc.id=o.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email) WHERE o.r=1 AND ou.id=@person)`
+
+// ResponsibleItem is the condition that @person is responsible for the website
+// or application the warning w of the host h is about.
+const ResponsibleItem = `EXISTS (SELECT 1 FROM duties d JOIN contacts oc ON oc.id=d.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email)
+	LEFT JOIN sites s ON s.id=d.site_id LEFT JOIN apps a ON a.id=d.app_id
+	WHERE ou.id=@person AND coalesce(s.host_id, a.host_id)=h.id AND CASE w.rule
+		WHEN 'certificate' THEN s.name=w.subject
+		WHEN 'wordpress' THEN coalesce(s.directory, a.place)=w.subject
+		WHEN 'support' THEN w.subject IN (rtrim(a.name || ' ' || a.place), a.name || ' ' || a.place) OR (s.kind IN ('wordpress', 'joomla', 'drupal', 'typo3', 'nextcloud', 'mediawiki', 'moodle') AND s.directory=w.detail->>'place') END)`
 
 // May checks that the object ("hosts", "lists", "networks") exists, is
 // visible and the person has the permission for it.

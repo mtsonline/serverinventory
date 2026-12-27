@@ -1,8 +1,8 @@
 // Shared by the pages about warnings: rights, levels, the text of a warning.
-import { h } from '../dom.js?v=0.5.0';
-import { t, lang } from '../i18n.js?v=0.5.0';
-import { canSomewhere } from '../inventory/common.js?v=0.5.0';
-import { bytes } from '../connect/common.js?v=0.5.0';
+import { h } from '../dom.js?v=0.6.0';
+import { t, lang, fmtDate } from '../i18n.js?v=0.6.0';
+import { canSomewhere } from '../inventory/common.js?v=0.6.0';
+import { bytes } from '../connect/common.js?v=0.6.0';
 
 export const WARN = 'warnings.view', HANDLE = 'warnings.handle', RULES = 'warnings.rules';
 export const seesWarnings = () => canSomewhere(WARN);
@@ -29,6 +29,12 @@ export function describe(w) {
     case 'host_key': return t('warn.text_host_key');
     case 'list_age': return t('warn.text_list_age', { time: days(w.value) });
     case 'clock': return t('warn.text_clock', { n: num(w.value) });
+    case 'certificate': case 'support': {
+      const what = w.rule === 'support' ? `${w.detail.name} ${w.detail.version}${w.detail.place ? ` (${w.detail.place})` : ''}` : w.subject;
+      if (!w.detail.until) return t('warn.text_support_ended', { name: what });
+      return t(`warn.text_${w.rule}${w.value <= 0 ? '_over' : ''}`, { name: what, date: fmtDate(w.detail.until * 1000).replace(/,.*$/, ''), time: days(w.value) });
+    }
+    case 'wordpress': return t('warn.text_wordpress', { name: w.subject, n: num(w.detail.count), files: w.detail.files.join(', ') });
     default: return num(w.value);
   }
 }
@@ -37,6 +43,7 @@ export function describe(w) {
 export function threshold(unit, n) {
   switch (unit) {
     case 'days': return n ? days(n) : t('warn.at_once');
+    case 'left': return n ? t('warn.left', { time: days(n) }) : t('warn.left_over');
     case 'percent': return `${num(n)} %`;
     case 'seconds': return t('value.seconds', { n: num(n) });
     case 'times': return times(n);

@@ -16,7 +16,14 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
   Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
 - **Fehlende Updates:** apt, dnf, yum, zypper, apk und pacman, mit Sicherheitsupdates, zurückgehaltenen Paketen, nötigem
   Neustart und dem Stand der Paketliste. Fehlt die Liste, steht das dort und nie „aktuell“.
-- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Updates, Neustart, vollen Dateisystemen, geänderten Host-Keys,
+- **Webseiten:** alle Domains aus Apache, nginx und Tomcat mit Art (WordPress, Joomla, Drupal, TYPO3, Nextcloud, PHP,
+  HTML, CGI, Java, Weiterleitung, Anwendung dahinter …), Version, Verzeichnis, Ports und Ablauf des Zertifikats.
+- **WordPress:** Plugins und Themes mit Versionen; die Kerndateien werden mit den Prüfsummen von wordpress.org
+  verglichen. Veränderte, fehlende und fremde Dateien werden gemeldet. `wp-config.php` wird nie gelesen.
+- **Anwendungen,** Dienste und offene Ports, mit Supportende laut [endoflife.date](https://endoflife.date). Pakete des
+  Betriebssystems werden nie mit der neuesten Version des Herstellers verglichen. Ohne Daten steht „unbekannt“, nie
+  „aktuell“. Die App lädt ganze Listen; Namen und Adressen von Servern gehen nie hinaus, und alles ist abschaltbar.
+- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten WordPress-Dateien, Updates, Neustart, vollen Dateisystemen, geänderten Host-Keys,
   Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
 - **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
@@ -30,9 +37,9 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
 - **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
   normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
   Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.
-- **Kommentare** zu Servern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
+- **Kommentare** zu Servern, Webseiten, Anwendungen, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
   frühere Fassungen bleiben lesbar.
-- **Zuständige** für Technik, Fachliches und Datenschutz, am Server, an einer Liste oder an einem Netz. Es gilt der
+- **Zuständige** für Technik, Fachliches und Datenschutz, an Webseite, Anwendung, Server, an einer Liste oder an einem Netz. Es gilt der
   genaueste Eintrag. Namen und Kontaktdaten sieht nur, wer das Recht dazu hat.
 - **Rechte für alles oder nur für einen Server, eine Liste oder ein Netz.** Was jemand nicht sehen darf, erscheint
   nirgends, auch nicht in Zahlen, Filtern oder im Export.
@@ -149,6 +156,7 @@ Beides steht im Protokoll.
 | `SI_LISTEN` | Adresse des Servers, Standard `:8080` |
 | `SI_OIDC_CLIENT_SECRET` | optional: gilt statt des Secrets aus der Verwaltung |
 | `SI_LDAP_BIND_PASSWORD` | optional: gilt statt des Passworts aus der Verwaltung |
+| `SI_ENDOFLIFE_URL`, `SI_WORDPRESS_URL` | optional: eigene Spiegel von `https://endoflife.date` (Supportzeiträume) und `https://api.wordpress.org` (Prüfsummen, Versionen der Plugins und Themes) |
 | `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
 | `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
 
@@ -176,6 +184,8 @@ Auch die Tests selbst werden geprüft:
   der Sammler mit normalem Benutzer, sudo und root liest, mit den Angaben des Servers. `SI_TEST_PACE=200ms go test -v
   -run TestPace ./internal/server` misst die Antwortzeiten mit 10.000 Servern (die CI erlaubt 500 ms, weil ihre
   Maschinen langsamer sind).
+- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
+  verändert dann eine WordPress-Datei, die auffallen muss. In der CI mit den echten Daten aus dem Internet.
 - `tools/uicoverage` prüft, dass die Browser-Tests jede API-Route der Oberfläche erfolgreich benutzen.
 - `web/texts_test.go` prüft, dass jeder benutzte Text auf Deutsch und Englisch da ist und keiner unbenutzt herumliegt.
 
@@ -191,6 +201,7 @@ internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
 internal/inventory/   Server, Netze, Listen, Kommentare, Zuständige
 internal/connect/     SSH-Zugänge, Verbindungseinstellungen, Host-Keys
 internal/collect/     Sammler: SSH, Prüfmodule mit Manifest (`modules/*.json`)
+internal/versions/    Supportzeiträume, Prüfsummen und Versionen aus dem Internet
 internal/vault/       Verschlüsselung der Zugänge für den Sammler
 internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)
 internal/mail, push/  Versand von Mails und Mitteilungen

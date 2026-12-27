@@ -27,6 +27,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
 	"github.com/mtsonline/serverinventory/internal/push"
+	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
 )
 
@@ -50,6 +51,7 @@ type Server struct {
 	Connect    *connect.Service
 	Warn       *warn.Service
 	Notice     *notice.Service
+	Versions   *versions.Service
 	Directory  *directory.Service // sync with LDAP (nil: off)
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token

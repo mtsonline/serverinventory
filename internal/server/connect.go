@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/mtsonline/serverinventory/internal/apperr"
@@ -22,7 +23,7 @@ func (s *Server) connectRoutes(h func(pattern string, fn func(w http.ResponseWri
 	h("DELETE /api/v1/credentials/{id}", s.fresh(s.deleteCredential))
 	h("GET /api/v1/connection", s.user(s.connection("")))
 	h("PUT /api/v1/connection", s.fresh(s.saveConnection("")))
-	for kind := range inventory.Kinds {
+	for _, kind := range inventory.Areas {
 		h("GET /api/v1/"+kind+"/{id}/connection", s.user(s.connection(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/connection", s.fresh(s.saveConnection(kind)))
 	}
@@ -139,7 +140,18 @@ func (s *Server) effective(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) hostStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	return forHost(w, r, func(id int64) (*connect.Status, error) { return s.Connect.Status(r.Context(), p, id) })
+	return forHost(w, r, func(id int64) (*connect.Status, error) {
+		v, err := s.Connect.Status(r.Context(), p, id)
+		if err != nil {
+			return nil, err
+		}
+		order := collect.Manifests() // the system first
+		place := func(x connect.Result) int {
+			return slices.IndexFunc(order, func(m collect.Manifest) bool { return m.ID == x.Module })
+		}
+		slices.SortStableFunc(v.Results, func(a, b connect.Result) int { return place(a) - place(b) })
+		return v, nil
+	})
 }
 
 func (s *Server) hostChanges(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

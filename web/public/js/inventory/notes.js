@@ -1,10 +1,10 @@
 // Comments, who is responsible, and roles for one server, list or network.
-import { h, field, announce, dialog } from '../dom.js?v=0.5.0';
-import { get, post, put, del } from '../api.js?v=0.5.0';
-import { t, fmtDate } from '../i18n.js?v=0.5.0';
-import { state, app } from '../state.js?v=0.5.0';
-import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.5.0';
-import { rowsEditor, areaName } from './common.js?v=0.5.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.6.0';
+import { get, post, put, del } from '../api.js?v=0.6.0';
+import { t, fmtDate } from '../i18n.js?v=0.6.0';
+import { state, app } from '../state.js?v=0.6.0';
+import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.6.0';
+import { rowsEditor, areaName } from './common.js?v=0.6.0';
 
 export const DUTIES = ['technical', 'business', 'privacy'];
 
@@ -74,9 +74,9 @@ export function facts(path, rows, comments, mayAdd, elsewhere = []) {
 export const contactInfo = (c) => [h('strong', {}, c.name), c.kind === 'unit' ? ` (${t('contact.unit')})` : null,
   c.email ? [' · ', h('a', { href: `mailto:${c.email}` }, c.email)] : null, c.phone ? [' · ', h('a', { href: `tel:${c.phone.replace(/[^+\d]/g, '')}` }, c.phone)] : null];
 
-/** Who is responsible for a server, with where that is set. */
-export function responsibleList(duties) {
-  const from = (d) => (d.from === 'host' ? t('duty.from_host') : d.source ? t(`duty.from_${d.from}`, { name: areaName(d.source) }) : t(`duty.from_hidden_${d.from}`));
+/** Who is responsible for a server, a website or an application (own), with where that is set. */
+export function responsibleList(duties, own = 'host') {
+  const from = (d) => (d.from === 'host' ? t(own === 'host' ? 'duty.from_host' : 'duty.from_server') : d.from === own ? t('duty.from_host') : d.source ? t(`duty.from_${d.from}`, { name: areaName(d.source) }) : t(`duty.from_hidden_${d.from}`));
   return h('dl', { class: 'facts' }, DUTIES.flatMap(k => {
     const l = duties.filter(d => d.duty === k);
     return [h('dt', {}, t(`duty.${k}`)), h('dd', {}, l.length
@@ -102,7 +102,7 @@ export async function dutiesDialog(path, name, isHost) {
     return { fields: [field(t('duty.duty'), duty), field(t('duty.who'), who)], get: () => (who.value ? { duty: duty.value, contact_id: Number(who.value) } : null) };
   }, entries);
   const err = errBox();
-  const dlg = dialog(t('duty.edit_title', { name }), [h('p', { class: 'help' }, t(isHost ? 'duty.help_host' : 'duty.help_area')), rows.el, err], [
+  const dlg = dialog(t('duty.edit_title', { name }), [h('p', { class: 'help' }, t(isHost === 'item' ? 'duty.help_item' : isHost ? 'duty.help_host' : 'duty.help_area')), rows.el, err], [
     h('button', { class: 'btn primary', onclick: async () => {
       try { await put(`${path}/duties`, rows.get()); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
     } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
