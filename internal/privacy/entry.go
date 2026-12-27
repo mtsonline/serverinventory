@@ -152,12 +152,42 @@ func (e *Entry) take(from Entry, fields []string) {
 	}
 }
 
+// says tells whether a field is stated.
+func (e *Entry) says(field string) bool {
+	switch field {
+	case "personal":
+		return e.Personal != ""
+	case "data":
+		return len(e.Data) > 0 || e.Other != ""
+	case "purpose":
+		return e.Purpose != ""
+	case "legal":
+		return len(e.Legal) > 0
+	case "retention":
+		return e.Retention != ""
+	case "processing":
+		return e.Processing != ""
+	}
+	return false // a note is about the place where it stands
+}
+
+// same: both say the same in a field.
+func (e *Entry) same(o *Entry, field string) bool {
+	var a, b Entry
+	a.take(*e, []string{field})
+	b.take(*o, []string{field})
+	return reflect.DeepEqual(a, b)
+}
+
 // own is an entry with where and when.
 type own struct {
 	Entry
 	reviewed *time.Time
 	by       string
 }
+
+// quickCols are the same without who it was, for reading many; no processors: null.
+const quickCols = `personal, data, data_other, purpose, legal, retention, processing, nullif(processors, '[]'), '', reviewed_at, ''`
 
 const entryCols = `personal, data, data_other, purpose, legal, retention, processing, processors, note, reviewed_at, coalesce((SELECT name FROM users WHERE id=reviewed_by), '')`
 

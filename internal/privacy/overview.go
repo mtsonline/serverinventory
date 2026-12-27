@@ -5,10 +5,10 @@ import (
 	"context"
 	"io"
 	"net/netip"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -65,6 +65,19 @@ type Thing struct {
 	Gone        *time.Time       `json:"gone_at"`     // no longer found on the server; only its own page still shows it
 	CanEdit     bool             `json:"can_edit"`
 	lists, nets []int64
+	from        [6]*Place // as in applying
+	on          int64     // the server
+	low, lowOn  string    // the names to sort by
+}
+
+// show writes the places as they are sent.
+func (t *Thing) show() {
+	t.From = map[string]Place{}
+	for i, x := range t.from {
+		if x != nil {
+			t.From[applying[i]] = *x
+		}
+	}
 }
 
 type key struct {
@@ -92,7 +105,10 @@ type facts struct {
 	duties  map[key][]Person
 	lists   map[int64]string
 	members map[int64][]int64
-	nets    []area // the smallest first
+	nets    map[netip.Prefix]area
+	sizes   []int            // of the networks, the smallest network first
+	netName map[int64]string // '' = not visible
+	grounds map[int64]*ground
 }
 
 // collect reads rows into a function.
@@ -108,12 +124,11 @@ func collect(q *pgx.Batch, sql string, a pgx.NamedArgs, each func(r pgx.Rows) er
 }
 
 // load reads the facts for all visible servers, or only one of them.
-func (s *Service) load(ctx context.Context, p *auth.Principal, only int64) (*facts, error) {
-	f := &facts{hosts: map[int64]host{}, entries: map[key]*own{}, duties: map[key][]Person{}, lists: map[int64]string{}, members: map[int64][]int64{}}
+func (s *Service) load(ctx context.Context, p *auth.Principal, kind string, only int64) (*facts, error) {
+	f := &facts{hosts: map[int64]host{}, entries: map[key]*own{}, duties: map[key][]Person{}, lists: map[int64]string{}, members: map[int64][]int64{}, grounds: map[int64]*ground{}, nets: map[netip.Prefix]area{}, netName: map[int64]string{}}
 	a := inventory.Args(p, pgx.NamedArgs{"only": only})
 	b := &pgx.Batch{}
-	visible := `h.deleted_at IS NULL AND (@only = 0 OR h.id = @only) AND ` + inventory.HostsWith(p, PermView)
-	collect(b, `SELECT h.id, h.name::text, h.ip, `+inventory.HostsWith(p, inventory.PermContactsRead)+`, `+inventory.HostsWith(p, PermEdit)+` FROM hosts h WHERE `+visible, a, func(r pgx.Rows) error {
+	collect(b, `SELECT h.id, h.name::text, h.ip, `+inventory.HostsWith(p, inventory.PermContactsRead)+`, `+inventory.HostsWith(p, PermEdit)+` FROM hosts h WHERE `+visible(p), a, func(r pgx.Rows) error {
 		var id int64
 		var h host
 		err := r.Scan(&id, &h.name, &h.ip, &h.contacts, &h.edit)
@@ -129,14 +144,19 @@ func (s *Service) load(ctx context.Context, p *auth.Principal, only int64) (*fac
 		}
 		return key{}
 	}
-	collect(b, `SELECT `+places+`, `+entryCols+` FROM privacy`, nil, func(r pgx.Rows) error {
+	// of what is on a server only the kind that is asked for, and what it runs in
+	need := `num_nonnulls(host_id, list_id, network_id, container_id) > 0`
+	if kind == "sites" || kind == "apps" {
+		need += ` OR ` + inventory.Kinds[kind].Column() + ` IS NOT NULL`
+	}
+	collect(b, `SELECT `+places+`, `+quickCols+` FROM privacy WHERE `+need, nil, func(r pgx.Rows) error {
 		var ids [6]*int64
 		o := &own{}
 		err := r.Scan(append([]any{&ids[0], &ids[1], &ids[2], &ids[3], &ids[4], &ids[5]}, o.into()...)...)
 		f.entries[at(ids)] = o
 		return err
 	})
-	collect(b, `SELECT `+places+`, d.duty, c.id, c.name, c.email, c.phone FROM duties d JOIN contacts c ON c.id=d.contact_id ORDER BY array_position(ARRAY['technical', 'business', 'privacy'], d.duty), lower(c.name), c.id`, nil, func(r pgx.Rows) error {
+	collect(b, `SELECT `+places+`, d.duty, c.id, c.name, c.email, c.phone FROM duties d JOIN contacts c ON c.id=d.contact_id WHERE `+need+` ORDER BY array_position(ARRAY['technical', 'business', 'privacy'], d.duty), lower(c.name), c.id`, nil, func(r pgx.Rows) error {
 		var ids [6]*int64
 		var x Person
 		err := r.Scan(&ids[0], &ids[1], &ids[2], &ids[3], &ids[4], &ids[5], &x.Duty, &x.id, &x.Name, &x.Email, &x.Phone)
@@ -150,7 +170,7 @@ func (s *Service) load(ctx context.Context, p *auth.Principal, only int64) (*fac
 		f.lists[id] = name
 		return err
 	})
-	collect(b, `SELECT m.host_id, m.list_id FROM host_list_members m JOIN hosts h ON h.id=m.host_id WHERE `+visible+` ORDER BY m.list_id`, a, func(r pgx.Rows) error {
+	collect(b, `SELECT m.host_id, m.list_id FROM host_list_members m JOIN hosts h ON h.id=m.host_id WHERE `+visible(p)+` ORDER BY m.list_id`, a, func(r pgx.Rows) error {
 		var h, l int64
 		err := r.Scan(&h, &l)
 		f.members[h] = append(f.members[h], l)
@@ -159,7 +179,10 @@ func (s *Service) load(ctx context.Context, p *auth.Principal, only int64) (*fac
 	collect(b, `SELECT n.id, CASE WHEN `+inventory.NetworksWith(p, PermView)+` THEN n.name ELSE '' END, n.cidr FROM networks n ORDER BY masklen(n.cidr) DESC`, a, func(r pgx.Rows) error {
 		var n area
 		err := r.Scan(&n.id, &n.name, &n.cidr)
-		f.nets = append(f.nets, n)
+		f.nets[n.cidr], f.netName[n.id] = n, n.name
+		if !slices.Contains(f.sizes, n.cidr.Bits()) {
+			f.sizes = append(f.sizes, n.cidr.Bits())
+		}
 		return err
 	})
 	return f, s.Pool.SendBatch(ctx, b).Close()
@@ -174,116 +197,179 @@ func (f *facts) place(k key) Place {
 	case "lists":
 		out.Name = f.lists[k.id]
 	case "networks":
-		if i := slices.IndexFunc(f.nets, func(n area) bool { return n.id == k.id }); i >= 0 {
-			out.Name = f.nets[i].name
+		out.Name = f.netName[k.id]
+	}
+	return out
+}
+
+// answer is what the places say about one field.
+type answer struct {
+	entry    *Entry // nil: nothing, or two lists disagree
+	from     *Place
+	conflict bool
+	oldest   *time.Time // when the places that count were reviewed
+}
+
+// ground is what applies to everything on a server, unless it is stated more precisely.
+type ground struct {
+	fields          []answer   // as in applying
+	duties          [][]Person // as in inventory.Duties
+	Lists, Networks []string   // the visible ones
+	lists, nets     []int64
+}
+
+// applying are the fields that are handed on to what is inside.
+var applying = Fields[:slices.Index(Fields, "note")]
+
+// spot is a place where something is stated.
+type spot struct {
+	at    key
+	entry *own
+	duty  []Person
+}
+
+// rank are places that count the same.
+type rank []spot
+
+// rank looks up what is stated at these places.
+func (f *facts) rank(ranks []rank, places ...key) []rank {
+	var r rank
+	for _, k := range places {
+		if o, d := f.entries[k], f.duties[k]; o != nil || len(d) > 0 {
+			r = append(r, spot{k, o, d})
+		}
+	}
+	if len(r) == 0 {
+		return ranks
+	}
+	return append(ranks, r)
+}
+
+// first goes from the most precise places to the widest.
+func (f *facts) first(ranks []rank, field string) (out answer) {
+	for _, r := range ranks {
+		for _, x := range r {
+			if x.entry == nil || !x.entry.says(field) {
+				continue
+			}
+			if out.oldest == nil || x.entry.reviewed.Before(*out.oldest) {
+				out.oldest = x.entry.reviewed
+			}
+			if out.entry == nil {
+				out.entry, out.from = &x.entry.Entry, new(f.place(x.at))
+			} else if !out.entry.same(&x.entry.Entry, field) { // neither applies
+				return answer{conflict: true, oldest: out.oldest}
+			}
+		}
+		if out.entry != nil {
+			break
 		}
 	}
 	return out
 }
 
-// fill works out what applies to a thing.
-func (f *facts) fill(t *Thing, on int64) {
-	h := f.hosts[on]
-	t.CanEdit = h.edit
-	// the places from the most precise to the widest; lists count the same
-	levels := [][]key{{{t.Kind, t.ID}}}
-	if t.Container != nil {
-		levels = append(levels, []key{{"containers", t.Container.ID}})
+// firstOn names those responsible in the same order.
+func (f *facts) firstOn(ranks []rank, duty string, contacts bool) (out []Person) {
+	for _, r := range ranks {
+		for _, at := range r {
+			for _, x := range at.duty {
+				if x.Duty != duty || slices.ContainsFunc(out, func(o Person) bool { return o.id == x.id }) {
+					continue
+				}
+				x.From = f.place(at.at)
+				if !contacts { // several people nobody may see are one line
+					if x = (Person{Duty: duty, From: x.From}); len(out) > 0 {
+						continue
+					}
+				}
+				out = append(out, x)
+			}
+		}
+		if len(out) > 0 {
+			break
+		}
 	}
-	if t.Kind != "hosts" {
-		levels = append(levels, []key{{"hosts", on}})
+	return out
+}
+
+// ground works out what applies to a server, once for all that runs on it.
+func (f *facts) ground(on int64) *ground {
+	if g := f.grounds[on]; g != nil {
+		return g
 	}
+	h, g := f.hosts[on], &ground{Lists: []string{}, Networks: []string{}}
 	var lists []key
-	t.Lists, t.Networks = []string{}, []string{}
 	for _, l := range f.members[on] {
 		lists = append(lists, key{"lists", l})
 		if name := f.lists[l]; name != "" {
-			t.lists, t.Lists = append(t.lists, l), append(t.Lists, name)
+			g.lists, g.Lists = append(g.lists, l), append(g.Lists, name)
 		}
 	}
-	slices.Sort(t.Lists)
-	levels = append(levels, lists)
+	slices.Sort(g.Lists)
+	ranks := f.rank(f.rank(nil, key{"hosts", on}), lists...)
 	if h.ip != nil {
-		for _, n := range f.nets {
-			if n.cidr.Contains(*h.ip) {
-				levels = append(levels, []key{{"networks", n.id}})
-				if n.name != "" {
-					t.nets, t.Networks = append(t.nets, n.id), append(t.Networks, n.name)
-				}
+		for _, bits := range f.sizes { // the smallest network first
+			prefix, err := h.ip.Prefix(bits)
+			n, ok := f.nets[prefix]
+			if err != nil || !ok {
+				continue
+			}
+			ranks = f.rank(ranks, key{"networks", n.id})
+			if n.name != "" {
+				g.nets, g.Networks = append(g.nets, n.id), append(g.Networks, n.name)
 			}
 		}
 	}
-
-	t.Applies = Entry{Data: []string{}, Legal: []string{}, Processors: []Processor{}}
-	t.From, t.Conflicts, t.Missing = map[string]Place{}, []string{}, []string{}
-	var oldest *time.Time
-	for _, field := range Fields {
-		if field == "note" { // is about the place where it stands
-			continue
-		}
-		var none Entry
-		none.take(t.Applies, []string{field})
-	search:
-		for _, level := range levels {
-			found := false
-			for _, k := range level {
-				o := f.entries[k]
-				if o == nil {
-					continue
-				}
-				said := none
-				said.take(o.Entry, []string{field})
-				if reflect.DeepEqual(said, none) {
-					continue
-				}
-				if oldest == nil || o.reviewed.Before(*oldest) {
-					oldest = o.reviewed
-				}
-				var before Entry
-				before.take(t.Applies, []string{field})
-				if found && !reflect.DeepEqual(before, said) { // two lists disagree: neither applies
-					t.Applies.take(none, []string{field})
-					delete(t.From, field)
-					t.Conflicts = append(t.Conflicts, field)
-					break search
-				}
-				if !found {
-					found = true
-					t.Applies.take(o.Entry, []string{field})
-					t.From[field] = f.place(k)
-				}
-			}
-			if found {
-				break
-			}
-		}
+	for _, field := range applying {
+		g.fields = append(g.fields, f.first(ranks, field))
 	}
-	if t.Reviewed = oldest; f.entries[levels[0][0]] != nil {
-		t.Reviewed = f.entries[levels[0][0]].reviewed
-	}
-
-	t.Responsible = []Person{}
 	for _, duty := range inventory.Duties {
-		for _, level := range levels {
-			n := len(t.Responsible)
-			for _, k := range level {
-				for _, x := range f.duties[k] {
-					if x.Duty != duty || slices.ContainsFunc(t.Responsible[n:], func(o Person) bool { return o.id == x.id }) {
-						continue
-					}
-					x.From = f.place(k)
-					if !h.contacts { // several people nobody may see are one line
-						if x = (Person{Duty: duty, From: x.From}); len(t.Responsible) > n {
-							continue
-						}
-					}
-					t.Responsible = append(t.Responsible, x)
-				}
-			}
-			if len(t.Responsible) > n {
-				break
-			}
+		g.duties = append(g.duties, f.firstOn(ranks, duty, h.contacts))
+	}
+	f.grounds[on] = g
+	return g
+}
+
+// fill works out what applies to a thing.
+func (f *facts) fill(t *Thing, on int64) {
+	h, g := f.hosts[on], f.ground(on)
+	t.CanEdit, t.Lists, t.Networks, t.lists, t.nets = h.edit, g.Lists, g.Networks, g.lists, g.nets
+	var closer []rank
+	if t.Kind != "hosts" {
+		closer = f.rank(closer, key{t.Kind, t.ID})
+	}
+	if t.Container != nil {
+		closer = f.rank(closer, key{"containers", t.Container.ID})
+	}
+	t.Applies = Entry{Data: []string{}, Legal: []string{}, Processors: []Processor{}}
+	t.Conflicts, t.Missing, t.Responsible = []string{}, []string{}, []Person{}
+	for i, field := range applying {
+		a := f.first(closer, field)
+		if a.entry == nil && !a.conflict {
+			a = g.fields[i]
 		}
+		if a.oldest != nil && (t.Reviewed == nil || a.oldest.Before(*t.Reviewed)) {
+			t.Reviewed = a.oldest
+		}
+		if a.conflict {
+			t.Conflicts = append(t.Conflicts, field)
+		} else if a.entry != nil {
+			t.Applies.take(*a.entry, applying[i:i+1])
+			t.from[i] = a.from
+		}
+	}
+	if t.Applies.Processors == nil {
+		t.Applies.Processors = []Processor{}
+	}
+	if o := f.entries[key{t.Kind, t.ID}]; o != nil {
+		t.Reviewed = o.reviewed
+	}
+	for i, duty := range inventory.Duties {
+		people := f.firstOn(closer, duty, h.contacts)
+		if people == nil {
+			people = g.duties[i]
+		}
+		t.Responsible = append(t.Responsible, people...)
 	}
 
 	e := t.Applies
@@ -305,18 +391,42 @@ func (f *facts) fill(t *Thing, on int64) {
 	t.Special = slices.ContainsFunc(e.Data, func(x string) bool { return slices.Contains(Special, x) })
 }
 
-// things reads those of a kind on the visible servers; id 0: all that are there.
-func (s *Service) things(ctx context.Context, f *facts, kind string, id int64) ([]Thing, error) {
-	out := []Thing{}
+// things returns those of a kind on the visible servers with what applies;
+// only: on this server (0: all), id: only this one (0: all that are there).
+func (s *Service) things(ctx context.Context, p *auth.Principal, kind string, only, id int64) ([]*Thing, error) {
+	var f *facts
+	var list []*Thing
+	var failed, failed2 error
+	var both sync.WaitGroup // two connections: with thousands of servers it takes half the time
+	both.Go(func() { f, failed = s.load(ctx, p, kind, only) })
+	both.Go(func() { list, failed2 = s.read(ctx, p, kind, only, id) })
+	both.Wait()
+	if err := cmp.Or(failed, failed2); err != nil {
+		return nil, err
+	}
 	if kind == "hosts" {
 		for on, h := range f.hosts {
-			if id == 0 || on == id {
-				t := Thing{Kind: kind, ID: on, Name: h.name}
-				f.fill(&t, on)
-				out = append(out, t)
-			}
+			list = append(list, &Thing{Kind: kind, ID: on, Name: h.name, on: on})
 		}
-		return out, nil
+	}
+	list = slices.DeleteFunc(list, func(t *Thing) bool { _, ok := f.hosts[t.on]; return !ok }) // rights may have changed in between
+	refs := map[int64]*inventory.Ref{}
+	for _, t := range list {
+		if kind != "hosts" {
+			if refs[t.on] == nil {
+				refs[t.on] = &inventory.Ref{ID: t.on, Name: f.hosts[t.on].name}
+			}
+			t.Host = refs[t.on]
+		}
+		f.fill(t, t.on)
+	}
+	return list, nil
+}
+
+// read reads the things themselves; servers are among the facts.
+func (s *Service) read(ctx context.Context, p *auth.Principal, kind string, only, id int64) ([]*Thing, error) {
+	if kind == "hosts" {
+		return nil, nil
 	}
 	k := inventory.Kinds[kind]
 	cols := map[string]string{"sites": `w.name, w.kind, w.container_id, c.label`, "apps": `a.name, '', a.container_id, c.label`, "containers": `ct.label, '', NULL::bigint, NULL`}[kind]
@@ -324,31 +434,35 @@ func (s *Service) things(ctx context.Context, f *facts, kind string, id int64) (
 	if kind == "containers" {
 		join = ``
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+k.Alias()+`.id, `+k.Alias()+`.host_id, `+k.Alias()+`.gone_at, `+cols+` FROM `+k.Table()+join+` WHERE CASE WHEN $1 = 0 THEN `+k.Alias()+`.gone_at IS NULL ELSE `+k.Alias()+`.id=$1 END`, id)
+	which := k.Alias() + `.gone_at IS NULL`
+	if id != 0 {
+		which = k.Alias() + `.id=@id`
+	}
+	rows, err := s.Pool.Query(ctx, `SELECT `+k.Alias()+`.id, `+k.Alias()+`.host_id, `+k.Alias()+`.gone_at, `+cols+` FROM `+k.Table()+join+` WHERE `+which+
+		` AND `+k.Alias()+`.host_id IN (SELECT h.id FROM hosts h WHERE `+visible(p)+`)`, inventory.Args(p, pgx.NamedArgs{"only": only, "id": id}))
 	if err != nil {
 		return nil, err
 	}
+	out := []*Thing{}
 	defer rows.Close()
 	for rows.Next() {
-		t := Thing{Kind: kind}
-		var on int64
+		t := &Thing{Kind: kind}
 		var in *int64
 		var label *string
-		if err := rows.Scan(&t.ID, &on, &t.Gone, &t.Name, &t.What, &in, &label); err != nil {
+		if err := rows.Scan(&t.ID, &t.on, &t.Gone, &t.Name, &t.What, &in, &label); err != nil {
 			return nil, err
 		}
-		h, ok := f.hosts[on]
-		if !ok {
-			continue
-		}
-		t.Host = &inventory.Ref{ID: on, Name: h.name}
 		if in != nil {
 			t.Container = &inventory.Ref{ID: *in, Name: *label}
 		}
-		f.fill(&t, on)
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// visible: hosts h whose data protection details the person may see; @only narrows it to one.
+func visible(p *auth.Principal) string {
+	return `h.deleted_at IS NULL AND (@only = 0 OR h.id = @only) AND ` + inventory.HostsWith(p, PermView)
 }
 
 // Filter of the overview. Empty fields do not filter.
@@ -419,30 +533,26 @@ func (f *Filter) fits(t *Thing) bool {
 	return !slices.ContainsFunc(strings.Fields(strings.ToLower(f.Search)), func(w string) bool { return !strings.Contains(all, w) })
 }
 
-func (s *Service) find(ctx context.Context, p *auth.Principal, f *Filter) ([]Thing, error) {
+func (s *Service) find(ctx context.Context, p *auth.Principal, f *Filter) ([]*Thing, error) {
 	if err := f.check(p); err != nil {
 		return nil, err
 	}
-	known, err := s.load(ctx, p, f.Host)
+	list, err := s.things(ctx, p, f.Kind, f.Host, 0)
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.things(ctx, known, f.Kind, 0)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(list, func(t Thing) bool { return !f.fits(&t) }), nil
+	return slices.DeleteFunc(list, func(t *Thing) bool { return !f.fits(t) }), nil
 }
 
 // Page of the overview.
 type Page struct {
-	Items []Thing `json:"items"`
-	Total int     `json:"total"`
-	Page  int     `json:"page"`
-	Limit int     `json:"limit"`
+	Items []*Thing `json:"items"`
+	Total int      `json:"total"`
+	Page  int      `json:"page"`
+	Limit int      `json:"limit"`
 }
 
-func (t *Thing) on() string {
+func (t *Thing) onName() string {
 	if t.Host != nil {
 		return t.Host.Name
 	}
@@ -452,11 +562,11 @@ func (t *Thing) on() string {
 // List returns a page of what the person may see.
 func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page, error) {
 	name := func(a, b *Thing) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(strings.ToLower(a.on()), strings.ToLower(b.on())), cmp.Compare(a.ID, b.ID))
+		return cmp.Or(strings.Compare(a.low, b.low), strings.Compare(a.lowOn, b.lowOn), cmp.Compare(a.ID, b.ID))
 	}
 	sorts := map[string]func(a, b *Thing) int{
 		"": name, "name": name,
-		"host":    func(a, b *Thing) int { return strings.Compare(strings.ToLower(a.on()), strings.ToLower(b.on())) },
+		"host":    func(a, b *Thing) int { return strings.Compare(a.lowOn, b.lowOn) },
 		"missing": func(a, b *Thing) int { return cmp.Compare(len(a.Missing), len(b.Missing)) },
 		"reviewed": func(a, b *Thing) int { // never comes before everything
 			var x, y time.Time
@@ -484,15 +594,22 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(list, func(a, b Thing) int {
-		n := order(&a, &b)
+	for _, t := range list {
+		t.low, t.lowOn = strings.ToLower(t.Name), strings.ToLower(t.onName())
+	}
+	slices.SortFunc(list, func(a, b *Thing) int {
+		n := order(a, b)
 		if down {
 			n = -n
 		}
-		return cmp.Or(n, name(&a, &b))
+		return cmp.Or(n, name(a, b))
 	})
 	from := min((f.Page-1)*f.Limit, len(list))
-	return &Page{Items: list[from:min(from+f.Limit, len(list))], Total: len(list), Page: f.Page, Limit: f.Limit}, nil
+	list, n := list[from:min(from+f.Limit, len(list))], len(list)
+	for _, t := range list {
+		t.show()
+	}
+	return &Page{Items: list, Total: n, Page: f.Page, Limit: f.Limit}, nil
 }
 
 // Shares counts what a filter finds by a property. Something can count for several values.
@@ -518,8 +635,7 @@ func (s *Service) Shares(ctx context.Context, p *auth.Principal, f Filter, by st
 			labels[v] = names[id]
 		}
 	}
-	for i := range list {
-		t := &list[i]
+	for _, t := range list {
 		switch by {
 		case "missing":
 			for _, g := range t.Missing {
@@ -643,18 +759,15 @@ func (s *Service) Detail(ctx context.Context, p *auth.Principal, kind string, id
 	if host == 0 {
 		return out, nil
 	}
-	f, err := s.load(ctx, p, host)
-	if err != nil {
-		return nil, err
-	}
-	list, err := s.things(ctx, f, kind, id)
+	list, err := s.things(ctx, p, kind, host, id)
 	if err != nil {
 		return nil, err
 	}
 	if len(list) != 1 {
 		return nil, apperr.NotFound("err.not_found")
 	}
-	out.Thing = &list[0]
+	list[0].show()
+	out.Thing = list[0]
 	return out, nil
 }
 
@@ -677,8 +790,7 @@ func (s *Service) Export(ctx context.Context, inv *inventory.Service, p *auth.Pr
 	}
 	table := [][]string{{l.T("privacy.name"), l.T("privacy.kind"), l.T("nav.host"), l.T("container.in"), l.T("host.lists"), l.T("nav.networks"), l.T("duty.technical"), l.T("duty.business"), l.T("duty.privacy"), l.T("privacy.personal"), l.T("privacy.data"),
 		l.T("privacy.purpose"), l.T("privacy.legal"), l.T("privacy.retention"), l.T("privacy.processors"), l.T("privacy.missing"), l.T("privacy.conflicts"), l.T("privacy.reviewed")}}
-	for i := range d.Items {
-		t := &d.Items[i]
+	for _, t := range d.Items {
 		e := t.Applies
 		who := map[string][]string{}
 		for _, x := range t.Responsible {
@@ -703,7 +815,7 @@ func (s *Service) Export(ctx context.Context, inv *inventory.Service, p *auth.Pr
 		if t.Container != nil {
 			in = t.Container.Name
 		}
-		table = append(table, []string{t.Name, l.T("privacy.kind_" + t.Kind), t.on(), in, strings.Join(t.Lists, "; "), strings.Join(t.Networks, "; "), strings.Join(who["technical"], "; "), strings.Join(who["business"], "; "), strings.Join(who["privacy"], "; "),
+		table = append(table, []string{t.Name, l.T("privacy.kind_" + t.Kind), t.onName(), in, strings.Join(t.Lists, "; "), strings.Join(t.Networks, "; "), strings.Join(who["technical"], "; "), strings.Join(who["business"], "; "), strings.Join(who["privacy"], "; "),
 			l.T("privacy.personal_" + cmp.Or(e.Personal, "unknown")), kinds, e.Purpose, all(e.Legal, "privacy.legal_"), e.Retention, strings.Join(processors, "; "), all(t.Missing, "privacy.missing_"), all(t.Conflicts, "privacy.field_"), inventory.Stamp(p, t.Reviewed)})
 	}
 	if err := inv.Exported(ctx, p, "privacy", len(d.Items)); err != nil {

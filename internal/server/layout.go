@@ -367,8 +367,8 @@ func (s *Server) rows(ctx context.Context, p *auth.Principal, kind string, q url
 			return nil, err
 		}
 		o.Total = d.Total
-		for i := range d.Items {
-			x, host, gaps := &d.Items[i], "", []string{}
+		for _, x := range d.Items {
+			host, gaps := "", []string{}
 			if x.Host != nil {
 				host = inside(x.Host.Name, x.Container)
 			}
