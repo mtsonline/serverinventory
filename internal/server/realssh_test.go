@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"fmt"
+	"github.com/mtsonline/serverinventory/internal/notice"
 	"os"
 	"os/exec"
 	"slices"
@@ -129,10 +130,33 @@ func TestRealServers(t *testing.T) {
 				check(a.name, creds[i].ID, a.root, "needs_root")
 			}
 			check("sudo without the right", refused.ID, false, "denied")
+			// a message for the missing updates, exactly one although the host has been checked several times
+			told := func() string {
+				t.Helper()
+				f.e.tell()
+				var p notice.Page
+				f.a.must("GET", "/me/notices", nil, &p, 200)
+				kinds := []string{}
+				for _, n := range p.Notices {
+					if n.Warning != nil && n.Warning.HostID == id && n.Warning.Rule == "updates" {
+						kinds = append(kinds, n.Kind)
+					}
+				}
+				return strings.Join(kinds, " ")
+			}
+			check("root", creds[4].ID, true, "")
+			u, _ := result(t, f.settled(id), "updates")
+			outdated := fmt.Sprint(u["updates"]) != "0"
+			if got := told(); outdated != (got == "raised") {
+				t.Errorf("%v updates missing, messages %q", u["updates"], got)
+			}
 			says("export DEBIAN_FRONTEND=noninteractive; for c in 'apt-get -y dist-upgrade' 'dnf -y upgrade' 'zypper -n dup' 'apk upgrade'; do command -v ${c%% *} >/dev/null && $c; done >/tmp/upgrade.log 2>&1")
 			check("root", creds[4].ID, true, "")
 			if u, _ := result(t, f.settled(id), "updates"); fmt.Sprint(u["updates"]) != "0" {
 				t.Errorf("after all updates: %v missing: %v\n%s", u["updates"], u["packages"], says("tail -n 20 /tmp/upgrade.log"))
+			}
+			if got := told(); outdated && got != "resolved raised" || !outdated && got != "" {
+				t.Errorf("after all updates: messages %q", got)
 			}
 		})
 	}

@@ -46,7 +46,7 @@ PR 3 ist gemergt.
   Feld mit Adressbereichen (`ranges` in `internal/inventory`), vorher einmal je Server und damit bis zu 340 ms.
 - `checkA11y` im Browser-Test findet jetzt auch vergessene Werte („null“, „undefined“) in der Ansicht.
 
-## Etappe 3, Teil 1: Fehlende Updates (Branch `updates`)
+## Etappe 3, Teil 1: Fehlende Updates (Version 0.5.0, Branch `warnungen`)
 - Modul `internal/collect/modules/updates.json` mit `updates.go`. Neu im Manifest: `with` (nur wenn ein anderer Befehl
   möglich war), `nothing` (Exit-Code für „nichts gefunden“) und der Typ `choice` mit übersetzten Werten.
 - Gelesen wird nur, was die Paketverwaltung des Servers schon kennt; der Sammler lädt dort nichts herunter.
@@ -55,5 +55,25 @@ PR 3 ist gemergt.
   Arch und CentOS kennzeichnen Sicherheitsupdates nicht; dann steht „nicht erkennbar“ statt 0.
 - `tests/ssh/run.sh` vergleicht die Zahl mit der Paketverwaltung, installiert alle Updates und erwartet danach 0.
 
+## Etappe 3, Teil 2: Warnungen (Branch `warnungen`)
+- `internal/warn` (Migration `0005_warnings.sql`): neun Regeln in `judge.go`. Der Sammler liest nur, bewertet wird im
+  Webprozess, sofort nach jeder Änderung (Trigger setzen `host_health.due_at`) und stündlich.
+- „Unbekannt“ (`host_health.unknown`) zählt nie als in Ordnung. Eine Regel, die nicht beurteilbar war, lässt ihre
+  Warnungen stehen.
+- `warning_events` ist Verlauf und zugleich Auftrag zum Melden (`told_at` leer = noch nicht gemeldet).
+- Eine höhere Stufe hebt die Bestätigung auf. Stummschalten braucht einen Grund.
+
+## Etappe 3, Teil 3: Meldungen (Branch `warnungen`)
+- `internal/notice` (Migration `0006_notices.sql`), Oberfläche `web/public/js/warn/notices.js`. Vorgabe: Soft nur in der
+  App; Hard App, Geräte und Tagesübersicht; Critical App, Geräte und Mail sofort.
+- Gemeldet wird beim Auftreten, bei höherer Stufe, nach dem Ende einer Stummschaltung und bei Behebung (an alle, die
+  für die höchste Stufe der Warnung eine Meldung wollten). Eine niedrigere Stufe ist keine Meldung.
+- Was binnen 15 Sekunden zusammenkommt, geht gemeinsam hinaus; danach je Person höchstens alle 10 Minuten eine Mail und
+  eine Mitteilung, bei Critical jede Minute. Nichts geht dabei verloren, es wartet in `notices`.
+- Eine Meldung speichert keine Daten über den Server. Angezeigt und verschickt wird mit den Rechten von dann.
+- Die frühere Wahl „per Mail“ und „auf meinen Geräten“ (für alles) ist in die Wahl je Stufe übergegangen.
+- Texte in Mails kommen aus denselben Sprachdateien wie die Oberfläche (`internal/notice/text.go`).
+- Steht der Sammler 10 Minuten still, erfahren es alle mit `connect.view`; ebenso, wenn er wieder läuft.
+
 ## Als Nächstes
-- Etappe 3, Teil 2: Warnregeln mit Stufen; Teil 3: Meldungsliste, Push und Mail (siehe Plan).
+- Etappe 4: Anwendungen und Webseiten (siehe Plan).

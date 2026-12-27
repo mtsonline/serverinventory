@@ -35,6 +35,10 @@ func TestPace(t *testing.T) {
 		`INSERT INTO host_keys (host_id, key_type, public_key, fingerprint, state) SELECT id, 'ssh-ed25519', '', 'SHA256:' || id, CASE WHEN id % 7 = 5 THEN 'new' ELSE 'trusted' END FROM hosts`,
 		`INSERT INTO host_changes (host_id, module, field, old, new) SELECT h.id, 'system', 'kernel', '"a"', '"b"' FROM hosts h, generate_series(1, 10)`,
 		`INSERT INTO found_hosts (ip, ports) SELECT ('10.' || n / 250 || '.200.' || n % 250 + 1)::inet, '{22}' FROM generate_series(0, 2999) n`,
+		`UPDATE host_health SET level=host_id % 4, unknown=CASE WHEN host_id % 5 = 0 THEN '{old}'::text[] ELSE '{}' END, judged_at=now(), due_at=now() + interval '1 day'`,
+		`INSERT INTO warnings (host_id, rule, subject, since, value, detail, seen, level, raised_at, resolved_at) SELECT h.id, 'disk', '/' || n, now(), 90, '{"free": 1}', '{}', h.id % 3 + 1, now(), CASE WHEN n > 3 THEN now() END FROM hosts h, generate_series(1, 6) n`,
+		`INSERT INTO warning_events (warning_id, kind, level, told_at) SELECT id, 'raised', level, now() FROM warnings`,
+		`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT 1, id, level, true, false, 'off' FROM warning_events`,
 		`ANALYZE`,
 	} {
 		e.exec(q)
@@ -42,13 +46,17 @@ func TestPace(t *testing.T) {
 	// somebody with rights for one network and one list only
 	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 3'`)
 	list := e.count(`SELECT id::int FROM host_lists WHERE name='Liste 7'`)
-	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view"}
+	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view"}
 	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), perms...)
+	// her area, and some from a time when she had more rights
+	e.exec(`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT u.id, e.id, e.level, true, false, 'off' FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id, users u
+		WHERE u.email='bea@example.com' AND (h.ip <<= '10.3.0.0/16' OR h.id % 10 = 0)`)
 	e.exec(`INSERT INTO role_members (role_id, user_id, list_id) SELECT role_id, user_id, $1 FROM role_members WHERE network_id=$2`, list, net)
 	host := e.count(`SELECT id::int FROM hosts WHERE name='server800.example.com'`)
 	paths := []string{
 		"/hosts?limit=50", "/hosts?limit=100&sort=-updated", "/hosts?q=server77", "/hosts?q=nummer+9999", "/hosts?state=trouble&sort=os", "/hosts?os=Linux+3&sort=-checked", "/hosts?contact=none", "/hosts?network=none",
 		fmt.Sprintf("/hosts?network=%d", net), fmt.Sprintf("/hosts?list=%d", list), "/hosts?tag=prod&sort=address&offset=2000", "/networks", "/lists", "/tags", "/systems", "/host-keys", "/found",
+		"/hosts?level=critical", "/hosts?level=warning&sort=-level", "/warnings", "/warnings?state=resolved&page=20", "/warnings?level=3&rule=disk", "/warnings/summary", "/me/notices", "/me/notices?page=40", "/me/notices/count",
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),
 	}
 	for who, c := range map[string]*client{"all rights": a, "one network": b} {
