@@ -1151,7 +1151,7 @@ var traps = []trap{
 		ID: "folders.not-asked", About: "a helper reports a folder although it does no check",
 		File: "internal/collect/helper.go",
 		Old:  "\tif t == nil || err != nil {\n\t\treturn false, err\n\t}\n\t_, err = folders.Keep(",
-		New:  "\tif err != nil {\n\t\treturn false, err\n\t}\n\t_, err = folders.Keep(",
+		New:  "\tif err != nil || t == nil && ctx == nil {\n\t\treturn false, err\n\t}\n\t_, err = folders.Keep(",
 		Pkg:  srv, Tests: "^TestFoldersRead$",
 	},
 	{

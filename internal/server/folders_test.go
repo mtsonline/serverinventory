@@ -366,6 +366,16 @@ func TestFolders(t *testing.T) {
 	b.must("POST", fmt.Sprintf("/folders/%d/accept", id), map[string]any{"seq": now().Seq}, nil, 403)
 	c := e.member(a, "cleo@example.com", "", "inventory.view")
 	c.must("GET", fmt.Sprintf("/folders/%d", id), nil, nil, 403)
+	// all servers, but folders only on another one
+	other := a.add("/hosts", map[string]any{"name": "other", "address": "10.9.9.9"})
+	role := a.add("/roles", map[string]any{"name": "folders of one", "perms": []string{"folders.view", "folders.accept"}})
+	a.must("PUT", fmt.Sprintf("/hosts/%d/access", other), []map[string]any{{"role_id": role, "user_id": e.count(`SELECT id::int FROM users WHERE email='cleo@example.com'`)}}, nil, 200)
+	if f := c.folders(""); len(f) != 0 {
+		t.Fatalf("%+v", f)
+	}
+	c.must("GET", fmt.Sprintf("/folders/%d", id), nil, nil, 404)
+	c.must("GET", fmt.Sprintf("/folders/%d/changes", id), nil, nil, 404)
+	c.must("GET", path, nil, nil, 403)
 	// no longer watched: nothing is taken in any more, and there is no warning
 	a.must("DELETE", fmt.Sprintf("%s/%d", path, w), nil, nil, 200)
 	if ok, err := folders.Keep(t.Context(), e.pool, web, inFolder("/srv", "")); ok || err != nil {
@@ -375,7 +385,6 @@ func TestFolders(t *testing.T) {
 		t.Fatal(got)
 	}
 	a.must("GET", fmt.Sprintf("/folders/%d", id), nil, nil, 200)
-	// the account goes, what it did stays
 	a.must("GET", "/me/export", nil, nil, 200)
 }
 
