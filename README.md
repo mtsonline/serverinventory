@@ -2,7 +2,161 @@
 
 Barrierefreie Web-App, die Server im eigenen Netz erfasst: Betriebssystem, fehlende Updates,
 laufende Anwendungen, Webseiten und Container, mit Warnungen und einstellbaren Ansichten.
+Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 
-Im Aufbau. Plan und Etappen: [claude/plan-serverinventar.md](claude/plan-serverinventar.md).
+**Stand: im Aufbau.** Fertig ist das Grundgerüst: Anmeldung, Benutzer und Rollen, Verwaltung und Protokoll.
+Server erfasst die App noch nicht; das kommt mit der nächsten Etappe. Plan und Etappen:
+[claude/plan-serverinventar.md](claude/plan-serverinventar.md).
 
-Lizenz: Apache-2.0
+## Was es schon gibt
+
+- **Anmeldung ohne Passwort:** Passkeys (Fingerabdruck, Gesicht, Geräte-PIN) und Anmelde-Link per Mail. Der Link gilt
+  einmal und 15 Minuten und wird erst durch einen Klick auf der Seite eingelöst, damit Mail-Scanner ihn nicht verbrauchen.
+- **Konten legen Admins an**, oder sie kommen aus OpenID Connect, einem Proxy oder dem Verzeichnis. Ein neues Konto
+  hat keine Rechte, bis es eine Rolle bekommt. Frei registrieren kann sich niemand.
+- **Wichtige Änderungen verlangen eine frische Anmeldung** (höchstens 15 Minuten alt): Benutzer, Gruppen, Rollen,
+  Anmelde-Einstellungen, Passkeys und API-Schlüssel. Die App fragt dann nach, ohne dass Eingaben verloren gehen.
+- **Single Sign-on (Verwaltung > Anmeldung):** OpenID Connect (Keycloak, Microsoft Entra ID, Authentik …; Code-Flow mit
+  PKCE, Nonce, an den Browser gebundenem State) und Anmeldung über einen vorgeschalteten Proxy (Kopfzeile wie
+  `Remote-User`, nur von eingetragenen Adressen). Gruppen aus einem Claim werden bei jeder Anmeldung übernommen.
+  Adressen für den Anbieter: Redirect `<SI_BASE_URL>/api/v1/auth/oidc/callback`, nach dem Abmelden `<SI_BASE_URL>/`,
+  Back-Channel Logout `<SI_BASE_URL>/api/v1/auth/oidc/backchannel-logout`.
+- **Verzeichnis-Abgleich (Verwaltung > Verzeichnis):** Personen und Gruppen aus LDAP oder Active Directory, nur über
+  ldaps:// oder StartTLS. Mit Vorschau, Zeitplan und Obergrenze, wie viele Konten ein Lauf sperren darf.
+- **Rollen:** frei anlegbar, für Personen und Gruppen. Die letzte Administration lässt sich nicht entfernen.
+- **Geheimnisse verschlüsselt:** Client-Secret, Verzeichnis-Passwort, Texte wartender Mails und weitere Geheimnisse
+  liegen nur verschlüsselt in der Datenbank (AES-256-GCM). Der Schlüssel steht außerhalb der Datenbank.
+- **Protokoll:** wer wann was geändert hat (vorher und nachher) und welche Mails an wen gingen, mit Filtern und CSV.
+  Auch das Einsehen wird protokolliert.
+- **Mitteilungen** per Mail und auf Geräten (Web Push), **Mailvorlagen**, Name, Logo und Farben (mit Kontrastprüfung).
+- **Datenschutz:** eigene Daten herunterladen, Konto löschen, einstellbare Aufbewahrungsfristen.
+- **API** unter `/api/v1` mit API-Schlüsseln, beschrieben in `/api/v1/openapi.json` und [docs/api.md](docs/api.md).
+
+## Ausprobieren auf dem eigenen Rechner
+
+Braucht nur Docker mit Compose. Keine Domain, kein Mailserver: Mails landen als Dateien im Ordner `mails`.
+
+1. `docker-compose.local.yml` in einen leeren Ordner legen und dort ein Terminal öffnen. Unter Linux vorher
+   `mkdir -m 777 mails`.
+2. `docker compose -f docker-compose.local.yml up -d`
+3. **http://localhost:8087** öffnen (genau diese Adresse), `admin@example.com` eingeben und „Anmelde-Link senden“ wählen.
+4. Im Ordner `mails` die neueste `.eml`-Datei öffnen und den Link anklicken.
+
+Beenden: `docker compose -f docker-compose.local.yml down`, samt allen Daten: zusätzlich `-v`.
+
+## Betrieb auf dem Server
+
+Voraussetzungen: Linux-Server mit Docker und Compose, eine Domain, deren DNS auf den Server zeigt, ein Mail-Zugang
+(SMTP) und entweder freie Ports 80 und 443 oder ein vorhandener Reverse Proxy.
+
+```bash
+git clone https://github.com/mtsonline/serverinventory.git && cd serverinventory
+./scripts/setup-server.sh   # fragt alles Nötige ab und legt .env an
+docker compose up -d
+```
+
+Dann `https://<SI_HOST>` öffnen und mit der Adresse des Administrators anmelden. Das Skript lässt sich jederzeit
+erneut ausführen: Bisherige Werte sind die Vorgaben, die alte `.env` wird gesichert, Datenbank-Passwort und
+Schlüssel bleiben gleich.
+
+- **Ohne eigenen Reverse Proxy:** Caddy holt das HTTPS-Zertifikat automatisch.
+- **Mit eigenem Reverse Proxy:** die Domain auf `http://127.0.0.1:8087` weiterleiten (Port: `SI_PORT`), mit den Headern
+  `Host` und `X-Forwarded-For`. Passkeys brauchen HTTPS und einen Domainnamen.
+- **Mailserver auf demselben Server:** Das Skript fragt danach und lässt seinen Namen im Container auf den Server
+  zeigen. Er muss auch auf der Docker-Brücke lauschen, und die Firewall muss die Docker-Netze zulassen.
+- **Container:** Die App läuft ohne root und ohne Shell, mit schreibgeschütztem Dateisystem und ohne Capabilities.
+  Die Datenbank hängt nur im internen Docker-Netz.
+
+**Updates:** `git pull && docker compose up -d`. Änderungen an der Datenbank laufen beim Start von selbst.
+
+### Sicherung
+
+Zwei Dinge sichern, und zwar **getrennt voneinander**:
+
+1. **Datenbank:** `docker compose exec -T db pg_dump -U serverinventory -Fc serverinventory > serverinventory.dump`
+   (zurückspielen mit `pg_restore`).
+2. **`.env`**, vor allem `SI_SECRET_KEY`, zum Beispiel im Passwort-Manager. Ohne diesen Schlüssel sind die
+   gespeicherten Geheimnisse verloren, und die App startet mit der alten Datenbank nicht.
+
+### Schlüssel wechseln
+
+1. In `.env` den bisherigen Wert von `SI_SECRET_KEY` nach `SI_SECRET_KEY_OLD` kopieren und bei `SI_SECRET_KEY` einen
+   neuen eintragen (`openssl rand -base64 32`).
+2. `docker compose up -d`. Beim Start wird alles neu verschlüsselt; das Log meldet
+   `secrets encrypted with the new key`.
+3. `SI_SECRET_KEY_OLD` wieder leeren, den neuen Schlüssel sichern, nochmals `docker compose up -d`.
+
+### Niemand kommt mehr hinein
+
+Wenn Mail oder Single Sign-on ausfallen, gibt die Kommandozeile einen Anmelde-Link für ein vorhandenes Konto aus:
+
+```bash
+docker compose exec app /serverinventory login-link admin@example.com
+```
+
+Gibt es gar kein Administrator-Konto mehr: `docker compose exec app /serverinventory admin admin@example.com "Name"`.
+Beides steht im Protokoll.
+
+### Einstellungen (Umgebungsvariablen)
+
+| Variable | Bedeutung |
+|---|---|
+| `SI_DATABASE_URL` | PostgreSQL-Verbindung |
+| `SI_BASE_URL` | öffentliche Adresse, `https://…` (http nur für `localhost`) |
+| `SI_SECRET_KEY` | Schlüssel für die Geheimnisse in der Datenbank, 32 Byte als base64 (Pflicht); oder `SI_SECRET_KEY_FILE` mit dem Pfad einer Datei |
+| `SI_SECRET_KEY_OLD` | nur beim Wechsel: der bisherige Schlüssel; oder `SI_SECRET_KEY_OLD_FILE` |
+| `SI_SMTP_URL` | `smtp://user:pass@host:587` (STARTTLS Pflicht) oder `smtps://…:465`; `file:///ordner` nur zum Entwickeln |
+| `SI_MAIL_FROM` | Absender, z. B. `Serverinventar <inventar@example.com>` |
+| `SI_MAIL_NAME` | optional: Name des Absenders (ersetzt den aus `SI_MAIL_FROM`) |
+| `SI_ADMIN_EMAIL` | wird beim Start Administrator, solange es noch keinen gibt |
+| `SI_TRUST_PROXY` | `true` hinter einem Reverse Proxy (Adresse für Begrenzungen aus `X-Forwarded-For`) |
+| `SI_LISTEN` | Adresse des Servers, Standard `:8080` |
+| `SI_OIDC_CLIENT_SECRET` | optional: gilt statt des Secrets aus der Verwaltung |
+| `SI_LDAP_BIND_PASSWORD` | optional: gilt statt des Passworts aus der Verwaltung |
+| `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
+
+## Entwicklung und Tests
+
+Voraussetzungen: Go, Node.js LTS und PostgreSQL, jeweils in der neuesten Version. Für die Tests des
+Verzeichnis-Abgleichs zusätzlich OpenLDAP (`slapd`).
+
+```bash
+export SI_TEST_DATABASE_URL='postgres://si:si@localhost:5432/si?sslmode=disable'  # darf Datenbanken anlegen
+npm ci && npx playwright install chromium
+scripts/precheck.sh        # alle Prüfungen vor einem Pull Request
+node tools/release.mjs     # nächste Version (patch); auch minor, major oder X.Y.Z
+```
+
+Die CI prüft jeden Pull Request: Formatierung, Go-Tests mit Race-Detector und echtem PostgreSQL, bekannte
+Schwachstellen (govulncheck, npm audit), Sicherheitsanalyse (gosec), Mindestalter neuer npm-Versionen, Browser-Tests
+ganzer Abläufe mit axe (auch dunkel, auf Englisch und mit 320 px Breite) und den Docker-Build. Renovate hält alles aktuell.
+
+Auch die Tests selbst werden geprüft:
+
+- `tools/traps` baut absichtlich Fehler an sicherheitskritischen Stellen ein und erwartet, dass die Tests scheitern.
+  Jede neue sicherheitskritische Stelle bekommt eine Falle.
+- `tools/uicoverage` prüft, dass die Browser-Tests jede API-Route der Oberfläche erfolgreich benutzen.
+- `web/texts_test.go` prüft, dass jeder benutzte Text auf Deutsch und Englisch da ist und keiner unbenutzt herumliegt.
+
+## Aufbau
+
+```
+cmd/serverinventory/  Programm: serve, admin, login-link, version
+internal/db/          PostgreSQL und Migrationen
+internal/secret/      Verschlüsselung der Geheimnisse in der Datenbank
+internal/auth/        Anmeldung, Sitzungen, API-Schlüssel, Benutzer, Gruppen, Rollen, Protokoll
+internal/directory/   Verzeichnis-Abgleich (LDAP)
+internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
+internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)
+internal/mail, push/  Versand von Mails und Mitteilungen
+internal/server/      REST-API /api/v1, Sicherheits-Header, CSRF-Schutz, Begrenzungen
+web/public/           Oberfläche: ein Modul je Ansicht, ohne Framework und Build-Schritt
+web/openapi.json      API-Beschreibung (ein Test prüft, dass sie zu den Routen passt)
+tests/e2e/            Browser-Tests
+```
+
+Grundlage ist der Code von [tickytally](https://github.com/mtsonline/tickytally) 0.7.0.
+
+## Lizenz
+
+Apache License 2.0, siehe [LICENSE](LICENSE). Copyright 2026 mtsonline.

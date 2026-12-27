@@ -33,7 +33,8 @@ services:
       SI_MAIL_FROM: ${SI_MAIL_FROM:?SI_MAIL_FROM fehlt in .env}
       SI_MAIL_NAME: ${SI_MAIL_NAME:-}
       SI_ADMIN_EMAIL: ${SI_ADMIN_EMAIL:-}
-      SI_REGISTRATION: ${SI_REGISTRATION:-closed}
+      SI_SECRET_KEY: ${SI_SECRET_KEY:?SI_SECRET_KEY fehlt in .env (scripts/setup-server.sh ausführen)}
+      SI_SECRET_KEY_OLD: ${SI_SECRET_KEY_OLD:-}
       SI_OIDC_CLIENT_SECRET: ${SI_OIDC_CLIENT_SECRET:-}
       SI_LDAP_BIND_PASSWORD: ${SI_LDAP_BIND_PASSWORD:-}
       SI_TRUST_PROXY: "true"

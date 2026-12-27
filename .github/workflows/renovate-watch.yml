@@ -1,4 +1,3 @@
-# (Template: enterpriseWiki.)
 # Daily check of the open Renovate pull requests. One issue ("Renovate:
 # stuck pull requests", label renovate-stuck) lists every Renovate pull
 # request that

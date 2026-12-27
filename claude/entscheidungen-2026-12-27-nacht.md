@@ -15,6 +15,9 @@ Rückfrage weitergebaut, auch wenn Antworten später kommen.
 - Nachtrag des Projektinhabers: Kommentare an allem, Kommentarquellen (Verzeichnisse, Git-Repositorys),
   Webseiten ohne Angaben mit einem kleinen lokalen Modell erforschen, Ansicht für den Datenschutz.
   Kommentare und Zuständige kommen mit Etappe 2 und 4, der Rest als Etappe 9.
+- Das Modell läuft lokal und muss ohne Grafikkarte gut laufen; eine GPU ist optional einschaltbar. Es muss Deutsch und Englisch verstehen. Seine Funde
+  sind Vorschläge mit Fundstelle. Datenschutz-Ansicht mit Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
+  Auftragsverarbeiter (von Menschen eingetragen) und einer Liste „Zuständigkeit ungeklärt“.
 
 ## Beim Herauslösen der Listen (Etappe 1)
 

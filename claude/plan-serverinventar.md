@@ -136,10 +136,11 @@ Jeder Host, jedes Netz, jede Liste und jede gefundene Angabe kann Kommentare und
 
 Schutz dabei:
 
-- **Modell nur lokal:** Es läuft in einem Container ohne Netz und ohne Zugriff auf Keys. Ohne Modell funktionieren die festen Regeln weiter.
+- **Modell nur lokal:** Es läuft in einem Container ohne Netz und ohne Zugriff auf Keys. Ohne Modell funktionieren die festen Regeln weiter. Geplant ist ein kleines Modell, das ohne Grafikkarte im Hintergrund arbeitet; eine GPU lässt sich optional einschalten. Welches Modell reicht, entscheidet ein Test mit deutschen und englischen Beispielen auf reiner CPU.
 - **Zugangsdaten in Quellen:** Passwörter und Keys, etwa in Ansible-Dateien, werden vor dem Speichern und vor dem Modell entfernt. Ein Rest-Risiko bleibt bei ungewöhnlichen Schreibweisen, darum sind Dateitypen und Ordner je Quelle einschränkbar.
 - **Fremde Inhalte:** Texte aus Quellen und Webseiten gelten als nicht vertrauenswürdig. Das Modell kann nur Vorschläge liefern und nichts auslösen.
-- **Webseitenbesuch:** nur lesend, ohne Anmeldung, nur auf bereits erfassten Webseiten, mit begrenzter Seitenzahl und Größe. Er ist je Netz abschaltbar.
+- **Webseitenbesuch:** nur lesend, ohne Anmeldung, nur auf bereits erfassten Webseiten, mit begrenzter Seitenzahl und Größe. Er ist je Netz abschaltbar. Im Impressum steht oft die Agentur oder der Konzern, auch deshalb bleibt der Fund ein Vorschlag.
+- **Personenbezogene Daten:** Mit Kontaktdaten fällt das Inventar selbst unter die DSGVO. Kontakte haben deshalb ein eigenes Leserecht und Löschregeln.
 
 ## Warnungen
 

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginByMail, loginLink, checkA11y, menu, ageLogins, track, newPage, writeRequests } from './helpers.js';
+import { loginByMail, loginLink, checkA11y, menu, ageLogins, fakePushService, track, newPage, writeRequests } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -275,6 +275,14 @@ test('passkey: add, log out, log in with it', async ({ page }) => {
   const roleRow = page.getByRole('row', { name: /Revision/ });
   await expect(roleRow).toContainText('Änderungsprotokoll');
   await checkA11y(page, 'roles');
+  // change it: the login is fresh now, so nothing is asked again
+  await roleRow.getByRole('button', { name: 'Bearbeiten' }).click();
+  const editRole = page.getByRole('dialog', { name: 'Rolle „Revision“' });
+  await expect(editRole.getByRole('checkbox', { name: /Änderungsprotokoll/ })).toBeChecked();
+  await editRole.getByLabel('Name der Rolle').fill('Revision extern');
+  await editRole.getByRole('button', { name: 'Speichern' }).click();
+  await expect(editRole).toBeHidden();
+  await expect(roleRow).toContainText('Revision extern');
   // the same with a mail link in another tab; continuing too early says so
   ageLogins();
   await roleRow.getByRole('button', { name: 'Löschen' }).click();
@@ -358,6 +366,19 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await page.getByLabel('Gruppen filtern').fill('tech');
   await expect(page.getByRole('row', { name: /Technik/ })).toBeVisible();
   await checkA11y(page, 'groups');
+  // change and delete a group
+  await page.getByLabel('Gruppen filtern').fill('');
+  await page.getByRole('button', { name: 'Gruppe anlegen' }).click();
+  await dlg.getByLabel('Name der Gruppe').fill('Probe');
+  await dlg.getByRole('button', { name: 'Speichern' }).click();
+  const probe = page.getByRole('row', { name: /Probe/ });
+  await probe.getByRole('button', { name: 'Bearbeiten' }).click();
+  await dlg.getByLabel('Name der Gruppe').fill('Probe neu');
+  await dlg.getByRole('button', { name: 'Speichern' }).click();
+  await expect(probe).toContainText('Probe neu');
+  await probe.getByRole('button', { name: 'Löschen' }).click();
+  await dlg.getByRole('button', { name: 'Löschen' }).click();
+  await expect(probe).toHaveCount(0);
   await menu(page, 'Benutzer');
   await page.getByRole('button', { name: 'Benutzer anlegen' }).click();
   await dlg.getByLabel('E-Mail-Adresse').fill('bea@example.com');
@@ -555,6 +576,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
 });
 
 test('small screens: no horizontal scrolling (WCAG 1.4.10 reflow)', async ({ page }) => {
+  await fakePushService(page);
   await page.setViewportSize({ width: 320, height: 640 });
   // first login with the link from the welcome mail (admin test); per address only 5 links per hour (also in tests)
   const welcome = await loginLink('bea@example.com');
@@ -563,17 +585,38 @@ test('small screens: no horizontal scrolling (WCAG 1.4.10 reflow)', async ({ pag
   await page.goto('/#/login/' + welcome);
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Mitteilungen erlauben?' }).getByRole('button', { name: 'Nein, danke' }).click();
   // no role: no administration in the menu
   await page.getByRole('button', { name: 'Menü' }).click();
   await expect(page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('button', { name: 'Verwaltung' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  const noOverflow = async (name) => {
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  const noOverflow = async (name, opened = true) => {
+    if (opened) await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow, `horizontal scrolling on ${name}`).toBe(false);
   };
   for (const name of ['Profil', 'Anleitung', 'Über', 'Übersicht']) { await menu(page, name); await noOverflow(name); }
-  await menu(page, 'Abmelden', 'button');
+  // notifications on this device: switch on, choose how urgent, switch off
+  await menu(page, 'Profil');
+  await page.getByRole('button', { name: 'Mitteilungen', exact: true }).click();
+  await page.getByRole('button', { name: 'Mitteilungen erlauben' }).click();
+  await expect(page.getByText('Dieses Gerät bekommt Mitteilungen.')).toBeVisible();
+  await page.getByLabel('Dringlichkeit auf diesem Gerät').selectOption('normal');
+  await page.locator('form').filter({ has: page.getByLabel('Dringlichkeit auf diesem Gerät') }).getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('#live')).toContainText('Gespeichert');
+  await checkA11y(page, 'profile with notifications on a small screen');
+  await noOverflow('Profil (Mitteilungen)', false);
+  await page.reload();
+  await expect(page.getByLabel('Dringlichkeit auf diesem Gerät')).toHaveValue('normal'); // kept on the server
+  await page.getByRole('button', { name: 'Mitteilungen auf diesem Gerät ausschalten' }).click();
+  await expect(page.getByText('Dieses Gerät bekommt keine Mitteilungen.')).toBeVisible();
+  // delete the own account: logged out, and the address no longer gets a login link
+  await page.getByRole('button', { name: 'Konto löschen', exact: true }).click();
+  await page.getByRole('button', { name: 'Konto endgültig löschen' }).click();
+  const delDlg = page.getByRole('dialog', { name: 'Konto löschen' });
+  await delDlg.getByLabel(/Deine E-Mail-Adresse/).fill('bea@example.com');
+  await delDlg.getByRole('button', { name: 'Konto endgültig löschen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
   // every page of the administration
   await loginByMail(page, 'admin@example.com');
   for (const id of ['', '/users', '/groups', '/roles', '/login', '/directory', '/session', '/branding', '/mail', '/push', '/retention', '/audit']) {

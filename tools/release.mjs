@@ -1,6 +1,6 @@
 // Neue Version setzen: node tools/release.mjs [patch|minor|major|X.Y.Z]   (ohne Angabe: patch)
 // Die Versionsnummer (SemVer) steht in VERSION. Das Skript erhöht sie, schreibt sie in index.html,
-// js/state.js und sw.js und hängt sie als ?v=… an die eigenen Dateiadressen, damit kein Zwischenspeicher
+// js/state.js und sw.js, nennt dort die Module, die gleich beim Start gebraucht werden, und hängt sie als ?v=… an die eigenen Dateiadressen, damit kein Zwischenspeicher
 // alte und neue Dateien mischt. In sw.js steht danach auch die Liste aller Dateien für den Offline-Betrieb.
 // Der Server bekommt die Nummer beim Docker-Build.
 //   patch: Fehlerbehebung und kleine Änderungen   minor: neue Funktionen   major: Inkompatibles
@@ -20,6 +20,17 @@ const shellText = `const SHELL = [\n${shell.map(f => `  '${f}',\n`).join('')}];`
 // import … from './x.js' and import './x.js', with or without a version
 const importRe = String.raw`((?:from|import)\s+['"]\.{1,2}\/[\w./-]+\.js)`;
 const current = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+// the modules app.js needs at once: index.html names them, so the browser loads them side by side
+// instead of finding them one after the other (import() of rarely used pages is left out)
+const atStart = [];
+(function walk(f) {
+  for (const m of readFileSync(join(pub, f), 'utf8').matchAll(/^(?:import|export)\s[^;]*?['"](\.{1,2}\/[^'"?]+)/gm)) {
+    const g = join(f, '..', m[1]);
+    if (!atStart.includes(g)) { atStart.push(g); walk(g); }
+  }
+})('js/app.js');
+const preloadRe = /(?: *<link rel="modulepreload"[^>]*>\n)*( *<script type="module")/;
+const preloadText = (v) => atStart.filter(f => f !== 'js/app.js').sort().map(f => `  <link rel="modulepreload" href="${f}?v=${v}">\n`).join('');
 if (!semver.test(current)) throw new Error(`VERSION is not X.Y.Z: ${current}`);
 
 if (process.argv[2] === '--check') {
@@ -36,6 +47,8 @@ if (process.argv[2] === '--check') {
     for (const m of text.matchAll(new RegExp(`${importRe}([^'"]*)['"]`, 'g'))) if (m[2] !== `?v=${current}`) { bad++; console.error(`${f}: ${m[0]} without ?v=${current}`); }
   }
   if (!readFileSync(join(pub, 'sw.js'), 'utf8').includes(shellText)) { bad++; console.error(`sw.js: the list of files is not up to date (run node tools/release.mjs ${current})`); }
+  const page = readFileSync(join(pub, 'index.html'), 'utf8');
+  if (page.replace(preloadRe, `${preloadText(current)}$1`) !== page) { bad++; console.error(`index.html: the modules to load first are not up to date (run node tools/release.mjs ${current})`); }
   process.exit(bad ? 1 : 0);
 }
 
@@ -58,7 +71,8 @@ function edit(file, fn) {
 
 edit('VERSION', () => v + '\n');
 edit('web/public/index.html', s => s.replace(new RegExp(`\\?v=${num}`, 'g'), `?v=${v}`)
-  .replace(new RegExp(`<meta name="app-version" content="${num}">`), `<meta name="app-version" content="${v}">`));
+  .replace(new RegExp(`<meta name="app-version" content="${num}">`), `<meta name="app-version" content="${v}">`)
+  .replace(preloadRe, `${preloadText(v)}$1`));
 for (const f of scripts) {
   edit('web/public/' + f, s => s.replace(new RegExp(`${importRe}(\\?v=${num})?(['"])`, 'g'), `$1?v=${v}$3`)
     .replace(new RegExp(`APP_VERSION = '${num}'`), `APP_VERSION = '${v}'`));

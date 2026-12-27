@@ -55,7 +55,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git fetch -q --depth=1 origin "$BASE"
-          git show FETCH_HEAD:package-lock.json > /tmp/old-lock.json
+          if git cat-file -e FETCH_HEAD:package-lock.json; then
+            git show FETCH_HEAD:package-lock.json > /tmp/old-lock.json
+          else # the first pull request that brings packages: all of them are new
+            echo '{"lockfileVersion":3,"packages":{}}' > /tmp/old-lock.json
+          fi
           go run ./tools/releaseage -old /tmp/old-lock.json -new package-lock.json
 
   e2e:

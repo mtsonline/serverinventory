@@ -312,6 +312,9 @@ func TestAPIKey(t *testing.T) {
 	tool.bearer = "si_wrong"
 	tool.must("GET", "/me/passkeys", nil, nil, 401)
 	tool.must("GET", "/site", nil, nil, 401) // refused, not treated as no login
+	other := e.client()
+	other.login("anna@example.com")
+	other.must("DELETE", fmt.Sprintf("/me/apikeys/%d", k.ID), nil, nil, 404) // only the own keys
 	a.must("DELETE", fmt.Sprintf("/me/apikeys/%d", k.ID), nil, nil, 200)
 	tool.bearer = k.Token
 	tool.must("GET", "/me/passkeys", nil, nil, 401)
@@ -416,7 +419,7 @@ func TestMailTemplates(t *testing.T) {
 	a.must("PUT", "/mail-templates/nope/de", map[string]string{"subject": "S", "body": "{{link}}"}, nil, 404)
 	a.must("PUT", "/mail-templates/login/fr", map[string]string{"subject": "S", "body": "{{link}}"}, nil, 404)
 	a.must("PUT", "/mail-templates/login/de", map[string]string{"subject": "Willkommen bei {{nope}}", "body": "{{link}}"}, nil, 400)
-	a.must("PUT", "/mail-templates/login/de", map[string]string{"subject": "Dein Zugang zum Verein", "body": "Servus,\n\n{{link}}\n\nDein Verein\n"}, nil, 200)
+	a.must("PUT", "/mail-templates/login/de", map[string]string{"subject": "Dein Zugang zum Inventar", "body": "Servus,\n\n{{link}}\n\nDein Team\n"}, nil, 200)
 
 	// the changed text is used, and logging in still works with it
 	bea := e.client()
@@ -425,7 +428,7 @@ func TestMailTemplates(t *testing.T) {
 	if err := e.pool.QueryRow(ctx, `SELECT subject FROM mail_outbox WHERE to_addr='bea@example.com' ORDER BY id DESC LIMIT 1`).Scan(&subj); err != nil {
 		t.Fatal(err)
 	}
-	if subj != "Dein Zugang zum Verein" {
+	if subj != "Dein Zugang zum Inventar" {
 		t.Fatalf("login mail: %q", subj)
 	}
 	// values are never read as placeholders, and the subject stays one line
@@ -447,7 +450,7 @@ func TestMailTemplates(t *testing.T) {
 	a.must("DELETE", "/mail-templates/login/en", nil, nil, 200)
 	a.must("DELETE", "/mail-templates/welcome/en", nil, nil, 200)
 	a.must("GET", "/mail-templates", nil, &all, 200)
-	if !all[0].Custom || all[0].Text.Subject != "Dein Zugang zum Verein" || all[1].Custom {
+	if !all[0].Custom || all[0].Text.Subject != "Dein Zugang zum Inventar" || all[1].Custom {
 		t.Fatalf("after save: %+v", all[:2])
 	}
 

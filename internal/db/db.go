@@ -1,5 +1,5 @@
 // Package db opens the PostgreSQL pool, runs transactions and applies the
-// schema migrations (adapted from enterpriseWiki internal/db).
+// schema migrations.
 package db
 
 import (

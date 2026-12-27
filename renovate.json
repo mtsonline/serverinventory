@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Neueste Versionen ohne Handarbeit (Vorlage: enterpriseWiki): täglich, automatisch gemergt, wenn die CI grün ist. config:best-practices pinnt GitHub Actions und Docker-Images auf Digests.",
+  "description": "Neueste Versionen ohne Handarbeit: täglich, automatisch gemergt, wenn die CI grün ist. config:best-practices pinnt GitHub Actions und Docker-Images auf Digests.",
   "extends": ["config:best-practices", ":dependencyDashboard"],
   "timezone": "Europe/Vienna",
   "schedule": ["before 6am"],

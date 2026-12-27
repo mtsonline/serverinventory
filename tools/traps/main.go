@@ -1,4 +1,4 @@
-// Command traps (template: enterpriseWiki) checks the tests themselves: it builds a deliberate bug into
+// Command traps checks the tests themselves: it builds a deliberate bug into
 // a security-critical place (traps.go), runs the tests responsible and
 // expects them to fail. A trap the tests do not catch is a finding: those
 // tests are green although they do not check what they claim.

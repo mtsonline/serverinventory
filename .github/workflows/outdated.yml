@@ -2,7 +2,7 @@
 # toolchain, Go modules, npm packages of the browser tests). Renovate updates
 # them automatically; this job fails when an update is stuck for more than
 # 7 days (e.g. a Renovate pull request with failing CI), so nothing stays
-# outdated. (Template: enterpriseWiki.)
+# outdated.
 name: Outdated components
 on:
   schedule:

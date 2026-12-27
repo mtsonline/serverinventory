@@ -5,8 +5,8 @@
 #
 # Fragt Domain, Administrator, Mail-Zugang, Port und ob schon ein Reverse Proxy läuft.
 # Eine vorhandene .env wird vorher als .env.bak-<Zeitpunkt> gesichert; vorhandene Werte sind
-# die Vorgaben (Enter übernimmt sie). Das Datenbank-Passwort wird nur beim ersten Mal erzeugt
-# und danach nie geändert. Zeilen, die das Skript nicht kennt, bleiben erhalten.
+# die Vorgaben (Enter übernimmt sie). Datenbank-Passwort und Schlüssel für Geheimnisse werden nur
+# beim ersten Mal erzeugt und danach nie geändert. Zeilen, die das Skript nicht kennt, bleiben erhalten.
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
@@ -72,13 +72,13 @@ say ""
 
 # Domain
 while :; do
-  cur=$(get SI_HOST); [ "$cur" = listen.example.com ] && cur=""
+  cur=$(get SI_HOST); [ "$cur" = inventar.example.com ] && cur=""
   ask "Domain, unter der Serverinventar erreichbar ist (ohne https://)" "$cur"
   host=$(printf '%s' "$REPLY" | sed 's#^https\?://##; s#/.*$##')
   case $host in
-    ""|*[!A-Za-z0-9.-]*|.*|*.) say "Bitte eine Domain wie listen.example.com eingeben." ;;
+    ""|*[!A-Za-z0-9.-]*|.*|*.) say "Bitte eine Domain wie inventar.example.com eingeben." ;;
     *.*) break ;;
-    *) say "Bitte eine Domain wie listen.example.com eingeben." ;;
+    *) say "Bitte eine Domain wie inventar.example.com eingeben." ;;
   esac
 done
 
@@ -154,8 +154,8 @@ if yes "Läuft der Mailserver $shost auf diesem Server (z. B. Postfix)?" "$def";
 else
   onhost=""
 fi
-cur=$(get SI_MAIL_FROM); case $cur in *listen@example.com*) cur="" ;; esac
-[ -n "$cur" ] || cur="Serverinventar <listen@$host>"
+cur=$(get SI_MAIL_FROM); case $cur in *inventar@example.com*) cur="" ;; esac
+[ -n "$cur" ] || cur="Serverinventar <inventar@$host>"
 ask "Absender der Mails" "$cur"
 from=$REPLY
 plain SI_MAIL_FROM "$from"
@@ -165,19 +165,21 @@ ask "Name des Absenders, den Mailprogramme statt der Adresse zeigen (leer oder -
 mailname=$REPLY; [ "$mailname" != "-" ] || mailname=""
 plain SI_MAIL_NAME "$mailname"
 
-# Registrierung
-cur=$(get SI_REGISTRATION); [ "$cur" = open ] && def=j || def=n
-if yes "Darf sich jede Mail-Adresse selbst ein Konto anlegen?" "$def"; then reg=open; else reg=closed; fi
-
 # Datenbank-Passwort: nur beim ersten Mal erzeugen, nie ändern.
 dbpw=$(get SI_DB_PASSWORD)
 case $dbpw in ""|wird-von-setup-server-gesetzt) dbpw=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n') ;; esac
+
+# Schlüssel für die Geheimnisse in der Datenbank: ebenso nur beim ersten Mal, 32 Byte als base64.
+key=$(get SI_SECRET_KEY)
+newkey=0
+case $key in ""|wird-von-setup-server-gesetzt) key=$(head -c 32 /dev/urandom | base64 | tr -d '\n'); newkey=1 ;; esac
+[ "$(printf '%s' "$key" | base64 -d 2>/dev/null | wc -c)" -eq 32 ] || die "SI_SECRET_KEY in .env ist kein gültiger Schlüssel (32 Byte, base64)."
 
 # Neue .env schreiben: bekannte Schlüssel ersetzen, alles andere behalten.
 tmp=$(mktemp .env.neu.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 if [ -f .env ]; then
-  grep -v -E '^(SI_HOST|SI_ADMIN_EMAIL|SI_SMTP_URL|SI_MAIL_FROM|SI_MAIL_NAME|SI_REGISTRATION|SI_PORT|SI_SMTP_ON_HOST|SI_DB_PASSWORD|COMPOSE_PROFILES)=' .env > "$tmp" || true
+  grep -v -E '^(SI_HOST|SI_ADMIN_EMAIL|SI_SMTP_URL|SI_MAIL_FROM|SI_MAIL_NAME|SI_PORT|SI_SMTP_ON_HOST|SI_SECRET_KEY|SI_DB_PASSWORD|COMPOSE_PROFILES)=' .env > "$tmp" || true
 else
   say "# Erstellt von scripts/setup-server.sh. Nie ins Repository. Ändern: Skript erneut ausführen." > "$tmp"
 fi
@@ -187,10 +189,10 @@ fi
   say "SI_SMTP_URL='$smtp'"
   say "SI_MAIL_FROM='$from'"
   say "SI_MAIL_NAME='$mailname'"
-  say "SI_REGISTRATION=$reg"
   say "SI_PORT=$port"
   say "SI_SMTP_ON_HOST=$onhost"
   say "SI_DB_PASSWORD=$dbpw"
+  say "SI_SECRET_KEY='$key'"
   if [ "$proxy" = 0 ]; then say "COMPOSE_PROFILES=https"; else say "COMPOSE_PROFILES="; fi
 } >> "$tmp"
 
@@ -205,6 +207,13 @@ trap - EXIT
 
 say ""
 say ".env ist fertig. Starten mit: docker compose up -d"
+if [ "$newkey" = 1 ]; then
+  say ""
+  say "WICHTIG: In .env steht der neue Schlüssel SI_SECRET_KEY. Damit sind Geheimnisse in der Datenbank"
+  say "verschlüsselt. Bitte .env getrennt von der Datenbank sichern (z. B. im Passwort-Manager):"
+  say "Ohne den Schlüssel sind die gespeicherten Geheimnisse auch mit einer Sicherung der Datenbank verloren."
+  say ""
+fi
 if [ "$proxy" = 1 ]; then
   say "Den Reverse Proxy für https://$host auf http://127.0.0.1:$port weiterleiten lassen"
   say "(Header Host und X-Forwarded-For mitgeben). Passkeys brauchen HTTPS."

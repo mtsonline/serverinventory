@@ -1,4 +1,4 @@
-// Command uicoverage (template: enterpriseWiki) checks that the browser test
+// Command uicoverage checks that the browser test
 // uses every API route that has a way in the interface. The browser test
 // records the API requests the pages send (method, path, status); this
 // command maps them to the routes registered in internal/server/server.go

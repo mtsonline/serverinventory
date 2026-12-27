@@ -30,7 +30,8 @@ services:
       SI_BASE_URL: http://localhost:8087
       SI_SMTP_URL: file:///mails
       SI_MAIL_FROM: Serverinventar <serverinventory@example.com>
-      SI_REGISTRATION: open
+      SI_ADMIN_EMAIL: admin@example.com # mit dieser Adresse anmelden
+      SI_SECRET_KEY: bnVyLWxva2FsLXp1bS1hdXNwcm9iaWVyZW4tMTIzNDU= # öffentlich bekannt, nur zum Ausprobieren
     ports:
       - "127.0.0.1:8087:8080"
     volumes:

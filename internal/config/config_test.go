@@ -4,10 +4,10 @@ import "testing"
 
 func TestWithMailName(t *testing.T) {
 	cases := []struct{ from, name, want string }{
-		{"listen@example.com", "", "listen@example.com"},
-		{"listen@example.com", "Serverinventar", `"Serverinventar" <listen@example.com>`},
-		{"Alt <listen@example.com>", " Musikverein ", `"Musikverein" <listen@example.com>`},
-		{"listen@example.com", "Anmeldelisten Öst", "=?utf-8?q?Anmeldelisten_=C3=96st?= <listen@example.com>"},
+		{"inventar@example.com", "", "inventar@example.com"},
+		{"inventar@example.com", "Serverinventar", `"Serverinventar" <inventar@example.com>`},
+		{"Alt <inventar@example.com>", " Rechenzentrum ", `"Rechenzentrum" <inventar@example.com>`},
+		{"inventar@example.com", "Anmeldelisten Öst", "=?utf-8?q?Anmeldelisten_=C3=96st?= <inventar@example.com>"},
 	}
 	for _, c := range cases {
 		got, err := withMailName(c.from, c.name)
@@ -16,7 +16,7 @@ func TestWithMailName(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"a\r\nBcc: x@example.com", "a\nb"} {
-		if _, err := withMailName("listen@example.com", bad); err == nil {
+		if _, err := withMailName("inventar@example.com", bad); err == nil {
 			t.Errorf("name %q accepted", bad)
 		}
 	}

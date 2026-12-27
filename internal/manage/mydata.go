@@ -24,7 +24,7 @@ type MyData struct {
 	APIKeys    []map[string]any `json:"api_keys"`
 	Devices    []map[string]any `json:"devices"` // devices that get notifications (push service, not the full address)
 	Sessions   []map[string]any `json:"sessions"`
-	Activity   []map[string]any `json:"activity"`   // own changes from the audit log (newest 10000)
+	Activity   []map[string]any `json:"activity"` // own changes from the audit log (newest 10000)
 }
 
 func rowsToMaps(rows pgx.Rows, err error) ([]map[string]any, error) {

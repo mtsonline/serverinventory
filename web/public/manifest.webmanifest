@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Serverinventar",
   "short_name": "Serverinventar",
-  "description": "Anmeldelisten, Checklisten, Umfragen und Terminfindung",
+  "description": "Server, Updates, Anwendungen und Webseiten im eigenen Netz im Blick",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -76,6 +76,30 @@ export function ageLogins() {
   execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, '-c', "UPDATE sessions SET created_at = created_at - interval '16 minutes'"]);
 }
 
+/** Test browsers reach no push service: the browser side of a subscription is simulated
+ *  (kept across reloads); the app and the server do everything else for real. */
+export async function fakePushService(page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => localStorage.getItem('e2e-permission') || 'default' });
+    Notification.requestPermission = async () => { localStorage.setItem('e2e-permission', 'granted'); return 'granted'; };
+    const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const wrap = (json) => json && ({ endpoint: json.endpoint, toJSON: () => json, unsubscribe: async () => { localStorage.removeItem('e2e-push'); return true; } });
+    window.PushManager ||= function PushManager() {};
+    const manager = {
+      getSubscription: async () => wrap(JSON.parse(localStorage.getItem('e2e-push'))),
+      subscribe: async ({ applicationServerKey }) => {
+        if (applicationServerKey.byteLength !== 65) throw new Error('wrong server key');
+        const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+        const json = { endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-' + crypto.randomUUID(), expirationTime: null,
+          keys: { p256dh: b64(await crypto.subtle.exportKey('raw', pair.publicKey)), auth: b64(crypto.getRandomValues(new Uint8Array(16))) } };
+        localStorage.setItem('e2e-push', JSON.stringify(json));
+        return wrap(json);
+      },
+    };
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { get: () => manager });
+  });
+}
+
 const uiRequests = [];
 
 /** Records the API requests of a page or browser context for tools/uicoverage. */
