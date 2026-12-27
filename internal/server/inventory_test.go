@@ -338,7 +338,9 @@ func TestComments(t *testing.T) {
 	v := e.member(a, "vera@example.com", "", inventory.PermView)
 	c1 := b.add(path+"/comments", map[string]string{"body": " Läuft bis März\r\nbei <b>Firma</b> "})
 	c2 := a.add(path+"/comments", map[string]string{"field": "address", "body": "Zweite Adresse 10.9.9.9"})
-	for _, bad := range []map[string]string{{"body": " "}, {"field": "../x", "body": "x"}, {"body": strings.Repeat("x", 10001)}} {
+	c3 := a.add(path+"/comments", map[string]string{"field": "system.serial", "body": "x"})
+	a.must("DELETE", fmt.Sprintf("/comments/%d", c3), nil, nil, 200)
+	for _, bad := range []map[string]string{{"body": " "}, {"field": "../x", "body": "x"}, {"field": "system.", "body": "x"}, {"body": strings.Repeat("x", 10001)}} {
 		b.must("POST", path+"/comments", bad, nil, 400)
 	}
 	v.must("POST", path+"/comments", map[string]string{"body": "x"}, nil, 403)

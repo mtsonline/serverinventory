@@ -1,7 +1,7 @@
 // Shared by the pages of the inventory: rights, links, tags, editing in rows.
-import { h, field } from '../dom.js?v=0.2.0';
-import { t } from '../i18n.js?v=0.2.0';
-import { state } from '../state.js?v=0.2.0';
+import { h, field, announce } from '../dom.js?v=0.3.0';
+import { t } from '../i18n.js?v=0.3.0';
+import { state } from '../state.js?v=0.3.0';
 
 export const VIEW = 'inventory.view', EDIT = 'inventory.edit', CONTACTS = 'inventory.contacts.read', CONTACTS_EDIT = 'inventory.contacts.edit';
 
@@ -38,15 +38,23 @@ export function listBoxes(lists, have, legend) {
 
 /**
  * Rows of fields that can be added and removed. row(value) returns {fields, get}; get() gives the value
- * of the row, or null while it is empty.
+ * of the row, or null while it is empty. ordered: rows can be moved up and down.
  */
-export function rowsEditor(legend, addLabel, row, values) {
+export function rowsEditor(legend, addLabel, row, values, { ordered } = {}) {
   const rows = [];
-  const list = h('ul', { class: 'plain rows' });
+  const list = h(ordered ? 'ol' : 'ul', { class: ordered ? 'rows' : 'plain rows' });
   const add = h('button', { type: 'button', class: 'btn', onclick: () => put(null).querySelector('select, input').focus() }, addLabel);
   function put(value) {
     const r = row(value);
-    const li = h('li', {}, r.fields, h('button', { type: 'button', class: 'btn small', onclick: () => {
+    const move = (by) => {
+      const i = rows.indexOf(r), to = i + by;
+      if (to < 0 || to >= rows.length) return;
+      rows.splice(i, 1); rows.splice(to, 0, r);
+      if (by < 0) li.previousElementSibling.before(li); else li.nextElementSibling.after(li);
+      announce(t('row.moved', { n: to + 1 }));
+    };
+    const mover = (by, key) => h('button', { type: 'button', class: 'btn small', onclick: (ev) => { move(by); ev.target.focus(); } }, t(key));
+    const li = h('li', {}, r.fields, ordered ? [mover(-1, 'row.up'), ' ', mover(1, 'row.down'), ' '] : null, h('button', { type: 'button', class: 'btn small', onclick: () => {
       rows.splice(rows.indexOf(r), 1); li.remove(); add.focus();
     } }, t('remove')));
     rows.push(r); list.append(li);

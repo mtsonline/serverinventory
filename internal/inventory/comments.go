@@ -34,8 +34,8 @@ type Version struct {
 	Written time.Time `json:"written_at"`
 }
 
-// fieldKey: what a comment can stand at, e.g. "address" or later "website:example.com".
-var fieldKey = regexp.MustCompile(`^[a-z][a-z0-9_]*(:[^\x00-\x1f]{1,80})?$`)
+// fieldKey: what a comment can stand at, e.g. "address", "system.serial" or later "website:example.com".
+var fieldKey = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?(:[^\x00-\x1f]{1,80})?$`)
 
 // whoIs is the name of an account in a query, ” after it is deleted.
 func whoIs(col string) string {

@@ -1,0 +1,237 @@
+import { test, expect } from '@playwright/test';
+import { loginByCommand, checkA11y, menu, track, writeRequests } from './helpers.js';
+
+test.describe.configure({ mode: 'serial' });
+test.beforeEach(({ context }) => { track(context); });
+test.afterAll(() => writeRequests());
+
+const h1 = (page, name) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+const dialog = (page) => page.getByRole('dialog').filter({ visible: true });
+async function confirm(page, name = 'Speichern') {
+  const dlg = dialog(page);
+  await dlg.getByRole('button', { name, exact: true }).click();
+  await expect(dlg).toHaveCount(0);
+}
+const card = (page, name) => page.locator('section.card').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const state = (page, text) => expect(card(page, 'Prüfung').locator('.state').first()).toHaveText(text, { timeout: 20_000 });
+
+async function addServer(page, address, name) {
+  await menu(page, 'Server');
+  await page.getByRole('button', { name: 'Server anlegen' }).click();
+  await dialog(page).getByLabel('Adresse').fill(address);
+  await dialog(page).getByLabel('Name', { exact: true }).fill(name);
+  await confirm(page);
+  await h1(page, name);
+}
+
+test('from a login for the servers to the data of a server', async ({ page, request }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Verbindungen');
+  await h1(page, 'Verbindungen');
+  await expect(page.getByText('Der Sammler läuft')).toBeVisible();
+  await expect(page.getByText('Es gibt noch keine Zugänge.')).toBeVisible();
+
+  // a key made by the app: only its public part is ever shown
+  await page.getByRole('button', { name: 'Zugang anlegen' }).click();
+  await dialog(page).getByLabel('Name', { exact: false }).first().fill('Standard');
+  await dialog(page).getByLabel('Benutzer').fill('in ventar');
+  await dialog(page).getByLabel('Rechte auf dem Server').selectOption({ label: 'root' });
+  await expect(dialog(page).getByText('vollen Zugriff')).toBeVisible();
+  await dialog(page).getByLabel('Rechte auf dem Server').selectOption({ label: 'sudo ohne Passwort' });
+  await checkA11y(page, 'login dialog');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('ohne Leerzeichen');
+  await dialog(page).getByLabel('Benutzer').fill('inventar');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('heading', { name: 'Schlüssel „Standard“ einrichten' })).toBeVisible();
+  await expect(dialog(page).getByRole('region', { name: 'Zeile für Server' })).toContainText(/^restrict ssh-ed25519 \S+ serverinventar$/);
+  await checkA11y(page, 'key to set up');
+  await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+
+  // a second one with a password, first in the order, then moved down
+  await page.getByRole('button', { name: 'Zugang anlegen' }).click();
+  await dialog(page).getByLabel('Name', { exact: false }).first().fill('Alt');
+  await dialog(page).getByLabel('Benutzer').fill('admin');
+  await dialog(page).getByLabel('Art').selectOption('password');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Passwort eingeben');
+  await dialog(page).getByLabel('Passwort', { exact: true }).fill('geheim-e2e');
+  await dialog(page).getByLabel('Nur für diese Adressbereiche').fill('127.0.0.0/8');
+  await confirm(page);
+  await expect(page.getByRole('row', { name: /^Alt/ })).toContainText('nur für 127.0.0.0/8');
+
+  // for all servers
+  await card(page, 'Verbindung für alle Server').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Port').fill('8093');
+  for (const name of ['Alt (admin)', 'Standard (inventar)']) {
+    await dialog(page).getByRole('button', { name: 'Zugang hinzufügen' }).click();
+    await dialog(page).getByLabel('Zugang', { exact: true }).last().selectOption({ label: name });
+  }
+  await dialog(page).getByRole('button', { name: 'Nach unten' }).first().click();
+  await expect(dialog(page).getByRole('button', { name: 'Nach unten' }).last()).toBeFocused();
+  await checkA11y(page, 'connection dialog');
+  await confirm(page);
+  await expect(card(page, 'Verbindung für alle Server').getByRole('listitem')).toHaveText(['Standard (inventar)', 'Alt (admin)']);
+  await checkA11y(page, 'connections');
+
+  // interval and number at once
+  await page.getByRole('button', { name: 'Abstand und Gleichzeitigkeit ändern' }).click();
+  await dialog(page).getByLabel('Server gleichzeitig').fill('10');
+  await checkA11y(page, 'pace dialog');
+  await confirm(page);
+  await expect(page.getByText('höchstens 10 gleichzeitig')).toBeVisible();
+
+  // what is executed
+  await page.getByRole('link', { name: 'Alle Befehle ansehen' }).click();
+  await h1(page, 'Was auf den Servern ausgeführt wird');
+  await expect(page.getByRole('row', { name: /uname -snrm/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'sudo-Regel' })).toContainText('NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial');
+  await checkA11y(page, 'commands');
+
+  // a new server: first its key, then its data
+  await addServer(page, '127.0.0.1', 'ssh1');
+  await state(page, '○ Host-Key bestätigen');
+  await checkA11y(page, 'server with a new key');
+  await card(page, 'Prüfung').getByRole('button', { name: 'Bestätigen' }).click();
+  await checkA11y(page, 'question for a host key');
+  await confirm(page, 'Bestätigen');
+  await state(page, '✓ Vollständig gelesen');
+  const data = card(page, 'System');
+  await expect(data).toContainText('Debian GNU/Linux 13 (trixie)');
+  await expect(data).toContainText('7,8 GiB');
+  await expect(data.getByRole('row', { name: /\/srv\/data store/ })).toContainText('100 GiB');
+  await expect(card(page, 'Verlauf')).toContainText('nichts geändert');
+  await expect(card(page, 'Verbindung')).toContainText('gilt für alle Server');
+  await checkA11y(page, 'server with data');
+
+  // a comment at a value that was found
+  await data.getByRole('button', { name: 'Kommentieren zu Seriennummer' }).click();
+  await dialog(page).getByLabel('Kommentar').fill('Garantie bis 2028');
+  await confirm(page);
+  await expect(card(page, 'System')).toContainText('Garantie bis 2028');
+  await expect(card(page, 'Angaben')).not.toContainText('Garantie');
+
+  // something changes
+  await request.post('http://127.0.0.1:8094/kernel');
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(data).toContainText('Linux 6.13.1', { timeout: 20_000 });
+  await expect(card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' })).toBeEnabled();
+  await page.reload();
+  await expect(card(page, 'Verlauf').getByRole('row', { name: /Kernel/ })).toContainText('6.12.48');
+  await checkA11y(page, 'server with history');
+
+  // another key than the confirmed one
+  await request.post('http://127.0.0.1:8094/key');
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await state(page, '✕ Host-Key geändert');
+  await expect(card(page, 'System')).toContainText('Linux 6.13.1'); // what is known stays
+  await checkA11y(page, 'server with another key');
+});
+
+test('host keys of several servers, jump host, filters', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Host-Keys zu bestätigen' })).toContainText('1');
+  await addServer(page, '127.0.0.2', 'ssh2');
+  await state(page, '○ Host-Key bestätigen');
+  await menu(page, 'Host-Keys');
+  await h1(page, 'Host-Keys');
+  await expect(page.getByRole('row', { name: /ssh1/ })).toContainText('Host-Key hat sich geändert');
+  await page.getByRole('button', { name: 'Alle neuen auswählen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 ausgewählt' })).toBeVisible(); // not the changed one
+  await checkA11y(page, 'host keys');
+  await page.getByRole('button', { name: 'Ausgewählte bestätigen' }).click();
+  await confirm(page, 'Bestätigen');
+  await page.getByRole('row', { name: /ssh1/ }).getByRole('button', { name: 'Ablehnen' }).click();
+  await confirm(page, 'Ablehnen');
+  await expect(page.getByText('Kein Host-Key wartet auf eine Entscheidung.')).toBeVisible();
+
+  // ssh2 refuses sudo: what cannot be read is said to be unreadable
+  await page.goto('/#/hosts?q=ssh2');
+  await page.getByRole('link', { name: 'ssh2' }).click();
+  await state(page, '◐ Teilweise gelesen');
+  await expect(card(page, 'System')).toContainText('Nicht lesbar: keine Berechtigung.');
+  await checkA11y(page, 'server read in part');
+
+  // a refused key can still be confirmed
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1' }).click();
+  await state(page, '▲ Host-Key abgelehnt');
+  await page.getByText('Bekannte Host-Keys').click();
+  await card(page, 'Prüfung').getByRole('button', { name: 'Bestätigen' }).click();
+  await expect(dialog(page)).toContainText('Bisher bestätigt');
+  await confirm(page, 'Bestätigen');
+  await state(page, '✓ Vollständig gelesen');
+
+  // ssh1 through ssh2
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Weg').selectOption('jump');
+  await dialog(page).getByLabel('Jump-Host suchen').fill('ssh2');
+  await expect(dialog(page).getByText('1 Server gefunden')).toBeVisible();
+  await expect(dialog(page).getByLabel('Jump-Host', { exact: false }).last()).not.toHaveValue('');
+  await checkA11y(page, 'connection of a server');
+  await confirm(page);
+  await expect(card(page, 'Verbindung')).toContainText('an diesem Server festgelegt');
+  await expect(card(page, 'Verbindung').getByRole('link', { name: 'ssh2' })).toBeVisible();
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(card(page, 'Prüfung').getByText('Die Prüfung')).toHaveCount(0, { timeout: 20_000 });
+  await state(page, '✓ Vollständig gelesen');
+
+  // find servers by state and system, check several
+  await page.goto('/#/hosts');
+  await page.getByRole('combobox', { name: 'Prüfung' }).selectOption({ label: 'Teilweise gelesen' });
+  await expect(page.locator('table.hosts tbody th')).toHaveText(['ssh2']);
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByRole('combobox', { name: 'Betriebssystem' }).selectOption({ index: 1 });
+  await expect(page.locator('table.hosts tbody th')).toHaveText(['ssh1', 'ssh2']);
+  await checkA11y(page, 'servers with state');
+  await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
+  await page.getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(page.getByText('0 Server ausgewählt')).toBeVisible();
+
+  // a list with a setting of its own
+  await menu(page, 'Listen');
+  await page.getByRole('button', { name: 'Liste anlegen' }).click();
+  await dialog(page).getByLabel('Name').fill('Ohne SSH');
+  await confirm(page);
+  await expect(card(page, 'Verbindung')).toContainText('Hier ist nichts festgelegt.');
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Prüfung').selectOption('off');
+  await confirm(page);
+  await expect(card(page, 'Verbindung')).toContainText('Nicht prüfen');
+  await menu(page, 'Netze');
+  await page.getByRole('button', { name: 'Netz anlegen' }).click();
+  await dialog(page).getByLabel('Name').fill('Schleife');
+  await dialog(page).getByLabel('Adressbereich').fill('127.0.0.0/8');
+  await confirm(page);
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Veraltete Verfahren zulassen').selectOption('no');
+  await confirm(page);
+  await checkA11y(page, 'network with a connection');
+
+  // change and delete a login
+  await menu(page, 'Verbindungen');
+  await page.getByRole('row', { name: /^Alt/ }).getByRole('button', { name: 'Bearbeiten' }).click();
+  await dialog(page).getByLabel('Verwenden').uncheck();
+  await confirm(page);
+  await expect(page.getByRole('row', { name: /^Alt/ })).toContainText('ausgeschaltet');
+  await page.getByRole('row', { name: /^Alt/ }).getByRole('button', { name: 'Löschen' }).click();
+  await confirm(page, 'Löschen');
+  await expect(page.getByRole('row', { name: /^Alt/ })).toHaveCount(0);
+});
+
+test('connections on a small screen', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const noOverflow = async (name) => {
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
+  };
+  for (const name of ['Verbindungen', 'Host-Keys']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  await page.goto('/#/modules');
+  await noOverflow('commands');
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1' }).click();
+  await noOverflow('ssh1');
+  await checkA11y(page, 'server with data on a small screen, dark');
+});

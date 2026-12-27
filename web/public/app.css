@@ -3,7 +3,7 @@
 :root {
   --bg: #f4f3f8; --surface: #ffffff; --surface-2: #ebe9f3; --text: #16151d; --muted: #55536a;
   --accent: #2f2a8f; --accent-text: #ffffff; --accent-soft: #e3e1f7;
-  --warn: #8a4b00; --warn-bg: #fff1d6; --danger: #b3261e; --ok: #1d7a3a;
+  --warn: #8a4b00; --warn-bg: #fff1d6; --danger: #b3261e; --ok: #1d7a3a; --soft: #735c00; --hard: #a34700;
   --border: #77748c; --focus: #c25e00; --radius: 14px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light dark;
@@ -12,7 +12,7 @@
   :root {
     --bg: #14131a; --surface: #1f1e27; --surface-2: #2a2934; --text: #f2f1f7; --muted: #b6b4c7;
     --accent: #a9a3ff; --accent-text: #14131a; --accent-soft: #34316a;
-    --warn: #ffcc80; --warn-bg: #3d2c0d; --danger: #ff8a80; --ok: #7ddc95; --border: #8f8ca6; --focus: #ffb347;
+    --warn: #ffcc80; --warn-bg: #3d2c0d; --danger: #ff8a80; --ok: #7ddc95; --soft: #ffe08a; --hard: #ffb077; --border: #8f8ca6; --focus: #ffb347;
   }
 }
 @media (prefers-contrast: more) { :root { --muted: var(--text); --border: var(--text); } }
@@ -177,16 +177,37 @@ thead td { background: var(--surface-2); }
 .facts dt { font-weight: 650; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .fact { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; align-items: start; border-bottom: 1px solid color-mix(in oklab, var(--border) 35%, transparent); padding-bottom: .4rem; }
+/* a table as a value gets the whole width of the card and scrolls inside it */
+.facts:has(.table-wrap) { grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); }
+.fact > *, .fact .table-wrap { min-width: 0; }
+.facts dt:has(+ .fact .table-wrap), .fact:has(.table-wrap) { grid-column: 1 / -1; }
+.fact:has(.table-wrap) { grid-template-columns: minmax(0, 1fr); }
+.fact:has(.table-wrap) > .btn { grid-column: 1; grid-row: auto; justify-self: start; }
+.fact:has(.table-wrap) > .comments { grid-row: auto; }
+.fact .table-wrap :is(th, td) { overflow-wrap: normal; min-width: 0; }
+.table-wrap ul.plain { margin: 0; }
+.table-wrap + .btn { margin-top: .75rem; }
 .fact > .comments { grid-column: 1 / -1; grid-row: 2; margin: 0; }
 .fact > .btn { grid-column: 2; grid-row: 1; }
 .btn.quiet { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; padding-inline: .5rem; font-weight: 550; box-shadow: none; }
 .facts.small { grid-template-columns: auto 1fr; gap: .15rem .75rem; font-size: 1rem; }
 .facts.small a { font-size: 1rem; font-weight: 500; }
-@media (max-width: 34rem) { .facts:not(.small) { grid-template-columns: 1fr; gap: .1rem; } .facts:not(.small) dd { margin-bottom: .75rem; } }
+@media (max-width: 34rem) { .facts:not(.small) { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .facts:not(.small) dd { margin-bottom: .75rem; } }
 /* short links such as a number are still big enough to hit (WCAG 2.5.8) */
 .facts dd a, td a { display: inline-block; min-width: 24px; min-height: 24px; }
 .comments > li { border-left: 4px solid var(--accent); padding: .25rem 0 .25rem .75rem; margin-block: .75rem; }
 .comments p { margin: 0 0 .25rem; overflow-wrap: anywhere; }
+/* result of a check: sign, text and colour say the same */
+.state { font-weight: 650; }
+.state.good { color: var(--ok); }
+.state.soft { color: var(--soft); }
+.state.hard { color: var(--hard); }
+.state.critical { color: var(--danger); }
+.state.none, .unread { color: var(--muted); }
+.stack > * + * { margin-top: 1rem; }
+code { font-size: .95em; overflow-wrap: anywhere; }
+.copy pre { overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: .75rem 1rem; border-radius: 8px; margin: .25rem 0 .5rem; }
+.keys { max-height: 40vh; overflow: auto; }
 .rows > li { border-bottom: 1px solid var(--border); padding-bottom: .75rem; }
 .tile .figure { font-size: 2.25rem; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .cards > .tile.warn, html.fancy .cards > .tile.warn { border-left: 6px solid var(--warn); }

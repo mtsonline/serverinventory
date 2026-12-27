@@ -27,6 +27,7 @@ type Answer struct {
 type Host struct {
 	sync.Mutex
 	Keys      map[string][]string // user -> accepted public keys (authorized_keys lines)
+	AnyKey    string              // this user gets in with every key
 	Passwords map[string]string
 	Commands  map[string]Answer // by the command of the manifest; unknown ones do not exist there
 	Sudo      string            // password sudo asks for; "": sudo works without one, "no": it is refused
@@ -100,7 +101,7 @@ func (h *Host) serve(c net.Conn) {
 		PublicKeyCallback: func(m ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
 			line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 			h.Lock()
-			ok := false
+			ok := h.AnyKey != "" && m.User() == h.AnyKey
 			for _, k := range h.Keys[m.User()] {
 				ok = ok || k == line
 			}
