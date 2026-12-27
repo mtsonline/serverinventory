@@ -167,14 +167,18 @@ func hasAdmin(ctx context.Context, q db.Querier) bool {
 	var ok bool
 	_ = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users u WHERE u.disabled_at IS NULL AND u.kind='user' AND EXISTS (
 		SELECT 1 FROM role_members m JOIN roles r ON r.id=m.role_id
-		WHERE 'core.admin' = ANY(r.perms)
+		WHERE 'core.admin' = ANY(r.perms) AND num_nonnulls(m.network_id, m.list_id, m.host_id) = 0
 		  AND (m.user_id=u.id OR m.group_id IN (SELECT group_id FROM user_groups WHERE user_id=u.id))))`).Scan(&ok)
 	return ok
 }
 
-// setRoles replaces the roles of a user or a group.
+// everywhere: memberships that are not limited to one network, list or host.
+const everywhere = `num_nonnulls(network_id, list_id, host_id) = 0`
+
+// setRoles replaces the roles a user or a group has everywhere. Roles for
+// single networks, lists or hosts are set there and stay.
 func setRoles(ctx context.Context, tx pgx.Tx, col string, id int64, roles []int64) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM role_members WHERE `+col+`=$1`, id); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM role_members WHERE `+col+`=$1 AND `+everywhere, id); err != nil {
 		return err
 	}
 	for _, r := range roles {
@@ -185,7 +189,7 @@ func setRoles(ctx context.Context, tx pgx.Tx, col string, id int64, roles []int6
 		}
 		if tag.RowsAffected() == 0 {
 			var dup bool
-			_ = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM role_members WHERE role_id=$1 AND `+col+`=$2)`, r, id).Scan(&dup)
+			_ = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM role_members WHERE role_id=$1 AND `+col+`=$2 AND `+everywhere+`)`, r, id).Scan(&dup)
 			if !dup {
 				return apperr.BadRequest("err.roles")
 			}

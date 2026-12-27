@@ -135,7 +135,7 @@ fieldset { min-inline-size: 0; border: 1px solid var(--border); border-radius: v
 legend { font-weight: 700; padding: 0 .25rem; }
 fieldset.inline { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: flex-end; }
 .cards { list-style: none; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
-.cards li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; }
+.cards > li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; }
 .cards a { font-weight: 700; font-size: 1.15rem; }
 .cards p { margin: .25rem 0 0; }
 
@@ -153,6 +153,44 @@ table { border-collapse: collapse; width: 100%; background: var(--surface); }
 th, td { text-align: left; vertical-align: top; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
 thead th { background: var(--surface-2); }
 .inline-fields { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+
+/* inventory: filter, list, details */
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0 1rem; align-items: end; }
+.look { margin-block: .75rem; }
+summary { min-height: 44px; display: list-item; padding-block: .5rem; font-weight: 650; cursor: pointer; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); gap: 0 1rem; max-height: 22rem; overflow-y: auto; }
+.choices .field { margin-block: .35rem; }
+.count { font-weight: 650; }
+.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; }
+.bulk p { margin: 0; }
+.pager { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .25rem .4rem; list-style: none; margin: 0; padding: 0; }
+.tags a { display: inline-block; padding: .1rem .6rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text); text-decoration: none; }
+.tags a:hover { text-decoration: underline; }
+.cards .tags a { font-size: 1rem; font-weight: 500; }
+.sort { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; min-height: 32px; cursor: pointer; text-align: left; white-space: nowrap; }
+.sort:hover { text-decoration: underline; }
+main .table-wrap td.pick { min-width: 0; width: 1%; }
+thead td { background: var(--surface-2); }
+.card-head { display: flex; align-items: center; gap: .6rem; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: .6rem 1.25rem; margin-block: .75rem; }
+.facts dt { font-weight: 650; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.fact { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; align-items: start; border-bottom: 1px solid color-mix(in oklab, var(--border) 35%, transparent); padding-bottom: .4rem; }
+.fact > .comments { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+.fact > .btn { grid-column: 2; grid-row: 1; }
+.btn.quiet { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; padding-inline: .5rem; font-weight: 550; box-shadow: none; }
+.facts.small { grid-template-columns: auto 1fr; gap: .15rem .75rem; font-size: 1rem; }
+.facts.small a { font-size: 1rem; font-weight: 500; }
+@media (max-width: 34rem) { .facts:not(.small) { grid-template-columns: 1fr; gap: .1rem; } .facts:not(.small) dd { margin-bottom: .75rem; } }
+/* short links such as a number are still big enough to hit (WCAG 2.5.8) */
+.facts dd a, td a { display: inline-block; min-width: 24px; min-height: 24px; }
+.comments > li { border-left: 4px solid var(--accent); padding: .25rem 0 .25rem .75rem; margin-block: .75rem; }
+.comments p { margin: 0 0 .25rem; overflow-wrap: anywhere; }
+.rows > li { border-bottom: 1px solid var(--border); padding-bottom: .75rem; }
+.tile .figure { font-size: 2.25rem; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cards > .tile.warn, html.fancy .cards > .tile.warn { border-left: 6px solid var(--warn); }
+.tile.warn .figure { color: var(--warn); }
 
 dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 1.25rem; width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
@@ -176,9 +214,9 @@ dialog h2 { margin-top: 0; }
   th, td { border: 1px solid #777; padding: .15cm .25cm; }
   thead th { background: #eee; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   tbody tr:nth-child(even) > * { background: #f7f7f7; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  tr, .cards li { break-inside: avoid; }
+  tr, .cards > li { break-inside: avoid; }
   thead { display: table-header-group; }
-  .cards li { border: 1px solid #777; box-shadow: none; }
+  .cards > li { border: 1px solid #777; box-shadow: none; }
   .card { box-shadow: none; }
   a { color: #000; text-decoration: none; }
 }
@@ -217,12 +255,12 @@ html.fancy dialog { background: var(--glass-strong); border-color: var(--glass-e
   -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border-radius: 20px; }
 html.fancy dialog.drawer { border-radius: 0 20px 20px 0; }
 html.fancy dialog::backdrop { background: rgb(10 8 30 / .35); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-html.fancy .card, html.fancy .cards li { border-color: var(--glass-edge); border-radius: 18px; box-shadow: var(--shadow); }
+html.fancy .card, html.fancy .cards > li { border-color: var(--glass-edge); border-radius: 18px; box-shadow: var(--shadow); }
 html.fancy .btn { border-radius: 14px; }
 html.fancy .btn.primary { background-image: linear-gradient(to bottom, rgb(255 255 255 / .14), transparent 60%); box-shadow: 0 2px 8px color-mix(in oklab, var(--accent) 35%, transparent); }
 @media (prefers-reduced-motion: no-preference) {
-  html.fancy .card, html.fancy .cards li, html.fancy .btn { transition: transform .18s ease, box-shadow .18s ease; }
-  html.fancy .card:has(a[href]):hover, html.fancy .cards li:has(a[href]):hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+  html.fancy .card, html.fancy .cards > li, html.fancy .btn { transition: transform .18s ease, box-shadow .18s ease; }
+  html.fancy .card:has(a[href]):hover, html.fancy .cards > li:has(a[href]):hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
   html.fancy .btn:active { transform: scale(.98); }
   html.fancy dialog[open]:not(.drawer) { animation: pop-in .18s ease-out; }
   @keyframes pop-in { from { transform: translateY(8px) scale(.98); } to { transform: none; } }
@@ -231,7 +269,7 @@ html.fancy .btn.primary { background-image: linear-gradient(to bottom, rgb(255 2
   html.fancy body { background: var(--bg); }
   html.fancy .topbar, html.fancy .tabbar, html.fancy .formbar, html.fancy dialog { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   html.fancy dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(0 0 0 / .5); }
-  html.fancy .card, html.fancy .cards li, html.fancy .topbar, html.fancy .tabbar, html.fancy .formbar, html.fancy dialog { border-color: var(--border); }
+  html.fancy .card, html.fancy .cards > li, html.fancy .topbar, html.fancy .tabbar, html.fancy .formbar, html.fancy dialog { border-color: var(--border); }
 }
 @media (forced-colors: active) {
   html.fancy .topbar, html.fancy .tabbar, html.fancy .formbar, html.fancy dialog { -webkit-backdrop-filter: none; backdrop-filter: none; }

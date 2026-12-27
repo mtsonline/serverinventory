@@ -4,12 +4,22 @@ Barrierefreie Web-App, die Server im eigenen Netz erfasst: Betriebssystem, fehle
 laufende Anwendungen, Webseiten und Container, mit Warnungen und einstellbaren Ansichten.
 Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 
-**Stand: im Aufbau.** Fertig ist das Grundgerüst: Anmeldung, Benutzer und Rollen, Verwaltung und Protokoll.
-Server erfasst die App noch nicht; das kommt mit der nächsten Etappe. Plan und Etappen:
+**Stand: im Aufbau.** Fertig sind Anmeldung, Rollen, Verwaltung, Protokoll und das Inventar von Hand (Server, Netze,
+Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch nicht aus; das kommt als Nächstes. Plan:
 [claude/plan-serverinventar.md](claude/plan-serverinventar.md).
 
 ## Was es schon gibt
 
+- **Server, Netze und Listen:** anlegen, aus Text importieren (mit Vorschau), suchen, filtern, sortieren, mehrere
+  gemeinsam ändern, als CSV exportieren. Tabelle oder Karten mit wählbaren Spalten; der Filter steht in der Adresse und
+  lässt sich als Lesezeichen speichern. Zu einem Netz gehört ein Server von selbst über seine IP-Adresse (IPv4 und IPv6).
+  Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
+- **Kommentare** zu Servern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
+  frühere Fassungen bleiben lesbar.
+- **Zuständige** für Technik, Fachliches und Datenschutz, am Server, an einer Liste oder an einem Netz. Es gilt der
+  genaueste Eintrag. Namen und Kontaktdaten sieht nur, wer das Recht dazu hat.
+- **Rechte für alles oder nur für einen Server, eine Liste oder ein Netz.** Was jemand nicht sehen darf, erscheint
+  nirgends, auch nicht in Zahlen, Filtern oder im Export.
 - **Anmeldung ohne Passwort:** Passkeys (Fingerabdruck, Gesicht, Geräte-PIN) und Anmelde-Link per Mail. Der Link gilt
   einmal und 15 Minuten und wird erst durch einen Klick auf der Seite eingelöst, damit Mail-Scanner ihn nicht verbrauchen.
 - **Konten legen Admins an**, oder sie kommen aus OpenID Connect, einem Proxy oder dem Verzeichnis. Ein neues Konto

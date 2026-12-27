@@ -1,0 +1,181 @@
+// Package inventory keeps what the app knows about hosts: the hosts
+// themselves, lists and networks they belong to, comments and who is
+// responsible. Who may see or change what comes from roles, given
+// everywhere or for one network, list or host.
+package inventory
+
+import (
+	"context"
+	_ "embed"
+	"net/netip"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mtsonline/serverinventory/internal/apperr"
+	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/db"
+	"github.com/mtsonline/serverinventory/internal/plugin"
+)
+
+//go:embed plugin.json
+var manifest []byte
+
+func init() { plugin.Register(manifest, nil) }
+
+// Permissions of plugin.json.
+const (
+	PermView         = "inventory.view"
+	PermEdit         = "inventory.edit"
+	PermComment      = "inventory.comment"
+	PermContactsRead = "inventory.contacts.read"
+	PermContactsEdit = "inventory.contacts.edit"
+)
+
+// Service reads and changes the inventory.
+type Service struct {
+	Pool *pgxpool.Pool
+	// Lookup resolves a DNS name (nil: the resolver of the system).
+	Lookup func(ctx context.Context, name string) ([]netip.Addr, error)
+	wake   chan struct{}
+}
+
+// New returns the service.
+func New(pool *pgxpool.Pool) *Service {
+	return &Service{Pool: pool, wake: make(chan struct{}, 1)}
+}
+
+// args are the arguments every query with a scope needs.
+func args(p *auth.Principal, more pgx.NamedArgs) pgx.NamedArgs {
+	a := pgx.NamedArgs{"uid": p.UserID, "groups": p.Groups}
+	for k, v := range more {
+		a[k] = v
+	}
+	return a
+}
+
+// scope selects the networks, lists and hosts for which the person has a
+// permission through a role limited to them (@uid, @groups). perm is one of
+// the constants above, never input.
+func scope(perm string) string {
+	return `(SELECT m.network_id, m.list_id, m.host_id FROM role_members m JOIN roles r ON r.id=m.role_id
+		WHERE '` + perm + `' = ANY(r.perms) AND (m.user_id=@uid OR m.group_id = ANY(@groups))
+		AND num_nonnulls(m.network_id, m.list_id, m.host_id) = 1)`
+}
+
+// hostsWith is the condition that the person has the permission for the
+// host with the table alias h.
+func hostsWith(p *auth.Principal, perm string) string {
+	switch {
+	case p.Has(perm):
+		return `true`
+	case !p.HasSomewhere(perm):
+		return `false`
+	}
+	return `(h.id IN (SELECT s.host_id FROM ` + scope(perm) + ` s WHERE s.host_id IS NOT NULL)
+		OR h.id IN (SELECT lm.host_id FROM host_list_members lm JOIN ` + scope(perm) + ` s ON s.list_id=lm.list_id)
+		OR EXISTS (SELECT 1 FROM ` + scope(perm) + ` s JOIN networks sn ON sn.id=s.network_id WHERE h.ip <<= sn.cidr))`
+}
+
+// listsWith is the same for lists (alias l).
+func listsWith(p *auth.Principal, perm string) string {
+	switch {
+	case p.Has(perm):
+		return `true`
+	case !p.HasSomewhere(perm):
+		return `false`
+	}
+	return `l.id IN (SELECT s.list_id FROM ` + scope(perm) + ` s WHERE s.list_id IS NOT NULL)`
+}
+
+// networksWith is the same for networks (alias n): a role for a network
+// also covers the smaller ones inside it.
+func networksWith(p *auth.Principal, perm string) string {
+	switch {
+	case p.Has(perm):
+		return `true`
+	case !p.HasSomewhere(perm):
+		return `false`
+	}
+	return `EXISTS (SELECT 1 FROM ` + scope(perm) + ` s JOIN networks sn ON sn.id=s.network_id WHERE n.cidr <<= sn.cidr)`
+}
+
+// Kind is what a comment, a responsibility or a limited role belongs to.
+type Kind struct {
+	table, alias, column, entity string
+	with                         func(p *auth.Principal, perm string) string
+}
+
+// Kinds by their name in the API paths.
+var Kinds = map[string]Kind{
+	"hosts":    {"hosts", "h", "host_id", "host", hostsWith},
+	"lists":    {"host_lists", "l", "list_id", "host_list", listsWith},
+	"networks": {"networks", "n", "network_id", "network", networksWith},
+}
+
+// may checks that the object exists, is visible and the person has perm for
+// it. What a person may not see is "not found", so nobody learns that it exists.
+func (k Kind) may(ctx context.Context, q db.Querier, p *auth.Principal, id int64, perm string) error {
+	var ok bool
+	seen := k.with(p, PermView)
+	if k.table == "hosts" { // the trash is only for those who can empty it
+		seen += ` AND (h.deleted_at IS NULL OR ` + hostsWith(p, PermEdit) + `)`
+	}
+	err := q.QueryRow(ctx, `SELECT `+k.with(p, perm)+` FROM `+k.table+` `+k.alias+` WHERE `+k.alias+`.id=@id AND `+seen,
+		args(p, pgx.NamedArgs{"id": id})).Scan(&ok)
+	switch {
+	case err == pgx.ErrNoRows:
+		return apperr.NotFound("err.not_found")
+	case err != nil:
+		return err
+	case !ok:
+		return apperr.Forbidden("err.forbidden")
+	}
+	return nil
+}
+
+func needSomewhere(p *auth.Principal, perm string) error {
+	if p == nil {
+		return apperr.Unauthorized("err.login_needed")
+	}
+	if !p.HasSomewhere(perm) {
+		return apperr.Forbidden("err.forbidden")
+	}
+	return nil
+}
+
+func need(p *auth.Principal, perm string) error {
+	if p == nil {
+		return apperr.Unauthorized("err.login_needed")
+	}
+	if !p.Has(perm) {
+		return apperr.Forbidden("err.forbidden")
+	}
+	return nil
+}
+
+// line cleans a one-line text: 1 to limit characters, or empty if allowed.
+func line(s string, limit int, empty bool, msg string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" && !empty || utf8.RuneCountInString(s) > limit || strings.ContainsAny(s, "\r\n\t\x00") || !utf8.ValidString(s) {
+		return "", apperr.BadRequest(msg)
+	}
+	return s, nil
+}
+
+// text cleans a text with several lines.
+func text(s string, limit int, empty bool, msg string) (string, error) {
+	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
+	if s == "" && !empty || utf8.RuneCountInString(s) > limit || strings.ContainsRune(s, 0) || !utf8.ValidString(s) {
+		return "", apperr.BadRequest(msg)
+	}
+	return s, nil
+}
+
+// Ref names a list or a network next to a host.
+type Ref struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	CIDR string `json:"cidr,omitempty"`
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -14,9 +15,9 @@ var testRoutes = []string{
 	"DELETE /api/v1/lists/{id}/entries/{eid}",
 }
 
-func TestRoutesFromSource(t *testing.T) {
-	src := `m.route("GET /api/v1/lists/{id}", x); m.route("GET /api/v1/lists/{id}", y); "GET /theme.css"`
-	if got := Routes(src); len(got) != 1 || got[0] != "GET /api/v1/lists/{id}" {
+func TestRoutesOfTheServer(t *testing.T) {
+	got := Routes()
+	if len(got) < 30 || !slices.IsSorted(got) || !slices.Contains(got, "GET /api/v1/hosts/{id}") || slices.Contains(got, "GET /theme.css") {
 		t.Fatalf("routes = %v", got)
 	}
 }
@@ -51,24 +52,23 @@ func TestRunChecksTheLists(t *testing.T) {
 		}
 		return p
 	}
-	var src strings.Builder
+	var routes []string
 	for i := range 30 {
-		src.WriteString(`"GET /api/v1/r` + string(rune('a'+i%26)) + string(rune('a'+i/26)) + `"` + "\n")
+		routes = append(routes, "GET /api/v1/r"+string(rune('a'+i%26))+string(rune('a'+i/26)))
 	}
-	server := write("server.go", src.String())
 	reqs := write("r.json", `[{"method":"GET","path":"/api/v1/raa","status":200}]`)
 	apiOnly := write("api.txt", "GET /api/v1/rba -- for tools only\n")
 	missing := filepath.Join(dir, "missing.txt")
 	var sb strings.Builder
 	// without a list nearly everything is reported
-	if err := run(reqs, server, apiOnly, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "never used successfully") {
+	if err := run(reqs, routes, apiOnly, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "never used successfully") {
 		t.Fatalf("missing routes not reported: %v", err)
 	}
 	// -write creates the list; then the check passes
-	if err := run(reqs, server, apiOnly, missing, true, &sb); err != nil {
+	if err := run(reqs, routes, apiOnly, missing, true, &sb); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(reqs, server, apiOnly, missing, false, &sb); err != nil {
+	if err := run(reqs, routes, apiOnly, missing, false, &sb); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(missing)
@@ -77,24 +77,24 @@ func TestRunChecksTheLists(t *testing.T) {
 	}
 	// a route covered now must leave the list
 	reqs2 := write("r2.json", `[{"method":"GET","path":"/api/v1/raa","status":200},{"method":"GET","path":"/api/v1/rca","status":204}]`)
-	if err := run(reqs2, server, apiOnly, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "covered now") {
+	if err := run(reqs2, routes, apiOnly, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "covered now") {
 		t.Fatalf("covered route kept in the list: %v", err)
 	}
 	// an API-only route the interface uses must leave that list
 	reqs3 := write("r3.json", `[{"method":"GET","path":"/api/v1/raa","status":200},{"method":"GET","path":"/api/v1/rba","status":200}]`)
-	if err := run(reqs3, server, apiOnly, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "used by the interface") {
+	if err := run(reqs3, routes, apiOnly, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "used by the interface") {
 		t.Fatalf("API-only route used by the interface not reported: %v", err)
 	}
 	// API-only entries need a reason
 	bad := write("bad.txt", "GET /api/v1/rba\n")
-	if err := run(reqs, server, bad, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "no reason") {
+	if err := run(reqs, routes, bad, missing, false, &sb); err == nil || !strings.Contains(err.Error(), "no reason") {
 		t.Fatalf("entry without reason accepted: %v", err)
 	}
 	// the list only shrinks
 	if err := os.WriteFile(missing, []byte("GET /api/v1/rca\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(reqs, server, apiOnly, missing, true, &sb); err == nil || !strings.Contains(err.Error(), "only shrinks") {
+	if err := run(reqs, routes, apiOnly, missing, true, &sb); err == nil || !strings.Contains(err.Error(), "only shrinks") {
 		t.Fatalf("list grew: %v", err)
 	}
 }

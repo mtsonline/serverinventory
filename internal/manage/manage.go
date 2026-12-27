@@ -21,6 +21,7 @@ type Service struct{ Pool *pgxpool.Pool }
 type Retention struct {
 	AuditDays int `json:"audit_days"` // change log
 	MailDays  int `json:"mail_days"`  // recipient and subject of sent mails
+	TrashDays int `json:"trash_days"` // deleted hosts stay in the trash
 }
 
 func adminOnly(p *auth.Principal) error {
@@ -35,7 +36,7 @@ func adminOnly(p *auth.Principal) error {
 
 func getRetention(ctx context.Context, q db.Querier) (Retention, error) {
 	var r Retention
-	err := q.QueryRow(ctx, `SELECT audit_days, mail_days FROM settings`).Scan(&r.AuditDays, &r.MailDays)
+	err := q.QueryRow(ctx, `SELECT audit_days, mail_days, trash_days FROM settings`).Scan(&r.AuditDays, &r.MailDays, &r.TrashDays)
 	return r, err
 }
 
@@ -52,15 +53,15 @@ func (s *Service) SaveRetention(ctx context.Context, p *auth.Principal, in Reten
 	if err := adminOnly(p); err != nil {
 		return err
 	}
-	if in.MailDays < 1 || in.MailDays > 3650 || in.AuditDays < 30 || in.AuditDays > 3650 {
+	if in.MailDays < 1 || in.MailDays > 3650 || in.AuditDays < 30 || in.AuditDays > 3650 || in.TrashDays < 1 || in.TrashDays > 3650 {
 		return apperr.BadRequest("err.retention_range")
 	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
 		var before Retention
-		if err := tx.QueryRow(ctx, `SELECT audit_days, mail_days FROM settings FOR UPDATE`).Scan(&before.AuditDays, &before.MailDays); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT audit_days, mail_days, trash_days FROM settings FOR UPDATE`).Scan(&before.AuditDays, &before.MailDays, &before.TrashDays); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE settings SET audit_days=$1, mail_days=$2`, in.AuditDays, in.MailDays); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE settings SET audit_days=$1, mail_days=$2, trash_days=$3`, in.AuditDays, in.MailDays, in.TrashDays); err != nil {
 			return err
 		}
 		return audit.Log(ctx, tx, p.UserID, "retention.save", "settings", 0, before, in)

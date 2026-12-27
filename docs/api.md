@@ -73,13 +73,68 @@ curl -sf -H "$H" $B/roles                     # Rollen mit ihren Rechten
 
 - Rechte vergibt man nur über Rollen; welche es gibt, nennt `GET /site` (`permissions`).
 - Neue Konten bekommen eine Willkommensmail; erneut senden: `POST /users/{uid}/welcome`.
+
+## Inventar: Server, Netze und Listen
+
+Rechte: `inventory.view` (ansehen), `inventory.edit` (ändern), `inventory.comment` (kommentieren),
+`inventory.contacts.read` (Zuständige mit Namen sehen), `inventory.contacts.edit` (Zuständige pflegen). Eine
+Rolle kann für alles gelten oder nur für ein Netz, eine Liste oder einen Server; was jemand nicht sehen darf,
+gibt es für diese Person nicht (404). `GET /me` nennt unter `perms` die Rechte für alles und unter `scoped`
+die für einzelne Bereiche.
+
+```sh
+NET=$(curl -sf -H "$H" $B/networks -d '{"name":"Büro","cidr":"10.1.0.0/16"}' | jq .id)
+LIST=$(curl -sf -H "$H" $B/lists -d '{"name":"Kunden"}' | jq .id)
+HOST=$(curl -sf -H "$H" $B/hosts -d '{"name":"web1","address":"10.1.0.11","tags":["php"],"lists":['$LIST']}' | jq .id)
+curl -sf -H "$H" "$B/hosts?q=web&network=$NET&limit=100" | jq '.total, .hosts[].name'
+curl -sf -H "$H" "$B/hosts?contact=none"      # Server, für die niemand zuständig ist
+curl -sf -H "$H" $B/hosts/$HOST               # ein Server, mit Netz und Listen
+```
+
+- Adresse ist ein DNS-Name oder eine IP-Adresse, jede nur einmal. Namen löst der Server auf (beim Speichern
+  und danach stündlich). Zu einem Netz gehört ein Server von selbst, wenn seine IP-Adresse darin liegt.
+- `PUT /hosts/{id}` ersetzt alle Angaben: vorher lesen, ändern, ganz zurückschicken.
+
+Viele auf einmal, erst zur Probe (`dry_run`), dann mehrere gemeinsam ändern:
+
+```sh
+curl -sf -H "$H" $B/hosts/import -d '{"text":"10.1.0.12; web2; php, prod\n10.1.0.13","dry_run":true}'
+curl -sf -H "$H" $B/hosts/import -d '{"text":"10.1.0.12; web2; php, prod\n10.1.0.13","lists":['$LIST']}'
+curl -sf -H "$H" $B/hosts/change -d '{"ids":['$HOST'],"add_tags":["prod"],"remove_tags":["php"]}'
+curl -sf -H "$H" $B/hosts/change -d '{"ids":['$HOST'],"trash":true}'      # in den Papierkorb
+curl -sf -H "$H" $B/hosts/change -d '{"ids":['$HOST'],"restore":true}'    # und zurück
+curl -sf -H "$H" $B/tags                      # alle Schlagworte
+curl -sf -H "$H" "$B/hosts/export.csv?tag=prod&sep=semicolon"
+```
+
+- Ist beim Import eine Zeile falsch, wird nichts gespeichert; die Antwort nennt je Zeile das Ergebnis.
+- Der Papierkorb wird nach `trash_days` geleert. Netze und Listen löscht `DELETE` sofort; die Server bleiben.
+
+## Kommentare und Zuständige
+
+```sh
+curl -sf -H "$H" $B/hosts/$HOST/comments -d '{"field":"address","body":"Wechselt im März."}'
+curl -sf -H "$H" $B/networks/$NET/comments -d '{"body":"Nur für das Büro."}'
+curl -sf -H "$H" $B/hosts/$HOST/comments
+CON=$(curl -sf -H "$H" $B/contacts -d '{"kind":"unit","name":"IT-Betrieb","email":"it@example.com"}' | jq .id)
+curl -sf -H "$H" -X PUT $B/networks/$NET/duties -d '[{"duty":"technical","contact_id":'$CON'}]'
+curl -sf -H "$H" $B/hosts/$HOST/responsible   # vom Netz übernommen
+```
+
+- `field` nennt die Angabe, zu der ein Kommentar gehört; leer = zum Ganzen. Beim Ändern (`PUT /comments/{id}`)
+  bleibt der alte Text als Fassung erhalten.
+- Aufgaben: `technical`, `business`, `privacy`. Je Aufgabe gilt der genaueste Eintrag: Server, dann Listen,
+  dann das kleinste Netz.
+- Rollen nur für einen Bereich setzt `PUT /{hosts|lists|networks}/{id}/access` (Recht `core.admin`, frische
+  Anmeldung nötig).
+
 ## Einstellungen (Recht `core.admin`)
 
-Aufbewahrungsfristen in Tagen, für Protokoll und Mail-Protokoll:
+Aufbewahrungsfristen in Tagen, für Protokoll, Mail-Protokoll und Papierkorb:
 
 ```sh
 curl -sf -H "$H" $B/retention
-curl -sf -H "$H" -X PUT $B/retention -d '{"audit_days":730,"mail_days":90}'
+curl -sf -H "$H" -X PUT $B/retention -d '{"audit_days":730,"mail_days":90,"trash_days":90}'
 ```
 
 Aussehen: Name und Akzentfarben. Farben mit zu wenig Kontrast lehnt der Server ab.

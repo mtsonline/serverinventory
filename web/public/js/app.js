@@ -1,18 +1,19 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.1.0';
-import { get, post } from './api.js?v=0.1.0';
-import { t, loadLang } from './i18n.js?v=0.1.0';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.1.0';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.1.0';
-import { applyView } from './appview.js?v=0.1.0';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.1.0';
-import * as notify from './notify.js?v=0.1.0';
-import './fresh.js?v=0.1.0';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.1.0';
-import { homeView } from './views/home.js?v=0.1.0';
-import { profile } from './views/profile.js?v=0.1.0';
-import { helpView, aboutView } from './views/help.js?v=0.1.0';
-import { adminPages, adminView } from './admin/index.js?v=0.1.0';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.2.0';
+import { get, post } from './api.js?v=0.2.0';
+import { t, loadLang } from './i18n.js?v=0.2.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.2.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.2.0';
+import { applyView } from './appview.js?v=0.2.0';
+import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.2.0';
+import * as notify from './notify.js?v=0.2.0';
+import './fresh.js?v=0.2.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.2.0';
+import { homeView } from './views/home.js?v=0.2.0';
+import { profile } from './views/profile.js?v=0.2.0';
+import { helpView, aboutView } from './views/help.js?v=0.2.0';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.2.0';
+import { adminPages, adminView } from './admin/index.js?v=0.2.0';
 
 // ------------------------------------------------------------ start
 
@@ -43,7 +44,7 @@ async function start() {
 // ------------------------------------------------------------ menu
 
 /** The main areas; in the app view they are in the bar at the bottom. */
-const TAB_ICONS = { '#/': '⌂', '#/profile': '👤', '#/admin': '⚙' };
+const TAB_ICONS = { '#/': '⌂', '#/hosts': '🖥', '#/profile': '👤', '#/admin': '⚙' };
 
 function renderChrome() {
   document.querySelector('.skip-link').textContent = t('skip');
@@ -51,6 +52,7 @@ function renderChrome() {
   const links = [['#/', t(state.me ? 'nav.overview' : 'login.title')]];
   const pages = state.me ? adminPages() : [];
   if (state.me) {
+    links.push(...inventoryPages().map(id => [`#/${id}`, t(`nav.${id}`)]));
     links.push(['#/profile', t('nav.profile')]);
     if (pages.length) links.push(['#/admin', t('nav.admin')]);
   }
@@ -96,7 +98,7 @@ function setupMenu() {
   const open = () => {
     if (dlg.open) return;
     dlg.showModal(); btn.setAttribute('aria-expanded', 'true');
-    (dlg.querySelector('#nav [aria-current="page"]') || dlg.querySelector('#nav a, #nav button'))?.focus();
+    (dlg.querySelector('#nav [aria-current]') || dlg.querySelector('#nav a, #nav button'))?.focus();
   };
   const close = () => { if (dlg.open) dlg.close(); };
   dlg.addEventListener('close', () => { btn.setAttribute('aria-expanded', 'false'); if (!dlg.dataset.nav) btn.focus(); delete dlg.dataset.nav; });
@@ -116,9 +118,12 @@ function setupMenu() {
 }
 
 function markCurrent() {
-  const cur = location.hash || '#/';
+  const cur = (location.hash || '#/').split('?')[0];
   for (const a of document.querySelectorAll('#nav a')) {
-    if (a.getAttribute('href') === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    const href = a.getAttribute('href');
+    if (href === cur) a.setAttribute('aria-current', 'page');
+    else if (!href.startsWith('#/admin') && href !== '#/' && cur.startsWith(`${href}/`)) a.setAttribute('aria-current', 'true'); // one server belongs to "Servers"
+    else a.removeAttribute('aria-current');
   }
   // the bar shows the area: a page of the administration belongs to "Administration"
   for (const a of document.querySelectorAll('#tabbar a')) {
@@ -145,11 +150,14 @@ const routes = [
   [/^#?\/?$/, homeView],
   [/^#\/login\/([\w-]+)$/, loginLink],
   [/^#\/confirmed$/, confirmedView],
+  ...inventoryRoutes,
   [/^#\/profile$/, profile],
   [/^#\/admin(?:\/([a-z]+))?$/, adminView],
   [/^#\/help$/, helpView],
   [/^#\/about$/, aboutView],
 ];
+
+let started = 0, shown = 0; // pages asked for, and the newest one drawn
 
 async function route() {
   if (location.hash === '#main') { history.replaceState(null, '', '#/'); } // old skip-link address
@@ -160,10 +168,14 @@ async function route() {
   for (const [re, fn] of routes) {
     const m = hash.match(re);
     if (m) {
+      const mine = ++started;
       try { await fn(...m.slice(1)); } catch (e) { showError(e); }
+      if (mine < shown) return route(); // a slow page came after the one opened since: draw the current one again
+      shown = mine;
       return;
     }
   }
+  shown = ++started;
   page(t('notfound.title'), h('p', {}, t('notfound.text')));
 }
 

@@ -192,7 +192,7 @@ test('passkey: add, log out, log in with it', async ({ page }) => {
   await section('Ansicht');
   await page.getByLabel('Immer App-Ansicht').check();
   const tabbar = page.getByRole('navigation', { name: 'Bereiche' });
-  await expect(tabbar.getByRole('link')).toHaveText(['⌂Übersicht', '👤Profil', '⚙Verwaltung']);
+  await expect(tabbar.getByRole('link')).toHaveText(['⌂Übersicht', '🖥Server', '👤Profil', '⚙Verwaltung']);
   await expect(tabbar.getByRole('link', { name: 'Profil' })).toHaveAttribute('aria-current', 'page');
   await checkA11y(page, 'app view');
   await tabbar.getByRole('link', { name: 'Verwaltung' }).click();
@@ -406,6 +406,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Protokoll 30 bis 3650')).toBeVisible();
   await logDays.fill('365');
+  await page.getByLabel('Papierkorb: gelöschte Server (Tage)').fill('60');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Protokoll 30 bis 3650')).toBeHidden();
   await checkA11y(page, 'retention');

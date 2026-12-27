@@ -1898,6 +1898,1704 @@
      }
     }
    }
+  },
+  "/hosts": {
+   "get": {
+    "operationId": "hosts",
+    "summary": "Hosts the person may see (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name, address, IP address, description or tags"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts in this network; none = in no network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts on this list; none = on no list"
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "hosts with this tag"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts this contact is responsible for; none = nobody is responsible"
+     },
+     {
+      "name": "trash",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "the trash instead of the hosts (inventory.edit)"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "address",
+        "-address",
+        "created",
+        "-created",
+        "updated",
+        "-updated"
+       ],
+       "default": "name"
+      },
+      "description": "- = the other way round"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ],
+       "default": 50
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createHost",
+    "summary": "Add a host (inventory.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}": {
+   "get": {
+    "operationId": "host",
+    "summary": "One host (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Host"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateHost",
+    "summary": "Change a host; lists the person may not change stay (inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/responsible": {
+   "get": {
+    "operationId": "hostResponsible",
+    "summary": "Who is responsible for a host, with where that is set (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Responsible"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/change": {
+   "post": {
+    "operationId": "changeHosts",
+    "summary": "Change several hosts at once, move them to the trash or take them back (inventory.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/import": {
+   "post": {
+    "operationId": "importHosts",
+    "summary": "Add many hosts from text; with an error in any line nothing is saved (inventory.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostImport"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ImportedHost"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/export.csv": {
+   "get": {
+    "operationId": "exportHosts",
+    "summary": "Hosts as CSV, with the filter of the list (inventory.view; formulas neutralised; the export is logged)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name, address, IP address, description or tags"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts in this network; none = in no network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts on this list; none = on no list"
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "hosts with this tag"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts this contact is responsible for; none = nobody is responsible"
+     },
+     {
+      "name": "trash",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "the trash instead of the hosts (inventory.edit)"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "address",
+        "-address",
+        "created",
+        "-created",
+        "updated",
+        "-updated"
+       ],
+       "default": "name"
+      },
+      "description": "- = the other way round"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator of the columns"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/tags": {
+   "get": {
+    "operationId": "tags",
+    "summary": "Tags of the hosts the person may see (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TagCount"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/contacts": {
+   "get": {
+    "operationId": "contacts",
+    "summary": "People and units that can be responsible (inventory.contacts.read or .edit for everything)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Contact"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createContact",
+    "summary": "Add a contact (inventory.contacts.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContactInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/contacts/{id}": {
+   "put": {
+    "operationId": "updateContact",
+    "summary": "Change a contact (inventory.contacts.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContactInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteContact",
+    "summary": "Delete a contact (inventory.contacts.edit). One in use needs replace.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "replace",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "the contact that takes over; none = the entries are removed"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/comments/{id}": {
+   "put": {
+    "operationId": "updateComment",
+    "summary": "Change a comment; the earlier text is kept as a version (own: inventory.comment, others: inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentBody"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteComment",
+    "summary": "Delete a comment with its versions (own: inventory.comment, others: inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/comments/{id}/versions": {
+   "get": {
+    "operationId": "commentVersions",
+    "summary": "Earlier versions of a comment, newest first (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CommentVersion"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks": {
+   "get": {
+    "operationId": "networks",
+    "summary": "Networks the person may see (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Area"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createNetwork",
+    "summary": "Add a network (inventory.edit for everything)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}": {
+   "get": {
+    "operationId": "network",
+    "summary": "One network (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Area"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateNetwork",
+    "summary": "Change a network (inventory.edit; the address range: for everything)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteNetwork",
+    "summary": "Delete a network; the hosts stay (inventory.edit for everything)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists": {
+   "get": {
+    "operationId": "lists",
+    "summary": "Lists the person may see (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Area"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createList",
+    "summary": "Add a list (inventory.edit for everything)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}": {
+   "get": {
+    "operationId": "list",
+    "summary": "One list (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Area"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateList",
+    "summary": "Change a list (inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteList",
+    "summary": "Delete a list; the hosts stay (inventory.edit for everything)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/comments": {
+   "get": {
+    "operationId": "hostComments",
+    "summary": "Comments on a host (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Comment"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addHostComment",
+    "summary": "Comment on a host or one of its details (inventory.comment)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/duties": {
+   "get": {
+    "operationId": "hostDuties",
+    "summary": "Who is responsible, set at this host (inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DutyEntry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveHostDuties",
+    "summary": "Set who is responsible at this host (inventory.edit and inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Duty"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/access": {
+   "get": {
+    "operationId": "hostAccess",
+    "summary": "Roles given for this host only (core.admin)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Access"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveHostAccess",
+    "summary": "Set the roles given for this host only (core.admin) – fresh login",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Access"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/comments": {
+   "get": {
+    "operationId": "networkComments",
+    "summary": "Comments on a network (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Comment"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addNetworkComment",
+    "summary": "Comment on a network or one of its details (inventory.comment)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/duties": {
+   "get": {
+    "operationId": "networkDuties",
+    "summary": "Who is responsible, set at this network (inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DutyEntry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveNetworkDuties",
+    "summary": "Set who is responsible at this network (inventory.edit and inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Duty"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/access": {
+   "get": {
+    "operationId": "networkAccess",
+    "summary": "Roles given for this network only (core.admin)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Access"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveNetworkAccess",
+    "summary": "Set the roles given for this network only (core.admin) – fresh login",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Access"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/comments": {
+   "get": {
+    "operationId": "listComments",
+    "summary": "Comments on a list (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Comment"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addListComment",
+    "summary": "Comment on a list or one of its details (inventory.comment)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/duties": {
+   "get": {
+    "operationId": "listDuties",
+    "summary": "Who is responsible, set at this list (inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DutyEntry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveListDuties",
+    "summary": "Set who is responsible at this list (inventory.edit and inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Duty"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/access": {
+   "get": {
+    "operationId": "listAccess",
+    "summary": "Roles given for this list only (core.admin)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Access"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveListAccess",
+    "summary": "Set the roles given for this list only (core.admin) – fresh login",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Access"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -2013,6 +3711,13 @@
      },
      "admin": {
       "type": "boolean"
+     },
+     "scoped": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "permissions the person has for some networks, lists or hosts only"
      }
     }
    },
@@ -2408,6 +4113,13 @@
        "type": "object"
       },
       "description": "devices that get notifications (push service, not the full address)"
+     },
+     "comments": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "comments the person wrote or changed"
      }
     }
    },
@@ -2415,7 +4127,8 @@
     "type": "object",
     "required": [
      "audit_days",
-     "mail_days"
+     "mail_days",
+     "trash_days"
     ],
     "properties": {
      "audit_days": {
@@ -2429,6 +4142,12 @@
       "minimum": 1,
       "maximum": 3650,
       "description": "Recipient and subject of sent or given up mails"
+     },
+     "trash_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650,
+      "description": "Deleted hosts stay in the trash"
      }
     }
    },
@@ -3079,6 +4798,602 @@
      },
      "more": {
       "type": "boolean"
+     }
+    }
+   },
+   "Ref": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "cidr": {
+      "type": "string",
+      "description": "networks only"
+     }
+    }
+   },
+   "Host": {
+    "type": "object",
+    "description": "Lists and networks the person may not see are left out.",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "address": {
+      "type": "string",
+      "description": "DNS name or IP address"
+     },
+     "ip": {
+      "type": "string",
+      "description": "'' while the name cannot be resolved"
+     },
+     "description": {
+      "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "deleted_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "in the trash since"
+     },
+     "lists": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      }
+     },
+     "network": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "the smallest network around it"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "responsible": {
+      "type": "boolean",
+      "description": "somebody is responsible, set here or taken from a list or network"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     }
+    }
+   },
+   "HostInput": {
+    "type": "object",
+    "required": [
+     "address"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "empty = the address"
+     },
+     "address": {
+      "type": "string",
+      "maxLength": 253
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 50
+      },
+      "maxItems": 50
+     },
+     "lists": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    }
+   },
+   "HostPage": {
+    "type": "object",
+    "properties": {
+     "hosts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Host"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
+   },
+   "HostChange": {
+    "type": "object",
+    "description": "All hosts are changed, or none.",
+    "required": [
+     "ids"
+    ],
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     },
+     "add_lists": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "remove_lists": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "add_tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "remove_tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "trash": {
+      "type": "boolean",
+      "description": "move to the trash"
+     },
+     "restore": {
+      "type": "boolean",
+      "description": "take back from the trash"
+     }
+    }
+   },
+   "HostImport": {
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "one host per line: address; name; tags (separated by commas). Lines with # at the start are left out. At most 5000 lines."
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "lists": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "only check, save nothing"
+     }
+    }
+   },
+   "ImportedHost": {
+    "type": "object",
+    "properties": {
+     "line": {
+      "type": "integer"
+     },
+     "address": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "status": {
+      "enum": [
+       "new",
+       "exists",
+       "error"
+      ]
+     },
+     "error": {
+      "type": "string",
+      "description": "key of the message"
+     }
+    }
+   },
+   "TagCount": {
+    "type": "object",
+    "properties": {
+     "tag": {
+      "type": "string"
+     },
+     "hosts": {
+      "type": "integer"
+     }
+    }
+   },
+   "Contact": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "person",
+       "unit"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "used": {
+      "type": "integer",
+      "description": "places where it is entered as responsible"
+     }
+    }
+   },
+   "ContactInput": {
+    "type": "object",
+    "required": [
+     "kind",
+     "name"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "person",
+       "unit"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 320
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 50
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 2000
+     }
+    }
+   },
+   "Responsible": {
+    "type": "object",
+    "description": "The most precise entry for a duty counts: host, then lists, then the smallest network.",
+    "properties": {
+     "duty": {
+      "enum": [
+       "technical",
+       "business",
+       "privacy"
+      ]
+     },
+     "contact": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Contact"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null: entered, but the person may not see who (inventory.contacts.read)"
+     },
+     "from": {
+      "enum": [
+       "host",
+       "list",
+       "network"
+      ]
+     },
+     "source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "Duty": {
+    "type": "object",
+    "required": [
+     "duty",
+     "contact_id"
+    ],
+    "properties": {
+     "duty": {
+      "enum": [
+       "technical",
+       "business",
+       "privacy"
+      ]
+     },
+     "contact_id": {
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   },
+   "DutyEntry": {
+    "type": "object",
+    "properties": {
+     "duty": {
+      "enum": [
+       "technical",
+       "business",
+       "privacy"
+      ]
+     },
+     "contact_id": {
+      "type": "integer"
+     },
+     "contact": {
+      "$ref": "#/components/schemas/Contact"
+     }
+    }
+   },
+   "Area": {
+    "type": "object",
+    "description": "A network or a list",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "cidr": {
+      "type": "string",
+      "description": "networks only"
+     },
+     "description": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "hosts": {
+      "type": "integer",
+      "description": "hosts in it that the person may see"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "the next larger network"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     }
+    }
+   },
+   "AreaInput": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "cidr": {
+      "type": "string",
+      "description": "networks only, e.g. 10.1.0.0/16; an address inside is taken as its network"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 2000
+     }
+    }
+   },
+   "Comment": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "field": {
+      "type": "string",
+      "description": "'' = the object as a whole, else the detail it is about"
+     },
+     "body": {
+      "type": "string"
+     },
+     "author": {
+      "type": "string",
+      "description": "'' = the account is deleted"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "edited_by": {
+      "type": "string"
+     },
+     "edited_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "versions": {
+      "type": "integer",
+      "description": "earlier versions"
+     },
+     "can_edit": {
+      "type": "boolean"
+     }
+    }
+   },
+   "CommentInput": {
+    "type": "object",
+    "required": [
+     "body"
+    ],
+    "properties": {
+     "field": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "e.g. address; '' = the object as a whole"
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 10000
+     }
+    }
+   },
+   "CommentBody": {
+    "type": "object",
+    "required": [
+     "body"
+    ],
+    "properties": {
+     "body": {
+      "type": "string",
+      "maxLength": 10000
+     }
+    }
+   },
+   "CommentVersion": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "author": {
+      "type": "string"
+     },
+     "written_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Access": {
+    "type": "object",
+    "description": "A role for this object only: exactly one of user_id and group_id. The role needs at least one permission with \"scoped\".",
+    "required": [
+     "role_id"
+    ],
+    "properties": {
+     "role_id": {
+      "type": "integer"
+     },
+     "user_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "group_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
      }
     }
    }

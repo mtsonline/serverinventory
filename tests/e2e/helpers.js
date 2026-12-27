@@ -44,6 +44,17 @@ export async function loginByMail(page, email) {
   await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
 }
 
+/** Logs in with a link from the command line: no mail, so the limit of links per address does not count. */
+export async function loginByCommand(page, email) {
+  const env = { ...process.env, SI_DATABASE_URL: dbURL(), SI_BASE_URL: 'http://localhost:8091', SI_SMTP_URL: `file://${MAILDIR}`, SI_MAIL_FROM: 'noreply@example.com' };
+  const link = execFileSync('/tmp/serverinventory-e2e', ['login-link', email], { env }).toString().match(/#\/login\/[\w-]+/)[0];
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('si-pk-asked', '1'));
+  await page.goto('/' + link);
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+}
+
 /** axe with the WCAG 2.2 A/AA rules; fails on any violation. */
 export async function checkA11y(page, what) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
@@ -77,10 +88,12 @@ export async function saves(page, path, action) {
   expect((await answer).ok()).toBe(true);
 }
 
+/** The database of the browser tests. */
+const dbURL = () => (process.env.SI_E2E_ADMIN_URL || 'postgres://si:si@localhost:5432/si?sslmode=disable').replace(/\/[^/?]*(\?|$)/, '/si_e2e$1');
+
 /** Makes all logins older than 15 minutes, so changes that give access need a fresh one. */
 export function ageLogins() {
-  const url = (process.env.SI_E2E_ADMIN_URL || 'postgres://si:si@localhost:5432/si?sslmode=disable').replace(/\/[^/?]*(\?|$)/, '/si_e2e$1');
-  execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, '-c', "UPDATE sessions SET created_at = created_at - interval '16 minutes'"]);
+  execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', dbURL(), '-c', "UPDATE sessions SET created_at = created_at - interval '16 minutes'"]);
 }
 
 /** Test browsers reach no push service: the browser side of a subscription is simulated
@@ -123,7 +136,11 @@ export async function newPage(browser) {
   return (await track(await browser.newContext({ locale: 'de-AT' }))).newPage();
 }
 
-/** Writes the recorded requests to SI_E2E_UI_REQUESTS (if set). */
+/** Adds the recorded requests to SI_E2E_UI_REQUESTS (if set; serve.sh starts with an empty file). */
 export function writeRequests() {
-  if (process.env.SI_E2E_UI_REQUESTS) writeFileSync(process.env.SI_E2E_UI_REQUESTS, JSON.stringify(uiRequests));
+  const file = process.env.SI_E2E_UI_REQUESTS;
+  if (!file) return;
+  let before = [];
+  try { before = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first test file */ }
+  writeFileSync(file, JSON.stringify([...before, ...uiRequests.splice(0)]));
 }

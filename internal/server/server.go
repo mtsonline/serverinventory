@@ -20,6 +20,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/branding"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
 	"github.com/mtsonline/serverinventory/internal/plugin"
@@ -42,10 +43,13 @@ type Server struct {
 	TrustProxy bool
 	Wake       func() // mail and push senders
 	Push       *push.Service
+	Inventory  *inventory.Service
 	Directory  *directory.Service // sync with LDAP (nil: off)
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
 	devices    *limiter           // adding devices for notifications, per account
+
+	routes []string // patterns of the API
 }
 
 type ctxKey struct{}
@@ -55,6 +59,9 @@ func principal(r *http.Request) *auth.Principal {
 	return p
 }
 
+// Routes lists the patterns of the API that Handler registered.
+func (s *Server) Routes() []string { return s.routes }
+
 // Handler builds the routes.
 func (s *Server) Handler() http.Handler {
 	s.limiter = newLimiter(30, time.Minute)
@@ -63,7 +70,9 @@ func (s *Server) Handler() http.Handler {
 	s.tokens = newLimiter(300, time.Minute)
 	s.devices = newLimiter(20, time.Minute)
 	m := http.NewServeMux()
+	s.routes = nil
 	h := func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error) {
+		s.routes = append(s.routes, pattern)
 		m.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if err := fn(w, r); err != nil {
 				writeErr(w, r, err)
@@ -131,6 +140,8 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/v1/groups", s.fresh(s.saveGroup))
 	h("PUT /api/v1/groups/{gid}", s.fresh(s.saveGroup))
 	h("DELETE /api/v1/groups/{gid}", s.fresh(s.deleteGroup))
+	s.inventoryRoutes(h)
+	s.routes = append(s.routes, "GET /api/v1/openapi.json")
 	m.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(s.OpenAPI)
@@ -417,7 +428,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 	if c, err := r.Cookie(cookieName); err == nil && c.Value != "" && r.Header.Get("Authorization") == "" {
 		s.setSession(w, r, c.Value) // keeps long sessions alive in the browser
 	}
-	return writeJSON(w, 200, map[string]any{"user": p, "perms": p.Perms(), "admin": p.Admin()})
+	return writeJSON(w, 200, map[string]any{"user": p, "perms": p.Perms(), "scoped": p.Scoped(), "admin": p.Admin()})
 }
 
 // pushKey is the server key the browser needs to allow notifications.
