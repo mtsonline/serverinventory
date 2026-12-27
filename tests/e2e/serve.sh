@@ -6,7 +6,8 @@ ADMIN_URL="${SI_E2E_ADMIN_URL:-postgres://si:si@localhost:5432/si?sslmode=disabl
 DB_URL=$(printf '%s' "$ADMIN_URL" | sed 's#/[^/?]*?#/si_e2e?#')
 psql -q "$ADMIN_URL" -c "DROP DATABASE IF EXISTS si_e2e WITH (FORCE)" -c "CREATE DATABASE si_e2e"
 rm -rf "${SI_E2E_MAILDIR:-/tmp/si-e2e-mail}"
-export SI_SECRET_KEY="$(head -c 32 /dev/urandom | base64)"
+if [ -n "${SI_E2E_UI_REQUESTS:-}" ]; then rm -f "$SI_E2E_UI_REQUESTS"; fi
+export SI_SECRET_KEY="${SI_SECRET_KEY:-$(head -c 32 /dev/urandom | base64)}"
 export SI_DATABASE_URL="$DB_URL" SI_BASE_URL="http://localhost:8091" SI_LISTEN="localhost:8091" \
   SI_SMTP_URL="file://${SI_E2E_MAILDIR:-/tmp/si-e2e-mail}" SI_MAIL_FROM="Serverinventar <noreply@example.com>"
 go build -o /tmp/serverinventory-e2e ./cmd/serverinventory

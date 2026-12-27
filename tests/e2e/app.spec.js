@@ -406,6 +406,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Protokoll 30 bis 3650')).toBeVisible();
   await logDays.fill('365');
+  await page.getByLabel('Papierkorb: gelöschte Server (Tage)').fill('60');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Protokoll 30 bis 3650')).toBeHidden();
   await checkA11y(page, 'retention');

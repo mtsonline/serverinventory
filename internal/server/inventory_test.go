@@ -182,7 +182,7 @@ func TestImport(t *testing.T) {
 	in["dry_run"] = false
 	in["text"] = text + "10.0.0.2\nkaputt !; x\n10.0.0.9;a;b;c"
 	a.must("POST", "/hosts/import", in, &res, 200)
-	if len(res) != 6 || res[3].Error != "err.import_twice" || res[4].Error != "err.host_address" || res[5].Error != "err.import_line" || a.names("") != "da" {
+	if len(res) != 6 || res[3].Error != "err.import_twice" || res[4].Error != "err.host_address" || res[4].Address != "kaputt !" || res[5].Error != "err.import_line" || a.names("") != "da" {
 		t.Fatalf("faulty: %+v", res)
 	}
 	in["text"] = text
@@ -305,6 +305,7 @@ func TestScopes(t *testing.T) {
 	if got := nobody.names(""); got != "drin2" {
 		t.Errorf("limited role: %q", got)
 	}
+	a.must("PUT", fmt.Sprintf("/users/%d", e.count(`SELECT id FROM users WHERE email='admin@example.com'`)), map[string]any{"name": "Admin"}, nil, 409) // still the last administrator
 	// saving the account keeps the limited role, and it is not shown as one for everything
 	var users []struct {
 		ID    int64

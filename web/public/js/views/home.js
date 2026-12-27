@@ -14,7 +14,7 @@ const tile = (href, label, n, warn) => h('li', { class: warn && n ? 'tile warn' 
 async function figures() {
   const total = async (filter) => (await get(`/hosts?${new URLSearchParams({ limit: '25', ...filter })}`)).total;
   const [all, nobody, alone, networks, lists] = await Promise.all([total({}), total({ contact: 'none' }), total({ network: 'none' }), get('/networks'), get('/lists')]);
-  if (!all) return h('p', {}, t(canSomewhere(EDIT) ? 'host.none_edit' : 'host.none'), ' ', h('a', { href: '#/hosts' }, t('nav.hosts')));
+  if (!all) return [h('p', {}, t(canSomewhere(EDIT) ? 'host.none_edit' : 'host.none')), h('p', {}, h('a', { class: 'btn primary', href: '#/hosts' }, t('home.to_hosts')))];
   return h('ul', { class: 'cards tiles' }, tile('#/hosts', t('nav.hosts'), all), tile(hostsHref({ contact: 'none' }), t('home.nobody'), nobody, true),
     networks.length ? tile(hostsHref({ network: 'none' }), t('home.no_network'), alone, true) : null,
     tile('#/networks', t('nav.networks'), networks.length), tile('#/lists', t('nav.lists'), lists.length));

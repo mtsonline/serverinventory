@@ -169,8 +169,8 @@ export async function hostsView(query = '') {
       try { await download(`/hosts/export.csv?${q}`, 'serverinventar-server.csv'); announce(t('export.done')); } catch (e) { formError(err, e); }
     } }, t('host.export'))),
     h('form', { class: 'filters', role: 'search', 'aria-label': t('host.filter'), onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); set('q', search.value.trim()); } },
-      field(t('host.search'), search), networks.length ? field(t('host.network'), net) : null, lists.length ? field(t('host.lists'), list) : null, tags.length ? field(t('host.tag'), tag) : null,
-      field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null, reset),
+      field(t('host.search'), search), h('details', { class: 'more', open: matchMedia('(min-width: 48rem)').matches || FILTERS.some(k => k !== 'q' && f[k]) }, h('summary', {}, t('host.more_filters')), h('div', { class: 'filter-grid' }, networks.length ? field(t('host.network'), net) : null, lists.length ? field(t('host.lists'), list) : null, tags.length ? field(t('host.tag'), tag) : null,
+      field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
     look, err, count, edit ? bulk : null, out, pager);
   bulk.hidden = true;
   await load();
@@ -245,7 +245,7 @@ function importDialog(lists) {
     status.id = cap;
     result.replaceChildren(h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-labelledby': cap }, h('table', { 'aria-labelledby': cap },
       h('thead', {}, h('tr', {}, ['import.line', 'host.address', 'host.name', 'host.tags', 'import.status'].map(k => h('th', { scope: 'col' }, t(k))))),
-      h('tbody', {}, [...l].sort((a, b) => (b.status === 'error') - (a.status === 'error') || a.line - b.line).slice(0, 200).map(x => h('tr', {}, h('td', {}, String(x.line)), h('th', { scope: 'row' }, x.address), h('td', {}, x.name), h('td', {}, x.tags.join(', ')),
+      h('tbody', {}, [...l].sort((a, b) => (b.status === 'error') - (a.status === 'error') || a.line - b.line).slice(0, 200).map(x => h('tr', {}, h('td', {}, String(x.line)), h('th', { scope: 'row' }, x.address || t('empty')), h('td', {}, x.name), h('td', {}, x.tags.join(', ')),
         h('td', {}, x.status === 'error' ? h('strong', { class: 'error' }, `✕ ${t(x.error)}`) : t(`import.${x.status}`))))))), l.length > 200 ? h('p', { class: 'muted' }, t('import.more', { n: l.length - 200 })) : '');
   };
   for (const el of [text, tags]) el.addEventListener('input', () => { run.hidden = true; }); // only what was checked is imported

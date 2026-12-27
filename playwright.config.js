@@ -1,5 +1,9 @@
 // Browser tests: whole workflows in Chromium, with axe (WCAG 2.2 AA) on every view.
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
+
+// a key of its own for each run, the same for the server and the commands of the tests
+process.env.SI_SECRET_KEY ||= randomBytes(32).toString('base64');
 
 export default defineConfig({
   testDir: 'tests/e2e',

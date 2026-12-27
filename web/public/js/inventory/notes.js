@@ -52,7 +52,7 @@ export function commentList(path, all, fieldKey, about, mayAdd) {
           async () => { await del(`/comments/${c.id}`); announce(t('comment.deleted')); app.route(); }), 'danger') : null) : null);
   });
   return [items.length ? h('ul', { class: 'plain comments' }, items) : null,
-    mayAdd ? h('button', { type: 'button', class: fieldKey ? 'btn small' : 'btn', onclick: () => commentDialog(path, fieldKey, about) }, t('comment.add'),
+    mayAdd ? h('button', { type: 'button', class: fieldKey ? 'btn small quiet' : 'btn', onclick: () => commentDialog(path, fieldKey, about) }, t('comment.add'),
       fieldKey ? h('span', { class: 'sr-only' }, ` ${t('comment.to', { about })}`) : null) : null];
 }
 
@@ -64,7 +64,7 @@ export function facts(path, rows, comments, mayAdd) {
   const known = ['', ...rows.map(r => r[0])];
   const lost = [...new Set(comments.map(c => c.field))].filter(f => !known.includes(f));
   return h('dl', { class: 'facts' }, [...rows, ...lost.map(f => [f, f, null])].flatMap(([key, label, content]) => [h('dt', {}, label),
-    h('dd', {}, content ?? h('span', { class: 'muted' }, t('empty')), key ? commentList(path, comments, key, label, mayAdd) : null)]));
+    h('dd', { class: 'fact' }, h('div', {}, content ?? h('span', { class: 'muted' }, t('empty'))), commentList(path, comments, key, label, mayAdd))]));
 }
 
 // ------------------------------------------------------------ responsible

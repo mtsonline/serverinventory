@@ -71,6 +71,7 @@ func (s *Service) ImportHosts(ctx context.Context, p *auth.Principal, in Import)
 		switch {
 		case err != nil:
 			r.Status, r.Error, r.Tags, faulty = "error", apperr.As(err).Message, []string{}, true
+			r.Address = strings.TrimSpace(col[0]) // as typed, so the mistake can be seen
 		case seen[h.Address]:
 			r.Status, r.Error, faulty = "error", "err.import_twice", true
 		}
