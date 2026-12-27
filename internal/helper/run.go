@@ -35,7 +35,7 @@ func (l *local) Run(ctx context.Context, o probe.Order) (probe.Answer, error) {
 	if reason != "" {
 		return probe.Answer{Reason: reason}, nil
 	}
-	run, cancel := context.WithTimeout(ctx, probe.CommandTime)
+	run, cancel := context.WithTimeout(ctx, cmd.Time())
 	defer cancel()
 	c := exec.CommandContext(run, name, args...) // #nosec G204 -- an order holds nothing but a command of a manifest and checked values
 	out, errs := &limited{max: cmd.Limit() + 1}, &limited{max: probe.MaxErrors}

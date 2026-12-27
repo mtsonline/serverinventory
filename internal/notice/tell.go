@@ -110,7 +110,7 @@ func (s *Service) Tell(ctx context.Context) error {
 			if _, err := tx.Exec(ctx, `INSERT INTO notices (user_id, event_id, level, app, push, mail)
 				SELECT @person, e.id, x.level, c.app, c.push, c.mail FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id
 				CROSS JOIN LATERAL (SELECT CASE WHEN e.kind='resolved' THEN (SELECT max(o.level) FROM warning_events o WHERE o.warning_id=w.id) ELSE e.level END AS level) x`+chosen+`
-				WHERE e.id = ANY(@events) AND e.kind IN ('raised', 'higher', 'unmuted', 'resolved') AND NOT e.silent AND `+warn.Seeable(p)+own+`
+				WHERE e.id = ANY(@events) AND e.kind IN ('raised', 'higher', 'more', 'unmuted', 'resolved') AND NOT e.silent AND `+warn.Seeable(p)+own+`
 				ORDER BY e.id ON CONFLICT DO NOTHING`, mine(p, set.channels(pgx.NamedArgs{"events": ids}))); err != nil {
 				return err
 			}

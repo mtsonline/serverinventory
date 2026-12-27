@@ -136,7 +136,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 
 // Event is one entry in the history of a warning.
 type Event struct {
-	Kind  string    `json:"kind"` // raised, higher, lower, resolved, unmuted
+	Kind  string    `json:"kind"` // raised, higher, lower, more, resolved, unmuted
 	Level int       `json:"level"`
 	At    time.Time `json:"at"`
 }
@@ -284,7 +284,7 @@ func (s *Service) Handle(ctx context.Context, p *auth.Principal, in Handling) er
 // HostHealth is the state of one host with its open warnings.
 type HostHealth struct {
 	Level   int        `json:"level"`
-	Unknown []string   `json:"unknown"` // why it does not count as in order: new, off, check, old, updates, disk, certificate, wordpress
+	Unknown []string   `json:"unknown"` // why it does not count as in order: new, off, check, old, updates, disk, certificate, wordpress, containers, folders
 	Judged  *time.Time `json:"judged_at"`
 	Pending bool       `json:"pending"` // something changed, it is judged again within seconds
 }
@@ -385,6 +385,11 @@ func (s *Service) SaveSetting(ctx context.Context, p *auth.Principal, kind strin
 		return apperr.NotFound("err.not_found")
 	}
 	if in != nil {
+		if r.Unit == "own" { // only on or off: the level is set elsewhere
+			on := in.Enabled
+			in = &r.Thresholds
+			in.Enabled = on
+		}
 		var last *float64
 		for _, v := range in.steps() {
 			if v == nil {

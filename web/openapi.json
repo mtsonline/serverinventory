@@ -5109,7 +5109,8 @@
         "container_health",
         "container_image",
         "container_restarts",
-        "container_stopped"
+        "container_stopped",
+        "folders"
        ]
       },
       "description": "only this rule"
@@ -5258,7 +5259,8 @@
         "container_health",
         "container_image",
         "container_restarts",
-        "container_stopped"
+        "container_stopped",
+        "folders"
        ]
       },
       "description": "only this rule"
@@ -5432,7 +5434,8 @@
         "container_health",
         "container_image",
         "container_restarts",
-        "container_stopped"
+        "container_stopped",
+        "folders"
        ]
       },
       "description": "only this rule"
@@ -5551,6 +5554,7 @@
             "enum": [
              "raised",
              "higher",
+             "more",
              "lower",
              "resolved",
              "unmuted"
@@ -9771,6 +9775,27 @@
            "items": {
             "type": "string"
            }
+          },
+          "watches": {
+           "type": "array",
+           "description": "folders to read",
+           "items": {
+            "type": "object",
+            "properties": {
+             "path": {
+              "type": "string"
+             },
+             "excludes": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "content": {
+              "type": "boolean"
+             }
+            }
+           }
           }
          }
         }
@@ -10801,6 +10826,1210 @@
         }
        }
       }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders": {
+   "get": {
+    "operationId": "folders",
+    "summary": "Watched folders, those with the most changes first (folders.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in path, server name or address"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "changed",
+        "partly",
+        "unread",
+        "missing",
+        "new",
+        "ok"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "enum": [
+        0,
+        1,
+        2,
+        3
+       ]
+      },
+      "description": "level of the warning; 0: only shown"
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this folder"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "changes",
+        "path",
+        "host",
+        "level",
+        "since",
+        "read",
+        "entries",
+        "-changes",
+        "-path",
+        "-host",
+        "-level",
+        "-since",
+        "-read",
+        "-entries"
+       ]
+      },
+      "description": "default changes: the most first"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ]
+      },
+      "description": "default 50"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FolderPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/counts": {
+   "get": {
+    "operationId": "folderCounts",
+    "summary": "How many watched folders of a filter have which value (folders.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "state",
+        "level",
+        "path",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in path, server name or address"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "changed",
+        "partly",
+        "unread",
+        "missing",
+        "new",
+        "ok"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "enum": [
+        0,
+        1,
+        2,
+        3
+       ]
+      },
+      "description": "level of the warning; 0: only shown"
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this folder"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/export.csv": {
+   "get": {
+    "operationId": "folderExport",
+    "summary": "The watched folders of a filter as CSV, at most 100,000 (folders.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in path, server name or address"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "changed",
+        "partly",
+        "unread",
+        "missing",
+        "new",
+        "ok"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "enum": [
+        0,
+        1,
+        2,
+        3
+       ]
+      },
+      "description": "level of the warning; 0: only shown"
+     },
+     {
+      "name": "path",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this folder"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/{id}": {
+   "get": {
+    "operationId": "folder",
+    "summary": "A watched folder of a server (folders.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Folder"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/{id}/changes": {
+   "get": {
+    "operationId": "folderChanges",
+    "summary": "What differs from the accepted state, 100 on a page (folders.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "settled"
+       ]
+      },
+      "description": "default open; settled: accepted or as it was before"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FolderChanges"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/{id}/accept": {
+   "post": {
+    "operationId": "acceptFolder",
+    "summary": "Take the present state as the one to compare with (folders.accept)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "seq",
+         "changes"
+        ],
+        "properties": {
+         "seq": {
+          "type": "integer",
+          "description": "of the folder as the person has seen it; 409 if something has changed since"
+         },
+         "changes": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "integer"
+          },
+          "description": "only these; null: all"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/watches": {
+   "get": {
+    "operationId": "watches",
+    "summary": "Folders to watch everywhere (folders.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Watch"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addWatch",
+    "summary": "Watch a folder everywhere (folders.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/watches/{watch}": {
+   "put": {
+    "operationId": "saveWatch",
+    "summary": "Change how a folder is watched everywhere (folders.edit)",
+    "parameters": [
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWatch",
+    "summary": "No longer watch a folder everywhere (folders.edit)",
+    "parameters": [
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/watches": {
+   "get": {
+    "operationId": "watchesHost",
+    "summary": "Folders to watch for a server (folders.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Watch"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addWatchHost",
+    "summary": "Watch a folder for a server (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/watches/{watch}": {
+   "put": {
+    "operationId": "saveWatchHost",
+    "summary": "Change how a folder is watched for a server (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWatchHost",
+    "summary": "No longer watch a folder for a server (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/watches": {
+   "get": {
+    "operationId": "watchesList",
+    "summary": "Folders to watch for the servers on a list (folders.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Watch"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addWatchList",
+    "summary": "Watch a folder for the servers on a list (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/watches/{watch}": {
+   "put": {
+    "operationId": "saveWatchList",
+    "summary": "Change how a folder is watched for the servers on a list (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWatchList",
+    "summary": "No longer watch a folder for the servers on a list (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/watches": {
+   "get": {
+    "operationId": "watchesNetwork",
+    "summary": "Folders to watch for the servers in a network (folders.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Watch"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addWatchNetwork",
+    "summary": "Watch a folder for the servers in a network (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/watches/{watch}": {
+   "put": {
+    "operationId": "saveWatchNetwork",
+    "summary": "Change how a folder is watched for the servers in a network (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWatchNetwork",
+    "summary": "No longer watch a folder for the servers in a network (folders.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "watch",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/folder": {
+   "post": {
+    "operationId": "helperFolder",
+    "summary": "For the helper program: a folder it was asked to read (at most 32 MiB)",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "path",
+         "reason",
+         "entries"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string",
+          "description": "why it could not be read (completely), '' if it was"
+         },
+         "entries": {
+          "type": "array",
+          "maxItems": 50001,
+          "items": {
+           "type": "object",
+           "required": [
+            "p",
+            "k"
+           ],
+           "properties": {
+            "p": {
+             "type": "string",
+             "description": "path inside of the folder, '' is the folder itself"
+            },
+            "k": {
+             "type": "string",
+             "description": "kind: file, dir, link, other, unclear"
+            },
+            "m": {
+             "type": "string",
+             "description": "mode"
+            },
+            "o": {
+             "type": "string",
+             "description": "owner and group"
+            },
+            "i": {
+             "type": "string",
+             "description": "identity of the file"
+            },
+            "s": {
+             "type": "integer",
+             "description": "size"
+            },
+            "t": {
+             "type": "integer",
+             "description": "time of the last change"
+            },
+            "h": {
+             "type": "string",
+             "description": "checksum"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -13835,7 +15064,13 @@
        "clock",
        "certificate",
        "support",
-       "wordpress"
+       "wordpress",
+       "container_flaws",
+       "container_health",
+       "container_image",
+       "container_restarts",
+       "container_stopped",
+       "folders"
       ]
      },
      "unit": {
@@ -13845,8 +15080,10 @@
        "percent",
        "times",
        "seconds",
-       "yes"
-      ]
+       "yes",
+       "own"
+      ],
+      "description": "own: the level comes from the folder; only enabled can be set"
      },
      "max": {
       "type": "number"
@@ -13906,7 +15143,8 @@
         "updates",
         "disk",
         "certificate",
-        "wordpress"
+        "wordpress",
+        "folders"
        ]
       },
       "description": "why it does not count as in order even without a warning"
@@ -13949,7 +15187,13 @@
        "clock",
        "certificate",
        "support",
-       "wordpress"
+       "wordpress",
+       "container_flaws",
+       "container_health",
+       "container_image",
+       "container_restarts",
+       "container_stopped",
+       "folders"
       ]
      },
      "subject": {
@@ -14194,7 +15438,13 @@
          "clock",
          "certificate",
          "support",
-         "wordpress"
+         "wordpress",
+         "container_flaws",
+         "container_health",
+         "container_image",
+         "container_restarts",
+         "container_stopped",
+         "folders"
         ]
        },
        "subject": {
@@ -16511,6 +17761,338 @@
       }
      }
     ]
+   },
+   "WatchInput": {
+    "type": "object",
+    "required": [
+     "path",
+     "excludes",
+     "content",
+     "level",
+     "hours",
+     "active"
+    ],
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "absolute, as /etc or C:\\inetpub"
+     },
+     "excludes": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string"
+      },
+      "description": "names or paths inside of the folder, * for any characters"
+     },
+     "content": {
+      "type": "boolean",
+      "description": "compare checksums, not only size and time"
+     },
+     "level": {
+      "enum": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "description": "of the warning; 0: only shown"
+     },
+     "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 168,
+      "description": "how often it is read at most"
+     },
+     "active": {
+      "type": "boolean",
+      "description": "false: not here, even if a wider place wants it"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "Watch": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string",
+      "description": "absolute, as /etc or C:\\inetpub"
+     },
+     "excludes": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string"
+      },
+      "description": "names or paths inside of the folder, * for any characters"
+     },
+     "content": {
+      "type": "boolean",
+      "description": "compare checksums, not only size and time"
+     },
+     "level": {
+      "enum": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "description": "of the warning; 0: only shown"
+     },
+     "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 168,
+      "description": "how often it is read at most"
+     },
+     "active": {
+      "type": "boolean",
+      "description": "false: not here, even if a wider place wants it"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "Folder": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "path": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "changed",
+       "partly",
+       "unread",
+       "missing",
+       "new",
+       "ok"
+      ],
+      "description": "new: not read yet; unread, partly: see reason; missing: there is no such folder"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "content": {
+      "type": "boolean"
+     },
+     "excludes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "hours": {
+      "type": "integer"
+     },
+     "watched": {
+      "type": "boolean",
+      "description": "false: no longer watched, the history stays"
+     },
+     "entries": {
+      "type": "integer"
+     },
+     "added": {
+      "type": "integer"
+     },
+     "changed": {
+      "type": "integer"
+     },
+     "gone": {
+      "type": "integer"
+     },
+     "since": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "the oldest open change"
+     },
+     "base_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "since when it is compared with this state"
+     },
+     "base_by": {
+      "type": "string",
+      "description": "who accepted it; '' if it is the first state read"
+     },
+     "read_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "tried_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "seq": {
+      "type": "integer",
+      "description": "for accept"
+     },
+     "can_accept": {
+      "type": "boolean"
+     }
+    }
+   },
+   "FolderPage": {
+    "type": "object",
+    "properties": {
+     "folders": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Folder"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
+   },
+   "FolderEntry": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "file",
+       "dir",
+       "link",
+       "other",
+       "unclear"
+      ]
+     },
+     "mode": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "time": {
+      "type": "integer",
+      "description": "seconds since 1970"
+     },
+     "sum": {
+      "type": "string",
+      "description": "checksum, '' if there is none"
+     }
+    }
+   },
+   "FolderChange": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string",
+      "description": "inside of the folder; '' is the folder itself"
+     },
+     "kind": {
+      "enum": [
+       "new",
+       "changed",
+       "gone"
+      ]
+     },
+     "what": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "kind",
+        "content",
+        "mode",
+        "owner"
+       ]
+      }
+     },
+     "old": {
+      "$ref": "#/components/schemas/FolderEntry"
+     },
+     "new": {
+      "$ref": "#/components/schemas/FolderEntry"
+     },
+     "found_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "settled_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "settled_as": {
+      "enum": [
+       "",
+       "accepted",
+       "reverted"
+      ]
+     },
+     "settled_by": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "FolderChanges": {
+    "type": "object",
+    "properties": {
+     "changes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FolderChange"
+      }
+     },
+     "total": {
+      "type": "integer",
+      "description": "at most 1,000 open ones are kept one by one"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
    }
   },
   "responses": {

@@ -21,6 +21,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/audit"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/db"
+	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
@@ -302,9 +303,14 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 	if err != nil {
 		return "", 0, false, err
 	}
-	err = probe.Check{Runner: l,
-		Sums:  func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
-		Rests: func(m *probe.Module) bool { return rests(m.Manifest, rested) },
+	watches, err := folders.Due(ctx, c.Pool, t.ID)
+	if err != nil {
+		return "", 0, false, err
+	}
+	err = probe.Check{Runner: l, Watches: watches,
+		KeepFolder: func(f probe.Folder) error { _, err := folders.Keep(ctx, c.Pool, t.ID, f); return err },
+		Sums:       func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
+		Rests:      func(m *probe.Module) bool { return rests(m.Manifest, rested) },
 		Keep: func(r probe.Result) error {
 			if r.Module == "system" {
 				os, _ = r.Values["os_name"].(string)

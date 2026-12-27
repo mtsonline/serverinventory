@@ -16,6 +16,7 @@ const (
 	helperScheme = "Helper "
 
 	reportPath = "/api/v1/helper/report"
+	folderPath = "/api/v1/helper/folder"
 	maxReport  = 32 << 20 // e.g. the packages of all containers of a server
 )
 
@@ -34,6 +35,7 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("POST /api/v1/helper/join", s.limitedTokens(s.helperJoin))
 	h("POST /api/v1/helper/next", s.token(helperScheme, s.helperNext))
 	h("POST "+reportPath, s.token(helperScheme, s.helperReport))
+	h("POST "+folderPath, s.token(helperScheme, s.helperFolder))
 	h("POST /api/v1/helper/done", s.token(helperScheme, s.helperDone))
 	h("GET /api/v1/helper/checksums", s.token(helperScheme, s.helperChecksums))
 	h("POST /api/v1/helper/leave", s.token(helperScheme, s.helperLeave))
@@ -114,7 +116,18 @@ func (s *Server) helperNext(w http.ResponseWriter, r *http.Request, token string
 }
 
 func (s *Server) helperReport(w http.ResponseWriter, r *http.Request, token string) error {
-	// a large report must not be read for somebody unknown, nor too many at once
+	var in probe.Report
+	return s.large(w, r, token, &in, func() error { return s.Remote.Report(r.Context(), token, in) })
+}
+
+func (s *Server) helperFolder(w http.ResponseWriter, r *http.Request, token string) error {
+	var in probe.Folder
+	return s.large(w, r, token, &in, func() error { return s.Remote.Folder(r.Context(), token, in) })
+}
+
+// large reads what a helper found out into in, and lets keep store it. It
+// must not be read for somebody unknown, nor too much at once.
+func (s *Server) large(w http.ResponseWriter, r *http.Request, token string, in any, keep func() error) error {
 	if err := s.Remote.Known(r.Context(), token); err != nil {
 		return err
 	}
@@ -129,11 +142,10 @@ func (s *Server) helperReport(w http.ResponseWriter, r *http.Request, token stri
 	}
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(2 * time.Minute))
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(3 * time.Minute))
-	var in probe.Report
-	if err := readJSON(r, &in); err != nil {
+	if err := readJSON(r, in); err != nil {
 		return err
 	}
-	return ok(w, s.Remote.Report(r.Context(), token, in))
+	return ok(w, keep())
 }
 
 func (s *Server) helperDone(w http.ResponseWriter, r *http.Request, token string) error {

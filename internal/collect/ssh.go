@@ -459,7 +459,7 @@ func (l *link) run(ctx context.Context, cmd probe.Command) (probe.Answer, error)
 		}
 		done <- r
 	}()
-	timer := time.NewTimer(probe.CommandTime)
+	timer := time.NewTimer(cmd.Time())
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():

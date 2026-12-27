@@ -83,6 +83,13 @@ func (s speaker) describe(w *About) string {
 			files = append(files, clean(f))
 		}
 		return s.T("warn.text_wordpress", "name", clean(w.Subject), "n", s.Num(number("count"), 0), "files", strings.Join(files, ", "))
+	case "folders":
+		files := []string{}
+		list, _ := w.Detail["files"].([]any)
+		for _, f := range list {
+			files = append(files, clean(f))
+		}
+		return s.T("warn.text_folders", "name", clean(w.Subject), "n", s.Num(number("count"), 0), "files", strings.Join(files, ", "))
 	case "container_restarts":
 		return s.T("warn.text_container_restarts", "name", clean(w.Subject), "n", s.Num(w.Value, 0))
 	case "container_health":

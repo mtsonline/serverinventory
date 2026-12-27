@@ -17,6 +17,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/collect"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/db"
+	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/probe"
 )
@@ -370,6 +371,8 @@ type Task struct {
 	Waiting bool     `json:"waiting"` // nobody has confirmed it yet
 	Check   bool     `json:"check"`
 	Rest    []string `json:"rest"` // modules that read not long ago
+	// Watches are the folders to read. The helper takes nothing but their names, and only in the strict form.
+	Watches []probe.Watch `json:"watches"`
 }
 
 // caller is the helper behind a token.
@@ -421,7 +424,7 @@ func (s *Service) Next(ctx context.Context, token string, about About, address s
 	if err != nil {
 		return nil, err
 	}
-	out := &Task{Waiting: host == nil, Rest: []string{}}
+	out := &Task{Waiting: host == nil, Rest: []string{}, Watches: []probe.Watch{}}
 	if !due {
 		return out, nil
 	}
@@ -436,8 +439,28 @@ func (s *Service) Next(ctx context.Context, token string, about About, address s
 	if out.Check, err = collect.Lease(ctx, s.Pool, *host); err != nil || !out.Check {
 		return out, err
 	}
-	out.Rest, err = collect.Resting(ctx, s.Pool, *host)
+	if out.Rest, err = collect.Resting(ctx, s.Pool, *host); err != nil {
+		return out, err
+	}
+	out.Watches, err = folders.Due(ctx, s.Pool, *host)
 	return out, err
+}
+
+// Folder takes what a helper read in a watched folder.
+func (s *Service) Folder(ctx context.Context, token string, in probe.Folder) error {
+	host, err := s.active(ctx, token)
+	if err != nil {
+		return err
+	}
+	f, ok := in.Checked()
+	if !ok {
+		return apperr.BadRequest("err.helper_report")
+	}
+	ok, err = collect.KeepLeased(ctx, s.Pool, host, f)
+	if err == nil && !ok {
+		return apperr.Conflict("err.helper_not_asked")
+	}
+	return err
 }
 
 // Report takes the result of one module.

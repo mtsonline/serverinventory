@@ -265,9 +265,10 @@ func (h *Helper) Leave(ctx context.Context) error {
 }
 
 type task struct {
-	Waiting bool     `json:"waiting"`
-	Check   bool     `json:"check"`
-	Rest    []string `json:"rest"`
+	Waiting bool          `json:"waiting"`
+	Check   bool          `json:"check"`
+	Rest    []string      `json:"rest"`
+	Watches []probe.Watch `json:"watches"`
 }
 
 // Run asks and reports until ctx ends or the server throws the helper out.
@@ -310,7 +311,7 @@ func (h *Helper) Run(ctx context.Context) error {
 			}
 		}
 		if t.Check {
-			if err := h.check(ctx, t.Rest); err != nil {
+			if err := h.check(ctx, t); err != nil {
 				if errors.Is(err, ErrRefused) {
 					return err
 				}
@@ -322,7 +323,7 @@ func (h *Helper) Run(ctx context.Context) error {
 	}
 }
 
-func (h *Helper) check(ctx context.Context, rest []string) error {
+func (h *Helper) check(ctx context.Context, t task) error {
 	run, cancel := context.WithTimeout(ctx, checkTime)
 	defer cancel()
 	runner := h.Runner
@@ -332,8 +333,11 @@ func (h *Helper) check(ctx context.Context, rest []string) error {
 	err := probe.Check{Runner: runner,
 		Clock: func() time.Time { return time.Now().Add(h.offset) },
 		Sums:  func(version, locale string) map[string]string { return h.checksums(run, version, locale) },
-		Rests: func(m *probe.Module) bool { return slices.Contains(rest, m.ID) },
+		Rests: func(m *probe.Module) bool { return slices.Contains(t.Rest, m.ID) },
 		Keep:  func(r probe.Result) error { return h.call(run, "POST", "report", r, nil) },
+		// one the server should not have sent is left out: the others count all the same
+		Watches:    slices.DeleteFunc(t.Watches, func(w probe.Watch) bool { return !w.Good() }),
+		KeepFolder: func(f probe.Folder) error { return h.call(run, "POST", "folder", f, nil) },
 	}.Do(run)
 	problem := ""
 	if err != nil {

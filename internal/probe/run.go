@@ -51,6 +51,9 @@ type Check struct {
 	Rests func(*Module) bool
 	// Keep gets every result as soon as it is there.
 	Keep func(Result) error
+	// Watches are the folders whose files are compared, and KeepFolder gets what is in them.
+	Watches    []Watch
+	KeepFolder func(Folder) error
 }
 
 // Do lets all modules read, one after the other.
@@ -60,6 +63,9 @@ func (c Check) Do(ctx context.Context) error {
 	}
 	found := map[string]Values{}
 	for _, m := range modules {
+		if m.parse == nil {
+			continue
+		}
 		if m.Hours > 0 && c.Rests(m) {
 			continue
 		}
@@ -76,7 +82,7 @@ func (c Check) Do(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return ReadFolders(ctx, c.Runner, c.Watches, c.KeepFolder)
 }
 
 // Partial: something could not be read although the login has the rights for it.
@@ -286,6 +292,14 @@ func (c Command) Limit() int64 {
 	return MaxOutput
 }
 
+// Time is how long the command may take.
+func (c Command) Time() time.Duration {
+	if c.Minutes > 0 {
+		return time.Duration(c.Minutes) * time.Minute
+	}
+	return CommandTime
+}
+
 // Judge decides what the end of a command means: what it wrote and its exit code.
 func Judge(cmd Command, out, errs string, code int) Answer {
 	if int64(len(out)) > cmd.Limit() {
@@ -320,7 +334,7 @@ func Judge(cmd Command, out, errs string, code int) Answer {
 		return Answer{Out: out, Reason: "incomplete"}
 	case denied, cmd.Root && (code == 127 || strings.Contains(errs, "sudo:") || strings.Contains(errs, "doas:") || strings.Contains(errs, "sorry, ")):
 		return Answer{Reason: "denied"}
-	case cmd.Optional:
+	case cmd.Optional && !cmd.Strict:
 		return Answer{Reason: "missing"}
 	}
 	return Answer{Reason: "failed"}
