@@ -56,6 +56,8 @@ func TestAPIDocs(t *testing.T) {
 	}
 	e := newEnv(t)
 	a := e.admin()
+	// what a search would have found: the collector does not run here
+	e.exec(`INSERT INTO found_hosts (ip, ports) VALUES ('10.1.200.1', '{22}'), ('10.1.200.2', '{22}'), ('10.1.200.3', '{22}')`)
 	var key struct{ Token string }
 	a.must("POST", "/me/apikeys", map[string]string{"name": "docs"}, &key, 201)
 	cmd := exec.Command("bash", "-c", script.String()) // #nosec G204 -- the script is docs/api.md of this repository

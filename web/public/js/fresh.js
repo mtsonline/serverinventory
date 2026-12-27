@@ -1,12 +1,12 @@
 // Changes that give lasting access (accounts, roles, passkeys, keys …) need a login a short while ago.
 // When the server asks for it, this dialog lets the person confirm; then the request goes out again.
-import { h, dialog, announce } from './dom.js?v=0.3.0';
-import { get, post, fresh, ApiError } from './api.js?v=0.3.0';
-import { t } from './i18n.js?v=0.3.0';
-import { state } from './state.js?v=0.3.0';
-import { errBox, formError } from './ui.js?v=0.3.0';
-import { loginLabel } from './views/login.js?v=0.3.0';
-import * as passkey from './passkey.js?v=0.3.0';
+import { h, dialog, announce } from './dom.js?v=0.4.0';
+import { get, post, fresh, ApiError } from './api.js?v=0.4.0';
+import { t } from './i18n.js?v=0.4.0';
+import { state } from './state.js?v=0.4.0';
+import { errBox, formError } from './ui.js?v=0.4.0';
+import { loginLabel } from './views/login.js?v=0.4.0';
+import * as passkey from './passkey.js?v=0.4.0';
 
 /** Asks once; true: confirmed as the same person, false: cancelled. again: the last answer was not enough. */
 fresh.ask = (again) => new Promise(resolve => {

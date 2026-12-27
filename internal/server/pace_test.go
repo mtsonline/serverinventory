@@ -1,0 +1,73 @@
+package server_test
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"testing"
+	"time"
+)
+
+// TestPace measures the answers with 10,000 hosts. Only with
+// SI_TEST_PACE=200ms (the limit), because other tests running at the same
+// time falsify the times.
+func TestPace(t *testing.T) {
+	if os.Getenv("SI_TEST_PACE") == "" {
+		t.Skip("SI_TEST_PACE is not set")
+	}
+	limit, err := time.ParseDuration(os.Getenv("SI_TEST_PACE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t)
+	a := e.admin()
+	for _, q := range []string{
+		`INSERT INTO networks (name, cidr) SELECT 'Netz ' || n, ('10.' || n || '.0.0/16')::cidr FROM generate_series(0, 39) n`,
+		`INSERT INTO networks (name, cidr) SELECT 'Teil ' || n || '.' || m, ('10.' || n || '.' || m || '.0/24')::cidr FROM generate_series(0, 39) n, generate_series(0, 3) m`,
+		`INSERT INTO host_lists (name) SELECT 'Liste ' || n FROM generate_series(1, 50) n`,
+		`INSERT INTO hosts (name, address, ip, description, tags) SELECT 'server' || n || '.example.com', 'server' || n || '.example.com', ('10.' || n / 250 || '.' || n % 4 || '.' || n % 250 + 1)::inet,
+			'Beschreibung Nummer ' || n, ARRAY['tag' || n % 20, CASE WHEN n % 3 = 0 THEN 'prod' ELSE 'test' END] FROM generate_series(0, 9999) n`,
+		`INSERT INTO host_list_members (list_id, host_id) SELECT l.id, h.id FROM hosts h JOIN host_lists l ON (h.id + l.id) % 25 = 0`,
+		`INSERT INTO contacts (kind, name, email) SELECT 'person', 'Person ' || n, 'p' || n || '@example.com' FROM generate_series(1, 200) n`,
+		`INSERT INTO comments (host_id, body, author_id) SELECT id, 'Kommentar', 1 FROM hosts WHERE id % 2 = 0`,
+		`UPDATE host_checks SET state=(ARRAY['ok','ok','ok','partial','unreachable','key_new','login_failed'])[host_id % 7 + 1], os='Linux ' || host_id % 12, next_at=now() + interval '1 day', finished_at=now(), ok_at=now()`,
+		`INSERT INTO host_results (host_id, module, data) SELECT id, 'system', jsonb_build_object('os_name', 'Linux ' || id % 12, 'addresses', jsonb_build_array(jsonb_build_object('interface', 'eth0', 'address', host(ip) || '/24'))) FROM hosts`,
+		`INSERT INTO host_keys (host_id, key_type, public_key, fingerprint, state) SELECT id, 'ssh-ed25519', '', 'SHA256:' || id, CASE WHEN id % 7 = 5 THEN 'new' ELSE 'trusted' END FROM hosts`,
+		`INSERT INTO host_changes (host_id, module, field, old, new) SELECT h.id, 'system', 'kernel', '"a"', '"b"' FROM hosts h, generate_series(1, 10)`,
+		`INSERT INTO found_hosts (ip, ports) SELECT ('10.' || n / 250 || '.200.' || n % 250 + 1)::inet, '{22}' FROM generate_series(0, 2999) n`,
+		`ANALYZE`,
+	} {
+		e.exec(q)
+	}
+	// somebody with rights for one network and one list only
+	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 3'`)
+	list := e.count(`SELECT id::int FROM host_lists WHERE name='Liste 7'`)
+	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view"}
+	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), perms...)
+	e.exec(`INSERT INTO role_members (role_id, user_id, list_id) SELECT role_id, user_id, $1 FROM role_members WHERE network_id=$2`, list, net)
+	host := e.count(`SELECT id::int FROM hosts WHERE name='server800.example.com'`)
+	paths := []string{
+		"/hosts?limit=50", "/hosts?limit=100&sort=-updated", "/hosts?q=server77", "/hosts?q=nummer+9999", "/hosts?state=trouble&sort=os", "/hosts?os=Linux+3&sort=-checked", "/hosts?contact=none", "/hosts?network=none",
+		fmt.Sprintf("/hosts?network=%d", net), fmt.Sprintf("/hosts?list=%d", list), "/hosts?tag=prod&sort=address&offset=2000", "/networks", "/lists", "/tags", "/systems", "/host-keys", "/found",
+		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),
+	}
+	for who, c := range map[string]*client{"all rights": a, "one network": b} {
+		all := append(slices.Clone(paths), "/me")
+		if who == "all rights" {
+			all = append(all, "/collector", "/credentials", "/contacts", "/audit")
+		}
+		for _, p := range all {
+			times := []time.Duration{}
+			for range 7 {
+				start := time.Now()
+				c.must("GET", p, nil, nil, 200)
+				times = append(times, time.Since(start))
+			}
+			slices.Sort(times)
+			t.Logf("%-12s %-45s %6.1f ms", who, p, float64(times[3].Microseconds())/1000)
+			if times[3] > limit {
+				t.Errorf("%s: %s takes %s", who, p, times[3])
+			}
+		}
+	}
+}

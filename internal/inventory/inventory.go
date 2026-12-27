@@ -64,6 +64,12 @@ func scope(perm string) string {
 		AND num_nonnulls(m.network_id, m.list_id, m.host_id) = 1)`
 }
 
+// ranges are the address ranges of the networks in the scope. As an array
+// PostgreSQL reads them once per query and not once per host.
+func ranges(perm string) string {
+	return `ARRAY(SELECT sn.cidr::inet FROM ` + scope(perm) + ` s JOIN networks sn ON sn.id=s.network_id)`
+}
+
 // hostsWith is the condition that the person has the permission for the
 // host with the table alias h.
 func hostsWith(p *auth.Principal, perm string) string {
@@ -75,7 +81,7 @@ func hostsWith(p *auth.Principal, perm string) string {
 	}
 	return `(h.id IN (SELECT s.host_id FROM ` + scope(perm) + ` s WHERE s.host_id IS NOT NULL)
 		OR h.id IN (SELECT lm.host_id FROM host_list_members lm JOIN ` + scope(perm) + ` s ON s.list_id=lm.list_id)
-		OR EXISTS (SELECT 1 FROM ` + scope(perm) + ` s JOIN networks sn ON sn.id=s.network_id WHERE h.ip <<= sn.cidr))`
+		OR coalesce(h.ip <<= ANY (` + ranges(perm) + `), false))`
 }
 
 // listsWith is the same for lists (alias l).
@@ -98,7 +104,7 @@ func networksWith(p *auth.Principal, perm string) string {
 	case !p.HasSomewhere(perm):
 		return `false`
 	}
-	return `EXISTS (SELECT 1 FROM ` + scope(perm) + ` s JOIN networks sn ON sn.id=s.network_id WHERE n.cidr <<= sn.cidr)`
+	return `n.cidr <<= ANY (` + ranges(perm) + `)`
 }
 
 // Kind is what a comment, a responsibility or a limited role belongs to.
@@ -186,6 +192,9 @@ func Args(p *auth.Principal, more pgx.NamedArgs) pgx.NamedArgs { return args(p, 
 // HostsWith is the condition that the person has the permission for the
 // host with the table alias h. perm is a constant, never input.
 func HostsWith(p *auth.Principal, perm string) string { return hostsWith(p, perm) }
+
+// NetworksWith is the same for the network with the table alias n.
+func NetworksWith(p *auth.Principal, perm string) string { return networksWith(p, perm) }
 
 // May checks that the object ("hosts", "lists", "networks") exists, is
 // visible and the person has the permission for it.

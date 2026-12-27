@@ -60,6 +60,9 @@ export async function checkA11y(page, what) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
   const v = r.violations.map(x => `${x.id}: ${x.nodes.map(n => n.target.join(' ')).join(', ')}`);
   expect(v, `axe violations in ${what}`).toEqual([]);
+  // a value that was forgotten: h() and page() leave out null, replaceChildren() writes it
+  const stray = await page.evaluate(() => [...document.querySelectorAll('main, dialog[open]')].flatMap(m => m.innerText.split('\n')).filter(l => /^\s*(null|undefined|NaN)\s*$|\[object |\bundefined\b/.test(l)));
+  expect(stray, `stray values in ${what}`).toEqual([]);
   // every visible checkbox or radio button stays on the same line as its text
   const off = await page.evaluate(() => [...document.querySelectorAll('input[type=checkbox], input[type=radio]')].filter(i => i.offsetParent).flatMap(i => {
     const l = i.labels?.[0];

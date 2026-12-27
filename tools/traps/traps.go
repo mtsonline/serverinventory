@@ -622,4 +622,32 @@ var traps = []trap{
 		New:  "\tif n < 0 {\n",
 		Pkg:  srv, Tests: "^TestImportKey$",
 	},
+	{
+		ID: "scan.scope", About: "networks can be searched without the right for them",
+		File: "internal/connect/scan.go",
+		Old:  "\t\tif err := inventory.May(ctx, tx, p, \"networks\", network, PermScan); err != nil {",
+		New:  "\t\tif err := inventory.May(ctx, tx, p, \"networks\", network, PermScan); err != nil && network < 0 {",
+		Pkg:  srv, Tests: "^TestScan$",
+	},
+	{
+		ID: "scan.found-scope", About: "found hosts of other networks are shown",
+		File: "internal/connect/scan.go",
+		Old:  "inventory.NetworksWith(p, inventory.PermView) + ` AND ` +\n\t\tinventory.NetworksWith(p, PermScan) + `",
+		New:  "`(true OR ` + inventory.NetworksWith(p, inventory.PermView) + `)` + `",
+		Pkg:  srv, Tests: "^TestScan$",
+	},
+	{
+		ID: "scan.size", About: "a network of any size is searched",
+		File: "internal/connect/scan.go",
+		Old:  "\t\tif !Scannable(cidr) {",
+		New:  "\t\tif !Scannable(cidr) && false {",
+		Pkg:  srv, Tests: "^TestScan$",
+	},
+	{
+		ID: "scan.silent", About: "a search through a jump host that forbids forwarding looks as if nothing was there",
+		File: "internal/collect/scan.go",
+		Old:  "\t\tcase errors.As(err, &o) && o.Reason == ssh.Prohibited:",
+		New:  "\t\tcase errors.As(err, &o) && o.Reason == ssh.Prohibited && jump == false:",
+		Pkg:  srv, Tests: "^TestScanJump$",
+	},
 }

@@ -31,6 +31,7 @@ const (
 	PermEdit  = "connect.edit"
 	PermTrust = "connect.trust"
 	PermCheck = "connect.check"
+	PermScan  = "connect.scan"
 )
 
 // Service is the part for the web.

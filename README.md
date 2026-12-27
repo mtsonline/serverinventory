@@ -17,6 +17,8 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
 - **Systemdaten über SSH:** Betriebssystem, Kernel, Prozessor, Speicher, Dateisysteme, Netzwerkadressen und mehr, mit
   Verlauf der Änderungen. Es werden nur Lesebefehle ausgeführt, die in einem Manifest stehen; die App zeigt sie alle
   samt passender sudo-Regel. Was nicht lesbar war, ist gekennzeichnet und behält den letzten Wert.
+- **Netze durchsuchen,** auf Wunsch oder in festem Abstand, direkt oder über einen Jump-Host, mit einstellbaren Ports und
+  begrenztem Tempo. Die Suche meldet sich nirgends an. Gefundenes wird erst ein Server, wenn es jemand übernimmt.
 - **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
   normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
   Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.
@@ -162,6 +164,10 @@ Auch die Tests selbst werden geprüft:
 
 - `tools/traps` baut absichtlich Fehler an sicherheitskritischen Stellen ein und erwartet, dass die Tests scheitern.
   Jede neue sicherheitskritische Stelle bekommt eine Falle.
+- `tests/ssh/run.sh` startet mit Docker echte SSH-Server (Debian, Ubuntu, Rocky, openSUSE, Alpine) und vergleicht, was
+  der Sammler mit normalem Benutzer, sudo und root liest, mit den Angaben des Servers. `SI_TEST_PACE=200ms go test -v
+  -run TestPace ./internal/server` misst die Antwortzeiten mit 10.000 Servern (die CI erlaubt 500 ms, weil ihre
+  Maschinen langsamer sind).
 - `tools/uicoverage` prüft, dass die Browser-Tests jede API-Route der Oberfläche erfolgreich benutzen.
 - `web/texts_test.go` prüft, dass jeder benutzte Text auf Deutsch und Englisch da ist und keiner unbenutzt herumliegt.
 

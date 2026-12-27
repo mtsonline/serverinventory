@@ -219,6 +219,68 @@ test('host keys of several servers, jump host, filters', async ({ page }) => {
   await expect(page.getByRole('row', { name: /^Alt/ })).toHaveCount(0);
 });
 
+test('search for servers in a network', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Netze');
+  await page.getByRole('button', { name: 'Netz anlegen' }).click();
+  await dialog(page).getByLabel('Name').fill('Suche');
+  await dialog(page).getByLabel('Adressbereich').fill('127.0.0.0/29');
+  await confirm(page);
+  const search = card(page, 'Server in diesem Netz suchen');
+  await expect(search).toContainText('Noch nie gesucht');
+  await search.getByRole('button', { name: 'Suche einstellen' }).click();
+  await dialog(page).getByLabel('Ports').fill('ssh');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Ports');
+  await dialog(page).getByLabel('Ports').fill('8093, 8094');
+  await checkA11y(page, 'search settings');
+  await confirm(page);
+  await expect(search).toContainText('Ports: 8093, 8094.');
+  // both servers have a place in the inventory already: put one into the trash, then it is found
+  await page.goto('/#/hosts?q=ssh2');
+  await page.getByRole('link', { name: 'ssh2' }).click();
+  await page.getByRole('button', { name: 'In den Papierkorb' }).click();
+  await confirm(page, 'In den Papierkorb');
+  await menu(page, 'Netze');
+  await page.getByRole('link', { name: 'Suche', exact: true }).click();
+  await search.getByRole('button', { name: 'Jetzt suchen' }).click();
+  await expect(search.getByRole('button', { name: 'Suche stoppen' })).toBeFocused();
+  await expect(search).toContainText('Suche abgeschlossen', { timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, 0)); // no button half below the header, axe would call it too small
+  await checkA11y(page, 'network after a search');
+  await search.getByRole('link', { name: 'Neu gefunden: 1' }).click();
+  await h1(page, 'Neu gefunden');
+  const row = page.getByRole('row', { name: /127\.0\.0\.2/ });
+  await expect(row).toContainText('SSH-2.0-');
+  await expect(row).toContainText('8093');
+  await checkA11y(page, 'found servers');
+  await row.getByRole('button', { name: 'Ausblenden' }).click();
+  await expect(page.getByText('Es wartet kein gefundener Server.')).toBeVisible();
+  await page.getByLabel('Ausgeblendete zeigen').check();
+  await page.getByRole('button', { name: 'Alle auswählen' }).click();
+  await page.getByRole('button', { name: 'Ausgewählte wieder zeigen' }).click();
+  await expect(page.getByText('Es ist nichts ausgeblendet.')).toBeVisible();
+  await page.getByLabel('Ausgeblendete zeigen').uncheck();
+  await row.getByRole('button', { name: 'Übernehmen' }).click();
+  await dialog(page).getByLabel('Schlagworte').fill('gefunden');
+  await checkA11y(page, 'take over a found server');
+  await confirm(page, 'Übernehmen');
+  await expect(page.getByText('Es wartet kein gefundener Server.')).toBeVisible();
+  await page.goto('/#/hosts?tag=gefunden');
+  await expect(page.locator('table.hosts tbody th')).toHaveCount(1);
+
+  // a long search can be stopped
+  await menu(page, 'Netze');
+  await page.getByRole('button', { name: 'Netz anlegen' }).click();
+  await dialog(page).getByLabel('Name').fill('Lang');
+  await dialog(page).getByLabel('Adressbereich').fill('127.9.0.0/20');
+  await confirm(page);
+  await search.getByRole('button', { name: 'Jetzt suchen' }).click();
+  await expect(search).toContainText('Die Suche läuft', { timeout: 10_000 });
+  await search.getByRole('button', { name: 'Suche stoppen' }).click();
+  await expect(search).toContainText('Suche gestoppt');
+});
+
 test('connections on a small screen', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   await page.setViewportSize({ width: 320, height: 640 });
@@ -227,7 +289,7 @@ test('connections on a small screen', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
   };
-  for (const name of ['Verbindungen', 'Host-Keys']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
   await page.goto('/#/hosts?q=ssh1');

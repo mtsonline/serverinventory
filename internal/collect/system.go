@@ -161,7 +161,7 @@ func parseDisks(s string) []Row {
 	rows := []Row{}
 	for line := range strings.Lines(s) {
 		f := strings.Fields(line)
-		if len(f) < 7 || slices.Contains(noDisk, f[1]) {
+		if len(f) < 7 || slices.Contains(noDisk, f[1]) && f[6] != "/" { // "/" counts always: containers have an overlay there
 			continue
 		}
 		size, ok1 := number(f[2])

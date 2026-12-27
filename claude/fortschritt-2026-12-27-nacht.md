@@ -34,5 +34,17 @@ PR 2 ist gemergt.
 - Neue Befehle nur über `internal/collect/modules/*.json`; der Sammler kann nichts anderes ausführen.
 - `internal/sshtest` spielt SSH-Server für Go- und Browser-Tests (`tests/e2e/fakessh`), führt aber nie etwas aus.
 
+PR 3 ist gemergt.
+
+## Etappe 2, Teil 3: Netzsuche, echte SSH-Server, Tempo (Version 0.4.0, Branch `netzsuche`)
+- Migration `0004_scan.sql`, `internal/connect/scan.go`, `internal/collect/scan.go`, `web/public/js/connect/scan.js`,
+  Recht `connect.scan`. IPv4 ab /16, IPv6 ab /112. Die Suche nimmt den Weg, der für das Netz gilt (auch Jump-Host), und
+  liest nur, wie sich der SSH-Dienst vorstellt. Gefundenes (`found_hosts`) wird erst durch Übernehmen ein Server.
+- Eine Suche, die nicht möglich war, meldet das und nie „nichts gefunden“. Nach einem Neustart geht sie weiter.
+- `tests/ssh/run.sh`: echte SSH-Server aus neun Linux-Versionen, eigener CI-Job.
+- `TestPace`: alle Listen mit 10.000 Servern unter 200 ms. Rechte für einzelne Netze prüft die Datenbank jetzt über ein
+  Feld mit Adressbereichen (`ranges` in `internal/inventory`), vorher einmal je Server und damit bis zu 340 ms.
+- `checkA11y` im Browser-Test findet jetzt auch vergessene Werte („null“, „undefined“) in der Ansicht.
+
 ## Als Nächstes
-- Teil 3: Netzsuche, Test mit echten SSH-Servern, Tempo-Test mit 10.000 Servern.
+- Etappe 3: Updates und Warnungen (siehe Plan).

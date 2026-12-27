@@ -182,17 +182,39 @@ type layer struct {
 // Resolve works out what counts for a host. Every setting is looked for on
 // its own: a network can set the way and a host its credentials.
 func Resolve(ctx context.Context, q db.Querier, host int64) (*Effective, error) {
+	layers, err := places(ctx, q, `n.host_id=$1 OR n.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=$1)
+		OR n.network_id IN (SELECT x.id FROM networks x JOIN hosts h ON h.ip <<= x.cidr WHERE h.id=$1)`, host)
+	if err != nil {
+		return nil, err
+	}
+	e := settle(layers)
+	if e.Route == "jump" && e.JumpHost == host { // the jump host of a network is usually in this network itself
+		e.Route, e.JumpHost = "direct", 0
+	}
+	return e, nil
+}
+
+// ResolveNetwork works out what counts for a network itself, for the search in it.
+func ResolveNetwork(ctx context.Context, q db.Querier, network int64) (*Effective, error) {
+	layers, err := places(ctx, q, `n.network_id IN (SELECT x.id FROM networks x JOIN networks y ON y.cidr <<= x.cidr WHERE y.id=$1)`, network)
+	if err != nil {
+		return nil, err
+	}
+	return settle(layers), nil
+}
+
+// places reads the settings that match the condition and those for everywhere, the most exact first.
+func places(ctx context.Context, q db.Querier, where string, id int64) ([]layer, error) {
 	rows, err := q.Query(ctx, `SELECT CASE WHEN n.host_id IS NOT NULL THEN 0 WHEN n.list_id IS NOT NULL THEN 1 WHEN n.network_id IS NOT NULL THEN 200 - masklen(w.cidr) ELSE 1000 END AS rank,
 		CASE WHEN n.host_id IS NOT NULL THEN 'host' WHEN n.list_id IS NOT NULL THEN 'list' WHEN n.network_id IS NOT NULL THEN 'network' ELSE 'global' END,
 		coalesce(n.host_id, n.list_id, n.network_id, 0), coalesce(l.name, w.name, ''), coalesce(w.cidr::text, ''), `+settingsCols+`
 		FROM connections n LEFT JOIN host_lists l ON l.id=n.list_id LEFT JOIN networks w ON w.id=n.network_id
-		WHERE n.host_id=$1 OR n.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=$1)
-		OR n.network_id IN (SELECT x.id FROM networks x JOIN hosts h ON h.ip <<= x.cidr WHERE h.id=$1) OR num_nonnulls(n.host_id, n.list_id, n.network_id) = 0
-		ORDER BY rank, lower(l.name), n.id`, host)
+		WHERE `+where+` OR num_nonnulls(n.host_id, n.list_id, n.network_id) = 0
+		ORDER BY rank, lower(l.name), n.id`, id)
 	if err != nil {
 		return nil, err
 	}
-	layers, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (layer, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (layer, error) {
 		var l layer
 		var ids []int64
 		err := r.Scan(&l.rank, &l.from.Kind, &l.from.ID, &l.from.Name, &l.from.CIDR, &l.set.Method, &l.set.Port, &l.set.Route, &l.set.JumpHost, &l.set.Legacy, &ids)
@@ -201,9 +223,10 @@ func Resolve(ctx context.Context, q db.Querier, host int64) (*Effective, error) 
 		}
 		return l, err
 	})
-	if err != nil {
-		return nil, err
-	}
+}
+
+// settle takes each setting from the most exact place that has it.
+func settle(layers []layer) *Effective {
 	e := &Effective{Method: "ssh", Port: 22, Route: "direct", Credentials: []int64{}, From: map[string]Source{}, Conflicts: []Conflict{}}
 	pick(e, layers, "method", func(s Settings) *string { return s.Method }, equal, func(v string) { e.Method = v })
 	pick(e, layers, "port", func(s Settings) *int { return s.Port }, equal, func(v int) { e.Port = v })
@@ -221,12 +244,9 @@ func Resolve(ctx context.Context, q db.Querier, host int64) (*Effective, error) 
 		}
 		return &w
 	}, equal, func(v way) { e.Route, e.JumpHost = v.route, v.jump })
-	if e.Route == "jump" && e.JumpHost == host { // the jump host of a network is usually in this network itself
-		e.Route, e.JumpHost = "direct", 0
-	}
 	pick(e, layers, "legacy", func(s Settings) *bool { return s.Legacy }, equal, func(v bool) { e.Legacy = v })
 	pick(e, layers, "credentials", func(s Settings) *[]int64 { return s.Credentials }, slices.Equal, func(v []int64) { e.Credentials = v })
-	return e, nil
+	return e
 }
 
 func equal[T comparable](a, b T) bool { return a == b }

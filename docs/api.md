@@ -147,6 +147,17 @@ curl -sf -H "$H" $B/modules                   # alle Befehle, die auf Servern au
 curl -sf -H "$H" $B/systems                   # Betriebssysteme mit Zahl der Server
 ```
 
+Netze durchsuchen (Recht `connect.scan`, übernehmen zusätzlich `inventory.edit`):
+
+```sh
+curl -sf -H "$H" -X PUT $B/networks/$NET/scan -d '{"ports":[22],"every_hours":24,"per_second":50}'
+curl -sf -H "$H" -X POST $B/networks/$NET/scan/start
+curl -sf -H "$H" $B/networks/$NET/scan        # läuft sie, wie weit, wie viel gefunden
+curl -sf -H "$H" "$B/found?network=$NET"      # Gefundenes, das noch kein Server ist
+curl -sf -H "$H" $B/found/adopt -d '{"ids":[1,2],"tags":["neu"]}'
+curl -sf -H "$H" $B/found/ignore -d '{"ids":[3],"ignored":true}'
+```
+
 - `status.results[].unread` nennt Angaben, die nicht lesbar waren, mit Grund. Ihr Wert in `data` ist der letzte bekannte.
 - Einstellungen gelten einzeln vom Genauesten zum Allgemeinen: Server, Listen, kleinstes Netz, größere Netze, alle.
   Widersprechen sich zwei Listen, ist der Zustand `conflict` und es wird nicht geprüft, bis am Server entschieden ist.

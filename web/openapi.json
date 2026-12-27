@@ -4329,6 +4329,263 @@
      }
     }
    }
+  },
+  "/networks/{id}/scan": {
+   "get": {
+    "operationId": "scan",
+    "summary": "Search for servers in this network: settings and state (connect.scan)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scan"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveScan",
+    "summary": "Change the settings of the search (connect.scan)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScanSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/scan/start": {
+   "post": {
+    "operationId": "startScan",
+    "summary": "Search as soon as the collector has time (connect.scan)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/scan/stop": {
+   "post": {
+    "operationId": "stopScan",
+    "summary": "Stop the search; what it found stays (connect.scan)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/found": {
+   "get": {
+    "operationId": "found",
+    "summary": "What the searches found and is no server yet, by address, at most 500 (connect.scan)",
+    "parameters": [
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "only in this network"
+     },
+     {
+      "name": "ignored",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "true: only those that were hidden"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FoundPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/found/ignore": {
+   "post": {
+    "operationId": "ignoreFound",
+    "summary": "Hide found addresses or show them again: all or none (connect.scan)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids",
+         "ignored"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "description": "1 to 1000"
+         },
+         "ignored": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/found/adopt": {
+   "post": {
+    "operationId": "adoptFound",
+    "summary": "Make servers of found addresses, as with the import: all or none (connect.scan and inventory.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "description": "1 to 1000"
+         },
+         "tags": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "lists": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ImportedHost"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -6947,6 +7204,180 @@
      "at": {
       "type": "string",
       "format": "date-time"
+     }
+    }
+   },
+   "ScanSettings": {
+    "type": "object",
+    "required": [
+     "ports",
+     "every_hours",
+     "per_second"
+    ],
+    "properties": {
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 65535
+      },
+      "minItems": 1,
+      "maxItems": 20,
+      "description": "found when one of them is open"
+     },
+     "every_hours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8760,
+      "description": "0: only when somebody asks"
+     },
+     "per_second": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "new connections"
+     }
+    }
+   },
+   "Scan": {
+    "type": "object",
+    "properties": {
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 65535
+      },
+      "minItems": 1,
+      "maxItems": 20,
+      "description": "found when one of them is open"
+     },
+     "every_hours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8760,
+      "description": "0: only when somebody asks"
+     },
+     "per_second": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "new connections"
+     },
+     "state": {
+      "enum": [
+       "new",
+       "ok",
+       "jump",
+       "unreachable",
+       "stopped",
+       "error"
+      ]
+     },
+     "detail": {
+      "type": "string"
+     },
+     "running": {
+      "type": "boolean"
+     },
+     "waiting": {
+      "type": "boolean",
+      "description": "due, but not started yet"
+     },
+     "done": {
+      "type": "integer",
+      "description": "addresses tried"
+     },
+     "total": {
+      "type": "integer"
+     },
+     "next_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "found": {
+      "type": "integer",
+      "description": "addresses nobody has decided about yet"
+     },
+     "possible": {
+      "type": "boolean",
+      "description": "the network is small enough: IPv4 from /16, IPv6 from /112"
+     },
+     "collector": {
+      "type": "boolean",
+      "description": "the collector runs"
+     }
+    }
+   },
+   "Found": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "ip": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string",
+      "description": "from DNS"
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "banner": {
+      "type": "string",
+      "description": "how the SSH service introduces itself; text of the other side"
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "ignored": {
+      "type": "boolean"
+     },
+     "network_id": {
+      "type": "integer"
+     },
+     "network": {
+      "type": "string"
+     },
+     "also": {
+      "type": "string",
+      "description": "a server that has this address as a further one"
+     }
+    }
+   },
+   "FoundPage": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "hosts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Found"
+      }
      }
     }
    }

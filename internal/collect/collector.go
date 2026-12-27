@@ -40,7 +40,9 @@ type Collector struct {
 	// Dial replaces the network in tests.
 	Dial  func(ctx context.Context, address, port string) (net.Conn, netip.Addr, error)
 	Every time.Duration // how often to look for work (0: 2 seconds)
-	jumps jumpPool
+	// Lookup replaces the reverse DNS lookup in tests.
+	Lookup func(ctx context.Context, ip string) ([]string, error)
+	jumps  jumpPool
 }
 
 // Env is what a parser knows besides the answers.
@@ -115,6 +117,8 @@ func (c *Collector) Run(ctx context.Context) error {
 	}
 	var wg sync.WaitGroup
 	defer func() { wg.Wait(); c.jumps.closeAll() }()
+	wg.Add(1)
+	go func() { defer wg.Done(); c.scans(ctx, every) }()
 	free := make(chan struct{}, 1)
 	var mu sync.Mutex
 	running := 0
