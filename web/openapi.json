@@ -5269,6 +5269,168 @@
      }
     }
    }
+  },
+  "/me/notices": {
+   "get": {
+    "operationId": "notices",
+    "summary": "Own messages about warnings, the newest first; only what the person may see now",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "",
+        "new",
+        "done"
+       ]
+      },
+      "description": "empty: not done yet; new: unread"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticePage"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "markNotices",
+    "summary": "Mark own messages; others are left alone",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "action"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "description": "1 to 1000"
+         },
+         "all": {
+          "type": "boolean",
+          "description": "instead of ids: everything not done yet"
+         },
+         "action": {
+          "enum": [
+           "read",
+           "unread",
+           "done",
+           "undone"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/notices/count": {
+   "get": {
+    "operationId": "noticeCount",
+    "summary": "Number of unread messages",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "unread": {
+           "type": "integer",
+           "description": "at most 100, which means 100 or more"
+          },
+          "level": {
+           "type": "integer",
+           "description": "the highest among them, 0 without any"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/notice-settings": {
+   "get": {
+    "operationId": "noticeSettings",
+    "summary": "How warnings reach the person",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoticeSettings"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveNoticeSettings",
+    "summary": "Choose how warnings reach the person",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoticeSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -5364,12 +5526,6 @@
         "type": "string",
         "description": "optional user name ('' = none); set by an admin, the directory or an external login"
        },
-       "notify_mail": {
-        "type": "boolean"
-       },
-       "notify_push": {
-        "type": "boolean"
-       },
        "push_asked": {
         "type": "boolean",
         "description": "the one offer to allow notifications was shown"
@@ -5406,14 +5562,6 @@
        "de",
        "en"
       ]
-     },
-     "notify_mail": {
-      "type": "boolean",
-      "description": "notifications by mail; missing = unchanged"
-     },
-     "notify_push": {
-      "type": "boolean",
-      "description": "notifications on devices; without a device the mail always goes; missing = unchanged"
      },
      "time_zone": {
       "type": "string",
@@ -8408,6 +8556,170 @@
       "type": "integer"
      },
      "muted": {
+      "type": "integer"
+     }
+    }
+   },
+   "NoticeChannels": {
+    "type": "object",
+    "required": [
+     "app",
+     "push",
+     "mail"
+    ],
+    "properties": {
+     "app": {
+      "type": "boolean",
+      "description": "in the list of messages in the app"
+     },
+     "push": {
+      "type": "boolean",
+      "description": "to the devices"
+     },
+     "mail": {
+      "enum": [
+       "off",
+       "now",
+       "daily"
+      ]
+     }
+    }
+   },
+   "NoticeSettings": {
+    "type": "object",
+    "required": [
+     "soft",
+     "hard",
+     "critical",
+     "digest_hour"
+    ],
+    "properties": {
+     "soft": {
+      "$ref": "#/components/schemas/NoticeChannels"
+     },
+     "hard": {
+      "$ref": "#/components/schemas/NoticeChannels"
+     },
+     "critical": {
+      "$ref": "#/components/schemas/NoticeChannels"
+     },
+     "only_mine": {
+      "type": "boolean",
+      "description": "only servers the person is responsible for"
+     },
+     "digest_hour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23,
+      "description": "in the time zone of the person"
+     },
+     "devices": {
+      "type": "integer",
+      "readOnly": true,
+      "description": "number of devices that get notifications"
+     }
+    }
+   },
+   "Notice": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "raised",
+       "higher",
+       "unmuted",
+       "resolved",
+       "collector_down",
+       "collector_up"
+      ]
+     },
+     "level": {
+      "type": "integer",
+      "description": "1 soft, 2 hard, 3 critical"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "read_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "done_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "warning": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "the warning as it is now; null for the collector",
+      "properties": {
+       "host_id": {
+        "type": "integer"
+       },
+       "host_name": {
+        "type": "string"
+       },
+       "rule": {
+        "enum": [
+         "security",
+         "updates",
+         "reboot",
+         "disk",
+         "host_key",
+         "unreachable",
+         "login",
+         "list_age",
+         "clock"
+        ]
+       },
+       "subject": {
+        "type": "string"
+       },
+       "value": {
+        "type": "number"
+       },
+       "detail": {
+        "type": "object"
+       },
+       "resolved_at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time"
+       }
+      }
+     }
+    }
+   },
+   "NoticePage": {
+    "type": "object",
+    "properties": {
+     "notices": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Notice"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
       "type": "integer"
      }
     }

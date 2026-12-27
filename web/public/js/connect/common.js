@@ -14,7 +14,7 @@ export const STATES = {
   ok: 'good', partial: 'soft', key_changed: 'critical', key_rejected: 'hard', login_failed: 'hard', unreachable: 'hard', jump: 'hard', conflict: 'hard',
   refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', key_new: 'none', new: 'none', off: 'none',
 };
-const SIGNS = { good: '✓', soft: '◐', hard: '▲', critical: '✕', none: '○' };
+const SIGNS = { good: '✓', soft: '◆', hard: '▲', critical: '✕', none: '○' };
 
 export const stateBadge = (s) => h('span', { class: `state ${STATES[s] || 'none'}` }, h('span', { 'aria-hidden': 'true' }, `${SIGNS[STATES[s] || 'none']} `), t(`check.state_${s}`));
 

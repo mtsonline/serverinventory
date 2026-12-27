@@ -42,9 +42,8 @@ func TestSecretsEncrypted(t *testing.T) {
 	if err := mail.Enqueue(ctx, e.pool, "a@example.com", "x", "GEHEIM-mail"); err != nil {
 		t.Fatal(err)
 	}
-	e.exec(`UPDATE users SET notify_mail=false WHERE email='admin@example.com'`)
 	e.exec(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) SELECT id, 'https://example.com/x', '', '' FROM users WHERE email='admin@example.com'`)
-	if err := push.Notify(ctx, e.pool, "admin@example.com", "x", "GEHEIM-push", "/"); err != nil {
+	if err := push.Enqueue(ctx, e.pool, int64(e.count(`SELECT id::int FROM users WHERE email='admin@example.com'`)), "admin@example.com", "x", "GEHEIM-push", "/"); err != nil {
 		t.Fatal(err)
 	}
 	check := func() { // every column has values, all encrypted with the current key

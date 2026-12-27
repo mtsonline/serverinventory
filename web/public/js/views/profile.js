@@ -6,6 +6,7 @@ import { state, app, refreshMe, goto } from '../state.js?v=0.5.0';
 import { page, errBox, formError, confirmDialog, fold, download, onLogin } from '../ui.js?v=0.5.0';
 import { VIEW_KEY, viewSetting, applyView, appView } from '../appview.js?v=0.5.0';
 import * as passkey from '../passkey.js?v=0.5.0';
+import { noticeSettings } from '../warn/notices.js?v=0.5.0';
 import * as notify from '../notify.js?v=0.5.0';
 
 export async function profile() {
@@ -24,10 +25,7 @@ export async function profile() {
     state.me.username ? h('p', {}, t('profile.username', { name: state.me.username })) : null,
   field(t('profile.name'), name), field(t('profile.lang'), lng), field(t('profile.zone'), tz, { help: t('profile.zone_help') }), err, h('button', { class: 'btn primary', type: 'submit' }, t('save'))));
 
-  // notifications: by mail, on devices, and this device
-  const byMail = h('input', { type: 'checkbox', checked: state.me.notify_mail !== false });
-  const byPush = h('input', { type: 'checkbox', checked: state.me.notify_push !== false });
-  const nErr = errBox();
+  // notifications: how warnings come, and this device
   const device = h('div', {});
   const drawDevice = async (focus) => {
     let parts;
@@ -59,12 +57,7 @@ export async function profile() {
     if (focus) device.querySelector(focus)?.focus();
   };
   await drawDevice();
-  const notif = fold('notify', t('push.title'), h('form', { onsubmit: async (ev) => {
-    ev.preventDefault();
-    try { await put('/me', { name: state.me.name, lang: state.me.lang, notify_mail: byMail.checked, notify_push: byPush.checked }); await refreshMe(); announce(t('saved')); } catch (e) { formError(nErr, e); }
-  } },
-  h('fieldset', {}, h('legend', {}, t('push.how')), field(t('push.by_mail'), byMail), field(t('push.by_push'), byPush)),
-  h('p', { class: 'help' }, t('push.how_help')), nErr, h('button', { class: 'btn primary', type: 'submit' }, t('save'))), device);
+  const notif = await noticeSettings(device);
 
   const keys = await get('/me/passkeys');
   const pkErr = errBox();

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/mail"
 	"github.com/mtsonline/serverinventory/internal/manage"
+	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/secret"
@@ -185,6 +187,8 @@ func serve(ctx context.Context) error {
 	warnings := &warn.Service{Pool: a.manage.Pool}
 	go warnings.Run(ctx)
 	wake := func() { a.sender.Wake(); a.push.Wake() }
+	notices := &notice.Service{Pool: a.manage.Pool, Auth: a.auth, BaseURL: strings.TrimRight(cfg.BaseURL.String(), "/"), Wake: wake}
+	go notices.Run(ctx)
 	go func() { // directory sync on its schedule (off until an admin switches it on)
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()
@@ -220,7 +224,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Warn: warnings}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Warn: warnings, Notice: notices}
 	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() { // #nosec G118 -- shutdown after the signal: the request contexts are already gone

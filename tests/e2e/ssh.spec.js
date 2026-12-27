@@ -151,7 +151,7 @@ test('host keys of several servers, jump host, filters', async ({ page }) => {
   // ssh2 refuses sudo: what cannot be read is said to be unreadable
   await page.goto('/#/hosts?q=ssh2');
   await page.getByRole('link', { name: 'ssh2' }).click();
-  await state(page, '◐ Teilweise gelesen');
+  await state(page, '◆ Teilweise gelesen');
   await expect(card(page, 'System')).toContainText('Nicht lesbar: keine Berechtigung.');
   await checkA11y(page, 'server read in part');
 
@@ -379,6 +379,57 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   }
 });
 
+test('messages: read, done, and how they come', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  const bell = page.getByRole('link', { name: /^Meldungen, ungelesen: \d+/ });
+  await expect(bell).toBeVisible({ timeout: 30_000 });
+  await bell.click();
+  await h1(page, 'Meldungen');
+  const first = page.getByRole('row', { name: /Paketliste veraltet auf ssh1/ }).last();
+  await expect(first).toContainText('(ungelesen)');
+  await checkA11y(page, 'messages');
+  await page.screenshot({ path: '/tmp/n1.png', fullPage: true });
+  await first.getByRole('button', { name: /^Gelesen/ }).click();
+  await expect(first).not.toContainText('(ungelesen)');
+  await first.getByRole('button', { name: /^Wieder ungelesen/ }).click();
+  await expect(first).toContainText('(ungelesen)');
+  await first.getByRole('button', { name: /^Erledigt/ }).click();
+  await page.getByLabel('Welche').selectOption('done');
+  await page.getByRole('row', { name: /Paketliste veraltet auf ssh1/ }).getByRole('button', { name: /^Doch nicht erledigt/ }).click();
+  await expect(page.getByText('Noch nichts erledigt.')).toBeVisible();
+  // opening a message means it has been read
+  await page.getByLabel('Welche').selectOption('new');
+  await page.getByRole('link', { name: /Uhr geht falsch auf ssh1/ }).last().click();
+  await h1(page, 'ssh1');
+  await menu(page, 'Meldungen');
+  await page.getByRole('button', { name: 'Alle gelesen' }).click();
+  await expect(page.getByRole('link', { name: 'Meldungen, keine ungelesen' })).toBeVisible();
+  await page.getByRole('button', { name: 'Alle erledigt' }).click();
+  await checkA11y(page, 'all messages done');
+  await confirm(page, 'Alle erledigt');
+  await expect(page.getByText('Hier ist nichts zu tun.')).toBeVisible();
+
+  // how they come
+  await page.getByRole('link', { name: 'Einstellen, was gemeldet wird' }).click();
+  await h1(page, 'Profil');
+  const box = card(page, 'Mitteilungen');
+  const soft = box.getByRole('group', { name: /Soft/ });
+  await expect(soft.getByLabel('Per Mail')).toHaveValue('off');
+  await soft.getByLabel('Per Mail').selectOption('daily');
+  await soft.getByLabel('Als Mitteilung').check();
+  await box.getByLabel('Uhrzeit der Tagesübersicht').selectOption('6');
+  await box.getByLabel('Nur für Server, für die ich zuständig bin').check();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'how messages come');
+  await box.screenshot({ path: '/tmp/n2.png' });
+  await box.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('#live')).toHaveText('Gespeichert.');
+  await page.reload();
+  await expect(soft.getByLabel('Per Mail')).toHaveValue('daily');
+  await expect(box.getByLabel('Uhrzeit der Tagesübersicht')).toHaveValue('6');
+  await expect(box.getByLabel('Nur für Server, für die ich zuständig bin')).toBeChecked();
+});
+
 test('connections on a small screen', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   await page.setViewportSize({ width: 320, height: 640 });
@@ -387,7 +438,7 @@ test('connections on a small screen', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
   };
-  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
   await page.goto('/#/hosts?q=ssh1');

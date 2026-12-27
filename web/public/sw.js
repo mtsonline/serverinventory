@@ -48,6 +48,7 @@ const SHELL = [
   'js/views/profile.js',
   'js/warn/common.js',
   'js/warn/list.js',
+  'js/warn/notices.js',
   'js/warn/rules.js',
   'i18n/de.json',
   'i18n/en.json',

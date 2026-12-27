@@ -9,7 +9,7 @@ export const seesWarnings = () => canSomewhere(WARN);
 
 /** The levels 0 to 3 as the API counts them. The sign and the word tell the same as the colour. */
 export const LEVELS = ['ok', 'soft', 'hard', 'critical'];
-const LOOK = { ok: ['good', '✓'], soft: ['soft', '◐'], hard: ['hard', '▲'], critical: ['critical', '✕'], unknown: ['none', '○'] };
+const LOOK = { ok: ['good', '✓'], soft: ['soft', '◆'], hard: ['hard', '▲'], critical: ['critical', '✕'], unknown: ['none', '○'] };
 
 export const levelBadge = (id) => h('span', { class: `state ${LOOK[id][0]}` }, h('span', { 'aria-hidden': 'true' }, `${LOOK[id][1]} `), t(`warn.level_${id}`));
 /** The level of a server: without a warning it is only in order when everything could be checked. */

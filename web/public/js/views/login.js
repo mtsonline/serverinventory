@@ -120,7 +120,7 @@ async function offerPasskey() {
  *  account, never again (afterwards only in the profile). */
 export async function offerPush() {
   const me = state.me;
-  if (!me || me.push_asked || !me.notify_push || !notify.supported() || Notification.permission !== 'default' || document.querySelector('dialog[open]')) return;
+  if (!me || me.push_asked || !notify.supported() || Notification.permission !== 'default' || document.querySelector('dialog[open]')) return;
   me.push_asked = true;
   try { await post('/me/push-asked'); } catch { return; }
   const err = errBox();

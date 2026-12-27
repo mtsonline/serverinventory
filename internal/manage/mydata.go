@@ -15,17 +15,20 @@ import (
 // left out: they are no personal data in themselves and would only help an
 // attacker.
 type MyData struct {
-	ExportedAt time.Time        `json:"exported_at"`
-	Account    map[string]any   `json:"account"`
-	Groups     []string         `json:"groups"`
-	Roles      []map[string]any `json:"roles"`
-	Passkeys   []map[string]any `json:"passkeys"`
-	Identities []map[string]any `json:"identities"` // links to logins through OpenID Connect or a proxy
-	APIKeys    []map[string]any `json:"api_keys"`
-	Devices    []map[string]any `json:"devices"` // devices that get notifications (push service, not the full address)
-	Sessions   []map[string]any `json:"sessions"`
-	Comments   []map[string]any `json:"comments"` // written or changed by the person
-	Activity   []map[string]any `json:"activity"` // own changes from the audit log (newest 10000)
+	ExportedAt     time.Time        `json:"exported_at"`
+	Account        map[string]any   `json:"account"`
+	Groups         []string         `json:"groups"`
+	Roles          []map[string]any `json:"roles"`
+	Passkeys       []map[string]any `json:"passkeys"`
+	Identities     []map[string]any `json:"identities"` // links to logins through OpenID Connect or a proxy
+	APIKeys        []map[string]any `json:"api_keys"`
+	Devices        []map[string]any `json:"devices"` // devices that get notifications (push service, not the full address)
+	Sessions       []map[string]any `json:"sessions"`
+	NoticeSettings []map[string]any `json:"notice_settings"` // how warnings reach the person, per level
+	NoticeTimes    []map[string]any `json:"notice_times"`
+	Notices        []map[string]any `json:"notices"`  // newest 10000
+	Comments       []map[string]any `json:"comments"` // written or changed by the person
+	Activity       []map[string]any `json:"activity"` // own changes from the audit log (newest 10000)
 }
 
 func rowsToMaps(rows pgx.Rows, err error) ([]map[string]any, error) {
@@ -50,7 +53,7 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	d := &MyData{ExportedAt: time.Now().UTC()}
-	acc, err := rowsToMaps(tx.Query(ctx, `SELECT email, name, username, lang, time_zone, notify_mail, notify_push, created_at, confirmed_at FROM users WHERE id=$1`, p.UserID))
+	acc, err := rowsToMaps(tx.Query(ctx, `SELECT email, name, username, lang, time_zone, created_at, confirmed_at FROM users WHERE id=$1`, p.UserID))
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +88,10 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 		{&d.Comments, `SELECT coalesce(h.name::text, l.name, n.name) AS object, c.field, c.body, c.created_at, c.edited_at
 			FROM comments c LEFT JOIN hosts h ON h.id=c.host_id LEFT JOIN host_lists l ON l.id=c.list_id LEFT JOIN networks n ON n.id=c.network_id
 			WHERE c.author_id=$1 OR c.edited_by=$1 ORDER BY c.id`},
+		{&d.NoticeSettings, `SELECT l.level, l.app, l.push, l.mail FROM notice_levels l WHERE l.user_id=$1 ORDER BY l.level`},
+		{&d.NoticeTimes, `SELECT only_mine, digest_hour, pushed_at, mailed_at FROM notice_people WHERE user_id=$1`},
+		{&d.Notices, `SELECT n.at, n.level, coalesce(e.kind, n.topic) AS kind, w.rule, n.read_at, n.done_at FROM notices n LEFT JOIN warning_events e ON e.id=n.event_id
+			LEFT JOIN warnings w ON w.id=e.warning_id WHERE n.user_id=$1 ORDER BY n.id DESC LIMIT 10000`},
 		{&d.Activity, `SELECT at, action, entity FROM audit_log WHERE actor_id=$1 ORDER BY at DESC, id DESC LIMIT 10000`},
 	}
 	for _, q := range queries {

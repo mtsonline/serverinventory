@@ -13,6 +13,7 @@ import { homeView } from './views/home.js?v=0.5.0';
 import { profile } from './views/profile.js?v=0.5.0';
 import { helpView, aboutView } from './views/help.js?v=0.5.0';
 import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.5.0';
+import { refreshBell } from './warn/notices.js?v=0.5.0';
 import { adminPages, adminView } from './admin/index.js?v=0.5.0';
 
 // ------------------------------------------------------------ start
@@ -71,6 +72,7 @@ function renderChrome() {
   bar.setAttribute('aria-label', t('tabbar.label'));
   bar.replaceChildren(h('ul', {}, tabs.map(([href, text]) => h('li', {}, h('a', { href }, h('span', { class: 'tab-icon', 'aria-hidden': 'true' }, TAB_ICONS[href]), h('span', {}, text))))));
   applyView();
+  refreshBell();
   document.getElementById('menu-label').textContent = t('nav.menu');
   document.getElementById('menu-close').setAttribute('aria-label', t('nav.close'));
   markCurrent();

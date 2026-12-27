@@ -67,7 +67,9 @@ var states = map[string]string{
 	"resolved": `w.resolved_at IS NOT NULL`,
 }
 
-func seeable(p *auth.Principal) string {
+// Seeable is the condition that the person may see the warning w of the host h.
+// It needs inventory.Args.
+func Seeable(p *auth.Principal) string {
 	return `w.level > 0 AND h.deleted_at IS NULL AND ` + inventory.HostsWith(p, inventory.PermView) + ` AND ` + inventory.HostsWith(p, PermView)
 }
 
@@ -83,7 +85,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if f.Page < 1 || f.Page > 1_000_000 {
 		f.Page = 1
 	}
-	from := ` FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE ` + seeable(p) + ` AND ` + state +
+	from := ` FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE ` + Seeable(p) + ` AND ` + state +
 		` AND w.level >= @level AND (@rule = '' OR w.rule = @rule) AND (@host = 0 OR w.host_id = @host)`
 	a := inventory.Args(p, pgx.NamedArgs{"level": f.Level, "rule": f.Rule, "host": f.Host, "offset": (f.Page - 1) * pageSize, "limit": pageSize})
 	out := &Page{Page: f.Page, Limit: pageSize}
@@ -120,7 +122,7 @@ func (s *Service) Events(ctx context.Context, p *auth.Principal, id int64) ([]Ev
 		return nil, apperr.Forbidden("err.forbidden")
 	}
 	var ok bool
-	if err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE w.id=@id AND `+seeable(p)+`)`, inventory.Args(p, pgx.NamedArgs{"id": id})).Scan(&ok); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE w.id=@id AND `+Seeable(p)+`)`, inventory.Args(p, pgx.NamedArgs{"id": id})).Scan(&ok); err != nil {
 		return nil, err
 	}
 	if !ok {
@@ -165,8 +167,28 @@ func (s *Service) Summary(ctx context.Context, p *auth.Principal) (*Summary, err
 		return nil, err
 	}
 	err := s.Pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE NOT `+muted+` AND w.acked_at IS NULL), count(*) FILTER (WHERE NOT `+muted+` AND w.acked_at IS NOT NULL), count(*) FILTER (WHERE `+muted+`)
-		FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE w.resolved_at IS NULL AND `+seeable(p), a).Scan(&o.New, &o.Acked, &o.Muted)
+		FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE w.resolved_at IS NULL AND `+Seeable(p), a).Scan(&o.New, &o.Acked, &o.Muted)
 	return &o, err
+}
+
+// OpenByLevel counts the open warnings the person sees that nobody has muted.
+func OpenByLevel(ctx context.Context, q db.Querier, p *auth.Principal) (out [Critical + 1]int, err error) {
+	if !p.HasSomewhere(PermView) {
+		return out, nil
+	}
+	rows, err := q.Query(ctx, `SELECT w.level, count(*) FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE `+states["open"]+` AND `+Seeable(p)+` GROUP BY w.level`, inventory.Args(p, nil))
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var level, n int
+		if err := rows.Scan(&level, &n); err != nil {
+			return out, err
+		}
+		out[level] = n
+	}
+	return out, rows.Err()
 }
 
 // Handling is what a person does with warnings.
@@ -207,7 +229,7 @@ func (s *Service) Handle(ctx context.Context, p *auth.Principal, in Handling) er
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM host_health WHERE host_id IN (SELECT host_id FROM warnings WHERE id = ANY($1)) ORDER BY host_id FOR UPDATE`, ids); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `UPDATE warnings w SET `+set+` FROM hosts h WHERE h.id=w.host_id AND w.id = ANY(@ids) AND w.resolved_at IS NULL AND `+seeable(p)+` AND `+
+		rows, err := tx.Query(ctx, `UPDATE warnings w SET `+set+` FROM hosts h WHERE h.id=w.host_id AND w.id = ANY(@ids) AND w.resolved_at IS NULL AND `+Seeable(p)+` AND `+
 			inventory.HostsWith(p, PermHandle)+` RETURNING w.host_id, w.rule, w.subject`, inventory.Args(p, pgx.NamedArgs{"ids": ids, "note": note, "until": in.Until}))
 		if err != nil {
 			return err

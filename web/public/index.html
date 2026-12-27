@@ -51,6 +51,7 @@
   <link rel="modulepreload" href="js/views/profile.js?v=0.5.0">
   <link rel="modulepreload" href="js/warn/common.js?v=0.5.0">
   <link rel="modulepreload" href="js/warn/list.js?v=0.5.0">
+  <link rel="modulepreload" href="js/warn/notices.js?v=0.5.0">
   <link rel="modulepreload" href="js/warn/rules.js?v=0.5.0">
   <script type="module" src="js/app.js?v=0.5.0"></script>
 </head>
@@ -61,6 +62,7 @@
       <span aria-hidden="true" class="menu-icon">☰</span> <span id="menu-label">Menü</span>
     </button>
     <a class="brand" href="#/"><img class="brand-logo" src="icons/icon.svg?v=0.5.0" alt="" width="32" height="32"> <span class="brand-name">Serverinventar</span></a>
+    <a id="bell" class="icon-btn bell" href="#/notices" hidden><span aria-hidden="true">🔔</span> <span id="bell-count" class="count" aria-hidden="true" hidden></span></a>
   </header>
   <dialog id="menu" class="drawer" aria-labelledby="menu-title">
     <div class="menu-head">

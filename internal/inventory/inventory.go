@@ -196,6 +196,15 @@ func HostsWith(p *auth.Principal, perm string) string { return hostsWith(p, perm
 // NetworksWith is the same for the network with the table alias n.
 func NetworksWith(p *auth.Principal, perm string) string { return networksWith(p, perm) }
 
+// Responsible is the condition that the person @person is responsible for the
+// host h: a contact with the same mail address is the most precise entry for
+// one of the duties (host, then list, then the smallest network, as shown).
+const Responsible = `EXISTS (SELECT 1 FROM (
+	SELECT d.contact_id, rank() OVER (PARTITION BY d.duty ORDER BY CASE WHEN d.host_id IS NOT NULL THEN 1000 WHEN d.list_id IS NOT NULL THEN 500 ELSE masklen(dn.cidr) END DESC) AS r
+	FROM duties d LEFT JOIN networks dn ON dn.id=d.network_id
+	WHERE d.host_id=h.id OR d.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=h.id) OR h.ip <<= dn.cidr) o
+	JOIN contacts oc ON oc.id=o.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email) WHERE o.r=1 AND ou.id=@person)`
+
 // May checks that the object ("hosts", "lists", "networks") exists, is
 // visible and the person has the permission for it.
 func May(ctx context.Context, q db.Querier, p *auth.Principal, kind string, id int64, perm string) error {

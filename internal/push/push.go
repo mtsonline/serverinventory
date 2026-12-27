@@ -215,37 +215,17 @@ func (s *Service) SetUrgency(ctx context.Context, userID int64, endpoint, urgenc
 	return nil
 }
 
-// Notify delivers a notification as the person chose in the profile: by mail,
-// to their devices, or both. Without a device it always goes by mail, so
-// nothing is lost. Call it inside the transaction of the change.
-func Notify(ctx context.Context, q db.Querier, to, subject, body, link string) error {
-	var uid int64
-	var byMail, byPush, devices bool
-	err := q.QueryRow(ctx, `SELECT id, notify_mail, notify_push, EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id=u.id)
-		FROM users u WHERE email=$1 AND kind<>'deleted' AND disabled_at IS NULL`, to).Scan(&uid, &byMail, &byPush, &devices)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return imail.Enqueue(ctx, q, to, subject, body)
-	} else if err != nil {
-		return err
-	}
-	pushed := byPush && devices
-	mailed := byMail || !pushed
-	if mailed {
-		if err := imail.Enqueue(ctx, q, to, subject, body); err != nil {
+// Enqueue sends a notification to all devices of a person. instead is the
+// text of the mail that goes when no device can be reached ("" = none).
+// Call it inside the transaction of the change.
+func Enqueue(ctx context.Context, q db.Querier, uid int64, to, subject, instead, link string) error {
+	if instead != "" {
+		var err error
+		if instead, err = secret.PushMailBody.Seal(instead); err != nil {
 			return err
 		}
 	}
-	if !pushed {
-		return nil
-	}
-	mailBody := ""
-	if !mailed {
-		if mailBody, err = secret.PushMailBody.Seal(body); err != nil {
-			return err
-		}
-	}
-	_, err = q.Exec(ctx, `INSERT INTO push_outbox (user_id, to_addr, subject, url, mail_body) VALUES ($1,$2,$3,$4,$5)`,
-		uid, to, subject, link, mailBody)
+	_, err := q.Exec(ctx, `INSERT INTO push_outbox (user_id, to_addr, subject, url, mail_body) VALUES ($1,$2,$3,$4,$5)`, uid, to, subject, link, instead)
 	return err
 }
 

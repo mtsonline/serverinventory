@@ -50,7 +50,7 @@ curl -sf -H "$H" $B/me                        # wer bin ich
 ## Eigenes Konto
 
 ```sh
-curl -sf -H "$H" -X PUT $B/me -d '{"name":"Anna Berger","lang":"de","notify_mail":true,"notify_push":true}'
+curl -sf -H "$H" -X PUT $B/me -d '{"name":"Anna Berger","lang":"de"}'
 curl -sf -H "$H" $B/me/passkeys               # eigene Passkeys
 curl -sf -H "$H" $B/me/apikeys                # eigene API-Schlüssel (ohne die Schlüssel selbst)
 curl -sf -H "$H" $B/me/export                 # alle eigenen Daten als JSON

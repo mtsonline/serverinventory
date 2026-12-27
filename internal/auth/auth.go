@@ -42,16 +42,13 @@ type Principal struct {
 	Username string `json:"username"`
 	Lang     string `json:"lang"`
 	// TimeZone: IANA name; '' = automatic (device in the app, default zone in mails)
-	TimeZone string  `json:"time_zone"`
-	Groups   []int64 `json:"groups"`
-	// How notifications come: by mail, to devices (push), or both.
-	NotifyMail bool            `json:"notify_mail"`
-	NotifyPush bool            `json:"notify_push"`
-	PushAsked  bool            `json:"push_asked"` // the one offer to allow notifications was shown
-	perms      map[string]bool // for everything
-	scoped     map[string]bool // for at least one network, list or host
-	admin      bool
-	fresh      bool
+	TimeZone  string          `json:"time_zone"`
+	Groups    []int64         `json:"groups"`
+	PushAsked bool            `json:"push_asked"` // the one offer to allow notifications was shown
+	perms     map[string]bool // for everything
+	scoped    map[string]bool // for at least one network, list or host
+	admin     bool
+	fresh     bool
 }
 
 // FreshFor is how long after logging in a person may make changes that would
@@ -464,8 +461,8 @@ func (s *Service) FromAPIKey(ctx context.Context, token string) (*Principal, err
 func (s *Service) Load(ctx context.Context, uid int64) (*Principal, error) {
 	p := &Principal{UserID: uid, perms: map[string]bool{}, scoped: map[string]bool{}, Groups: []int64{}}
 	var disabled *time.Time
-	if err := s.Pool.QueryRow(ctx, `SELECT email, name, coalesce(username, ''), lang, time_zone, notify_mail, notify_push, push_asked, disabled_at FROM users WHERE id=$1 AND kind='user'`, uid).
-		Scan(&p.Email, &p.Name, &p.Username, &p.Lang, &p.TimeZone, &p.NotifyMail, &p.NotifyPush, &p.PushAsked, &disabled); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT email, name, coalesce(username, ''), lang, time_zone, push_asked, disabled_at FROM users WHERE id=$1 AND kind='user'`, uid).
+		Scan(&p.Email, &p.Name, &p.Username, &p.Lang, &p.TimeZone, &p.PushAsked, &disabled); err != nil {
 		return nil, err
 	}
 	if disabled != nil {
