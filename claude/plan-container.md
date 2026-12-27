@@ -1,4 +1,4 @@
-# Etappe 5: Container (Entwurf, 2026-12-27)
+# Etappe 5: Container (gebaut am 2026-12-27, Abweichungen vom Entwurf unten)
 
 Ziel laut Plan: Docker und Podman mit Status, Aufbau, Inhalt und Updates. Fertig, wenn echte Container mit und ohne
 Shell richtig erfasst werden und eine Neustart-Schleife warnt.
@@ -38,3 +38,21 @@ Shell richtig erfasst werden und eine Neustart-Schleife warnt.
   `{{json .State}}` enthält dagegen Ausgaben des Healthchecks und wird darum nicht gelesen.
 - `docker inspect` mit einem JSON-Feld aus einzelnen Angaben (`[{{json .Id}},{{json .Name}},…]`) passt in 500 Zeichen und
   enthält weder Umgebungsvariablen noch Befehlszeilen.
+
+## Was anders wurde als im Entwurf
+- Webseiten im Container haben ein eigenes Modul (`container_web`, alle 12 Stunden). Gefragt wird nur, wo ein passendes
+  Programm im Container ist.
+- Podman wird nur mit root gefragt. `podman cp` kennt kein `-L`. Bei einem gestoppten Podman-Container liefert es für eine
+  einzeln eingebundene Datei den Stand aus dem Image; darum zeigt die App dort keine Webseiten und sagt auch nicht, dass sie weg sind.
+- Docker 29 gibt auch am Server gebauten Images einen Registry-Namen. Nur der Vermerk `.Identity.Pull` beweist, dass ein Image
+  aus einer Registry stammt. Namen eigener Images gehen nie hinaus.
+- Neustart-Schleife: Zustand `restarting` oder Zahl der Neustarts in 24 Stunden (`restart_marks`), weil Docker nur zählt.
+- Pakete anderer Hersteller (nginx.org, PGDG …) werden nicht mit den Lücken der Distribution verglichen, das Quellpaket `linux` auch nicht.
+- Für Befehle mit wechselnden Werten gibt es sudo-Regeln mit regulärem Ausdruck (`internal/collect/sudo.go`, ab sudo 1.9.10).
+  Mit sudo-rs ist das nicht geprüft.
+
+## Grenzen
+- Images mit rpm: Pakete nicht lesbar. Ubuntu: nicht verglichen, die Liste von OSV ist rund 1 GB groß.
+- Private Registries werden nie gefragt. Zertifikate in Containern werden nicht gelesen. Konfiguration wird nur in den üblichen
+  Ordnern gesucht, WordPress nur in `/var/www/html`.
+- Podman ohne root (je Benutzer) wird nicht gefunden.

@@ -85,7 +85,8 @@ test('from a login for the servers to the data of a server', async ({ page, requ
   await page.getByRole('link', { name: 'Alle Befehle ansehen' }).click();
   await h1(page, 'Was auf den Servern ausgeführt wird');
   await expect(page.getByRole('row', { name: /uname -snrm/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'sudo-Regel' })).toContainText('NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial');
+  await expect(page.getByRole('region', { name: 'sudo-Regel', exact: true })).toContainText('NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial');
+  await expect(page.getByRole('region', { name: 'Zusätzliche sudo-Regeln' })).toContainText('/usr/bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$');
   await checkA11y(page, 'commands');
 
   // a new server: first its key, then its data

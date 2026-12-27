@@ -85,6 +85,36 @@ jobs:
       - run: tests/ssh/web.sh
         if: ${{ !cancelled() }} # both results at once
         env: { SI_ONLINE: "1" }
+      - name: the rules for sudo allow exactly the commands
+        if: ${{ !cancelled() }}
+        run: tests/ssh/sudo.sh
+
+  containers:
+    name: Real containers (Docker, Podman), real lists of flaws
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env: { POSTGRES_USER: si, POSTGRES_PASSWORD: si, POSTGRES_DB: si }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U si" --health-interval 5s --health-retries 20
+    env:
+      SI_TEST_DATABASE_URL: postgres://si:si@localhost:5432/si?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - run: tests/containers/run.sh docker
+      - run: sudo env "PATH=$PATH" "HOME=$HOME" tests/containers/run.sh podman
+        if: ${{ !cancelled() }}
+      - name: the lists of OSV and the answer of Docker Hub
+        if: ${{ !cancelled() }}
+        env: { SI_ONLINE: "1" }
+        run: go test -count=1 -v -run '^TestRealLists$' ./internal/server/
+      - name: versions are compared like dpkg and apk do it
+        if: ${{ !cancelled() }}
+        env: { SI_REAL_VERSIONS: "1" }
+        run: go test -count=1 -v ./internal/versions/
 
   e2e:
     name: Browser tests (Playwright, axe WCAG 2.2 AA)

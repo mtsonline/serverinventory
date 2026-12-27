@@ -4,8 +4,8 @@ Barrierefreie Web-App, die Server im eigenen Netz erfasst: Betriebssystem, fehle
 laufende Anwendungen, Webseiten und Container, mit Warnungen und einstellbaren Ansichten.
 Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 
-**Stand: im Aufbau.** Fertig sind Anmeldung, Rollen, Verwaltung, Protokoll und das Inventar von Hand (Server, Netze,
-Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch nicht aus; das kommt als Nächstes. Plan:
+**Stand: im Aufbau.** Fertig ist, was unten steht. Es fehlen noch die Helfer-App, Dashboards und einstellbare Ansichten,
+die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
 [claude/plan-serverinventar.md](claude/plan-serverinventar.md).
 
 ## Was es schon gibt
@@ -20,11 +20,19 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
   HTML, CGI, Java, Weiterleitung, Anwendung dahinter …), Version, Verzeichnis, Ports und Ablauf des Zertifikats.
 - **WordPress:** Plugins und Themes mit Versionen; die Kerndateien werden mit den Prüfsummen von wordpress.org
   verglichen. Veränderte, fehlende und fremde Dateien werden gemeldet. `wp-config.php` wird nie gelesen.
+- **Container** von Docker und Podman: Zustand, Healthcheck, Neustarts, Image, Ports, Verzeichnisse, Netz und riskante
+  Einstellungen, dazu System, Pakete, Programme und Webseiten im Container. Das geht auch bei gestoppten Containern und
+  bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen und Befehlszeilen werden nie
+  gelesen, weil dort oft Passwörter stehen.
+- **Bekannte Sicherheitslücken** in den Paketen der Container laut [OSV](https://osv.dev), für Debian und Alpine. Die App
+  lädt die ganzen Listen und vergleicht selbst. Alles andere ist „nicht verglichen“ und nie „keine Lücken“.
+- **Neuere Images:** Die App fragt öffentliche Registries, was sie für denselben Namen gerade ausliefern. Images, die am
+  Server gebaut wurden oder aus einer eigenen Registry stammen, nennt sie niemandem.
 - **Anwendungen,** Dienste und offene Ports, mit Supportende laut [endoflife.date](https://endoflife.date). Pakete des
   Betriebssystems werden nie mit der neuesten Version des Herstellers verglichen. Ohne Daten steht „unbekannt“, nie
   „aktuell“. Die App lädt ganze Listen; Namen und Adressen von Servern gehen nie hinaus, und alles ist abschaltbar.
-- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten WordPress-Dateien, Updates, Neustart, vollen Dateisystemen, geänderten Host-Keys,
-  Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
+- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten WordPress-Dateien, Updates,
+  Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
 - **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
   auf Geräten (Web Push), per Mail sofort oder als Tagesübersicht, je Person und Stufe. Vieles auf einmal kommt gesammelt.
@@ -37,9 +45,9 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
 - **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
   normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
   Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.
-- **Kommentare** zu Servern, Webseiten, Anwendungen, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
+- **Kommentare** zu Servern, Webseiten, Anwendungen, Containern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
   frühere Fassungen bleiben lesbar.
-- **Zuständige** für Technik, Fachliches und Datenschutz, an Webseite, Anwendung, Server, an einer Liste oder an einem Netz. Es gilt der
+- **Zuständige** für Technik, Fachliches und Datenschutz, an Webseite, Anwendung, Container, Server, an einer Liste oder an einem Netz. Es gilt der
   genaueste Eintrag. Namen und Kontaktdaten sieht nur, wer das Recht dazu hat.
 - **Rechte für alles oder nur für einen Server, eine Liste oder ein Netz.** Was jemand nicht sehen darf, erscheint
   nirgends, auch nicht in Zahlen, Filtern oder im Export.
@@ -157,6 +165,7 @@ Beides steht im Protokoll.
 | `SI_OIDC_CLIENT_SECRET` | optional: gilt statt des Secrets aus der Verwaltung |
 | `SI_LDAP_BIND_PASSWORD` | optional: gilt statt des Passworts aus der Verwaltung |
 | `SI_ENDOFLIFE_URL`, `SI_WORDPRESS_URL` | optional: eigene Spiegel von `https://endoflife.date` (Supportzeiträume) und `https://api.wordpress.org` (Prüfsummen, Versionen der Plugins und Themes) |
+| `SI_OSV_URL`, `SI_DOCKERHUB_URL` | optional: eigene Spiegel für die Listen bekannter Sicherheitslücken von OSV und für Docker Hub (z. B. ein Pull-Through-Cache) |
 | `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
 | `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
 
@@ -186,6 +195,9 @@ Auch die Tests selbst werden geprüft:
   Maschinen langsamer sind).
 - `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
   verändert dann eine WordPress-Datei, die auffallen muss. In der CI mit den echten Daten aus dem Internet.
+- `tests/containers/run.sh docker` (oder `podman`) startet echte Container aller Art, auch ohne Shell, gestoppt und in einer
+  Neustart-Schleife, und vergleicht, was gelesen wird.
+- `tests/ssh/sudo.sh` fragt ein echtes sudo, ob die angezeigten Regeln genau die Befehle der Prüfmodule erlauben.
 - `tools/uicoverage` prüft, dass die Browser-Tests jede API-Route der Oberfläche erfolgreich benutzen.
 - `web/texts_test.go` prüft, dass jeder benutzte Text auf Deutsch und Englisch da ist und keiner unbenutzt herumliegt.
 

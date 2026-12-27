@@ -1,13 +1,13 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.6.0';
-import { get, post, put } from '../api.js?v=0.6.0';
-import { t, fmtDate } from '../i18n.js?v=0.6.0';
-import { app, goto } from '../state.js?v=0.6.0';
-import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.6.0';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.6.0';
-import { kindName } from './items.js?v=0.6.0';
-import { WARN, healthOf, levelBadge } from '../warn/common.js?v=0.6.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.6.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
+import { get, post, put } from '../api.js?v=0.7.0';
+import { t, fmtDate } from '../i18n.js?v=0.7.0';
+import { app, goto } from '../state.js?v=0.7.0';
+import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.7.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.7.0';
+import { kindName } from './items.js?v=0.7.0';
+import { WARN, healthOf, levelBadge } from '../warn/common.js?v=0.7.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.7.0';
 
 /** Settings of the list on this device. */
 const pref = (key, value) => {

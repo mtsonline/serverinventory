@@ -91,5 +91,12 @@ PR 5 ist gemergt.
 - `tests/ssh/web.sh`: echte nginx-, Apache- und WordPress-Installationen. `sshtest.Shop` und `sshtest.Internet` spielen
   beides für die übrigen Tests.
 
+## Etappe 5: Container (Version 0.7.0, Branch `container`)
+- Module `containers.json` und `container_web.json`, Migration `0008_containers.sql`, Lücken und Images in `internal/versions`
+  (`flaws.go`, `images.go`, `compare.go`), fünf neue Warnregeln. Einzelheiten und Grenzen: `plan-container.md`.
+- Ein Container ist die feste Nummer für Kommentare und Zuständige; `apps` und `sites` darin haben `container_id`.
+- Die Zahl der Lücken steht in `containers.flaws_fixed` und `flaws_open`, damit die Liste auch mit 40.000 Containern schnell ist.
+- `tests/containers/run.sh docker|podman` und `tests/ssh/sudo.sh` prüfen mit echten Programmen, `SI_ONLINE=1` mit echten Listen.
+
 ## Als Nächstes
-- Etappe 5: Container (siehe Plan).
+- Etappe 6: Helfer-App und Außenstellen (siehe Plan).

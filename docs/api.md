@@ -149,6 +149,22 @@ curl -sf -H "$H" $B/online                                       # was aus dem I
 - Kommentare und Zuständige: dieselben Aufrufe wie bei Servern unter `/sites/{id}` und `/apps/{id}`.
 - Nicht mehr Gefundenes liefert `gone=true`. Nur das lässt sich mit `DELETE` entfernen; sonst antwortet die API mit 409.
 
+## Container
+
+```sh
+curl -sf -H "$H" "$B/containers?state=restarting"                # startet immer wieder neu
+curl -sf -H "$H" "$B/containers?flaws=fixed&sort=-flaws"         # bekannte Lücken, für die es eine Korrektur gibt
+curl -sf -H "$H" "$B/containers?image_state=newer"               # die Registry liefert ein neueres Image
+curl -sf -H "$H" "$B/containers?risk=any"                        # mit riskanten Einstellungen
+curl -sf -H "$H" "$B/containers?host=$HOST"                      # was auf einem Server ist
+```
+
+- `flaws` ist `null`, wenn nicht verglichen wurde; `0` heißt verglichen und nichts gefunden. `packages` ist `null`, wenn die
+  Pakete nicht lesbar waren.
+- `GET /containers/{id}` nennt die Lücken einzeln. Was darin läuft, liefern `GET /apps?container={id}` und
+  `GET /sites?container={id}`.
+- Kommentare, Zuständige, `gone=true` und `DELETE` sind wie bei Webseiten.
+
 ## Verbindungen, Host-Keys und Ergebnisse
 
 Rechte: `connect.view` (Verbindungen und Zugänge ansehen, nie die Geheimnisse), `connect.edit` (ändern, nur für alles),

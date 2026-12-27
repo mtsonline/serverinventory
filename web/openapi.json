@@ -8869,9 +8869,16 @@
          "type": "integer",
          "description": "exit code that means: nothing found"
         },
+        "sudo": {
+         "type": "array",
+         "description": "rules for sudoers that allow exactly this command; with a regular expression (sudo 1.9.10 or newer) when it has values",
+         "items": {
+          "type": "string"
+         }
+        },
         "each": {
          "type": "string",
-         "description": "runs for the values of this list, put in for {each}: only paths and local addresses of a strict form"
+         "description": "runs for the values of this list, put in for {each}: only paths, local addresses and numbers of containers in a strict form"
         },
         "single": {
          "type": "boolean",

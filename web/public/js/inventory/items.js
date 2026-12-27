@@ -1,11 +1,11 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, uid } from '../dom.js?v=0.6.0';
-import { get, del } from '../api.js?v=0.6.0';
-import { t, fmtDate } from '../i18n.js?v=0.6.0';
-import { goto } from '../state.js?v=0.6.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.6.0';
-import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.6.0';
-import { facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.6.0';
+import { h, field, announce, uid } from '../dom.js?v=0.7.0';
+import { get, del } from '../api.js?v=0.7.0';
+import { t, fmtDate } from '../i18n.js?v=0.7.0';
+import { goto } from '../state.js?v=0.7.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.7.0';
+import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.7.0';
+import { facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.7.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const LOOK = { ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],

@@ -1,11 +1,11 @@
 // What the collector found out about one server: result of the check, host key, data, history.
-import { h, announce } from '../dom.js?v=0.6.0';
-import { get, post } from '../api.js?v=0.6.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.6.0';
-import { errBox, formError } from '../ui.js?v=0.6.0';
-import { facts } from '../inventory/notes.js?v=0.6.0';
-import { stateBadge, value } from './common.js?v=0.6.0';
-import { decideDialog } from './keys.js?v=0.6.0';
+import { h, announce } from '../dom.js?v=0.7.0';
+import { get, post } from '../api.js?v=0.7.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.7.0';
+import { errBox, formError } from '../ui.js?v=0.7.0';
+import { facts } from '../inventory/notes.js?v=0.7.0';
+import { stateBadge, value } from './common.js?v=0.7.0';
+import { decideDialog } from './keys.js?v=0.7.0';
 
 let modules = null;
 /** What the check modules declare: names of fields, their types, the commands. */
@@ -88,7 +88,7 @@ export function statusSections(x, path, first, mods, comments, onDone) {
 }
 
 /** The data of one module. Fields without a value and without a reason are left out. */
-const TABLES = { 'containers.containers': 'containers', 'containers.programs': 'apps' }; // have pages of their own
+const TABLES = { 'containers.containers': 'containers', 'containers.programs': 'apps', 'container_web.sites': 'sites' }; // have pages of their own
 
 function result(r, m, x, path, comments) {
   if (!m) return null;

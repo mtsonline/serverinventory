@@ -397,6 +397,10 @@ func parseContainers(out map[string]string, _ Env) Values {
 				seen[d.id] = r
 			}
 		}
+		if len(ids) > 0 && len(seen) == 0 { // e.g. sudo allows the list and nothing else
+			complete = false
+			continue
+		}
 		file := map[string]map[string]string{}
 		for _, id := range []string{"os", "dpkg", "dpkg_parts", "apk"} {
 			file[id] = blocks(both(id))

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/sshtest"
+	"github.com/mtsonline/serverinventory/internal/versions"
 )
 
 // TestContainers: from the engine to the list, with known flaws, newer
@@ -54,13 +55,24 @@ func TestContainers(t *testing.T) {
 	expect("not asked yet", list(""), "tool running unknown 0 ?, web running unknown 0 ?, worker restarting unknown 12 ?")
 	expect("nothing is claimed before", a.warnings("?rule=container_flaws")+a.warnings("?rule=container_image"), "")
 
-	// only the name of the image from a public registry goes out
+	// switched off nobody is asked
+	off, on := false, true
+	a.must("PUT", "/online", versions.Choice{Images: &off, Flaws: &off}, nil, 200)
 	asked = nil
+	if e.fetch(); len(asked) != 0 {
+		t.Fatalf("asked although switched off: %v", asked)
+	}
+	a.must("PUT", "/online", versions.Choice{Images: &on, Flaws: &on}, nil, 200)
+
+	// only the name of the image from a public registry goes out
 	e.fetch()
 	if s := strings.Join(asked, " "); !strings.Contains(s, "/v2/shop/web/manifests/2") || strings.Contains(s, "tool") || strings.Contains(s, "worker") {
 		t.Fatalf("asked: %s", s)
 	}
 	expect("compared", list(""), "tool running unknown 0 ?, web running newer 0 1+1, worker restarting unknown 12 0+0")
+	if n := e.count(`SELECT count(*)::int FROM images WHERE name='registry.example.com/tool:7' AND error='private'`); n != 1 {
+		t.Error("a registry that is not in the list was asked")
+	}
 	asked = nil
 	if e.fetch(); len(asked) != 0 {
 		t.Fatalf("asked again at once: %v", asked)

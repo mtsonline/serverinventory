@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func moduleOf(id string) *Module {
@@ -93,6 +94,54 @@ func TestRealContainers(t *testing.T) {
 	}
 }
 
+func TestRestartMarks(t *testing.T) {
+	at := func(hours int) time.Time { return time.Unix(int64(hours)*3600+1_800_000_000, 0) }
+	recent := func(m restartMarks) int64 { return m[len(m)-1][1] - m[0][1] }
+	var m restartMarks
+	step := func(what string, hours int, count int64, same, restarting bool, want int64) {
+		t.Helper()
+		if m = m.next(count, at(hours), same, restarting); recent(m) != want {
+			t.Errorf("%s: %d restarts, want %d (%v)", what, recent(m), want, m)
+		}
+	}
+	step("counted before anybody looked, and calm", 0, 40, false, false, 0)
+	step("one more", 5, 41, true, false, 1)
+	step("the first look is a day ago", 28, 43, true, false, 3)
+	step("calm for a day", 60, 43, true, false, 0)
+	step("started by hand, the counter begins anew", 61, 2, true, false, 2)
+	step("another container with the name", 62, 9, false, false, 9)
+	m = nil
+	step("found in a loop", 0, 12, false, true, 12)
+	for h := 1; h < 200; h++ {
+		want := int64(24)
+		if h < 24 { // with those from before it was found
+			want = int64(12 + h)
+		}
+		step("once an hour", h, int64(12+h), true, true, want)
+	}
+	if len(m) > 30 {
+		t.Errorf("%d marks are kept", len(m))
+	}
+}
+
+// Podman shows of a stopped container the file of the image and not the one mounted over it.
+func TestStoppedPodman(t *testing.T) {
+	id := strings.Repeat("a", 64)
+	for _, x := range []struct {
+		engine, state, mounts string
+		want                  int
+	}{{"podman", "running", "/srv/x → /etc/nginx/conf.d/default.conf", 1}, {"podman", "exited", "/srv/x → /etc/nginx/conf.d/default.conf (ro)", 0}, {"podman", "exited", "/srv/x → /etc/nginx", 0},
+		{"podman", "exited", "/srv/x → /data", 1}, {"docker", "exited", "/srv/x → /etc/nginx/conf.d/default.conf", 1}} {
+		box := Row{"id": id, "engine": x.engine, "name": "web", "state": x.state, "mounts": x.mounts}
+		env := Env{Found: map[string]Values{"containers": {"containers": []Row{box}, "programs": []Row{{"container": boxLabel(box), "name": "nginx", "version": "1"}}}}}
+		pre := map[string]string{"docker": "nginx_main", "podman": "podman_nginx_main_root"}[x.engine]
+		v := parseContainerWeb(map[string]string{pre: mark + id + "\n/etc/nginx/nginx.conf:http {\n/etc/nginx/nginx.conf:server {\n/etc/nginx/nginx.conf:  listen 80;\n/etc/nginx/nginx.conf:  server_name a.example.com;\n/etc/nginx/nginx.conf:}\n/etc/nginx/nginx.conf:}\n"}, env)
+		if got, _ := v["sites"].([]Row); len(got) != x.want {
+			t.Errorf("%+v: %v", x, v)
+		}
+	}
+}
+
 // Nothing a container answers gets into a command but its number, and nothing
 // is executed inside one or read that often has passwords in it.
 func TestContainerCommands(t *testing.T) {
@@ -111,8 +160,8 @@ func TestContainerCommands(t *testing.T) {
 	}
 	id := strings.Repeat("a", 64)
 	out := map[string]string{"docker_there": "Docker version 29\n", "docker": id + "/Up 2 hours (health: starting)\nWARNING x\n", "details": "garbage\n[1,2]\n"}
-	if v := m.check(m.parse(out, Env{})); len(v["containers"].([]Row)) != 0 {
-		t.Errorf("%v", v)
+	if v := m.parse(out, Env{}); v["containers"] != nil {
+		t.Errorf("there is one and nothing is known about it, but: %v", v)
 	}
 	delete(out, "docker") // not readable is not none
 	if v := m.parse(out, Env{}); v["containers"] != nil {

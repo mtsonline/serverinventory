@@ -39,6 +39,8 @@ type Command struct {
 	Single   bool   `json:"single,omitempty"` // one run for every value
 	Large    bool   `json:"large,omitempty"`
 	Nothing  int    `json:"nothing"` // exit code for "nothing found"
+	// Sudo are the rules for sudoers that allow exactly this command. Not in a manifest.
+	Sudo []string `json:"sudo,omitempty"`
 }
 
 // Option is one value of a choice.
@@ -244,7 +246,8 @@ func register(raw []byte, parse Parse, lists Lists) {
 	if slices.ContainsFunc(modules, func(o *Module) bool { return o.ID == m.ID }) {
 		panic("check module registered twice: " + m.ID)
 	}
-	for _, c := range m.Commands {
+	for i, c := range m.Commands {
+		m.Commands[i].Sudo = sudoRules(c)
 		if c.Each != "" && lists[c.Each] == nil {
 			panic("check module " + m.ID + ": no list " + c.Each)
 		}
