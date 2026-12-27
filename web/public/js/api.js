@@ -4,7 +4,19 @@ export class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
 
+/** Set by fresh.js: asks the person to confirm who they are; resolves to true when that worked. */
+export const fresh = { ask: null };
+
+/** Sends a request; when the server wants a fresh login first, the person confirms and it is sent again. */
 export async function api(method, path, body, headers = {}) {
+  for (let again = false; ; again = true) {
+    try { return await send(method, path, body, headers); } catch (e) {
+      if (e.code !== 'fresh_login' || !fresh.ask || !(await fresh.ask(again))) throw e;
+    }
+  }
+}
+
+async function send(method, path, body, headers) {
   const opts = { method, headers: { 'X-Requested-With': 'serverinventory', ...headers }, credentials: 'same-origin' };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';

@@ -1,9 +1,46 @@
 // Service Worker: App-Dateien offline bereithalten und Updates selbst übernehmen.
-// Strategie wie im Notenscanner: zuerst aus dem Netz (immer aktuell), offline aus dem Speicher.
-// Die API (/api/) und Kalender-Abos (/cal/) werden nie zwischengespeichert. VERSION setzt tools/release.mjs.
-const VERSION = 'serverinventory-v0.7.0';
-const SHELL = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/api.js', 'js/dom.js', 'js/i18n.js', 'js/passkey.js', 'js/notify.js',
-  'i18n/de.json', 'i18n/en.json', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+// Strategie: zuerst aus dem Netz (immer aktuell), offline aus dem Speicher.
+// Die API (/api/) wird nie zwischengespeichert. VERSION und SHELL setzt tools/release.mjs.
+const VERSION = 'serverinventory-v0.1.0';
+const SHELL = [
+  './',
+  'index.html',
+  'app.css',
+  'manifest.webmanifest',
+  'js/admin/audit.js',
+  'js/admin/branding.js',
+  'js/admin/directory.js',
+  'js/admin/groups.js',
+  'js/admin/index.js',
+  'js/admin/login.js',
+  'js/admin/mail.js',
+  'js/admin/rolepick.js',
+  'js/admin/roles.js',
+  'js/admin/settings.js',
+  'js/admin/users.js',
+  'js/api.js',
+  'js/app.js',
+  'js/appview.js',
+  'js/dom.js',
+  'js/fresh.js',
+  'js/i18n.js',
+  'js/notify.js',
+  'js/passkey.js',
+  'js/pwa.js',
+  'js/state.js',
+  'js/ui.js',
+  'js/views/help.js',
+  'js/views/home.js',
+  'js/views/login.js',
+  'js/views/profile.js',
+  'i18n/de.json',
+  'i18n/en.json',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon.svg',
+  'icons/logo.svg',
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION)
@@ -17,7 +54,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/cal/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     try {

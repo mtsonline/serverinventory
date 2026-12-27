@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -63,16 +64,16 @@ export async function menu(page, name, role = 'link') {
   await page.getByRole('button', { name: /^(Menü|Menu)$/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Serverinventar' });
   const target = dlg.getByRole(role, { name, exact: true });
-  // the list types are inside "Neue Liste"
-  if (!(await target.isVisible()) && /^(Neue|Neuer|Neues) /.test(name)) await dlg.getByRole('button', { name: 'Neue Liste' }).click();
+  // the pages of the administration are inside "Verwaltung"
+  if (!(await target.isVisible())) await dlg.getByRole('button', { name: 'Verwaltung' }).click();
   await target.click();
   await expect(dlg).toBeHidden();
 }
 
-/** Opens the folded "Weitere Einstellungen" of the list form (if not open yet). */
-export async function moreSettings(page) {
-  const d = page.locator('details.more-settings');
-  if (!(await d.evaluate(el => el.open))) await d.locator('summary').click();
+/** Makes all logins older than 15 minutes, so changes that give access need a fresh one. */
+export function ageLogins() {
+  const url = (process.env.SI_E2E_ADMIN_URL || 'postgres://si:si@localhost:5432/si?sslmode=disable').replace(/\/[^/?]*(\?|$)/, '/si_e2e$1');
+  execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, '-c', "UPDATE sessions SET created_at = created_at - interval '16 minutes'"]);
 }
 
 const uiRequests = [];

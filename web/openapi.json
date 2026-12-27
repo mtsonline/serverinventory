@@ -1102,7 +1102,10 @@
       "required": true,
       "schema": {
        "type": "string",
-       "enum": ["login", "welcome"]
+       "enum": [
+        "login",
+        "welcome"
+       ]
       }
      },
      {
@@ -1147,7 +1150,10 @@
       "required": true,
       "schema": {
        "type": "string",
-       "enum": ["login", "welcome"]
+       "enum": [
+        "login",
+        "welcome"
+       ]
       }
      },
      {
@@ -2051,12 +2057,6 @@
      "next": {
       "type": "string",
       "description": "local path to return to"
-     },
-     "lang": {
-      "enum": [
-       "de",
-       "en"
-      ]
      }
     }
    },

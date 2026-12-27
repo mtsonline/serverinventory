@@ -9,7 +9,7 @@ export async function loadLang(l) {
   document.documentElement.lang = lang;
 }
 
-/** t('key', {n: 3}) – unknown keys show the key, so a gap is visible in tests. */
+/** t('some.text', {n: 3}) – unknown keys show the key, so a gap is visible in tests. */
 export function t(key, vars = {}) {
   let s = dict[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));

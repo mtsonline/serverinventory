@@ -27,7 +27,9 @@ func TestSecretsEncrypted(t *testing.T) {
 	d["url"], d["base_dn"], d["bind_password"] = "ldaps://ldap.example.com", "dc=example,dc=com", "GEHEIM-ldap"
 	a.must("PUT", "/directory", d, nil, 200)
 	idp.claims = idp.person("s-1", "olga@example.com", true)
-	idp.login(e.client(), "/")
+	if to := idp.login(e.client(), "/"); to != "/#/" {
+		t.Fatalf("login: %s", to)
+	}
 	hc := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := hc.Get(e.srv.URL + "/api/v1/auth/oidc/start") // a login that is not finished
 	if err != nil {

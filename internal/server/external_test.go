@@ -60,7 +60,7 @@ func newIdP(t *testing.T) *fakeIdP {
 		delete(p.codes, r.PostForm.Get("code"))
 		p.mu.Unlock()
 		sum := sha256.Sum256([]byte(r.PostForm.Get("code_verifier")))
-		if !ok || id != "serverinventory" || secret != "geheim" || base64.RawURLEncoding.EncodeToString(sum[:]) != c.challenge {
+		if !ok || id != "serverinventory" || (secret != "geheim" && secret != "GEHEIM-oidc") || base64.RawURLEncoding.EncodeToString(sum[:]) != c.challenge {
 			w.WriteHeader(400)
 			_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 			return
