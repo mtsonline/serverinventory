@@ -2,13 +2,14 @@
 // 127.0.0.2:8093 and, with websites, 127.0.0.9:8093. Every key of the user "inventar" is accepted; nothing
 // is ever executed. POST /key and /kernel on 127.0.0.1:8094 give the first
 // one another host key or kernel, POST /shop changes a file of the WordPress of the
-// third one and takes a website away. There is also the internet it knows.
+// third one and takes a website and Redis away. There is also the internet it knows.
 package main
 
 import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/sshtest"
@@ -46,6 +47,13 @@ func main() {
 		hosts[2].Lock()
 		defer hosts[2].Unlock()
 		shop.Files["wp-login.php"], shop.Gone = "stolen", true
+		packages := []string{}
+		for l := range strings.Lines(hosts[2].Commands["dpkg -l"].Out) {
+			if !strings.Contains(l, "redis") {
+				packages = append(packages, l)
+			}
+		}
+		hosts[2].Commands["dpkg -l"] = sshtest.Answer{Out: strings.Join(packages, "")}
 	})
 	http.Handle("/", sshtest.Internet())
 	log.Fatal(http.ListenAndServe("127.0.0.1:8094", nil)) // #nosec G114 -- only for the browser tests

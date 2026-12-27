@@ -181,6 +181,12 @@ func TestFound(t *testing.T) {
 
 	// comments and people; the entry at the website goes before the one of the server
 	a.add(path+"/comments", map[string]string{"body": "Relaunch im Mai", "field": "kind"})
+	var mine struct {
+		Comments []struct{ Object, Body string }
+	}
+	if a.must("GET", "/me/export", nil, &mine, 200); len(mine.Comments) != 1 || mine.Comments[0].Object != "shop.example.com" {
+		t.Fatalf("own data: %+v", mine)
+	}
 	anna := a.add("/contacts", map[string]string{"kind": "person", "name": "Vera", "email": "Vera@example.com"})
 	bert := a.add("/contacts", map[string]string{"kind": "person", "name": "Bert"})
 	duty := func(p string, who int64) {
@@ -246,7 +252,7 @@ func TestFound(t *testing.T) {
 	a.must("DELETE", path, nil, nil, 409)
 	a.must("DELETE", old, nil, nil, 200)
 	a.must("GET", old, nil, nil, 404)
-	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='site.delete' AND before->'comments'->>0='zieht um'`); n != 1 {
+	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='site.delete' AND before->'comments'->0->>'body'='zieht um'`); n != 1 {
 		t.Fatal("the change log has lost the comment")
 	}
 }

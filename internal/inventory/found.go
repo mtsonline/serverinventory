@@ -442,7 +442,7 @@ func (s *Service) Forget(ctx context.Context, p *auth.Principal, kind string, id
 			return apperr.Conflict("err.still_there")
 		}
 		// the change log keeps what people wrote
-		if err := tx.QueryRow(ctx, `SELECT to_jsonb(o) || jsonb_build_object('comments', (SELECT jsonb_agg(c.body ORDER BY c.id) FROM comments c WHERE c.`+k.column+`=o.id),
+		if err := tx.QueryRow(ctx, `SELECT to_jsonb(o) || jsonb_build_object('comments', (SELECT jsonb_agg(jsonb_build_object('field', c.field, 'body', c.body, 'author_id', c.author_id, 'created_at', c.created_at) ORDER BY c.id) FROM comments c WHERE c.`+k.column+`=o.id),
 			'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.`+k.column+`=o.id)) FROM `+k.table+` o WHERE o.id=$1`, id).Scan(&before); err != nil {
 			return err
 		}

@@ -505,6 +505,15 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await page.getByLabel('Support', { exact: true }).selectOption('ended');
   await page.getByRole('link', { name: 'WordPress', exact: true }).click();
   await h1(page, 'WordPress');
+  await card(page, 'Angaben').getByRole('button', { name: 'Kommentieren zu Version' }).click();
+  await dialog(page).getByLabel('Kommentar').fill('Update ist geplant');
+  await confirm(page);
+  await expect(card(page, 'Angaben')).toContainText('Update ist geplant');
+  await card(page, 'Zuständig').getByRole('button', { name: 'Zuständige ändern' }).click();
+  await dialog(page).getByRole('button', { name: /hinzufügen/ }).click();
+  await dialog(page).getByRole('combobox').last().selectOption({ label: 'Webteam' });
+  await confirm(page);
+  await expect(card(page, 'Zuständig')).toContainText('Webteam');
   await checkA11y(page, 'application');
 
   // somebody changes a file, and a website is taken away
@@ -525,6 +534,13 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await page.getByRole('link', { name: 'shop.example.com', exact: true }).click();
   await expect(card(page, 'Veränderte Kerndateien').getByRole('row', { name: /wp-login\.php/ })).toBeVisible();
   await checkA11y(page, 'website with changed files');
+
+  await menu(page, 'Anwendungen');
+  await page.getByLabel('Nur nicht mehr gefundene').check();
+  await page.getByRole('link', { name: 'Redis', exact: true }).click();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await confirm(page, 'Löschen');
+  await h1(page, 'Anwendungen');
 
   // what may be fetched from the internet
   await menu(page, 'Verbindungen');
