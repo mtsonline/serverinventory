@@ -234,3 +234,13 @@ jobs:
           docker cp "$id:/helpers" /tmp/helpers
           test "$(ls /tmp/helpers | wc -l)" = 11
           /tmp/helpers/serverinventory-helper-linux-amd64 version | grep -F "$(cat VERSION)"
+
+  model:
+    name: Language model without a graphics card (German and English examples)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - run: docker build -t serverinventory:ci .
+      - run: tests/model/run.sh

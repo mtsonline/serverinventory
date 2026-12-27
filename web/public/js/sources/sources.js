@@ -1,14 +1,14 @@
 // Sources: Git repositories and folders with texts about servers and websites. Add, change, read, delete.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.14.0';
-import { get, post, put, del } from '../api.js?v=0.14.0';
-import { t, fmtDate } from '../i18n.js?v=0.14.0';
-import { app } from '../state.js?v=0.14.0';
-import { page, errBox, formError, showError, confirmDialog, table, rowButton } from '../ui.js?v=0.14.0';
-import { picker } from '../connect/settings.js?v=0.14.0';
-import { copyBox } from '../connect/common.js?v=0.14.0';
-import { listHref } from '../lists/list.js?v=0.14.0';
-import { num } from '../lists/shares.js?v=0.14.0';
-import { follow, mark } from './common.js?v=0.14.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.15.0';
+import { get, post, put, del } from '../api.js?v=0.15.0';
+import { t, fmtDate } from '../i18n.js?v=0.15.0';
+import { app } from '../state.js?v=0.15.0';
+import { page, errBox, formError, showError, confirmDialog, table, rowButton } from '../ui.js?v=0.15.0';
+import { picker } from '../connect/settings.js?v=0.15.0';
+import { copyBox } from '../connect/common.js?v=0.15.0';
+import { listHref } from '../lists/list.js?v=0.15.0';
+import { num } from '../lists/shares.js?v=0.15.0';
+import { follow, mark } from './common.js?v=0.15.0';
 
 const KINDS = ['git', 'folder', 'server'];
 const ABOUT = ['hosts', 'lists', 'networks', 'sites'];
@@ -27,8 +27,13 @@ function state(s) {
 const stateCell = (s) => [state(s), due(s) ? h('span', { class: 'block' }, t(s.reading ? 'source.reading' : 'source.waiting')) : null,
   s.readable ? null : h('span', { class: 'block error' }, `▲ ${t('credential.unreadable')}`),
   s.read_at ? h('span', { class: 'muted block' }, t('source.read', { time: fmtDate(s.read_at), n: num(s.files) })) : null,
-  s.skipped ? h('span', { class: 'muted block' }, t('source.skipped', { n: num(s.skipped) })) : null];
+  s.skipped ? h('span', { class: 'muted block' }, t('source.skipped', { n: num(s.skipped) })) : null,
+  s.waiting ? h('span', { class: 'muted block' }, t('model.waiting', { n: num(s.waiting) })) : null, s.unasked ? h('span', { class: 'muted block' }, t('model.unasked', { n: num(s.unasked) })) : null];
 const openCell = (s) => (s.open ? h('a', { href: listHref('suggestions', { source: s.id }) }, num(s.open), h('span', { class: 'sr-only' }, ` ${t('source.open_of', { name: s.name })}`)) : '0');
+
+/** Whether the language model runs. */
+const modelCell = (m) => [mark({ ok: 'good', unreachable: 'hard', off: 'none' }[m.state], t(`model.${m.state}`, { name: m.name })),
+  m.state === 'unreachable' && m.seen_at ? h('span', { class: 'muted block' }, t('model.seen', { time: fmtDate(m.seen_at) })) : null, h('span', { class: 'muted block' }, t(`model.${m.state}_help`))];
 
 /** The public key to enter at the Git server. */
 function keyDialog(s) {
@@ -116,7 +121,9 @@ function where(s) {
 }
 
 export async function sourcesView() {
-  const list = await get('/sources');
+  const [list, model] = await Promise.all([get('/sources'), get('/model')]);
+  const busy = (s, m) => due(s) || (m.state === 'ok' && s.enabled && s.waiting > 0);
+  const modelBox = h('p', { class: 'model' }, modelCell(model));
   const id = uid('sources');
   const cells = new Map(list.map(s => [s.id, { state: h('td', {}, stateCell(s)), open: h('td', {}, openCell(s)) }]));
   const err = errBox();
@@ -128,7 +135,7 @@ export async function sourcesView() {
     h('td', {}, h('div', { class: 'row-actions' }, rowButton(t('edit'), s.name, () => sourceDialog(s).catch(showError)), s.enabled ? rowButton(t('source.read_now'), s.name, () => read(s)) : null,
       s.public_key ? rowButton(t('source.key_show'), s.name, () => keyDialog(s)) : null,
       rowButton(t('delete'), s.name, () => confirmDialog(t('source.delete_title'), t('source.delete_text', { name: s.name }), t('delete'), async () => { await del(`/sources/${s.id}`); announce(t('source.deleted')); app.route(); }), 'danger'))))));
-  page(t('nav.sources'), h('p', { class: 'help' }, t('source.help')), h('p', { class: 'help' }, t('source.secrets_help')),
+  page(t('nav.sources'), h('p', { class: 'help' }, t('source.help')), h('p', { class: 'help' }, t('source.secrets_help')), h('h2', {}, t('model.title')), modelBox, h('h2', {}, t('nav.sources')),
     h('p', {}, h('button', { type: 'button', class: 'btn primary', onclick: () => sourceDialog(null).catch(showError) }, t('source.new'))),
     asked.map(s => h('div', { class: 'notice' }, h('p', {}, h('strong', {}, t(s.host_key ? 'source.key_changed' : 'source.key_new')), `: ${s.name}`), h('button', { type: 'button', class: 'btn', onclick: () => trustDialog(s) }, t('source.trust')))), err,
     list.length ? [h('p', { id }, t('source.count', { n: num(list.length) })), tbl] : h('p', { class: 'muted' }, t('source.none')));
@@ -139,12 +146,13 @@ export async function sourcesView() {
     if (watching || !list.length) return;
     watching = true;
     follow(tbl, async () => {
-      const now = await get('/sources');
+      const [now, m] = await Promise.all([get('/sources'), get('/model')]);
+      modelBox.replaceChildren(...h('p', {}, modelCell(m)).childNodes);
       for (const s of now) { const c = cells.get(s.id); if (c) { c.state.replaceChildren(...h('td', {}, stateCell(s)).childNodes); c.open.replaceChildren(openCell(s)); } }
       if (now.some(s => s.offered_key && !asked.some(a => a.id === s.id && a.offered_key === s.offered_key)) && !document.querySelector('dialog[open]')) { app.route(); return true; }
-      watching = now.some(due);
+      watching = now.some(s => busy(s, m));
       return !watching;
     });
   }
-  if (list.some(due)) watch();
+  if (list.some(s => busy(s, model))) watch();
 }

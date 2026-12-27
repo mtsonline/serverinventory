@@ -144,5 +144,18 @@ PR 7 ist gemergt.
 - Jeder neue Weg für Texte muss durch `plaintext.Clean`, bevor er `sources.Store` erreicht.
 - Neues, das Vorschläge einträgt, geht über die Dienste mit `db.Within`, nie direkt in die Tabellen.
 
+## Etappe 9c: Sprachmodell (Version 0.15.0, Branch `modell`)
+- Migration `0017_model.sql`, Pakete `internal/model` (Client, Anweisung, Prüfung, Download) und `internal/modeltest` (Attrappe für Tests),
+  Absätze und Warteschlange in `internal/sources/passages.go` und `questions.go`, Profil `model` in `docker-compose.yml`. Messung und Grenzen: `plan-modell.md`.
+- Wer die Anweisung ändert, erhöht `model.Version`, misst mit `tools/modelbench` nach und trägt das Ergebnis in den Plan ein.
+
 ## Als Nächstes
-- Etappe 9c: lokales Modell (`plan-quellen.md`).
+- Alle Etappen des Plans sind gebaut. Offene Vorschläge an den Projektinhaber: weitere Angaben für das Verzeichnis nach Art. 30 DSGVO.
+
+## Browser-Test „watched folders": keine Abmeldung, sondern ein zu früher Klick
+- Die Fehlerseite auf GitHub zeigte „Anmelden". Sie gehörte aber zu einem Fenster, das ein früherer
+  Test offen gelassen hatte (Playwright nimmt das erste offene Fenster). Erkennbar an „Mit Firmenkonto
+  anmelden", das zu dem Zeitpunkt ausgeschaltet war. Tests schließen darum jedes eigene Fenster.
+- Ursache: Nach `page.goto('/#/…')` steht die alte Seite noch da, bis die neue geladen ist. Hat sie
+  denselben Knopf, trifft der Klick die alte. Darum erst auf die Überschrift der neuen Seite warten.
+  Mit verzögerter Antwort des Servers nachgestellt.

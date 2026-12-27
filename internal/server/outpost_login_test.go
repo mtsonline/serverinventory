@@ -133,6 +133,7 @@ func TestOutpostLogsIn(t *testing.T) {
 	// taken away: nothing is left at the outpost
 	f.a.must("DELETE", fmt.Sprintf("/credentials/%d", mine.ID), nil, nil, 200)
 	f.everywhere(central.ID) // is not even offered to it
+	f.settled(in)            // a check that had begun before may still use what it had
 	forget(h)
 	f.check(in)
 	if s := f.state(in, "no_access"); s.Detail != "outpost" || logins(h) != "" {

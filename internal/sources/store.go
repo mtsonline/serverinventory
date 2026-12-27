@@ -23,14 +23,21 @@ type Item struct {
 	Found
 	File     string
 	Verified bool
+	Model    bool // the model found it, not a rule
 }
 
 // maxItems of one source: beyond that they are only counted as left out.
 const maxItems = 5000
 
-// Digest goes through the files of a source. at is what the source itself is about.
-func Digest(x Index, r *Reading, at []*Thing) []Item {
-	var out []Item
+// asked is a passage for the model with its file.
+type asked struct {
+	File string `json:"file"`
+	Passage
+}
+
+// Digest goes through the files of a source. at is what the source itself is
+// about. The passages are for the model.
+func Digest(x Index, r *Reading, at []*Thing) (out []Item, passages []asked) {
 	for _, f := range r.Files {
 		text, ok := plaintext.Text(f.Data)
 		if !ok {
@@ -56,14 +63,18 @@ func Digest(x Index, r *Reading, at []*Thing) []Item {
 				break
 			}
 		}
-		for _, s := range Read(x, kind, plaintext.Clean(text, kind), about) {
+		text = plaintext.Clean(text, kind)
+		for _, s := range Read(x, kind, text, about) {
 			out = append(out, Item{Found: s, File: f.Name, Verified: true})
+		}
+		for _, p := range Passages(x, kind, text, about) {
+			passages = append(passages, asked{f.Name, p})
 		}
 	}
 	if len(out) > maxItems {
 		out = out[:maxItems]
 	}
-	return out
+	return out, passages
 }
 
 // Place is what a source is about. All zero: everything.
@@ -177,29 +188,34 @@ func Store(ctx context.Context, pool *pgxpool.Pool, id int64, visit bool, items 
 		if err != nil {
 			return err
 		}
-		b := &pgx.Batch{}
-		for _, i := range items {
-			value, err := json.Marshal(i.Value)
-			if err != nil {
+		if err := insert(ctx, tx, from, id, items); err != nil {
+			return err
+		}
+		if done != nil {
+			if err := done(tx); err != nil {
 				return err
 			}
-			key := sum(i.Value.Key(i.What))
-			// the server or website may be gone by now
-			b.Queue(`INSERT INTO suggestions (`+column[i.Thing.Kind]+`, what, value, key) SELECT id, $2, $3, $4 FROM `+i.Thing.Kind+` WHERE id=$1 ON CONFLICT DO NOTHING`, i.Thing.ID, i.What, value, key)
-			b.Queue(`INSERT INTO suggestion_places (suggestion_id, `+from+`, file, line, excerpt, verified) SELECT id, $3, $4, $5, $6, $7 FROM suggestions WHERE `+rowOf[i.Thing.Kind]+` AND key=$2`,
-				i.Thing.ID, key, id, i.File, i.Line, i.Excerpt, i.Verified)
 		}
-		if err := tx.SendBatch(ctx, b).Close(); err != nil {
-			return err
-		}
-		if err := Tidy(ctx, tx, before); err != nil {
-			return err
-		}
-		if done == nil {
-			return nil
-		}
-		return done(tx)
+		return Tidy(ctx, tx, before)
 	})
+}
+
+// insert writes statements down with their places in a source or on a page.
+func insert(ctx context.Context, tx pgx.Tx, from string, id int64, items []Item) error {
+	b := &pgx.Batch{}
+	for _, i := range items {
+		value, err := json.Marshal(i.Value)
+		if err != nil {
+			return err
+		}
+		key := sum(i.Value.Key(i.What))
+		// the server or website may be gone by now
+		b.Queue(`INSERT INTO suggestions (`+column[i.Thing.Kind]+`, what, value, key) SELECT id, $2, $3, $4 FROM `+i.Thing.Kind+` WHERE id=$1 ON CONFLICT DO NOTHING`, i.Thing.ID, i.What, value, key)
+		b.Queue(`INSERT INTO suggestion_places (suggestion_id, `+from+`, file, line, excerpt, verified, model) SELECT g.id, $3, $4, $5, $6, $7, $8 FROM suggestions g WHERE `+rowOf[i.Thing.Kind]+` AND key=$2
+			AND NOT ($8 AND EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id AND p.`+from+`=$3 AND p.file=$4 AND p.line=$5))`,
+			i.Thing.ID, key, id, i.File, i.Line, i.Excerpt, i.Verified, i.Model)
+	}
+	return tx.SendBatch(ctx, b).Close()
 }
 
 // Keep goes through what a source gave and writes it down. lease: nobody else
@@ -215,14 +231,21 @@ func Keep(ctx context.Context, pool *pgxpool.Pool, id int64, p Place, r *Reading
 			at = []*Thing{t}
 		}
 	}
-	items := Digest(NewIndex(things), r, at)
-	return Store(ctx, pool, id, false, items, r.Skipped, func(tx pgx.Tx) error {
+	items, passages := Digest(NewIndex(things), r, at)
+	q, err := questions(ctx, pool, id, passages)
+	if err != nil {
+		return err
+	}
+	return Store(ctx, pool, id, false, more(items, q.found), r.Skipped, func(tx pgx.Tx) error {
+		if err := q.keep(ctx, tx, id, r.Skipped); err != nil {
+			return err
+		}
 		state := "ok"
 		if len(r.Skipped) > 0 || r.Partly {
 			state = "partly"
 		}
-		tag, err := tx.Exec(ctx, `UPDATE sources SET lease_until=NULL, state=$2, revision=$3, files=$4, skipped=$5, offered_key='', tried_at=now(), read_at=now(), next_at=now() + make_interval(hours => every_hours)
-			WHERE id=$1 AND ($6::timestamptz IS NULL OR lease_until=$6)`, id, state, r.Revision, len(r.Files), len(r.Skipped), lease)
+		tag, err := tx.Exec(ctx, `UPDATE sources SET lease_until=NULL, state=$2, revision=$3, files=$4, skipped=$5, offered_key='', tried_at=now(), read_at=now(), next_at=now() + make_interval(hours => every_hours), unasked=$7
+			WHERE id=$1 AND ($6::timestamptz IS NULL OR lease_until=$6)`, id, state, r.Revision, len(r.Files), len(r.Skipped), lease, q.left)
 		if err == nil && tag.RowsAffected() == 0 { // changed or deleted meanwhile: what was read may be wrong now
 			return ErrChanged
 		}
@@ -243,9 +266,18 @@ func Fail(ctx context.Context, pool *pgxpool.Pool, id int64, state, offered stri
 func NewProblem(state string, err error) error { return &Problem{state, err} }
 
 // Tidy deletes suggestions that stand nowhere any more: the open ones, and all
-// with a person in them, who is not kept longer than the text about them.
+// with a person in them, who is not kept longer than the text about them. As
+// long as the model has something to read, a decision about a person waits: the
+// same may stand in a passage that only changed a little.
 func Tidy(ctx context.Context, tx pgx.Tx, ids []int64) error {
-	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.id = ANY($1) AND (g.state='open' OR g.what='contact') AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`, ids)
+	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.id = ANY($1) AND (g.state='open' OR g.what='contact' AND NOT EXISTS (SELECT 1 FROM model_questions WHERE answers IS NULL))
+		AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`, ids)
+	return err
+}
+
+// sweep does what Tidy had to leave, once the model has read everything.
+func sweep(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.what='contact' AND NOT EXISTS (SELECT 1 FROM model_questions WHERE answers IS NULL) AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`)
 	return err
 }
 

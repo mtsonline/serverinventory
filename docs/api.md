@@ -338,6 +338,7 @@ curl -sf -H "$H" "$B/privacy/hosts" -d "{\"ids\":[$HOST],\"fields\":[\"personal\
 
 ```sh
 curl -sf -H "$H" "$B/sources"                                     # Quellen mit Zustand (Recht sources.edit)
+curl -sf -H "$H" "$B/model"                                       # Zustand des Sprachmodells (Recht sources.edit)
 curl -sf -H "$H" "$B/suggestions?what=contact&network=$NET"       # offene Vorschläge; state=accepted, dismissed
 curl -sf -H "$H" "$B/suggestions?host=$HOST"                      # für einen Server und seine Webseiten; site=…: nur eine
 ```

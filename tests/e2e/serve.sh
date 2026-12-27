@@ -16,7 +16,7 @@ go build -o /tmp/serverinventory-e2e ./cmd/serverinventory
 scripts/build-helpers.sh /tmp/si-helpers e2e linux/amd64 windows/amd64
 export SI_HELPER_DIR=/tmp/si-helpers
 # texts about the servers of fakessh, for the sources
-rm -rf /tmp/si-e2e-sources && mkdir -p /tmp/si-e2e-sources/doku
+rm -rf /tmp/si-e2e-sources && mkdir -p /tmp/si-e2e-sources/doku /tmp/si-e2e-sources/notiz
 cat > /tmp/si-e2e-sources/doku/web.md <<'EOF'
 # Webseiten
 
@@ -29,7 +29,11 @@ cat > /tmp/si-e2e-sources/doku/web.md <<'EOF'
 
 Admin-Passwort: Kakadu-4711-Sofa
 EOF
+printf '# shop.example.com\n\nNora Notiz hält das am Laufen.\n' > /tmp/si-e2e-sources/notiz/shop.md
 export SI_SOURCES_DIR=/tmp/si-e2e-sources
+# fakessh also plays the language model, once a test starts it
+export SI_MODEL_SOCKET=/tmp/si-e2e-model.sock
+rm -f "$SI_MODEL_SOCKET"
 # OpenID provider for the login test, on 127.0.0.1:8092 (another site than localhost)
 go build -o /tmp/si-fakeidp ./tests/e2e/fakeidp
 /tmp/si-fakeidp &

@@ -94,12 +94,13 @@ type Collector struct {
 	DatabaseURL string // SI_DATABASE_URL
 	KeyFile     string // SI_COLLECTOR_KEY_FILE: opens the credentials for the hosts
 	Sources     string // SI_SOURCES_DIR: folder with texts about the hosts, one folder per source
+	Model       string // SI_MODEL_SOCKET: socket of the language model, empty: none
 	App         string // SI_APP_URL: the web part, where the collector meets the outposts
 }
 
 // LoadCollector reads them from the environment.
 func LoadCollector() (*Collector, error) {
-	c := &Collector{DatabaseURL: os.Getenv("SI_DATABASE_URL"), KeyFile: os.Getenv("SI_COLLECTOR_KEY_FILE"), Sources: env("SI_SOURCES_DIR", "/sources"), App: strings.TrimRight(env("SI_APP_URL", "http://app:8080"), "/")}
+	c := &Collector{DatabaseURL: os.Getenv("SI_DATABASE_URL"), KeyFile: os.Getenv("SI_COLLECTOR_KEY_FILE"), Sources: env("SI_SOURCES_DIR", "/sources"), Model: os.Getenv("SI_MODEL_SOCKET"), App: strings.TrimRight(env("SI_APP_URL", "http://app:8080"), "/")}
 	if c.DatabaseURL == "" || c.KeyFile == "" {
 		return nil, errors.New("configuration: SI_DATABASE_URL and SI_COLLECTOR_KEY_FILE are required")
 	}

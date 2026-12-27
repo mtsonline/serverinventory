@@ -1,0 +1,7 @@
+# Sprachmodell auf einer NVIDIA-Grafikkarte statt auf dem Prozessor. Auf dem Server muss das NVIDIA Container
+# Toolkit eingerichtet sein. In .env eintragen, dann gilt es bei jedem Aufruf von docker compose:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml
+services:
+  model:
+    image: ${SI_MODEL_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    gpus: all

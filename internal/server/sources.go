@@ -14,6 +14,10 @@ func (s *Server) sourcesRoutes(h func(pattern string, fn func(w http.ResponseWri
 		v, err := s.Sources.Sources(r.Context(), p)
 		return answer(w, v, err)
 	}))
+	h("GET /api/v1/model", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		v, err := s.Sources.Model(r.Context(), p)
+		return answer(w, v, err)
+	}))
 	h("POST /api/v1/sources", s.fresh(s.saveSource))
 	h("PUT /api/v1/sources/{id}", s.fresh(s.saveSource))
 	h("DELETE /api/v1/sources/{id}", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

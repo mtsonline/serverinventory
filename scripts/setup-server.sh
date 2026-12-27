@@ -93,7 +93,7 @@ done
 
 # Reverse Proxy und Port
 cur=$(get COMPOSE_PROFILES)
-if [ -f .env ] && [ "$cur" != https ]; then def=j; else def=n; fi
+case ",$cur," in *,https,*) def=n ;; *) if [ -f .env ]; then def=j; else def=n; fi ;; esac
 if yes "Läuft auf dem Server schon ein Reverse Proxy (z. B. nginx, Apache, Traefik), der HTTPS übernimmt?" "$def"; then
   proxy=1
 else
@@ -106,6 +106,19 @@ while :; do
   case $port in ""|*[!0-9]*) ;; *) [ "$port" -ge 1 ] && [ "$port" -le 65535 ] && break ;; esac
   say "Bitte eine Zahl von 1 bis 65535 eingeben."
 done
+
+# Sprachmodell
+if [ -n "$(get SI_MODEL_SOCKET)" ]; then def=j; else def=n; fi
+if yes "Kleines Sprachmodell für Texte in „Quellen“ einrichten (2,7 GB Platz, etwa 5 GB Arbeitsspeicher, ohne Grafikkarte)?" "$def"; then
+  model=/run/model/model.sock
+else
+  model=""
+fi
+# andere Profile bleiben, wie sie sind
+profiles=$(get COMPOSE_PROFILES | tr ',' '\n' | grep -v -x -e https -e model -e '' | tr '\n' ',' || true)
+[ "$proxy" = 1 ] || profiles="${profiles}https,"
+[ -z "$model" ] || profiles="${profiles}model,"
+profiles=${profiles%,}
 
 # Mail
 smtp=$(get SI_SMTP_URL)
@@ -179,7 +192,7 @@ case $key in ""|wird-von-setup-server-gesetzt) key=$(head -c 32 /dev/urandom | b
 tmp=$(mktemp .env.neu.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 if [ -f .env ]; then
-  grep -v -E '^(SI_HOST|SI_ADMIN_EMAIL|SI_SMTP_URL|SI_MAIL_FROM|SI_MAIL_NAME|SI_PORT|SI_SMTP_ON_HOST|SI_SECRET_KEY|SI_DB_PASSWORD|COMPOSE_PROFILES)=' .env > "$tmp" || true
+  grep -v -E '^(SI_HOST|SI_ADMIN_EMAIL|SI_SMTP_URL|SI_MAIL_FROM|SI_MAIL_NAME|SI_PORT|SI_SMTP_ON_HOST|SI_SECRET_KEY|SI_DB_PASSWORD|SI_MODEL_SOCKET|COMPOSE_PROFILES)=' .env > "$tmp" || true
 else
   say "# Erstellt von scripts/setup-server.sh. Nie ins Repository. Ändern: Skript erneut ausführen." > "$tmp"
 fi
@@ -193,7 +206,8 @@ fi
   say "SI_SMTP_ON_HOST=$onhost"
   say "SI_DB_PASSWORD=$dbpw"
   say "SI_SECRET_KEY='$key'"
-  if [ "$proxy" = 0 ]; then say "COMPOSE_PROFILES=https"; else say "COMPOSE_PROFILES="; fi
+  say "SI_MODEL_SOCKET=$model"
+  say "COMPOSE_PROFILES=$profiles"
 } >> "$tmp"
 
 if [ -f .env ]; then

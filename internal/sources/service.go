@@ -78,7 +78,9 @@ type Source struct {
 	Revision   string     `json:"revision"`
 	Files      int        `json:"files"`
 	Skipped    int        `json:"skipped"`
-	Open       int        `json:"open"` // suggestions nobody has decided about
+	Waiting    int        `json:"waiting"` // passages the language model has not read yet
+	Unasked    int        `json:"unasked"` // passages it does not get or could not read
+	Open       int        `json:"open"`    // suggestions nobody has decided about
 	Tried      *time.Time `json:"tried_at"`
 	Read       *time.Time `json:"read_at"`
 	Next       time.Time  `json:"next_at"`
@@ -92,12 +94,13 @@ const sourceCols = `q.id, q.name, q.kind, q.url, q.branch, q.path,
 		WHEN q.site_id IS NOT NULL THEN (SELECT json_build_object('kind', 'sites', 'id', x.id, 'name', x.name) FROM sites x WHERE x.id=q.site_id) END,
 	q.login, q.username, q.public_key, q.sealed IS NULL OR q.sealed_for = coalesce((SELECT fingerprint FROM collector), ''), q.host_key, q.offered_key, q.every_hours, q.enabled, q.state,
 	coalesce(q.lease_until > now(), false), q.revision, q.files, q.skipped,
+	(SELECT count(*) FROM model_questions m WHERE m.source_id=q.id AND m.answers IS NULL), q.unasked + (SELECT count(*) FROM model_questions m WHERE m.source_id=q.id AND m.failed),
 	(SELECT count(DISTINCT g.id) FROM suggestion_places p JOIN suggestions g ON g.id=p.suggestion_id WHERE p.source_id=q.id AND g.state='open'), q.tried_at, q.read_at, q.next_at`
 
 func scanSource(r pgx.CollectableRow) (Source, error) {
 	var s Source
 	err := r.Scan(&s.ID, &s.Name, &s.Kind, &s.URL, &s.Branch, &s.Path, &s.On, &s.About, &s.Login, &s.Username, &s.PublicKey, &s.Readable, &s.HostKey, &s.OfferedKey, &s.Hours, &s.Enabled, &s.State,
-		&s.Reading, &s.Revision, &s.Files, &s.Skipped, &s.Open, &s.Tried, &s.Read, &s.Next)
+		&s.Reading, &s.Revision, &s.Files, &s.Skipped, &s.Waiting, &s.Unasked, &s.Open, &s.Tried, &s.Read, &s.Next)
 	s.HostKey, s.OfferedKey = fingerprint(s.HostKey), fingerprint(s.OfferedKey)
 	return s, err
 }

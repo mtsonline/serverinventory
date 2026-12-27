@@ -22,6 +22,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/folders"
+	"github.com/mtsonline/serverinventory/internal/model"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/vault"
@@ -39,8 +40,9 @@ type Collector struct {
 	Pool    *pgxpool.Pool
 	Key     *vault.PrivateKey
 	Version string
-	App     string // address of the web part, where the outposts are met
-	Sources string // folder with the folders people may name as a source
+	App     string        // address of the web part, where the outposts are met
+	Sources string        // folder with the folders people may name as a source
+	Model   *model.Client // nil: none
 	// Dial replaces the network in tests.
 	Dial  func(ctx context.Context, address, port string) (net.Conn, netip.Addr, error)
 	Every time.Duration // how often to look for work (0: 2 seconds)
@@ -123,7 +125,7 @@ func (c *Collector) Run(ctx context.Context) error {
 	}
 	var wg sync.WaitGroup
 	defer func() { wg.Wait(); c.jumps.closeAll() }()
-	for _, work := range []func(context.Context, time.Duration){c.scans, c.sources, c.visits} {
+	for _, work := range []func(context.Context, time.Duration){c.scans, c.sources, c.visits, c.model} {
 		wg.Add(1)
 		go func() { defer wg.Done(); work(ctx, every) }()
 	}
