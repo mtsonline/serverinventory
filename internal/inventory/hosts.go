@@ -34,6 +34,9 @@ type Host struct {
 	Network     *Ref       `json:"network"` // the smallest network around it (that the person may see)
 	Comments    int        `json:"comments"`
 	Responsible bool       `json:"responsible"` // somebody is responsible, set here or taken from a list or network
+	State       string     `json:"state"`       // how the last check ended
+	Checked     *time.Time `json:"checked_at"`
+	OS          string     `json:"os"`
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
 }
@@ -110,6 +113,8 @@ type Filter struct {
 	Network     int64  // inside this network; -1: in none of the known networks
 	List        int64  // member of this list; -1: in no list
 	Tag         string
+	State       string // how the last check ended; "trouble": everything but ok, partial, new and off
+	OS          string
 	Contact     int64 // this contact is responsible; -1: nobody is
 	Trash       bool
 	Sort        string // name (default), address, created, updated; with a leading "-" descending
@@ -129,6 +134,7 @@ var Limits = []int{25, 50, 100, 250}
 
 var sorts = map[string]string{
 	"name": "h.name", "address": "h.ip %s NULLS LAST, h.address", "created": "h.created_at", "updated": "h.updated_at",
+	"os": "(SELECT os FROM host_checks WHERE host_id=h.id)", "checked": "(SELECT finished_at FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
 }
 
 func (f Filter) order() (string, error) {
@@ -187,6 +193,16 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		a["tag"] = strings.ToLower(f.Tag)
 		c = append(c, `h.tags @> ARRAY[@tag::text]`)
 	}
+	if f.State == "trouble" {
+		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE state NOT IN ('ok', 'partial', 'new', 'off'))`)
+	} else if f.State != "" {
+		a["state"] = f.State
+		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE state=@state)`)
+	}
+	if f.OS != "" {
+		a["os"] = f.OS
+		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE os=@os)`)
+	}
 	switch {
 	case f.Contact > 0: // who is responsible is personal data
 		a["contact"] = f.Contact
@@ -205,13 +221,14 @@ func hostCols(p *auth.Principal) string {
 		(SELECT json_build_object('id', n.id, 'name', n.name, 'cidr', n.cidr::text) FROM networks n
 			WHERE h.ip <<= n.cidr AND ` + networksWith(p, PermView) + ` ORDER BY masklen(n.cidr) DESC LIMIT 1),
 		(SELECT count(*) FROM comments c WHERE c.host_id=h.id),
-		` + anyDuty("") + `, ` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment)
+		` + anyDuty("") + `, (SELECT state FROM host_checks WHERE host_id=h.id), (SELECT finished_at FROM host_checks WHERE host_id=h.id), (SELECT os FROM host_checks WHERE host_id=h.id),
+		` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment)
 }
 
 func scanHost(r pgx.CollectableRow) (Host, error) {
 	var h Host
 	err := r.Scan(&h.ID, &h.Name, &h.Address, &h.IP, &h.Description, &h.Tags, &h.Created, &h.Updated, &h.Deleted, &h.Lists, &h.Network,
-		&h.Comments, &h.Responsible, &h.CanEdit, &h.CanComment)
+		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.CanEdit, &h.CanComment)
 	return h, err
 }
 
@@ -479,6 +496,28 @@ func (s *Service) PurgeTrash(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+// Systems lists the operating systems found, with how many hosts have each.
+func (s *Service) Systems(ctx context.Context, p *auth.Principal) ([]SystemCount, error) {
+	if err := needSomewhere(p, PermView); err != nil {
+		return nil, err
+	}
+	rows, err := s.Pool.Query(ctx, `SELECT k.os, count(*) FROM hosts h JOIN host_checks k ON k.host_id=h.id WHERE h.deleted_at IS NULL AND k.os <> '' AND `+hostsWith(p, PermView)+` GROUP BY 1 ORDER BY 1`, args(p, nil))
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[SystemCount])
+	if out == nil {
+		out = []SystemCount{}
+	}
+	return out, err
+}
+
+// SystemCount is an operating system and its number of hosts.
+type SystemCount struct {
+	OS    string `json:"os"`
+	Hosts int    `json:"hosts"`
 }
 
 // Tags lists the tags of the hosts the person may see, with how many hosts have each.

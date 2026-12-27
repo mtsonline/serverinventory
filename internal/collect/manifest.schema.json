@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Serverinventar check module",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "commands", "fields"],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 40 },
+    "text": {
+      "type": "object", "additionalProperties": false, "required": ["de", "en"],
+      "properties": { "de": { "type": "string", "minLength": 1 }, "en": { "type": "string", "minLength": 1 } }
+    },
+    "label": {
+      "type": "object", "additionalProperties": false, "required": ["id", "label", "type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/text" },
+        "type": { "enum": ["text", "number", "bytes", "seconds", "time", "table"] },
+        "volatile": { "type": "boolean" }
+      }
+    }
+  },
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "$ref": "#/$defs/text" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "commands": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "run"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "run": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\n\\r`$;&<>\\\\]+$", "description": "exactly this is executed; it only reads" },
+          "root": { "type": "boolean", "description": "needs the rights of root" },
+          "system": { "type": "string", "description": "only on systems with this kernel name (uname -s)" },
+          "after": { "$ref": "#/$defs/id", "description": "only when this command did not work" },
+          "optional": { "type": "boolean", "description": "a missing file or command is no problem" }
+        }
+      }
+    },
+    "fields": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "label", "type", "from"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "label": { "$ref": "#/$defs/text" },
+          "type": { "enum": ["text", "number", "bytes", "seconds", "time", "table"] },
+          "from": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" }, "description": "commands it is read from" },
+          "volatile": { "type": "boolean", "description": "changes all the time: not kept in the history" },
+          "tolerance": { "type": "number", "minimum": 0, "description": "smaller differences are no change" },
+          "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/label" } }
+        }
+      }
+    }
+  }
+}

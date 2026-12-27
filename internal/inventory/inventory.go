@@ -179,3 +179,29 @@ type Ref struct {
 	Name string `json:"name"`
 	CIDR string `json:"cidr,omitempty"`
 }
+
+// Args are the arguments that queries with HostsWith need.
+func Args(p *auth.Principal, more pgx.NamedArgs) pgx.NamedArgs { return args(p, more) }
+
+// HostsWith is the condition that the person has the permission for the
+// host with the table alias h. perm is a constant, never input.
+func HostsWith(p *auth.Principal, perm string) string { return hostsWith(p, perm) }
+
+// May checks that the object ("hosts", "lists", "networks") exists, is
+// visible and the person has the permission for it.
+func May(ctx context.Context, q db.Querier, p *auth.Principal, kind string, id int64, perm string) error {
+	return Kinds[kind].may(ctx, q, p, id, perm)
+}
+
+// Entity is the name of a kind in the change log.
+func Entity(kind string) string { return Kinds[kind].entity }
+
+// Line and Text clean what a person typed.
+func Line(s string, limit int, empty bool, msg string) (string, error) {
+	return line(s, limit, empty, msg)
+}
+
+// Text is the same for a text with several lines.
+func Text(s string, limit int, empty bool, msg string) (string, error) {
+	return text(s, limit, empty, msg)
+}

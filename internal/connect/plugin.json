@@ -1,0 +1,12 @@
+{
+  "id": "connect",
+  "name": { "de": "Verbindungen", "en": "Connections" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "connect.view", "scoped": true, "label": { "de": "Ansehen, wie Server erreicht werden (ohne Geheimnisse)", "en": "See how servers are reached (without secrets)" } },
+    { "key": "connect.edit", "label": { "de": "Zugänge und Verbindungen verwalten", "en": "Manage logins and connections" } },
+    { "key": "connect.trust", "scoped": true, "label": { "de": "Host-Keys bestätigen oder ablehnen", "en": "Confirm or refuse host keys" } },
+    { "key": "connect.check", "scoped": true, "label": { "de": "Prüfung von Servern anstoßen", "en": "Start checks of servers" } }
+  ]
+}

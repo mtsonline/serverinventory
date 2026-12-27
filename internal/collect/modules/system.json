@@ -1,0 +1,54 @@
+{
+  "id": "system",
+  "name": { "de": "System", "en": "System" },
+  "version": "1.0.0",
+  "commands": [
+    { "id": "uname", "run": "uname -snrm" },
+    { "id": "os_release", "run": "cat /etc/os-release", "optional": true },
+    { "id": "redhat_release", "run": "cat /etc/redhat-release", "after": "os_release", "optional": true },
+    { "id": "macos", "run": "sw_vers", "system": "Darwin" },
+    { "id": "clock", "run": "date -u +%s" },
+    { "id": "boot", "run": "grep '^btime ' /proc/stat", "system": "Linux" },
+    { "id": "cpus", "run": "grep -c '^processor' /proc/cpuinfo", "system": "Linux", "optional": true },
+    { "id": "cpu", "run": "grep -m1 '^model name' /proc/cpuinfo", "system": "Linux", "optional": true },
+    { "id": "memory", "run": "grep -E '^(MemTotal|SwapTotal):' /proc/meminfo", "system": "Linux" },
+    { "id": "disks", "run": "df -PkTl", "system": "Linux", "optional": true },
+    { "id": "disks_all", "run": "df -PkT", "system": "Linux", "after": "disks" },
+    { "id": "addresses", "run": "ip -o addr show", "system": "Linux", "optional": true },
+    { "id": "virtual", "run": "systemd-detect-virt", "system": "Linux", "optional": true },
+    { "id": "machine", "run": "grep -s '' /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name", "system": "Linux", "optional": true },
+    { "id": "serial", "run": "cat /sys/class/dmi/id/product_serial", "system": "Linux", "root": true, "optional": true }
+  ],
+  "fields": [
+    { "id": "os_name", "type": "text", "from": ["os_release", "redhat_release", "macos", "uname"], "label": { "de": "Betriebssystem", "en": "Operating system" } },
+    { "id": "os_id", "type": "text", "from": ["os_release", "redhat_release", "macos", "uname"], "label": { "de": "Kennung des Betriebssystems", "en": "Identifier of the operating system" } },
+    { "id": "os_version", "type": "text", "from": ["os_release", "redhat_release", "macos"], "label": { "de": "Version", "en": "Version" } },
+    { "id": "kernel", "type": "text", "from": ["uname"], "label": { "de": "Kernel", "en": "Kernel" } },
+    { "id": "architecture", "type": "text", "from": ["uname"], "label": { "de": "Architektur", "en": "Architecture" } },
+    { "id": "hostname", "type": "text", "from": ["uname"], "label": { "de": "Rechnername", "en": "Host name" } },
+    { "id": "boot_time", "type": "time", "from": ["boot"], "tolerance": 120, "label": { "de": "Letzter Start", "en": "Last start" } },
+    { "id": "clock_offset", "type": "seconds", "from": ["clock"], "volatile": true, "label": { "de": "Abweichung der Uhr", "en": "Clock offset" } },
+    { "id": "cpu_count", "type": "number", "from": ["cpus"], "label": { "de": "Prozessorkerne (logisch)", "en": "Processor cores (logical)" } },
+    { "id": "cpu_model", "type": "text", "from": ["cpu"], "label": { "de": "Prozessor", "en": "Processor" } },
+    { "id": "memory", "type": "bytes", "from": ["memory"], "tolerance": 67108864, "label": { "de": "Arbeitsspeicher", "en": "Memory" } },
+    { "id": "swap", "type": "bytes", "from": ["memory"], "label": { "de": "Auslagerungsspeicher", "en": "Swap space" } },
+    { "id": "virtualization", "type": "text", "from": ["virtual"], "label": { "de": "Virtualisierung", "en": "Virtualization" } },
+    { "id": "vendor", "type": "text", "from": ["machine"], "label": { "de": "Hersteller", "en": "Vendor" } },
+    { "id": "model", "type": "text", "from": ["machine"], "label": { "de": "Modell", "en": "Model" } },
+    { "id": "serial", "type": "text", "from": ["serial"], "label": { "de": "Seriennummer", "en": "Serial number" } },
+    { "id": "addresses", "type": "table", "from": ["addresses"], "label": { "de": "Netzwerkadressen", "en": "Network addresses" },
+      "columns": [
+        { "id": "interface", "type": "text", "label": { "de": "Schnittstelle", "en": "Interface" } },
+        { "id": "address", "type": "text", "label": { "de": "Adresse", "en": "Address" } }
+      ] },
+    { "id": "filesystems", "type": "table", "from": ["disks", "disks_all"], "label": { "de": "Dateisysteme", "en": "File systems" },
+      "columns": [
+        { "id": "mount", "type": "text", "label": { "de": "Eingehängt unter", "en": "Mounted on" } },
+        { "id": "device", "type": "text", "label": { "de": "Gerät", "en": "Device" } },
+        { "id": "type", "type": "text", "label": { "de": "Typ", "en": "Type" } },
+        { "id": "size", "type": "bytes", "label": { "de": "Größe", "en": "Size" } },
+        { "id": "used", "type": "bytes", "volatile": true, "label": { "de": "Belegt", "en": "Used" } },
+        { "id": "free", "type": "bytes", "volatile": true, "label": { "de": "Frei", "en": "Free" } }
+      ] }
+  ]
+}

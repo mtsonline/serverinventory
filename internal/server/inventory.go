@@ -22,6 +22,7 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 	h("POST /api/v1/hosts/import", s.user(s.importHosts))
 	h("GET /api/v1/hosts/export.csv", s.user(s.exportHosts))
 	h("GET /api/v1/tags", s.user(s.tags))
+	h("GET /api/v1/systems", s.user(s.systems))
 	h("GET /api/v1/contacts", s.user(s.contacts))
 	h("POST /api/v1/contacts", s.user(s.saveContact))
 	h("PUT /api/v1/contacts/{id}", s.user(s.saveContact))
@@ -80,7 +81,7 @@ func number(r *http.Request, name string) (int64, error) {
 
 func hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
-	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort")}
+	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), OS: q.Get("os")}
 	var page, limit int64
 	for name, dst := range map[string]*int64{"network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)
@@ -361,4 +362,9 @@ func (s *Server) saveAccess(kind string) personFunc {
 		}
 		return ok(w, s.Inventory.SaveAccess(r.Context(), p, kind, id, in))
 	}
+}
+
+func (s *Server) systems(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	v, err := s.Inventory.Systems(r.Context(), p)
+	return answer(w, v, err)
 }
