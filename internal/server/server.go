@@ -210,7 +210,10 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 			var err error
 			if p, err = s.Auth.FromAPIKey(r.Context(), bearer); err != nil {
-				writeErr(w, r, apperr.Unauthorized("err.api_key"))
+				if errors.Is(err, auth.ErrNoLogin) {
+					err = apperr.Unauthorized("err.api_key")
+				}
+				writeErr(w, r, err)
 				return
 			}
 		} else {
@@ -225,7 +228,14 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 				}
 			}
 			if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
-				p, _ = s.Auth.FromSession(r.Context(), c.Value)
+				var err error
+				p, err = s.Auth.FromSession(r.Context(), c.Value)
+				// a login that could not be checked is an error, not "logged out";
+				// the files of the web app need no login and load anyway
+				if err != nil && !errors.Is(err, auth.ErrNoLogin) && strings.HasPrefix(r.URL.Path, "/api/") {
+					writeErr(w, r, err)
+					return
+				}
 			}
 		}
 		if p != nil {

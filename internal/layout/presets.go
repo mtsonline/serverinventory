@@ -146,7 +146,7 @@ func (s *Service) As(ctx context.Context, p *auth.Principal, uid int64) (*auth.P
 	}
 	o, err := s.Auth.Load(ctx, uid)
 	if err != nil {
-		if ctx.Err() != nil {
+		if !errors.Is(err, auth.ErrNoLogin) {
 			return nil, err
 		}
 		return nil, apperr.NotFound("err.not_found")
