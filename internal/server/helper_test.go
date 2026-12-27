@@ -187,10 +187,12 @@ func TestHelper(t *testing.T) {
 
 	// silent: seen by the collector
 	stop()
-	if _, err := f.e.pool.Exec(t.Context(), `UPDATE helpers SET seen_at=now() - interval '11 minutes'`); err != nil {
-		t.Fatal(err)
-	}
-	f.check(id)
+	f.e.wait("the silence", func() bool { // the last question of the helper may still be on its way through the server
+		f.late(`UPDATE helpers SET seen_at=now() - interval '11 minutes'`)
+		f.check(id)
+		time.Sleep(100 * time.Millisecond)
+		return f.settled(id).State == "unreachable"
+	})
 	if s = f.state(id, "unreachable"); s.Detail != "helper" {
 		t.Fatalf("silent: %+v", s)
 	}
