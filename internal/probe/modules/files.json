@@ -60,7 +60,7 @@
   },
   {
    "id": "freebsd_sums",
-   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec sha256 -r {} +",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec openssl dgst -sha256 -r {} +",
    "system": "FreeBSD",
    "optional": true,
    "each": "sums",
@@ -71,7 +71,7 @@
   },
   {
    "id": "freebsd_sums_root",
-   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec sha256 -r {} +",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec openssl dgst -sha256 -r {} +",
    "system": "FreeBSD",
    "optional": true,
    "each": "sums",

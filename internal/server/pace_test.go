@@ -65,6 +65,7 @@ func TestPace(t *testing.T) {
 		`INSERT INTO privacy (list_id, purpose, legal) SELECT id, 'Zweck ' || id % 3, '{b,f}' FROM host_lists`,
 		`INSERT INTO privacy (host_id, personal) SELECT id, 'yes' FROM hosts WHERE id % 3 = 0`,
 		`INSERT INTO privacy (site_id, personal, data, retention) SELECT id, 'yes', '{contact,account}', '3 Jahre' FROM sites WHERE id % 2 = 0`,
+		`INSERT INTO duties (contact_id, duty, list_id) SELECT (SELECT min(id) FROM contacts) + 1, 'business', l.id FROM host_lists l`,
 		`ANALYZE`,
 	} {
 		e.exec(q)
@@ -72,6 +73,7 @@ func TestPace(t *testing.T) {
 	// somebody with rights for one network and one list only
 	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 3'`)
 	list := e.count(`SELECT id::int FROM host_lists WHERE name='Liste 7'`)
+	contact := e.count(`SELECT min(id)::int FROM contacts`)
 	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view", "folders.view", "privacy.view"}
 	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), perms...)
 	// her area, and some from a time when she had more rights
@@ -80,7 +82,7 @@ func TestPace(t *testing.T) {
 	e.exec(`INSERT INTO role_members (role_id, user_id, list_id) SELECT role_id, user_id, $1 FROM role_members WHERE network_id=$2`, list, net)
 	host := e.count(`SELECT id::int FROM hosts WHERE name='server800.example.com'`)
 	paths := []string{
-		"/hosts?limit=50", "/hosts?limit=100&sort=-updated", "/hosts?q=server77", "/hosts?q=nummer+9999", "/hosts?state=trouble&sort=os", "/hosts?os=Linux+3&sort=-checked", "/hosts?contact=none", "/hosts?network=none",
+		"/hosts?limit=50", "/hosts?limit=100&sort=-updated", "/hosts?q=server77", "/hosts?q=nummer+9999", "/hosts?state=trouble&sort=os", "/hosts?os=Linux+3&sort=-checked", fmt.Sprintf("/hosts?contact=%d", contact), fmt.Sprintf("/sites?contact=%d", contact), "/hosts?contact=none", "/hosts?network=none",
 		fmt.Sprintf("/hosts?network=%d", net), fmt.Sprintf("/hosts?list=%d", list), "/hosts?tag=prod&sort=address&offset=2000", "/networks", "/lists", "/tags", "/systems", "/host-keys", "/found",
 		"/hosts?level=critical", "/hosts?level=warning&sort=-level", "/warnings", "/warnings?state=resolved&page=20", "/warnings?level=3&rule=disk", "/warnings/summary", "/me/notices", "/me/notices?page=40", "/me/notices/count",
 		"/sites", "/sites?q=kunde77&sort=-host", "/sites?kind=wordpress&version=12", "/sites?support=ended", "/sites?core=changed", "/sites?certificate=soon&sort=certificate", "/sites?contact=none&page=400", "/site-kinds",

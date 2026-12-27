@@ -44,7 +44,7 @@ var traps = []trap{
 	{
 		ID: "apikey.unknown", About: "an unknown API key counts as no login instead of being refused",
 		File: "internal/server/server.go",
-		Old:  "\t\t\tif p, err = s.Auth.FromAPIKey(r.Context(), bearer); err != nil {\n\t\t\t\twriteErr(w, r, apperr.Unauthorized(\"err.api_key\"))\n\t\t\t\treturn\n\t\t\t}",
+		Old:  "\t\t\tif p, err = s.Auth.FromAPIKey(r.Context(), bearer); err != nil {\n\t\t\t\tif errors.Is(err, auth.ErrNoLogin) {\n\t\t\t\t\terr = apperr.Unauthorized(\"err.api_key\")\n\t\t\t\t}\n\t\t\t\twriteErr(w, r, err)\n\t\t\t\treturn\n\t\t\t}",
 		New:  "\t\t\tif p, err = s.Auth.FromAPIKey(r.Context(), bearer); err != nil {\n\t\t\t\tp = nil\n\t\t\t}",
 		Pkg:  srv, Tests: "^TestAPIKey$",
 	},
@@ -471,8 +471,8 @@ var traps = []trap{
 	{
 		ID: "inventory.contact-filter", About: "the filter tells who is responsible without the permission",
 		File: "internal/inventory/hosts.go",
-		Old:  "c = append(c, hostsWith(p, PermContactsRead), anyDuty(",
-		New:  "c = append(c, anyDuty(",
+		Old:  "c = append(c, hostsWith(p, PermContactsRead), `h.id IN (`+withDuty(",
+		New:  "c = append(c, `h.id IN (`+withDuty(",
 		Pkg:  srv, Tests: "^TestResponsible$",
 	},
 	{

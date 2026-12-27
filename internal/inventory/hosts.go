@@ -177,12 +177,23 @@ func (f Filter) order(p *auth.Principal) (string, error) {
 	return strings.ReplaceAll(col, "%s", dir) + " " + dir + ", h.id " + dir, nil
 }
 
-// anyDuty: somebody is responsible for host h, directly or through a list or network; and narrows it.
-func anyDuty(and string) string {
-	return `EXISTS (SELECT 1 FROM duties d WHERE (d.host_id=h.id
-		OR d.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=h.id)
-		OR d.network_id IN (SELECT id FROM networks dn WHERE h.ip <<= dn.cidr))` + and + `)`
+// withDuty selects the hosts somebody is responsible for, directly or through a list or network; and narrows it.
+// The set is found once and not again for every host: that would take minutes with thousands of them.
+func withDuty(and string) string {
+	return `SELECT d.host_id FROM duties d WHERE d.host_id IS NOT NULL` + and + `
+		UNION ALL SELECT m.host_id FROM duties d JOIN host_list_members m ON m.list_id=d.list_id WHERE true` + and + `
+		UNION ALL SELECT dh.id FROM duties d JOIN networks dn ON dn.id=d.network_id JOIN hosts dh ON dh.ip <<= dn.cidr WHERE true` + and
 }
+
+// noDuty: nobody is responsible for host h.
+func noDuty() string {
+	return `NOT EXISTS (SELECT 1 FROM (` + withDuty("") + `) du WHERE du.host_id=h.id)`
+}
+
+// hasDuty: the same for a page of hosts, each looked up on its own.
+const hasDuty = `(EXISTS (SELECT 1 FROM duties d WHERE d.host_id=h.id)
+	OR EXISTS (SELECT 1 FROM host_list_members m JOIN duties d ON d.list_id=m.list_id WHERE m.host_id=h.id)
+	OR EXISTS (SELECT 1 FROM networks dn JOIN duties d ON d.network_id=dn.id WHERE h.ip <<= dn.cidr))`
 
 // where builds the condition for the hosts a person sees with this filter.
 func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
@@ -270,9 +281,9 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 	switch {
 	case f.Contact > 0: // who is responsible is personal data
 		a["contact"] = f.Contact
-		c = append(c, hostsWith(p, PermContactsRead), anyDuty(` AND d.contact_id=@contact`))
+		c = append(c, hostsWith(p, PermContactsRead), `h.id IN (`+withDuty(` AND d.contact_id=@contact`)+`)`)
 	case f.Contact < 0:
-		c = append(c, `NOT `+anyDuty(""))
+		c = append(c, noDuty())
 	}
 	return strings.Join(c, "\n\t\tAND "), args(p, a), nil
 }
@@ -285,7 +296,7 @@ func hostCols(p *auth.Principal) string {
 		(SELECT json_build_object('id', n.id, 'name', n.name, 'cidr', n.cidr::text) FROM networks n
 			WHERE h.ip <<= n.cidr AND ` + networksWith(p, PermView) + ` ORDER BY masklen(n.cidr) DESC LIMIT 1),
 		(SELECT count(*) FROM comments c WHERE c.host_id=h.id),
-		` + anyDuty("") + `, (SELECT state FROM host_checks WHERE host_id=h.id), (SELECT finished_at FROM host_checks WHERE host_id=h.id), (SELECT os FROM host_checks WHERE host_id=h.id),
+		` + hasDuty + `, (SELECT state FROM host_checks WHERE host_id=h.id), (SELECT finished_at FROM host_checks WHERE host_id=h.id), (SELECT os FROM host_checks WHERE host_id=h.id),
 		(SELECT ` + support("''") + ` FROM host_checks k LEFT JOIN LATERAL release_of(k.os_product, k.os_version) r ON true WHERE k.host_id=h.id),
 		(SELECT r.ends_on::text FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE k.host_id=h.id),
 		(SELECT updates FROM host_checks WHERE host_id=h.id), (SELECT security FROM host_checks WHERE host_id=h.id),

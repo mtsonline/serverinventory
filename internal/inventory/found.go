@@ -147,7 +147,7 @@ func (q itemQuery) columns(p *auth.Principal) string {
 // duty: somebody is responsible for it or for its server.
 func (q itemQuery) duty(and string) string {
 	k := Kinds[q.kind]
-	return `(EXISTS (SELECT 1 FROM duties d WHERE d.` + k.column + `=` + k.alias + `.id` + and + `) OR ` + anyDuty(and) + `)`
+	return `(EXISTS (SELECT 1 FROM duties d WHERE d.` + k.column + `=` + k.alias + `.id` + and + `) OR h.id IN (` + withDuty(and) + `))`
 }
 
 func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs, error) {
@@ -240,7 +240,7 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 		c = append(c, hostsWith(p, PermContactsRead), q.duty(` AND d.contact_id=@contact`))
 	case f.Contact < 0:
 		// once for each server, not for each of its websites
-		c = append(c, `h.id IN (SELECT h.id FROM hosts h WHERE h.deleted_at IS NULL AND NOT `+anyDuty("")+`)`,
+		c = append(c, `h.id IN (SELECT h.id FROM hosts h WHERE h.deleted_at IS NULL AND `+noDuty()+`)`,
 			`NOT EXISTS (SELECT 1 FROM duties d WHERE d.`+Kinds[q.kind].column+`=`+al+`.id)`)
 	}
 	return strings.Join(c, "\n\t\tAND "), args(p, a), nil

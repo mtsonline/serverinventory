@@ -166,7 +166,7 @@ func TestRealServers(t *testing.T) {
 			if got := f.a.changes(folder(4, "changed", 4), ""); got != "a changed content, b changed mode, closed/s gone, new new" {
 				t.Error(got)
 			}
-			if l := f.a.folders(fmt.Sprintf("?host=%d", folder(0, "changed", 4))); len(l) > 0 && l[0].Reason != "incomplete" {
+			if l := f.a.folders(fmt.Sprintf("?host=%d", folder(0, "changed", 4))); len(l) > 0 && l[0].Reason != "part_root" {
 				t.Errorf("%+v", l[0])
 			}
 			// a message for the missing updates, exactly one although the host has been checked several times
