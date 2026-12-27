@@ -1,10 +1,10 @@
 // Comments, who is responsible, and roles for one server, list or network.
-import { h, field, announce, dialog } from '../dom.js?v=0.3.0';
-import { get, post, put, del } from '../api.js?v=0.3.0';
-import { t, fmtDate } from '../i18n.js?v=0.3.0';
-import { state, app } from '../state.js?v=0.3.0';
-import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.3.0';
-import { rowsEditor, areaName } from './common.js?v=0.3.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.4.0';
+import { get, post, put, del } from '../api.js?v=0.4.0';
+import { t, fmtDate } from '../i18n.js?v=0.4.0';
+import { state, app } from '../state.js?v=0.4.0';
+import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.4.0';
+import { rowsEditor, areaName } from './common.js?v=0.4.0';
 
 export const DUTIES = ['technical', 'business', 'privacy'];
 

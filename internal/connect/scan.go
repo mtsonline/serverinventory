@@ -193,10 +193,11 @@ func (s *Service) Found(ctx context.Context, p *auth.Principal, network int64, i
 		out.Hosts = []Found{}
 		return out, nil
 	}
+	// the names as one object: a join would compare every address with every other
 	rows, err := s.Pool.Query(ctx, `WITH part AS (SELECT f.*, n.id AS network_id, n.name AS net `+where+` ORDER BY f.ip LIMIT 500),
 		further AS (SELECT DISTINCT ON (ip) split_part(a->>'address', '/', 1) AS ip, h.name::text AS name FROM hosts h JOIN host_results r ON r.host_id=h.id AND r.module='system',
-			jsonb_array_elements(CASE WHEN jsonb_typeof(r.data->'addresses')='array' THEN r.data->'addresses' ELSE '[]' END) a WHERE h.deleted_at IS NULL AND `+inventory.HostsWith(p, inventory.PermView)+` ORDER BY ip, h.name)
-		SELECT f.id, f.ip, f.name, f.ports, f.banner, f.first_seen, f.last_seen, f.ignored, f.network_id, f.net, coalesce(x.name, '') FROM part f LEFT JOIN further x ON x.ip=host(f.ip) ORDER BY f.ip`, args)
+			jsonb_array_elements(CASE WHEN jsonb_typeof(r.data->'addresses')='array' THEN r.data->'addresses' ELSE '[]' END) a WHERE a->>'address' <> '' AND h.deleted_at IS NULL AND `+inventory.HostsWith(p, inventory.PermView)+` ORDER BY ip, h.name)
+		SELECT f.id, f.ip, f.name, f.ports, f.banner, f.first_seen, f.last_seen, f.ignored, f.network_id, f.net, coalesce((SELECT jsonb_object_agg(ip, name) FROM further)->>host(f.ip), '') FROM part f ORDER BY f.ip`, args)
 	if err != nil {
 		return nil, err
 	}

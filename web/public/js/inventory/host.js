@@ -1,15 +1,15 @@
 // One server with everything known about it.
-import { h, announce } from '../dom.js?v=0.3.0';
-import { get, post } from '../api.js?v=0.3.0';
-import { t, fmtDate } from '../i18n.js?v=0.3.0';
-import { goto } from '../state.js?v=0.3.0';
-import { page, errBox, formError, showError } from '../ui.js?v=0.3.0';
-import { CONTACTS, can, canSomewhere, areaName, joined, tagLinks } from './common.js?v=0.3.0';
-import { hostDialog, trashDialog } from './hosts.js?v=0.3.0';
-import { SEE, CHANGE } from '../connect/common.js?v=0.3.0';
-import { loadModules, fieldKeys, statusSections, historySection } from '../connect/status.js?v=0.3.0';
-import { effectiveSection } from '../connect/settings.js?v=0.3.0';
-import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.3.0';
+import { h, announce } from '../dom.js?v=0.4.0';
+import { get, post } from '../api.js?v=0.4.0';
+import { t, fmtDate } from '../i18n.js?v=0.4.0';
+import { goto } from '../state.js?v=0.4.0';
+import { page, errBox, formError, showError } from '../ui.js?v=0.4.0';
+import { CONTACTS, can, canSomewhere, areaName, joined, tagLinks } from './common.js?v=0.4.0';
+import { hostDialog, trashDialog } from './hosts.js?v=0.4.0';
+import { SEE, CHANGE } from '../connect/common.js?v=0.4.0';
+import { loadModules, fieldKeys, statusSections, historySection } from '../connect/status.js?v=0.4.0';
+import { effectiveSection } from '../connect/settings.js?v=0.4.0';
+import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.4.0';
 
 export async function hostView(id) {
   const path = `/hosts/${id}`;

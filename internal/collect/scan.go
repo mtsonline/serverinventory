@@ -148,6 +148,9 @@ func (c *Collector) search(ctx context.Context, s *scan) error {
 	for range s.Done {
 		ip = ip.Next()
 	}
+	if err := c.keep(ctx, s, count, nil); err != nil { // how many there are
+		return err
+	}
 	pace := time.NewTicker(time.Second / time.Duration(s.PerSecond))
 	defer pace.Stop()
 	for s.Done < count {

@@ -39,6 +39,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # tools/releaseage asks the GitHub Advisory Database (rate limit without token)
         run: go test -race -count=1 ./...
+      - name: answers with 10,000 servers in time
+        env:
+          SI_TEST_PACE: 500ms
+        run: go test -count=1 -v -run 'TestPace$' ./internal/server
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: static security analysis (gosec)
