@@ -22,7 +22,7 @@ var (
 		`\bzug(ang|änge|angsdaten)\b|\blogins?\b|anmelde(name|daten)|benutzer(name)?\b|\buser(name|id)?\b|\bpin\b|\btan\b|recovery[-_ ]?code|\bseed\b|community[-_ ]?string|connection[-_ ]?string|\bdsn\b|\bsalt\b|encryption|\bpsk\b|\bcookie`)
 	// what looks like a secret by itself
 	secretForm = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@|\$(2[abxy]|5|6|y|argon2\w*|apr1|1)\$|\{S?SHA\d*\}|\beyJ[\w-]{8,}|\b(gh[pousr]_|github_pat_|glpat-|xox[abprs]-|sk[-_]|pk_live|rk_live|AKIA|ASIA|AIza|ya29\.|npm_|dop_v1_|hf_)\w*|` +
-		`(?i)\b(root|sudo|sa|postgres|mysql|ftp|test)\s*[:/|]\s*\S|(?i)\badmin(istrator(in)?)?\s*[:/|]\s*[^\s@]+\s*([,;|]|$)`)
+		`(?i)\b(root|sudo|sa|postgres|mysql|ftp|test)\s*[:/|]\s*\S|(?i)\b(root|admin)\s+\S*(\pL\S*\d|\d\S*\pL)|(?i)\badmin(istrator(in)?)?\s*[:/|]\s*[^\s@]+\s*([,;|]|$)`)
 	keyBegin = regexp.MustCompile(`-----BEGIN |PuTTY-User-Key-File|BEGIN OPENVPN|AGE-SECRET-KEY`)
 	keyEnd   = regexp.MustCompile(`-----END `)
 	word     = regexp.MustCompile(`[A-Za-z0-9+/_=.~!@#$%^&*-]{12,}`)

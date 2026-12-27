@@ -70,7 +70,7 @@ func (e *env) id(q string, args ...any) int64 {
 	return id
 }
 
-const canary = "geheimXY7"
+const canary = "Kranich7x"
 
 // TestSources: from the files of a folder to what is entered, and what a person refused stays away.
 func TestSources(t *testing.T) {

@@ -6,24 +6,24 @@ import (
 )
 
 func TestClean(t *testing.T) {
-	const canary = "geheimXY7"
+	const canary = "Kranich7x"
 	for name, text := range map[string]string{
-		"label":        "Passwort: geheimXY7",
-		"next line":    "Password:\n\ngeheimXY7\nweiter",
-		"no colon":     "Kennwort\ngeheimXY7",
-		"in a comment": "# password is\n# geheimXY7\nport 80",
-		"fence":        "Zugang mit Passwort:\n```\ngeheimXY7\n```\n",
-		"section":      "# Server\n\n## Zugangsdaten\n\nmax geheimXY7\n\n### mehr\n\neva geheimXY7\n\n## Danach\n\nText",
-		"underlined":   "Logins\n------\n\nmax geheimXY7\n\nanna geheimXY7",
-		"table":        "| Server | Login | Wert |\n|---|---|---|\n| web01 | max | geheimXY7 |",
-		"csv":          "server;user;x\nweb01;max;geheimXY7",
-		"yaml":         "db:\n  password: >\n    geheimXY7\n    geheimXY7\n  port: 1",
-		"yaml list":    "secrets:\n  - geheimXY7\n\n  - geheimXY7\nport: 1",
-		"url":          "backup nach https://max:geheimXY7@example.com/",
-		"key":          "-----BEGIN PRIVATE KEY-----\nabc\ngeheimXY7\n-----END PRIVATE KEY-----",
-		"root":         "root / geheimXY7",
-		"admin":        "Admin: geheimXY7",
-		"random":       "Wert aGk7bQ9zR4xW geheimXY7",
+		"label":        "Passwort: Kranich7x",
+		"next line":    "Password:\n\nKranich7x\nweiter",
+		"no colon":     "Kennwort\nKranich7x",
+		"in a comment": "# password is\n# Kranich7x\nport 80",
+		"fence":        "Zugang mit Passwort:\n```\nKranich7x\n```\n",
+		"section":      "# Server\n\n## Zugangsdaten\n\nmax Kranich7x\n\n### mehr\n\neva Kranich7x\n\n## Danach\n\nText",
+		"underlined":   "Logins\n------\n\nmax Kranich7x\n\nanna Kranich7x",
+		"table":        "| Server | Login | Wert |\n|---|---|---|\n| web01 | max | Kranich7x |",
+		"csv":          "server;user;x\nweb01;max;Kranich7x",
+		"yaml":         "db:\n  password: >\n    Kranich7x\n    Kranich7x\n  port: 1",
+		"yaml list":    "secrets:\n  - Kranich7x\n\n  - Kranich7x\nport: 1",
+		"url":          "backup nach https://max:Kranich7x@example.com/",
+		"key":          "-----BEGIN PRIVATE KEY-----\nabc\nKranich7x\n-----END PRIVATE KEY-----",
+		"root":         "root / Kranich7x",
+		"admin":        "Admin: Kranich7x",
+		"random":       "Wert aGk7bQ9zR4xW Kranich7x",
 	} {
 		got := Clean(text, "doc")
 		if strings.Contains(got, canary) {
@@ -42,7 +42,7 @@ func TestClean(t *testing.T) {
 	if got := Clean("# Server\n\n## Zugangsdaten\n\nx\n\n## Danach\n\nText", "doc"); !strings.HasSuffix(got, "## Danach\n\nText") {
 		t.Errorf("too much went: %q", got)
 	}
-	if got := Clean("## a\n\nroot geheimXY7\n\n## b\n\n## Token b\n\nx", "doc"); got != "## a\n\n[…]\n\n## b\n\n## […]\n\n[…]" {
+	if got := Clean("## a\n\nroot Kranich7x\n\n## b\n\n## Token b\n\nx", "doc"); got != "## a\n\n[…]\n\n## b\n\n## […]\n\n[…]" {
 		t.Errorf("headings: %q", got)
 	}
 	if got := Clean("db:\n  password: x\n  port: 1", "config"); !strings.HasSuffix(got, "port: 1") {

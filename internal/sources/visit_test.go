@@ -19,7 +19,7 @@ func TestVisit(t *testing.T) {
 	var asked []string
 	pages := map[string]string{
 		"/":          `<html><head><title>Shop</title><script>var kontakt="x@example.com"</script></head><body><h1>Shop</h1><a href="/impressum">Impressum</a> <a href="https://elsewhere.example.org/kontakt">Kontakt</a> <a href="/privacy">Datenschutz</a> <a href="/warenkorb">Warenkorb</a></body></html>`,
-		"/impressum": `<h1>Impressum</h1><p>Medieninhaber: Muster GmbH, office [at] example.com</p><p>Passwort für Presse: geheimXY7</p>`,
+		"/impressum": `<h1>Impressum</h1><p>Medieninhaber: Muster GmbH, office [at] example.com</p><p>Passwort für Presse: Kranich7x</p>`,
 		"/privacy":   `<table><tr><th>Datenschutzbeauftragte</th><td>Eva Beispiel <a href="mailto:dsb@example.com?subject=x">schreiben</a></td></tr></table><p>Zweck: Bestellungen</p>`,
 	}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
