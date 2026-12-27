@@ -1,12 +1,13 @@
 // How the levels of the servers have developed: one small chart for each level, all with the same days, and the numbers as a table.
-import { h, field, uid } from '../dom.js?v=0.9.0';
-import { get } from '../api.js?v=0.9.0';
-import { t } from '../i18n.js?v=0.9.0';
-import { page, errBox, formError, table } from '../ui.js?v=0.9.0';
-import { listHref } from './list.js?v=0.9.0';
-import { num } from './shares.js?v=0.9.0';
-import { areaFields, dayText } from './common.js?v=0.9.0';
-import { WORST, levelBadge } from '../warn/common.js?v=0.9.0';
+import { h, field, uid } from '../dom.js?v=0.10.0';
+import { get } from '../api.js?v=0.10.0';
+import { t } from '../i18n.js?v=0.10.0';
+import { page, errBox, formError, table } from '../ui.js?v=0.10.0';
+import { listHref } from './list.js?v=0.10.0';
+import { num } from './shares.js?v=0.10.0';
+import { areaFields, dayText } from './common.js?v=0.10.0';
+import { WORST, levelBadge } from '../warn/common.js?v=0.10.0';
+import { plain, viewBar } from '../layout/common.js?v=0.10.0';
 
 const W = 600, H = 96; // of a drawing; it is as wide as the page
 
@@ -54,8 +55,9 @@ export async function historyView(query) {
   async function load() {
     const mine = ++turn;
     history.replaceState(null, '', listHref('history', f));
+    bar.show();
     try {
-      const days = await get(`/warnings/history?${new URLSearchParams(f)}`);
+      const days = await get(`/warnings/history?${new URLSearchParams(plain(f))}`);
       if (mine !== turn) return;
       formError(err, null);
       const id = uid('days');
@@ -67,7 +69,8 @@ export async function historyView(query) {
     const s = h('select', { onchange: () => { if (s.value) f[key] = s.value; else delete f[key]; load(); } }, h('option', { value: '' }, any), options.map(([v, x]) => h('option', { value: String(v), selected: f[key] === String(v) }, x)));
     return field(label, s);
   };
-  page(t('nav.history'), h('p', { class: 'help' }, t('history.help')), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/warnings' }, t('warn.back')), h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, t('list.print'))),
-    h('div', { class: 'filter-grid no-print' }, choose('days', t('history.span'), [30, 180, 366].map(n => [n, t('history.days', { n })]), t('history.days', { n: 90 })), await areaFields(choose)), err, out);
+  const bar = await viewBar('history', f);
+  page(bar.title || t('nav.history'), bar.about, h('p', { class: 'help' }, t('history.help')), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/warnings' }, t('warn.back')), h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, t('list.print'))),
+    h('div', { class: 'filter-grid no-print' }, choose('days', t('history.span'), [30, 180, 366].map(n => [n, t('history.days', { n })]), t('history.days', { n: 90 })), await areaFields(choose)), bar.el, err, out);
   await load();
 }

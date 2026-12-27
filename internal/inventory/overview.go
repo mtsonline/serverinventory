@@ -122,6 +122,7 @@ type ChangeFilter struct {
 	Host          int64
 	Network, List int64
 	From, To      string // days, in the time zone of the person
+	Days          int    // instead of From: today and the days before it, so many in all
 	Before        int64
 	Limit         int
 }
@@ -155,6 +156,12 @@ func (s *Service) Changes(ctx context.Context, p *auth.Principal, f ChangeFilter
 		c = append(c, `c.id < @before`)
 	}
 	a["zone"] = Zone(p)
+	if f.Days > 0 {
+		if f.From != "" {
+			return nil, apperr.BadRequest("err.filter")
+		}
+		f.From = today(p).AddDate(0, 0, 1-f.Days).Format(time.DateOnly)
+	}
 	for _, x := range []struct{ name, day, cond string }{{"from", f.From, `c.at >= @from::date::timestamp AT TIME ZONE @zone`}, {"to", f.To, `c.at < (@to::date + 1)::timestamp AT TIME ZONE @zone`}} {
 		if x.day == "" {
 			continue
@@ -185,6 +192,16 @@ func (s *Service) Changes(ctx context.Context, p *auth.Principal, f ChangeFilter
 	return out, err
 }
 
+// today is the day it is for the person, at midnight UTC.
+func today(p *auth.Principal) time.Time {
+	l, err := time.LoadLocation(Zone(p))
+	if err != nil {
+		l = time.UTC
+	}
+	n := time.Now().In(l)
+	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 // Expiry is something that ends on a day. A certificate leads to the
 // websites with sites?expires=, support to the hosts, applications or containers.
 type Expiry struct {
@@ -196,10 +213,14 @@ type Expiry struct {
 }
 
 // Calendar lists what ends in the given days, by day. The past counts too:
-// what has ended and is still there.
-func (s *Service) Calendar(ctx context.Context, p *auth.Principal, from, to string, network, list int64) ([]Expiry, error) {
+// what has ended and is still there. With days instead of from and to these
+// are today and the days after it.
+func (s *Service) Calendar(ctx context.Context, p *auth.Principal, from, to string, days int, network, list int64) ([]Expiry, error) {
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
+	}
+	if days > 0 && from == "" && to == "" {
+		from, to = today(p).Format(time.DateOnly), today(p).AddDate(0, 0, days).Format(time.DateOnly)
 	}
 	a, err := time.Parse(time.DateOnly, from)
 	b, err2 := time.Parse(time.DateOnly, to)

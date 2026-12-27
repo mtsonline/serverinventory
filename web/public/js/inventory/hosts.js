@@ -1,15 +1,15 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.9.0';
-import { get, post, put } from '../api.js?v=0.9.0';
-import { t, fmtDate } from '../i18n.js?v=0.9.0';
-import { app, goto } from '../state.js?v=0.9.0';
-import { errBox, formError, confirmDialog } from '../ui.js?v=0.9.0';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.9.0';
-import { kindName, badge, support, day } from './items.js?v=0.9.0';
-import { createList } from '../lists/list.js?v=0.9.0';
-import { num } from '../lists/shares.js?v=0.9.0';
-import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.9.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.9.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.10.0';
+import { get, post, put } from '../api.js?v=0.10.0';
+import { t, fmtDate } from '../i18n.js?v=0.10.0';
+import { app, goto } from '../state.js?v=0.10.0';
+import { errBox, formError, confirmDialog } from '../ui.js?v=0.10.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.10.0';
+import { kindName, badge, support, day } from './items.js?v=0.10.0';
+import { createList } from '../lists/list.js?v=0.10.0';
+import { num } from '../lists/shares.js?v=0.10.0';
+import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.10.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.10.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** Missing updates; "not known" is never "none". */
@@ -49,13 +49,16 @@ const groups = (warnings) => [
   { by: 'tag', label: t('host.tag'), name: (v) => v },
 ];
 
+/** What the list of servers and a tile with it have in common. */
+export const hostParts = (who) => ({ path: '/hosts', rows: d => d.hosts, columns: columns(), standard: STANDARD, sort: 'name', groups: groups(canSomewhere(WARN, who)) });
+
 /** The list; query: filter, order and page in the address, so a view can be kept and shared as a link. */
 export async function hostsView(query = '') {
   const [networks, lists, tags, systems, contacts, apps, kinds] = await Promise.all([get('/networks'), get('/lists'), get('/tags'), get('/systems'), seesContacts() ? get('/contacts') : [], get('/app-versions'), get('/site-kinds')]);
   const edit = canSomewhere(EDIT), check = canSomewhere(CHECK);
   const count = (n) => t(n === 1 ? 'host.count_one' : 'host.count', { n: num(n) });
   const l = createList({
-    kind: 'hosts', path: '/hosts', rows: d => d.hosts, filters: FILTERS, columns: columns(), standard: STANDARD, sort: 'name', groups: groups(canSomewhere(WARN)),
+    kind: 'hosts', ...hostParts(), filters: FILTERS,
     sorts: [['', 'name'], ['-name', 'name_desc'], ['address', 'address'], ['-updated', 'updated'], ['-created', 'created']].map(([v, k]) => [v, t(`host.sort_${k}`)]),
     size: t('host.page_size'), unit: t('nav.hosts'), count,
     none: (filtered) => (filtered ? t(l.f.trash ? 'host.trash_empty' : 'host.none_found') : t(edit ? 'host.none_edit' : 'host.none')),

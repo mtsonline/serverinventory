@@ -13,8 +13,8 @@ import (
 
 // warnRoutes adds the warnings and their thresholds.
 func (s *Server) warnRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/warnings", s.user(s.warnings))
-	h("GET /api/v1/warnings/summary", s.user(s.warningSummary))
+	h("GET /api/v1/warnings", s.seen(s.warnings))
+	h("GET /api/v1/warnings/summary", s.seen(s.warningSummary))
 	h("GET /api/v1/warnings/{id}/events", s.user(s.warningEvents))
 	h("POST /api/v1/warnings/handle", s.user(s.handleWarnings))
 	h("GET /api/v1/hosts/{id}/health", s.user(s.hostHealth))

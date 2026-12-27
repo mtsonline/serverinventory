@@ -319,6 +319,25 @@ curl -sf -H "$H" "$B/updates/export.csv?sep=semicolon"
 - `POST /sites/duties` (auch `/apps`, `/containers`) trägt für mehrere zugleich eine Zuständigkeit ein oder, mit `remove`, aus:
   `{"ids":[…],"duty":"technical","contact_id":…,"remove":false}`. Es gilt für alle genannten oder für keine.
 
+## Ansichten, Vorgaben und Berichte
+
+```sh
+curl -sf -H "$H" "$B/me"                                         # layout: was für diese Person gilt, samt ihren Ansichten
+curl -sf -H "$H" -X POST "$B/views" -d '{"name":"Kritisch","kind":"hosts","query":"level=critical&view=cards","shared":true}'
+curl -sf -H "$H" -X PUT "$B/me/layout" -d '{"start":"view:critical","tiles":[{"type":"number","view":"new"},{"type":"share","view":"hosts","by":"os","rows":8}]}'
+REPORT=$(curl -sf -H "$H" -X POST "$B/me/reports" -d '{"view":"new","rhythm":"weekly","day":1,"hour":7,"skip_empty":true}' | jq .id)
+curl -sf -H "$H" -X POST "$B/me/reports/$REPORT/send"             # sofort senden
+ROLE=$(curl -sf -H "$H" "$B/roles" | jq '.[0].id')
+curl -sf -H "$H" -X POST "$B/presets" -d "{\"role_id\":$ROLE,\"fixed\":true,\"settings\":{\"pages\":[\"hosts\",\"sites\"]}}"  # nur Admins
+curl -sf -H "$H" "$B/presets/preview?user=1"                     # nur Admins: was diese Person sieht
+```
+
+- `query` ist, was in der Adresse der Liste steht: Filter, `sort`, `view`, `group`, `columns`, `limit`.
+- Eine Ansicht wird mit ihrer Nummer genannt oder, wenn sie mitgeliefert ist, mit ihrem Kürzel (`layout.supplied`).
+- `PUT /me/layout` ersetzt die ganze eigene Einrichtung; was darin fehlt, folgt wieder der Vorgabe.
+- Nichts davon gibt ein Recht: Jede Liste, jede Kachel und jeder Bericht zeigt nur, was die Person zu diesem Zeitpunkt sehen darf.
+- Mit `?as=<Personennummer>` liefern die Listen und Zahlen der Übersicht Admins das, was diese Person sieht.
+
 ## Protokoll (Recht `core.audit.read`, Admins immer)
 
 ```sh

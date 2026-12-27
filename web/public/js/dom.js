@@ -79,7 +79,8 @@ export function dialog(title, body, actions) {
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   const opener = document.activeElement;
-  dlg.addEventListener('close', () => opener && opener.focus && opener.focus());
+  // the browser gives the focus back by itself; the event can come so late that the person is already elsewhere
+  dlg.addEventListener('close', () => { if (document.activeElement === document.body) opener?.focus?.(); });
   dlg.showModal();
   return dlg;
 }

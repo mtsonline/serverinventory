@@ -58,6 +58,10 @@ var Kinds = []Kind{
 		"de": {"{{site}}, Tagesübersicht: {{title}}", "Hallo,\n\nseit der letzten Übersicht:\n\n{{list}}\n\nAnsehen: {{link}}\n\nOffene Warnungen: {{open}}.\n\nWelche Meldungen du bekommst, stellst du in der App im Profil unter „Mitteilungen“ ein.\n"},
 		"en": {"{{site}}, daily summary: {{title}}", "Hello,\n\nsince the last summary:\n\n{{list}}\n\nHave a look: {{link}}\n\nOpen warnings: {{open}}.\n\nYou choose in the app which messages you get: in the profile, under \"Notifications\".\n"},
 	}},
+	{Key: "report", Vars: []string{"title", "count", "list", "time", "link"}, Default: map[string]Text{
+		"de": {"{{site}}: {{title}} ({{count}})", "Hallo,\n\n„{{title}}“, Stand {{time}}. Einträge: {{count}}.\n\n{{list}}\n\nIn der App ansehen: {{link}}\n\nWann dieser Bericht kommt, stellst du in der App unter „Berichte“ ein.\n"},
+		"en": {"{{site}}: {{title}} ({{count}})", "Hello,\n\n“{{title}}” as of {{time}}. Entries: {{count}}.\n\n{{list}}\n\nHave a look in the app: {{link}}\n\nYou choose in the app when this report comes: under “Reports”.\n"},
+	}},
 }
 
 // Common are the placeholders every mail has: the recipient's name and

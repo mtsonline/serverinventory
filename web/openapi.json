@@ -2147,6 +2147,14 @@
        ]
       },
       "description": "warning: any of soft, hard and critical"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -2409,6 +2417,14 @@
        ]
       },
       "description": "warning: any of soft, hard and critical"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -3121,7 +3137,17 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ]
    },
    "post": {
     "operationId": "createNetwork",
@@ -3272,7 +3298,17 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ]
    },
    "post": {
     "operationId": "createList",
@@ -4664,7 +4700,17 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ]
    }
   },
   "/host-keys/decide": {
@@ -4879,6 +4925,14 @@
        "type": "boolean"
       },
       "description": "true: only those that were hidden"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -5104,6 +5158,14 @@
        ]
       },
       "description": "default 50"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -5224,6 +5286,14 @@
        "type": "integer"
       },
       "description": "servers on this list"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -5273,6 +5343,14 @@
        "type": "integer"
       },
       "description": "only this list"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -5430,7 +5508,17 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ]
    }
   },
   "/warnings/{id}/events": {
@@ -6365,6 +6453,14 @@
        "default": 50
       },
       "description": ""
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -6556,6 +6652,14 @@
        "default": false
       },
       "description": "only those that are no longer found"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -7205,6 +7309,14 @@
        "default": 50
       },
       "description": ""
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -7351,6 +7463,14 @@
        "default": false
       },
       "description": "only those that are no longer found"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -7925,6 +8045,14 @@
        ]
       },
       "description": ""
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -8087,6 +8215,16 @@
       "description": "only this list"
      },
      {
+      "name": "days",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3650
+      },
+      "description": "instead of from: today and the days before it, so many in all"
+     },
+     {
       "name": "from",
       "in": "query",
       "schema": {
@@ -8111,6 +8249,14 @@
        "type": "integer"
       },
       "description": "id of the last entry already shown"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -8188,6 +8334,16 @@
       "description": "only this list"
      },
      {
+      "name": "days",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3650
+      },
+      "description": "instead of from: today and the days before it, so many in all"
+     },
+     {
       "name": "from",
       "in": "query",
       "schema": {
@@ -8246,8 +8402,7 @@
        "type": "string",
        "format": "date"
       },
-      "description": "",
-      "required": true
+      "description": "with the other one, or days instead"
      },
      {
       "name": "to",
@@ -8256,8 +8411,17 @@
        "type": "string",
        "format": "date"
       },
-      "description": "",
-      "required": true
+      "description": "with the other one, or days instead"
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3650
+      },
+      "description": "instead of from and to: today and the days after it"
      },
      {
       "name": "network",
@@ -8274,6 +8438,14 @@
        "type": "integer"
       },
       "description": "only this list"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -8587,6 +8759,14 @@
        "default": 50
       },
       "description": ""
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -8787,6 +8967,14 @@
        "default": false
       },
       "description": "only those that are no longer found"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
      }
     ],
     "responses": {
@@ -9308,7 +9496,17 @@
      "default": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ]
    }
   },
   "/helper-codes": {
@@ -10130,6 +10328,485 @@
      }
     }
    }
+  },
+  "/views": {
+   "post": {
+    "operationId": "createView",
+    "summary": "Save a view; for everyone: admins",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ViewInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/views/{id}": {
+   "get": {
+    "operationId": "view",
+    "summary": "One view: an own one, one for everyone or one that was shared",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/View"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateView",
+    "summary": "Change a view (its kind stays)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ViewInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteView",
+    "summary": "Delete a view; tiles and reports with it say that it is gone",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/layout": {
+   "get": {
+    "operationId": "ownLayout",
+    "summary": "What the person has arranged, also what a fixed preset keeps from being used",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LayoutSettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveLayout",
+    "summary": "Arrange the own start page and menu; what is not sent goes back to the preset",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LayoutSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/reports": {
+   "get": {
+    "operationId": "reports",
+    "summary": "The own reports by mail",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Report"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createReport",
+    "summary": "A view by mail at fixed times",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/reports/{id}": {
+   "put": {
+    "operationId": "updateReport",
+    "summary": "Change a report",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteReport",
+    "summary": "Delete a report",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/reports/{id}/send": {
+   "post": {
+    "operationId": "sendReport",
+    "summary": "Send a report to the own address now",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "state": {
+           "enum": [
+            "sent",
+            "gone",
+            "forbidden",
+            "broken"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/presets": {
+   "get": {
+    "operationId": "presets",
+    "summary": "What admins preset (admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Preset"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createPreset",
+    "summary": "A preset for a person, a group, a role or everyone (admin)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Preset"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/presets/{id}": {
+   "put": {
+    "operationId": "updatePreset",
+    "summary": "Change a preset; for whom it is stays (admin)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Preset"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deletePreset",
+    "summary": "Delete a preset (admin)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/presets/preview": {
+   "get": {
+    "operationId": "previewLayout",
+    "summary": "What a person sees, without logging in as them (admin)",
+    "parameters": [
+     {
+      "name": "user",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "number of the person"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LayoutPreview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -10265,6 +10942,9 @@
        "type": "string"
       },
       "description": "permissions the person has for some networks, lists or hosts only"
+     },
+     "layout": {
+      "$ref": "#/components/schemas/Layout"
      }
     }
    },
@@ -10659,6 +11339,27 @@
        "type": "object"
       },
       "description": "comments the person wrote or changed"
+     },
+     "views": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "saved views"
+     },
+     "layout": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "own start page and menu, and what admins preset for the person"
+     },
+     "reports": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "reports by mail"
      }
     }
    },
@@ -15392,6 +16093,424 @@
       "type": "boolean"
      }
     }
+   },
+   "View": {
+    "type": "object",
+    "description": "A list with its filter, order and look under a name",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "hosts",
+       "sites",
+       "apps",
+       "containers",
+       "warnings",
+       "updates",
+       "changes",
+       "calendar",
+       "history"
+      ]
+     },
+     "query": {
+      "type": "string",
+      "description": "as in the address of the list: filter, sort, view, group, columns"
+     },
+     "everyone": {
+      "type": "boolean",
+      "description": "made by admins for all"
+     },
+     "shared": {
+      "type": "boolean",
+      "description": "whoever is logged in may open it with the link"
+     },
+     "mine": {
+      "type": "boolean"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "ViewInput": {
+    "type": "object",
+    "required": [
+     "name",
+     "kind"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "kind": {
+      "enum": [
+       "hosts",
+       "sites",
+       "apps",
+       "containers",
+       "warnings",
+       "updates",
+       "changes",
+       "calendar",
+       "history"
+      ]
+     },
+     "query": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "everyone": {
+      "type": "boolean",
+      "description": "admins only; such a view stays one"
+     },
+     "shared": {
+      "type": "boolean"
+     }
+    }
+   },
+   "SuppliedView": {
+    "type": "object",
+    "description": "A view that comes with the app",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "hosts",
+       "sites",
+       "apps",
+       "containers",
+       "warnings",
+       "updates",
+       "changes",
+       "calendar",
+       "history"
+      ]
+     },
+     "query": {
+      "type": "string"
+     }
+    }
+   },
+   "Tile": {
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "properties": {
+     "type": {
+      "enum": [
+       "number",
+       "list",
+       "share",
+       "history",
+       "levels",
+       "tasks"
+      ],
+      "description": "number: hosts, sites, apps, containers, warnings, updates; list: all but history; share: a distribution; history: of the levels; levels and tasks have no view"
+     },
+     "view": {
+      "type": "string",
+      "description": "number of a saved view or key of a supplied one"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "by": {
+      "type": "string",
+      "description": "share: the property, as in /counts"
+     },
+     "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25
+     },
+     "wide": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Look": {
+    "type": "object",
+    "properties": {
+     "view": {
+      "enum": [
+       "table",
+       "cards"
+      ]
+     },
+     "columns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "limit": {
+      "enum": [
+       25,
+       50,
+       100,
+       250
+      ]
+     }
+    }
+   },
+   "LayoutSettings": {
+    "type": "object",
+    "description": "What is missing is left open",
+    "properties": {
+     "pages": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "pages in the menu"
+     },
+     "views": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "presets only: views for everyone in the menu, by number"
+     },
+     "start": {
+      "type": "string",
+      "description": "home, page:<name> or view:<number or key>"
+     },
+     "tiles": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Tile"
+      },
+      "maxItems": 40
+     },
+     "looks": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Look"
+      },
+      "description": "presets only: by kind of list"
+     }
+    }
+   },
+   "Layout": {
+    "description": "What holds for a person: person before group before role before everyone. It only arranges and gives no rights.",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/LayoutSettings"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "fixed": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "what the person cannot change: pages, start, tiles, looks:<kind>"
+       },
+       "own": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "what the person has arranged and what is in use"
+       },
+       "saved": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/View"
+        }
+       },
+       "supplied": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/SuppliedView"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "Preset": {
+    "type": "object",
+    "required": [
+     "settings"
+    ],
+    "description": "For a person, a group, a role or (none of them) everyone",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "user_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "group_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "role_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "rank": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "among several groups or roles the smaller number wins"
+     },
+     "fixed": {
+      "type": "boolean",
+      "description": "the person cannot change it"
+     },
+     "settings": {
+      "$ref": "#/components/schemas/LayoutSettings"
+     }
+    }
+   },
+   "LayoutPreview": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "layout": {
+      "$ref": "#/components/schemas/Layout"
+     },
+     "perms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "scoped": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "admin": {
+      "type": "boolean"
+     }
+    }
+   },
+   "ReportInput": {
+    "type": "object",
+    "required": [
+     "view",
+     "rhythm",
+     "hour"
+    ],
+    "properties": {
+     "view": {
+      "type": "string",
+      "description": "number of a saved view or key of a supplied one"
+     },
+     "rhythm": {
+      "enum": [
+       "daily",
+       "weekly",
+       "monthly"
+      ]
+     },
+     "day": {
+      "type": "integer",
+      "description": "weekday 1 (Monday) to 7, day of the month 1 to 28, daily 0"
+     },
+     "hour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23,
+      "description": "in the time zone of the person"
+     },
+     "skip_empty": {
+      "type": "boolean",
+      "description": "no mail when there is nothing in it"
+     },
+     "paused": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Report": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/ReportInput"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string",
+        "description": "of a saved view; empty for a supplied one or when it is gone"
+       },
+       "next_at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time",
+        "description": "null while paused"
+       },
+       "sent_at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time",
+        "description": "the last mail"
+       },
+       "handled_at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time",
+        "description": "the last time it was due"
+       },
+       "state": {
+        "enum": [
+         "",
+         "sent",
+         "empty",
+         "gone",
+         "forbidden",
+         "broken"
+        ],
+        "description": "how that ended"
+       },
+       "total": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "entries in it"
+       }
+      }
+     }
+    ]
    }
   },
   "responses": {

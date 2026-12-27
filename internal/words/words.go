@@ -100,3 +100,15 @@ func (s Speaker) Day(t time.Time) string {
 	}
 	return t.Format("2 Jan 2006")
 }
+
+// Clean makes one short line of what a server told: it must not be able to
+// write its own paragraphs into a mail.
+func Clean(v string) string {
+	r := []rune(strings.Join(strings.FieldsFunc(v, func(r rune) bool {
+		return r <= ' ' || r == 0x7f || r >= 0x80 && r <= 0xa0 || r >= 0x2028 && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+	}), " "))
+	if len(r) > 200 {
+		return string(r[:199]) + "…"
+	}
+	return string(r)
+}

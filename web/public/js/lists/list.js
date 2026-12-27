@@ -1,17 +1,20 @@
 // The frame all long lists share: filter in the address, columns, table, cards, chart, groups, pages,
 // several at once, CSV and print. The page of a list says what its columns, filters and actions are.
-import { h, field, announce, uid } from '../dom.js?v=0.9.0';
-import { get } from '../api.js?v=0.9.0';
-import { t, fmtDate } from '../i18n.js?v=0.9.0';
-import { page, errBox, formError, download } from '../ui.js?v=0.9.0';
-import { shareTable, remarks, num } from './shares.js?v=0.9.0';
+import { h, field, announce, uid } from '../dom.js?v=0.10.0';
+import { get } from '../api.js?v=0.10.0';
+import { t, fmtDate } from '../i18n.js?v=0.10.0';
+import { app } from '../state.js?v=0.10.0';
+import { page, errBox, formError, download } from '../ui.js?v=0.10.0';
+import { shareTable, remarks, num } from './shares.js?v=0.10.0';
+import { lookOf, plain, viewBar } from '../layout/common.js?v=0.10.0';
 
 /** Settings of a list on this device. */
 const pref = (kind, key, value) => {
   const k = `si-${kind}-${key}`;
-  try { if (value === undefined) return localStorage.getItem(k); localStorage.setItem(k, value); } catch { /* private mode: not kept */ }
+  try { if (value === undefined) return localStorage.getItem(k); if (value === null) localStorage.removeItem(k); else localStorage.setItem(k, value); } catch { /* private mode: not kept */ }
   return null;
 };
+const LOOKS = ['view', 'columns', 'limit'];
 
 /** Address of a list with a filter. */
 export function listHref(kind, filter = {}) {
@@ -34,22 +37,31 @@ const opened = new Map(); // "hosts os" -> the open groups; they stay open while
  *   count(n), none(filtered), size: texts
  *   endless   the API has no pages: it goes on with before=<id of the last entry>
  *   pick      {may(x), key(x), name(x), text(n), all, none, actions(chosen, list)}: choosing several
+ * query: of the address, or the filter as an object, which then goes on being used
  */
 export function createList(spec, query) {
   const { kind, columns } = spec;
-  const f = Object.fromEntries(new URLSearchParams(query || ''));
+  const f = typeof query === 'object' ? query : Object.fromEntries(new URLSearchParams(query || ''));
   const controls = [];
   const chosen = new Map(); // key -> entry, stays while turning pages
   const [head, ...rest] = columns;
   const standard = spec.standard || rest.map(c => c.id);
-  let shown = (pref(kind, 'columns') ?? standard.join(' ')).split(' ').filter(id => rest.some(c => c.id === id));
-  let blocks = [], turn = 0;
+  // how it looks: what the address says (a saved view), what admins fixed, what was chosen on this device, what admins suggest
+  const look = lookOf(kind);
+  const kept = (key) => (look.fixed.includes(key) ? look[key] : pref(kind, key) ?? look[key]);
+  const columnsOf = (q) => (q.columns ?? kept('columns') ?? standard.join(' ')).split(' ').filter(id => rest.some(c => c.id === id));
+  const limitOf = (q) => q.limit || kept('limit') || '50';
+  let shown = columnsOf(f);
+  let blocks = [], turn = 0, bar = null;
 
   const groups = spec.groups || [];
   // a list that is filtered by a property cannot be grouped by it as well
   const group = () => groups.find(g => g.by === f.group && !f[g.by]);
-  const view = () => (f.view === 'chart' && groups.length ? 'chart' : ['table', 'cards'].includes(f.view) ? f.view : pref(kind, 'view') === 'cards' ? 'cards' : 'table');
-  const filter = () => { const q = { ...f }; for (const k of ['group', 'view', 'page']) delete q[k]; return q; };
+  const tableOrCards = (q) => (['table', 'cards'].includes(q.view) ? q.view : kept('view') === 'cards' ? 'cards' : 'table');
+  const view = () => (f.view === 'chart' && groups.length ? 'chart' : tableOrCards(f));
+  const filter = () => { const q = plain(f); for (const k of ['group', 'view', 'columns', 'limit']) delete q[k]; return q; };
+  /** All that a saved view keeps of an address: the filter and how the list looks. */
+  const whole = (q) => ({ ...plain(q), view: q.view === 'chart' ? 'chart' : tableOrCards(q), columns: columnsOf(q).join(' ') || '-', ...(spec.endless ? {} : { limit: limitOf(q) }) });
   const filtered = () => spec.filters.some(k => f[k]);
 
   // ---- filter
@@ -101,7 +113,7 @@ export function createList(spec, query) {
     if (value) f[key] = value; else delete f[key];
     if (key !== 'page') delete f.page;
     spec.onSet?.(key);
-    for (const c of controls) if (c.key === key) c.show();
+    for (const c of controls) if (c.key === key || !f[c.key]) c.show();
     return load();
   }
 
@@ -126,7 +138,7 @@ export function createList(spec, query) {
         b.rows = l; data = { more: l.length === spec.endless }; draw();
         return;
       }
-      const q = { limit: pref(kind, 'limit') || '50', ...filter(), ...extra };
+      const q = { ...filter(), limit: limitOf(f), ...extra };
       const n = extra ? at : Number(f.page) || 1;
       const d = await get(`${spec.path}?${new URLSearchParams(n > 1 ? { ...q, page: String(n) } : q)}`);
       if (now !== mine || all !== turn) return; // a newer question is on its way
@@ -264,17 +276,25 @@ export function createList(spec, query) {
   }
 
   // ---- how the list looks
-  const keep = (key, value) => pref(kind, key, value);
+  /** Keeps a choice: in the address when it is there (a saved view), else on this device. */
+  const keep = (key, value) => {
+    if (key in f || f.saved) { f[key] = value; history.replaceState(null, '', listHref(kind, f)); bar?.show(); } else pref(kind, key, value);
+    ownLook.hidden = !LOOKS.some(k => pref(kind, k) !== null);
+  };
+  const ownLook = h('button', { type: 'button', class: 'btn small', hidden: !LOOKS.some(k => pref(kind, k) !== null), onclick: () => {
+    for (const k of LOOKS) pref(kind, k, null);
+    announce(t('layout.look_reset_done')); app.route();
+  } }, t('layout.look_reset'));
   const boxes = rest.map(c => h('input', { type: 'checkbox', checked: shown.includes(c.id), onchange: () => {
     shown = rest.filter((x, i) => boxes[i].checked).map(x => x.id);
-    keep('columns', shown.join(' ')); for (const b of blocks) b.draw();
+    keep('columns', shown.join(' ') || '-'); for (const b of blocks) b.draw();
   } }));
   const viewIs = h('select', { onchange: () => {
-    if (viewIs.value === 'chart') { f.view = 'chart'; if (!group()) f.group = groups.find(g => !f[g.by])?.by; } else { delete f.view; keep('view', viewIs.value); }
+    if (viewIs.value === 'chart') { f.view = 'chart'; if (!group()) f.group = groups.find(g => !f[g.by])?.by; } else { if (f.view === 'chart') delete f.view; keep('view', viewIs.value); }
     delete f.page; load();
   } });
   const groupIs = h('select', { onchange: () => { if (groupIs.value) f.group = groupIs.value; else delete f.group; delete f.page; load(); } });
-  const size = h('select', { onchange: () => { keep('limit', size.value); set('page', ''); } }, ['25', '50', '100', '250'].map(n => h('option', { value: n, selected: (pref(kind, 'limit') || '50') === n }, n)));
+  const size = h('select', { onchange: () => { keep('limit', size.value); set('page', ''); } }, ['25', '50', '100', '250'].map(n => h('option', { value: n, selected: limitOf(f) === n }, n)));
   const known = spec.sorts || [];
   const orders = [...known, ...columns.filter(c => c.sort).flatMap(c => [c.sort, `-${c.sort}`].filter(k => k !== spec.sort || !known.some(([v]) => v === '')).filter(k => !known.some(([v]) => v === k))
     .map(k => [k === spec.sort ? '' : k, t(k.startsWith('-') !== !!c.down ? 'list.sort_down' : 'list.sort_up', { name: c.label })]))];
@@ -282,17 +302,19 @@ export function createList(spec, query) {
   function show() {
     const free = groups.filter(g => !f[g.by]), chart = view() === 'chart' && free.length > 0;
     if (f.view === 'chart' && !free.length) delete f.view;
-    viewIs.replaceChildren(...['table', 'cards', ...(free.length ? ['chart'] : [])].map(v => h('option', { value: v, selected: view() === v }, t(`host.view_${v}`))));
+    viewIs.replaceChildren(...[...['table', 'cards'].filter(v => !look.fixed.includes('view') || v === tableOrCards(f)), ...(free.length ? ['chart'] : [])].map(v => h('option', { value: v, selected: view() === v }, t(`host.view_${v}`))));
     groupIs.replaceChildren(...(chart ? [] : [h('option', { value: '' }, t('list.no_group'))]), ...free.map(g => h('option', { value: g.by, selected: g === group() }, g.label)));
     groupWrap.querySelector('label').textContent = t(chart ? 'list.chart_by' : 'list.group');
     groupWrap.hidden = !free.length;
     if (sort) sort.value = f.sort || '';
-    for (const el of [sortWrap, sizeWrap, colsWrap]) if (el) el.hidden = chart; // a chart has none of these
+    for (const [el, key] of [[sortWrap], [sizeWrap, 'limit'], [colsWrap, 'columns']]) if (el) el.hidden = chart || look.fixed.includes(key); // a chart has none of these
+    bar?.show();
   }
   const groupWrap = field(t('list.group'), groupIs);
   const sortWrap = sort ? field(t('host.sort'), sort) : null, sizeWrap = spec.endless ? null : field(spec.size || t('list.page_size'), size);
   const colsWrap = h('fieldset', { class: 'choices' }, h('legend', {}, t('host.columns')), rest.map((c, i) => field(c.label, boxes[i])));
-  const look = h('details', { class: 'look', open: f.view === 'chart' || !!f.group }, h('summary', {}, t('host.look')), h('div', { class: 'inline-fields' }, field(t('host.view'), viewIs), groups.length ? groupWrap : null, sortWrap, sizeWrap), colsWrap);
+  const lookBox = h('details', { class: 'look', open: f.view === 'chart' || !!f.group }, h('summary', {}, t('host.look')), h('div', { class: 'inline-fields' }, field(t('host.view'), viewIs), groups.length ? groupWrap : null, sortWrap, sizeWrap), colsWrap,
+    look.fixed.length ? h('p', { class: 'help' }, t('layout.look_fixed')) : null, ownLook);
 
   /** On paper: which filter it was and when. */
   function print() {
@@ -310,11 +332,12 @@ export function createList(spec, query) {
 
   /** Draws the page. before: above the filter; fields: of the filter; after: below the list. */
   api.open = async ({ title, before, label, fields, after }) => {
-    page(title, before, printed,
+    bar = await viewBar(kind, f, whole);
+    page(bar.title || title, bar.about, before, printed,
       h('form', { class: 'filters', role: 'search', 'aria-label': label, onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); set('q', search.value.trim()); } },
         spec.filters.includes('q') ? field(t('host.search'), search) : null,
         h('details', { class: 'more', open: matchMedia('(min-width: 48rem)').matches || spec.filters.some(k => k !== 'q' && f[k]) }, h('summary', {}, t(spec.filters.includes('q') ? 'host.more_filters' : 'list.filter')), h('div', { class: 'filter-grid' }, fields)), reset),
-      look, err, count, bulk, out, after);
+      lookBox, bar.el, err, count, bulk, out, after);
     await load();
   };
   return api;

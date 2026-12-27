@@ -23,6 +23,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
 	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/layout"
 	"github.com/mtsonline/serverinventory/internal/mail"
 	"github.com/mtsonline/serverinventory/internal/manage"
 	"github.com/mtsonline/serverinventory/internal/notice"
@@ -196,6 +197,7 @@ func serve(ctx context.Context) error {
 	wake := func() { a.sender.Wake(); a.push.Wake() }
 	notices := &notice.Service{Pool: a.manage.Pool, Auth: a.auth, BaseURL: strings.TrimRight(cfg.BaseURL.String(), "/"), Wake: wake}
 	go notices.Run(ctx)
+	layouts := &layout.Service{Pool: a.manage.Pool, Auth: a.auth, BaseURL: notices.BaseURL, Wake: wake}
 	go func() { // directory sync on its schedule (off until an admin switches it on)
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()
@@ -235,8 +237,10 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Versions: online, Notice: notices}
-	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Versions: online, Notice: notices, Layout: layouts}
+	handler := s.Handler() // it also tells the reports how to read the lists
+	go layouts.Run(ctx)
+	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() { // #nosec G118 -- shutdown after the signal: the request contexts are already gone
 		<-ctx.Done()

@@ -8,26 +8,25 @@ import (
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/notice"
-	"github.com/mtsonline/serverinventory/internal/probe"
 )
 
 // figuresRoutes adds what puts the inventory together: counts, history,
 // updates, changes, what ends when, the search and the tables to take along.
 func (s *Server) figuresRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/hosts/counts", s.user(s.hostCounts))
-	h("GET /api/v1/warnings/counts", s.user(s.warningCounts))
+	h("GET /api/v1/hosts/counts", s.seen(s.hostCounts))
+	h("GET /api/v1/warnings/counts", s.seen(s.warningCounts))
 	h("GET /api/v1/warnings/export.csv", s.user(s.exportWarnings))
-	h("GET /api/v1/warnings/history", s.user(s.warningHistory))
+	h("GET /api/v1/warnings/history", s.seen(s.warningHistory))
 	for _, kind := range []string{"sites", "apps", "containers"} {
-		h("GET /api/v1/"+kind+"/counts", s.user(s.itemCounts(kind)))
+		h("GET /api/v1/"+kind+"/counts", s.seen(s.itemCounts(kind)))
 		h("GET /api/v1/"+kind+"/export.csv", s.user(s.exportItems(kind)))
 		h("POST /api/v1/"+kind+"/duties", s.user(s.changeDuties(kind)))
 	}
-	h("GET /api/v1/updates", s.user(s.updates))
+	h("GET /api/v1/updates", s.seen(s.updates))
 	h("GET /api/v1/updates/export.csv", s.user(s.exportUpdates))
-	h("GET /api/v1/changes", s.user(s.allChanges))
+	h("GET /api/v1/changes", s.seen(s.allChanges))
 	h("GET /api/v1/changes/export.csv", s.user(s.exportChanges))
-	h("GET /api/v1/calendar", s.user(s.calendar))
+	h("GET /api/v1/calendar", s.seen(s.calendar))
 	h("GET /api/v1/search", s.user(s.search))
 }
 
@@ -171,7 +170,17 @@ func changeFilter(r *http.Request) (inventory.ChangeFilter, error) {
 			return f, err
 		}
 	}
-	return f, nil
+	f.Days, err = days(r)
+	return f, err
+}
+
+// days reads a span counted from today; 0: none was asked for.
+func days(r *http.Request) (int, error) {
+	n, err := number(r, "days")
+	if err != nil || n < 0 || n > 3650 {
+		return 0, apperr.BadRequest("err.filter")
+	}
+	return int(n), nil
 }
 
 func (s *Server) allChanges(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
@@ -188,19 +197,7 @@ func (s *Server) exportChanges(w http.ResponseWriter, r *http.Request, p *auth.P
 	if err != nil {
 		return err
 	}
-	label := func(module, field string) string {
-		for _, m := range probe.Manifests() {
-			for _, x := range m.Fields {
-				if m.ID == module && x.ID == field {
-					if p.Lang == "en" {
-						return x.Label.En
-					}
-					return x.Label.De
-				}
-			}
-		}
-		return module + "." + field
-	}
+	label := func(module, field string) string { return fieldName(p, module, field) }
 	return s.Inventory.ExportChanges(r.Context(), p, f, label, separator(r), &csvAnswer{w: w, name: "changes.csv"})
 }
 
@@ -209,8 +206,12 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	if err != nil {
 		return err
 	}
+	n, err := days(r)
+	if err != nil {
+		return err
+	}
 	q := r.URL.Query()
-	v, err := s.Inventory.Calendar(r.Context(), p, q.Get("from"), q.Get("to"), network, list)
+	v, err := s.Inventory.Calendar(r.Context(), p, q.Get("from"), q.Get("to"), n, network, list)
 	return answer(w, v, err)
 }
 

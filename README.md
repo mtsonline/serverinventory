@@ -54,6 +54,9 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
   Updates nach Paket, Änderungen aller Server, Ablaufkalender für Zertifikate und Support, Verlauf der Stufen je Tag und ein
   Suchfeld über alles. Jede Zahl entsteht mit denselben Bedingungen wie die Liste, zu der sie führt, und zeigt nie mehr, als
   die Person sehen darf.
+- **Eigene Übersicht und Ansichten:** Jede Liste lässt sich mit Filter, Spalten und Darstellung als Ansicht speichern, teilen, als
+  Kachel auf die Übersicht legen und als Bericht regelmäßig per Mail schicken. Admins geben Menü, Startseite und Darstellung für
+  Personen, Gruppen, Rollen oder alle vor, änderbar oder fest, und sehen in einer Vorschau, was eine Person sieht.
 - **Kommentare** zu Servern, Webseiten, Anwendungen, Containern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
   frühere Fassungen bleiben lesbar.
 - **Zuständige** für Technik, Fachliches und Datenschutz, an Webseite, Anwendung, Container, Server, an einer Liste oder an einem Netz. Es gilt der
@@ -263,6 +266,7 @@ internal/auth/        Anmeldung, Sitzungen, API-Schlüssel, Benutzer, Gruppen, R
 internal/directory/   Verzeichnis-Abgleich (LDAP)
 internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
 internal/inventory/   Server, Netze, Listen, Kommentare, Zuständige
+internal/layout/      Gespeicherte Ansichten, eigene Einrichtung, Vorgaben, Berichte per Mail
 internal/connect/     SSH-Zugänge, Verbindungseinstellungen, Host-Keys
 internal/probe/       Prüfmodule mit Manifest (`modules/*.json`), Auswertung, Ablauf einer Prüfung; ohne Datenbank und SSH
 internal/collect/     Sammler: Warteschlange, SSH, Netzsuche, Speichern

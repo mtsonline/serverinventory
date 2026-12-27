@@ -1,23 +1,25 @@
 // Administration: one page per area, each loads only what it shows.
-import { h } from '../dom.js?v=0.9.0';
-import { t } from '../i18n.js?v=0.9.0';
-import { state } from '../state.js?v=0.9.0';
-import { page, onLogin } from '../ui.js?v=0.9.0';
-import { usersView } from './users.js?v=0.9.0';
-import { groupsView } from './groups.js?v=0.9.0';
-import { rolesView } from './roles.js?v=0.9.0';
-import { loginSettingsView } from './login.js?v=0.9.0';
-import { directoryView } from './directory.js?v=0.9.0';
-import { brandingView } from './branding.js?v=0.9.0';
-import { mailView } from './mail.js?v=0.9.0';
-import { retentionView, sessionView, pushView } from './settings.js?v=0.9.0';
-import { auditView } from './audit.js?v=0.9.0';
+import { h } from '../dom.js?v=0.10.0';
+import { t } from '../i18n.js?v=0.10.0';
+import { state } from '../state.js?v=0.10.0';
+import { page, onLogin } from '../ui.js?v=0.10.0';
+import { usersView } from './users.js?v=0.10.0';
+import { groupsView } from './groups.js?v=0.10.0';
+import { rolesView } from './roles.js?v=0.10.0';
+import { loginSettingsView } from './login.js?v=0.10.0';
+import { directoryView } from './directory.js?v=0.10.0';
+import { brandingView } from './branding.js?v=0.10.0';
+import { presetsView } from './presets.js?v=0.10.0';
+import { mailView } from './mail.js?v=0.10.0';
+import { retentionView, sessionView, pushView } from './settings.js?v=0.10.0';
+import { auditView } from './audit.js?v=0.10.0';
 
 /** The areas in the order of the menu; perm: who may open it (administrators may open all). */
 const PAGES = [
   { id: 'users', title: 'admin.users', view: usersView, perm: 'core.admin' },
   { id: 'groups', title: 'admin.groups', view: groupsView, perm: 'core.admin' },
   { id: 'roles', title: 'admin.roles', view: rolesView, perm: 'core.admin' },
+  { id: 'presets', title: 'preset.title', view: presetsView, perm: 'core.admin' },
   { id: 'login', title: 'loginset.title', view: loginSettingsView, perm: 'core.admin' },
   { id: 'directory', title: 'directory.title', view: directoryView, perm: 'core.admin' },
   { id: 'session', title: 'session.title', view: sessionView, perm: 'core.admin' },
@@ -31,14 +33,14 @@ const PAGES = [
 /** The areas the logged-in person may open. */
 export const adminPages = () => PAGES.filter(p => state.admin || state.perms.includes(p.perm));
 
-/** One area, or without an id the overview of all areas. */
-export function adminView(id) {
+/** One area (part: a page in it), or without an id the overview of all areas. */
+export function adminView(id, part) {
   if (!state.me) return onLogin.view();
   const pages = adminPages();
   if (id) {
     const p = PAGES.find(x => x.id === id);
     if (!p) return page(t('notfound.title'), h('p', {}, t('notfound.text')));
-    if (pages.includes(p)) return p.view();
+    if (pages.includes(p)) return p.view(part);
   } else if (pages.length) {
     return page(t('admin.title'), h('ul', { class: 'cards' }, pages.map(p => h('li', {}, h('a', { href: `#/admin/${p.id}` }, t(p.title)), h('p', { class: 'muted' }, t(`admin.about.${p.id}`))))));
   }

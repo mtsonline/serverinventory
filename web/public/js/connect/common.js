@@ -1,13 +1,13 @@
 // Shared by the pages about connections: rights, states, values the collector found.
-import { h } from '../dom.js?v=0.9.0';
-import { t, tx, lang, fmtDate } from '../i18n.js?v=0.9.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.9.0';
+import { h } from '../dom.js?v=0.10.0';
+import { t, tx, lang, fmtDate } from '../i18n.js?v=0.10.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.10.0';
 
 export const SEE = 'connect.view', CHANGE = 'connect.edit', TRUST = 'connect.trust', CHECK = 'connect.check', SCAN = 'connect.scan';
 /** The person may see all connections and credentials. */
-export const seesConnections = () => can(SEE) || can(CHANGE);
-export const mayTrust = () => canSomewhere(TRUST);
-export const mayScan = () => canSomewhere(SCAN);
+export const seesConnections = (who) => can(SEE, who) || can(CHANGE, who);
+export const mayTrust = (who) => canSomewhere(TRUST, who);
+export const mayScan = (who) => canSomewhere(SCAN, who);
 
 /** Why the way through an outpost does not work. */
 export const outpostDetail = (d) => (['gone', 'not_set_up', 'offline', 'other_key', 'not_allowed', 'no_app'].includes(d) ? t(`check.outpost_${d}`) : d);

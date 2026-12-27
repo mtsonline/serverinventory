@@ -112,5 +112,12 @@ PR 7 ist gemergt.
   Diagramm, Spalten, Auswahl, CSV, Druck); neue Listen bitte damit bauen. Ein Diagramm ist immer auch eine Tabelle.
 - Browser-Tests: `tests/e2e/views.spec.js` legt seine Daten mit `sql()` an.
 
+## Etappe 7b: Dashboard, Ansichten, Vorgaben, Berichte (Version 0.10.0, Branch `ansichten`)
+- Migration `0012_layout.sql`, Paket `internal/layout` (Auflösung in `resolve`, Prüfung in `clean`), Routen in `internal/server/layout.go`.
+  `GET /me` liefert unter `layout`, was für die Person gilt. Listen und Zahlen der Übersicht laufen über `s.seen` (`?as=` für die Vorschau).
+- Oberfläche: `web/public/js/layout/` (`common.js` Ansichten, `tiles.js` Kacheln, `editor.js` Formular für Personen und Vorgaben,
+  `pages.js` Seiten), `admin/presets.js`, `lists/kinds.js` (was jede Liste an Spalten und Gruppen hat).
+- Neue Listen: Teile als `…Parts()` ausgeben und in `lists/kinds.js` eintragen, dann gehen Kacheln und Vorgaben von selbst.
+
 ## Als Nächstes
-- Etappe 7b: Dashboard, gespeicherte Ansichten, Vorgaben, Berichte (`plan-dashboard.md`).
+- Etappe 8: Überwachung von Verzeichnissen (`plan-serverinventar.md`).
