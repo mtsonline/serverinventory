@@ -1,7 +1,7 @@
 // Service Worker: App-Dateien offline bereithalten und Updates selbst übernehmen.
 // Strategie: zuerst aus dem Netz (immer aktuell), offline aus dem Speicher.
 // Die API (/api/) wird nie zwischengespeichert. VERSION und SHELL setzt tools/release.mjs.
-const VERSION = 'serverinventory-v0.13.0';
+const VERSION = 'serverinventory-v0.14.0';
 const SHELL = [
   './',
   'index.html',
@@ -63,6 +63,9 @@ const SHELL = [
   'js/privacy/detail.js',
   'js/privacy/list.js',
   'js/pwa.js',
+  'js/sources/common.js',
+  'js/sources/sources.js',
+  'js/sources/suggestions.js',
   'js/state.js',
   'js/ui.js',
   'js/views/help.js',

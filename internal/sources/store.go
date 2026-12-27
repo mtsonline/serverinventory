@@ -242,9 +242,10 @@ func Fail(ctx context.Context, pool *pgxpool.Pool, id int64, state, offered stri
 // NewProblem names a reason why something could not be read.
 func NewProblem(state string, err error) error { return &Problem{state, err} }
 
-// Tidy deletes open suggestions that stand nowhere any more.
+// Tidy deletes suggestions that stand nowhere any more: the open ones, and all
+// with a person in them, who is not kept longer than the text about them.
 func Tidy(ctx context.Context, tx pgx.Tx, ids []int64) error {
-	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.id = ANY($1) AND g.state='open' AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`, ids)
+	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.id = ANY($1) AND (g.state='open' OR g.what='contact') AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`, ids)
 	return err
 }
 

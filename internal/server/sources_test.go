@@ -192,8 +192,12 @@ wiki.example.com comment Diese Seite wird im Sommer durch das neue System abgel√
 	if got, _ := f.a.suggested(""); got != "" {
 		t.Errorf("left after the source went: %s", got)
 	}
-	if got, _ := f.a.suggested("?state=accepted"); strings.Count(got, "\n") != 5 {
+	// what was accepted stays known, but nobody's name longer than the text about them
+	if got, _ := f.a.suggested("?state=accepted"); strings.Count(got, "\n") != 4 || strings.Contains(got, "contact") {
 		t.Errorf("accepted: %s", got)
+	}
+	if got, _ := f.a.suggested("?state=dismissed"); got != "" {
+		t.Errorf("dismissed: %s", got)
 	}
 }
 

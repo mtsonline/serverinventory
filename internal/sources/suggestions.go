@@ -351,13 +351,14 @@ func (s *Service) contact(ctx context.Context, tx pgx.Tx, p *auth.Principal, g *
 
 // VisitState is how the visit of a website went.
 type VisitState struct {
-	State   string     `json:"state"`  // see VisitStates
-	Wanted  bool       `json:"wanted"` // visits are switched on for its server
-	Pages   int        `json:"pages"`  // read the last time
-	Tried   *time.Time `json:"tried_at"`
-	Read    *time.Time `json:"read_at"` // the last time it worked
-	Waiting bool       `json:"waiting"` // asked for or running
-	Can     bool       `json:"can_ask"`
+	State    string     `json:"state"`    // see VisitStates
+	Possible bool       `json:"possible"` // it is still there, not in a container and its name leads to a page
+	Wanted   bool       `json:"wanted"`   // visits are switched on for its server
+	Pages    int        `json:"pages"`    // read the last time
+	Tried    *time.Time `json:"tried_at"`
+	Read     *time.Time `json:"read_at"` // the last time it worked
+	Waiting  bool       `json:"waiting"` // asked for or running
+	Can      bool       `json:"can_ask"`
 }
 
 // SiteVisit returns how the visit of a website went.
@@ -371,8 +372,8 @@ func (s *Service) SiteVisit(ctx context.Context, p *auth.Principal, site int64) 
 	var v VisitState
 	var host int64
 	err := s.Pool.QueryRow(ctx, `SELECT s.host_id, coalesce(x.state, 'new'), coalesce(x.pages, 0), x.tried_at, x.read_at, coalesce(x.asked OR x.lease_until > now(), false),
-		s.gone_at IS NULL AND s.container_id IS NULL AND s.name ~ `+Visitable+` AND `+inventory.HostsWith(p, connect.PermCheck)+`
-		FROM sites s JOIN hosts h ON h.id=s.host_id LEFT JOIN site_visits x ON x.site_id=s.id WHERE s.id=@id`, inventory.Args(p, pgx.NamedArgs{"id": site})).Scan(&host, &v.State, &v.Pages, &v.Tried, &v.Read, &v.Waiting, &v.Can)
+		s.gone_at IS NULL AND s.container_id IS NULL AND s.name ~ `+Visitable+`, `+inventory.HostsWith(p, connect.PermCheck)+`
+		FROM sites s JOIN hosts h ON h.id=s.host_id LEFT JOIN site_visits x ON x.site_id=s.id WHERE s.id=@id`, inventory.Args(p, pgx.NamedArgs{"id": site})).Scan(&host, &v.State, &v.Pages, &v.Tried, &v.Read, &v.Waiting, &v.Possible, &v.Can)
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +382,7 @@ func (s *Service) SiteVisit(ctx context.Context, p *auth.Principal, site int64) 
 		return nil, err
 	}
 	v.Wanted = e.Visit
-	v.Can = v.Can && e.Visit
+	v.Can = v.Can && v.Possible && e.Visit
 	return &v, nil
 }
 
