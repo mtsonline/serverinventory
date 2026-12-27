@@ -84,5 +84,5 @@ func main() {
 	})
 	http.Handle("/", sshtest.Internet())
 	go func() { log.Fatal(http.ListenAndServe("127.0.0.9:8094", nil)) }() // #nosec G114 -- only for the browser tests
-	log.Fatal(http.ListenAndServe("127.0.0.1:8094", nil)) // #nosec G114 -- only for the browser tests
+	log.Fatal(http.ListenAndServe("127.0.0.1:8094", nil))                 // #nosec G114 -- only for the browser tests
 }
