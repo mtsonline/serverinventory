@@ -138,5 +138,11 @@ PR 7 ist gemergt.
 - Die Seite geht ohne `inventory.view`. Auf ihr nie technische Einzelheiten (Adressen, Versionen, Verzeichnisse) ergänzen.
 - Kontakte, die nirgends mehr zuständig sind: `settings.contact_days`, stündlich in `PurgeContacts`.
 
+## Etappe 9b: Quellen und Vorschläge (Version 0.14.0, Branch `quellen`)
+- Migration `0016_sources.sql`, Pakete `internal/plaintext` und `internal/sources`, Schleifen in `internal/collect/sources.go`, Routen in
+  `internal/server/sources.go`, Oberfläche `web/public/js/sources/`. Entwurf und Grenzen: `plan-quellen.md`.
+- Jeder neue Weg für Texte muss durch `plaintext.Clean`, bevor er `sources.Store` erreicht.
+- Neues, das Vorschläge einträgt, geht über die Dienste mit `db.Within`, nie direkt in die Tabellen.
+
 ## Als Nächstes
-- Etappe 9b: Quellen, Webseitenbesuch, Vorschläge; dann 9c: lokales Modell (`plan-quellen.md`).
+- Etappe 9c: lokales Modell (`plan-quellen.md`).

@@ -8,3 +8,5 @@ node_modules/
 /mails/
 /keys/
 *.key
+# Texte für „Quellen“ (docker-compose.yml)
+/sources/
