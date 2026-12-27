@@ -67,6 +67,7 @@ services:
     environment:
       SI_DATABASE_URL: postgres://serverinventory:${SI_DB_PASSWORD}@db:5432/serverinventory?sslmode=disable
       SI_COLLECTOR_KEY_FILE: /keys/collector.key
+      SI_APP_URL: http://app:8080 # dort trifft er die Außenstellen
     volumes:
       - collector-key:/keys
     networks: [internal, web]

@@ -1,5 +1,5 @@
 // Command fakessh plays hosts for the browser tests, on 127.0.0.1:8093,
-// 127.0.0.2:8093 and, with websites, 127.0.0.9:8093. Every key of the user "inventar" is accepted; nothing
+// 127.0.0.2:8093, 127.0.0.10:8093 and, with websites, 127.0.0.9:8093. Every key of the user "inventar" is accepted; nothing
 // is ever executed. POST /key and /kernel on 127.0.0.1:8094 give the first
 // one another host key or kernel, POST /shop changes a file of the WordPress of the
 // third one and takes a website and Redis away, POST /docker its container "web". There is also the internet it knows.
@@ -20,7 +20,7 @@ func main() {
 	shop.Until = time.Now().AddDate(0, 0, 20)
 	docker := sshtest.NewDocker()
 	hosts := []*sshtest.Host{}
-	for _, x := range [][2]string{{"127.0.0.1:8093", "web1"}, {"127.0.0.2:8093", "web2"}, {"127.0.0.9:8093", "web3"}} {
+	for _, x := range [][2]string{{"127.0.0.1:8093", "web1"}, {"127.0.0.2:8093", "web2"}, {"127.0.0.9:8093", "web3"}, {"127.0.0.10:8093", "web4"}} {
 		h := &sshtest.Host{AnyKey: "inventar", Commands: sshtest.Debian(x[1])}
 		if x[1] == "web2" {
 			h.Sudo = "no"

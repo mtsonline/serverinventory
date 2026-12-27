@@ -2,7 +2,11 @@ package helper
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +18,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/mtsonline/serverinventory/internal/probe"
+	"github.com/mtsonline/serverinventory/internal/tunnel"
+	"golang.org/x/crypto/ssh"
 )
 
 // TestRealSystem reads the machine of the test, whatever system it has, and
@@ -176,5 +183,150 @@ func TestRealService(t *testing.T) {
 		if _, err := os.Stat(p); err == nil && !(runtime.GOOS == "windows" && p == Program) {
 			t.Errorf("left: %s", p)
 		}
+	}
+}
+
+// TestRealOutpost installs an outpost as a service on this machine, connects
+// through it like the collector does, and removes it. With all rights.
+func TestRealOutpost(t *testing.T) {
+	program := os.Getenv("SI_REAL_SERVICE")
+	if program == "" {
+		t.Skip("installs a service; SI_REAL_SERVICE=program with all rights")
+	}
+	// something in the network, once allowed and once not
+	listen := func() (net.Listener, string) {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				_, _ = c.Write([]byte("here"))
+				_ = c.Close()
+			}
+		}()
+		_, port, _ := net.SplitHostPort(l.Addr().String())
+		return l, port
+	}
+	in, port := listen()
+	defer func() { _ = in.Close() }()
+	out, closed := listen()
+	defer func() { _ = out.Close() }()
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, own, left := make(chan net.Conn, 100), make(chan string, 1), make(chan bool, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch strings.TrimPrefix(r.URL.Path, "/api/v1/outpost/") {
+		case "join":
+			var in struct {
+				Key string `json:"public_key"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			own <- in.Key
+			_ = json.NewEncoder(w).Encode(map[string]string{"name": "Test", "token": "sio_test", "collector_key": string(ssh.MarshalAuthorizedKey(signer.PublicKey()))})
+		case "leave":
+			left <- true
+			_, _ = w.Write([]byte("{}"))
+		case "line":
+			if ws, err := tunnel.Accept(w, r); err == nil {
+				lines <- websocket.NetConn(context.Background(), ws, websocket.MessageBinary)
+				<-r.Context().Done()
+			}
+		default:
+			_, _ = w.Write([]byte("{}"))
+		}
+	}))
+	defer srv.Close()
+	run := func(in string, args ...string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+		defer cancel()
+		c := exec.CommandContext(ctx, program, args...) // #nosec G204 -- a test
+		c.Stdin = strings.NewReader(in)
+		if b, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %v: %s", args, err, b)
+		}
+	}
+	defer func() { _ = exec.Command(program, "outpost", "remove", "--force").Run() }() // #nosec G204 -- a test
+	run("soc_test\n", "outpost", "setup", "--server", srv.URL, "--networks", "127.0.0.0/8", "--ports", port)
+	key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(<-own))
+	if err != nil {
+		t.Fatal(err)
+	}
+	through := func(port string) (string, error) {
+		t.Helper()
+		for {
+			var line net.Conn
+			select {
+			case line = <-lines:
+			case <-time.After(time.Minute):
+				t.Fatal("no connection of the outpost")
+			}
+			c, channels, requests, err := ssh.NewClientConn(line, "outpost", &ssh.ClientConfig{User: "collector", Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)}, HostKeyCallback: ssh.FixedHostKey(key)})
+			if err != nil { // of the service before a restart
+				t.Log(err)
+				continue
+			}
+			client := ssh.NewClient(c, channels, requests)
+			defer func() { _ = client.Close() }()
+			conn, err := client.Dial("tcp", net.JoinHostPort("localhost", port))
+			if err != nil {
+				return "", err
+			}
+			b, err := io.ReadAll(conn)
+			return string(b), err
+		}
+	}
+	if s, err := through(port); err != nil || s != "here" {
+		t.Fatalf("%q %v", s, err)
+	}
+	if _, err := through(closed); err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Fatalf("a port that is not in its settings: %v", err)
+	}
+	// no rights are left
+	switch runtime.GOOS {
+	case "windows":
+		b, _ := exec.Command("sc.exe", "qc", Outposts.Name).CombinedOutput() // #nosec G204 -- a test
+		if !strings.Contains(string(b), `NT SERVICE\`+Outposts.Name) {
+			t.Errorf("account: %s", b)
+		}
+	default:
+		b, _ := exec.Command("ps", "axo", "user,args").CombinedOutput()
+		found := false
+		for l := range strings.Lines(string(b)) {
+			if f := strings.Fields(l); len(f) > 1 && f[1] == Program && strings.Contains(l, "outpost run") {
+				found = true
+				if f[0] != "nobody" {
+					t.Errorf("runs as %s", l)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("not running: %s", b)
+		}
+	}
+	run("", "outpost", "allow", "--networks", "127.0.0.0/8", "--ports", closed)
+	for len(lines) > 0 {
+		<-lines
+	}
+	if s, err := through(closed); err != nil || s != "here" {
+		t.Fatalf("after the change: %q %v", s, err)
+	}
+	run("", "outpost", "remove")
+	if !<-left {
+		t.Error("the server was not told")
+	}
+	if _, err := os.Stat(Outposts.Dir); err == nil {
+		t.Error("the state is left")
 	}
 }
