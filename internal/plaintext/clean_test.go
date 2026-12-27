@@ -23,7 +23,7 @@ func TestClean(t *testing.T) {
 		"key":          "-----BEGIN PRIVATE KEY-----\nabc\ngeheimXY7\n-----END PRIVATE KEY-----",
 		"root":         "root / geheimXY7",
 		"admin":        "Admin: geheimXY7",
-		"random":       "Wert aGeheimXY7bQ9zR4 geheimXY7",
+		"random":       "Wert aGk7bQ9zR4xW geheimXY7",
 	} {
 		got := Clean(text, "doc")
 		if strings.Contains(got, canary) {

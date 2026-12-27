@@ -243,10 +243,18 @@ func TestSuggestionRights(t *testing.T) {
 			bob.decide("accept", nil, c.write, text)
 		}
 		bob.decide("dismiss", nil, 404, far)
+		if i == 0 {
+			bob.decide("dismiss", nil, 403, purpose) // also nobody else would see it any more
+		}
 	}
 	if e.count(`SELECT count(*) FROM contacts`)+e.count(`SELECT count(*) FROM duties`) != 0 {
 		t.Error("a contact came without the right to add one")
 	}
+	// a folder on a server is read with the rights of its check: that needs more than seeing the server
+	keeper := e.member(a, "keeper@example.com", "", "sources.edit", "inventory.view")
+	folder := source("x", "server", map[string]any{"path": "/srv/docs", "on_host_id": web})
+	keeper.must("POST", "/sources", folder, nil, 403)
+	e.member(a, "both@example.com", "", "sources.edit", "inventory.view", "inventory.edit").must("POST", "/sources", folder, nil, 200)
 	bob.must("GET", "/sources", nil, nil, 403)
 	bob.must("POST", "/sources", source("x", "folder", map[string]any{"path": "x"}), nil, 403)
 	e.client().must("GET", "/suggestions", nil, nil, 401)
@@ -357,6 +365,10 @@ func TestSiteVisit(t *testing.T) {
 		t.Errorf("switched off everywhere: %+v", v)
 	}
 	f.a.must("POST", fmt.Sprintf("/sites/%d/visit", one), nil, nil, 409)
+	f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", web), map[string]any{"method": "off"}, nil, 200)
+	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day' WHERE host_id=$1`, web)
+	f.e.wait("the refusal", func() bool { return visit(one).State == "off" })
+	// switched on, it does not take days until somebody looks again
 	f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", web), map[string]any{"method": "off", "visit": true}, nil, 200)
 	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day' WHERE host_id=$1`, web)
 	f.e.wait("the visits", func() bool { return visit(one).State == "ok" && visit(away).State == "unreachable" })
