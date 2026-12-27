@@ -71,6 +71,7 @@ type ItemFilter struct {
 	Support     string
 	Certificate string // expired, soon (30 days), ok, unknown
 	Core        string
+	Expires     string // of a website: the day its certificate runs out, in the time zone of the person
 	Host        int64
 	Network     int64
 	List        int64
@@ -187,6 +188,14 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 		}
 		c = append(c, cond)
 	}
+	if f.Expires != "" && q.kind == "sites" {
+		day, err := time.Parse(time.DateOnly, f.Expires)
+		if err != nil {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		a["expires"], a["zone"] = day, Zone(p)
+		c = append(c, `w.cert_until >= @expires::date::timestamp AT TIME ZONE @zone AND w.cert_until < (@expires::date + 1)::timestamp AT TIME ZONE @zone`)
+	}
 	if f.Core != "" && q.kind == "sites" {
 		a["core"] = f.Core
 		c = append(c, core+` = @core`)
@@ -291,7 +300,7 @@ func items[T any](ctx context.Context, s *Service, p *auth.Principal, q itemQuer
 	if f.Page < 1 || f.Page > 1_000_000 {
 		f.Page = 1
 	}
-	if !slices.Contains(Limits, f.Limit) {
+	if !slices.Contains(Limits, f.Limit) && f.Limit != exportLimit {
 		return nil, apperr.BadRequest("err.limit")
 	}
 	order, err := q.order(f.Sort)

@@ -318,3 +318,64 @@ func (s *Service) SaveDuties(ctx context.Context, p *auth.Principal, kind string
 		return audit.Log(ctx, tx, p.UserID, "duty.save", k.entity, id, before, in)
 	})
 }
+
+// DutyChange enters or removes one responsibility on several objects.
+type DutyChange struct {
+	IDs       []int64 `json:"ids"`
+	Duty      string  `json:"duty"`
+	ContactID int64   `json:"contact_id"`
+	Remove    bool    `json:"remove"`
+}
+
+// ChangeDuties changes one responsibility of several websites, applications
+// or containers; the others stay. All or none.
+func (s *Service) ChangeDuties(ctx context.Context, p *auth.Principal, kind string, in DutyChange) error {
+	if err := needSomewhere(p, PermEdit); err != nil {
+		return err
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > 1000 {
+		return apperr.BadRequest("err.bulk")
+	}
+	if !slices.Contains(Duties, in.Duty) {
+		return apperr.BadRequest("err.duty")
+	}
+	k := Kinds[kind]
+	ids := slices.Compact(slices.Sorted(slices.Values(in.IDs))) // always in the same order: no deadlocks
+	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
+		for _, id := range ids {
+			for _, perm := range []string{PermEdit, PermContactsRead} {
+				if err := k.may(ctx, tx, p, id, perm); err != nil {
+					return err
+				}
+			}
+			before, err := objectDuties(ctx, tx, k, id)
+			if err != nil {
+				return err
+			}
+			if in.Remove {
+				_, err = tx.Exec(ctx, `DELETE FROM duties WHERE `+k.column+`=$1 AND duty=$2 AND contact_id=$3`, id, in.Duty, in.ContactID)
+			} else {
+				_, err = tx.Exec(ctx, `INSERT INTO duties (`+k.column+`, duty, contact_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, id, in.Duty, in.ContactID)
+			}
+			if db.IsForeignKeyViolation(err) {
+				return apperr.BadRequest("err.contact_unknown")
+			}
+			if err != nil {
+				return err
+			}
+			after, err := objectDuties(ctx, tx, k, id)
+			if err != nil {
+				return err
+			}
+			if len(after) > 50 {
+				return apperr.BadRequest("err.duty")
+			}
+			if len(after) != len(before) {
+				if err := audit.Log(ctx, tx, p.UserID, "duty.save", k.entity, id, before, after); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}

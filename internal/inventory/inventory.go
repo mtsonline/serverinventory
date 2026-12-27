@@ -206,6 +206,9 @@ func Args(p *auth.Principal, more pgx.NamedArgs) pgx.NamedArgs { return args(p, 
 // host with the table alias h. perm is a constant, never input.
 func HostsWith(p *auth.Principal, perm string) string { return hostsWith(p, perm) }
 
+// ListsWith is the same for lists (alias l).
+func ListsWith(p *auth.Principal, perm string) string { return listsWith(p, perm) }
+
 // NetworksWith is the same for the network with the table alias n.
 func NetworksWith(p *auth.Principal, perm string) string { return networksWith(p, perm) }
 

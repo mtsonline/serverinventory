@@ -31,6 +31,14 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 		return foundContainerSites(ctx, tx, host, v, unread)
 	}
 	b := &pgx.Batch{}
+	switch module {
+	case "system":
+		if version := text(probe.Row(v), "os_version"); version != "" {
+			b.Queue(`UPDATE host_checks SET os_product=$2, os_version=$3 WHERE host_id=$1 AND (os_product, os_version) IS DISTINCT FROM ($2, $3)`, host, versions.System(text(probe.Row(v), "os_id"), text(probe.Row(v), "os_name")), version)
+		}
+	case "updates":
+		missing(b, host, v, unread, text)
+	}
 	app := func(name, place, version, source, account string, running *bool) {
 		b.Queue(`INSERT INTO apps (host_id, name, place, version, source, account, running, product) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 			ON CONFLICT (host_id, name, place) DO UPDATE SET version=CASE WHEN $4='' AND $9 THEN apps.version ELSE $4 END, source=$5, account=$6, running=$7, product=$8, last_seen=now(), gone_at=NULL`,
@@ -93,13 +101,31 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 				b.Queue(`INSERT INTO wordpress_extensions (kind, slug) VALUES ($1,$2) ON CONFLICT DO NOTHING`, text(r, "kind"), slug)
 			}
 		}
-	default:
-		return nil
 	}
 	if b.Len() == 0 {
 		return nil
 	}
 	return tx.SendBatch(ctx, b).Close()
+}
+
+// missing keeps one row for each update a host lacks. What could not be read stays as it was.
+func missing(b *pgx.Batch, host int64, v probe.Values, unread map[string]string, text func(probe.Row, string) string) {
+	if rows, _ := v["packages"].([]probe.Row); unread["packages"] == "" {
+		names, installed, available, kinds := []string{}, []string{}, []string{}, []string{}
+		for _, r := range rows {
+			names, installed = append(names, text(r, "name")), append(installed, text(r, "installed"))
+			available, kinds = append(available, text(r, "available")), append(kinds, text(r, "kind"))
+		}
+		b.Queue(`DELETE FROM host_updates WHERE host_id=$1 AND name <> ALL($2)`, host, names)
+		// one row for each package, also when several versions of it are installed; what is still missing in a newer version has been missing since before
+		b.Queue(`INSERT INTO host_updates (host_id, name, installed, available, kind)
+			SELECT $1::bigint, name, coalesce(string_agg(DISTINCT nullif(installed, ''), ', '), ''), (array_agg(available ORDER BY nr))[1], (array_agg(kind ORDER BY kind LIKE '%security' DESC, nr))[1]
+			FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) WITH ORDINALITY n(name, installed, available, kind, nr) WHERE name <> '' GROUP BY name
+			ON CONFLICT (host_id, name) DO UPDATE SET installed=EXCLUDED.installed, available=EXCLUDED.available, kind=EXCLUDED.kind
+			WHERE (host_updates.installed, host_updates.available, host_updates.kind) IS DISTINCT FROM (EXCLUDED.installed, EXCLUDED.available, EXCLUDED.kind)`,
+			host, names, installed, available, kinds)
+	}
+	b.Queue(`UPDATE host_checks k SET updates=(r.data->>'updates')::bigint, security=(r.data->>'security')::bigint FROM host_results r WHERE k.host_id=$1 AND r.host_id=$1 AND r.module='updates'`, host)
 }
 
 // extensionSlug: how folders of plugins from wordpress.org are called.

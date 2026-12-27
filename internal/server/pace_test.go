@@ -49,6 +49,10 @@ func TestPace(t *testing.T) {
 			ARRAY['firma/dienst@sha256:' || h.id % 200 + 1], 'projekt' || h.id % 50, '[[1,0],[2,5]]', CASE WHEN n = 2 THEN 'privileged' ELSE '' END, 'Debian GNU/Linux 13', 'debian', '13', 'debian', 150, CASE WHEN n < 4 THEN now() END FROM hosts h, generate_series(1, 4) n`,
 		`INSERT INTO container_flaws (container_id, flaw, package, version, fixed) SELECT c.id, 'CVE-2099-' || n, 'paket' || n % 7, '1', CASE WHEN n % 2 = 0 THEN '2' ELSE '' END FROM containers c, generate_series(1, 20) n WHERE c.id % 3 > 0`,
 		`UPDATE containers SET flaws_fixed=10, flaws_open=10 WHERE id % 3 > 0`,
+		`INSERT INTO host_updates (host_id, name, installed, available, kind) SELECT h.id, 'paket-' || (h.id % 10 * 20 + n), '1.' || n, '2.' || h.id % 6, CASE WHEN n % 8 = 0 THEN 'security' ELSE 'normal' END FROM hosts h, generate_series(1, 40) n`,
+		`UPDATE host_checks SET updates=40, security=5, os_product=(ARRAY['mariadb','php','nodejs'])[host_id % 3 + 1], os_version=(host_id % 30)::text`,
+		`DELETE FROM level_history`,
+		`INSERT INTO level_history (host_id, level, from_at, until_at) SELECT h.id, (h.id + n) % 5 - 1, now() - (90 - n * 6) * interval '1 day', CASE WHEN n < 15 THEN now() - (84 - n * 6) * interval '1 day' END FROM hosts h, generate_series(0, 15) n`,
 		`ANALYZE`,
 	} {
 		e.exec(q)
@@ -71,6 +75,10 @@ func TestPace(t *testing.T) {
 		"/apps", "/apps?q=maria", "/apps?name=PHP&version=12", "/apps?support=ended&sort=support", "/apps?contact=none&sort=host&page=900", "/app-versions", "/hosts?app=PHP&app_version=12", "/hosts?site=wordpress",
 		"/containers", "/containers?q=dienst-3+server77", "/containers?state=restarting&sort=-host", "/containers?flaws=fixed&sort=-flaws", "/containers?flaws=unknown", "/containers?image_state=newer&page=100", "/containers?support=unknown", "/containers?risk=any", "/containers?project=projekt7",
 		fmt.Sprintf("/containers/%d", e.count(`SELECT max(id)::int FROM containers WHERE host_id=$1`, host)), fmt.Sprintf("/containers?network=%d", net),
+		"/hosts?update=paket-27", "/hosts?updates=security&sort=-security", "/hosts?support=ended&sort=support", "/hosts/counts?by=level", "/hosts/counts?by=os", "/hosts/counts?by=support", "/hosts/counts?by=network", "/hosts/counts?by=list", "/hosts/counts?by=tag&q=server7",
+		"/sites/counts?by=kind", "/sites/counts?by=certificate", "/sites/counts?by=support", "/sites/counts?by=core", "/sites/counts?by=network", "/apps/counts?by=name", "/apps/counts?by=support", "/containers/counts?by=state", "/containers/counts?by=image_state", "/containers/counts?by=flaws", "/containers/counts?by=project",
+		"/warnings/counts?by=rule", "/warnings/counts?by=level", "/warnings/counts?by=network", "/warnings/history", "/warnings/history?days=366", "/updates", "/updates?kind=security&sort=-name", "/updates?q=paket-1", fmt.Sprintf("/updates?network=%d", net),
+		"/changes", "/changes?q=server77", "/changes?module=system&field=kernel", "/changes?module=gibtesnicht", "/calendar?from=" + time.Now().Format(time.DateOnly) + "&to=" + time.Now().AddDate(1, 0, 0).Format(time.DateOnly), "/search?q=server77", "/search?q=kunde", "/search?q=gibtesnicht", "/search?q=er",
 		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),
 	}

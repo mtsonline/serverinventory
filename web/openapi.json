@@ -2002,7 +2002,42 @@
       "schema": {
        "type": "string"
       },
-      "description": "exactly this operating system"
+      "description": "operating system; none = not known"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "of the operating system"
+     },
+     {
+      "name": "update",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "hosts that lack this package"
+     },
+     {
+      "name": "updates",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "security",
+        "normal",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "missing updates; normal = only others than for security"
      },
      {
       "name": "app",
@@ -2053,7 +2088,13 @@
         "os",
         "-os",
         "checked",
-        "-checked"
+        "-checked",
+        "updates",
+        "-updates",
+        "security",
+        "-security",
+        "support",
+        "-support"
        ],
        "default": "name"
       },
@@ -2135,6 +2176,230 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/counts": {
+   "get": {
+    "operationId": "hostCounts",
+    "summary": "How many hosts of a filter have which value (inventory.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "level",
+        "state",
+        "os",
+        "support",
+        "updates",
+        "tag",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name, address, IP address, description or tags"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts in this network; none = in no network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts on this list; none = on no list"
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "hosts with this tag"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "hosts this contact is responsible for; none = nobody is responsible"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "trouble",
+        "new",
+        "ok",
+        "partial",
+        "off",
+        "conflict",
+        "no_access",
+        "no_helper",
+        "key_new",
+        "key_changed",
+        "key_rejected",
+        "unreachable",
+        "login_failed",
+        "jump",
+        "outpost",
+        "refused",
+        "unsupported",
+        "error"
+       ]
+      },
+      "description": "how the last check ended; trouble = everything except ok, partial, new and off"
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "operating system; none = not known"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "of the operating system"
+     },
+     {
+      "name": "update",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "hosts that lack this package"
+     },
+     {
+      "name": "updates",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "security",
+        "normal",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "missing updates; normal = only others than for security"
+     },
+     {
+      "name": "app",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has this application"
+     },
+     {
+      "name": "app_version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "with app: in this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "site",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has a website of this kind, see /site-kinds"
+     },
+     {
+      "name": "trash",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "the trash instead of the hosts (inventory.edit)"
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soft",
+        "hard",
+        "critical",
+        "warning",
+        "unknown"
+       ]
+      },
+      "description": "warning: any of soft, hard and critical"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
         }
        }
       }
@@ -2448,6 +2713,80 @@
        "default": "name"
       },
       "description": "- = the other way round"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "of the operating system"
+     },
+     {
+      "name": "update",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "hosts that lack this package"
+     },
+     {
+      "name": "updates",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "security",
+        "normal",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "missing updates; normal = only others than for security"
+     },
+     {
+      "name": "app",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has this application"
+     },
+     {
+      "name": "app_version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "with app: in this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "site",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has a website of this kind, see /site-kinds"
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soft",
+        "hard",
+        "critical",
+        "warning",
+        "unknown"
+       ]
+      },
+      "description": "warning: any of soft, hard and critical"
      },
      {
       "name": "sep",
@@ -4653,9 +4992,20 @@
       "name": "level",
       "in": "query",
       "schema": {
-       "type": "integer"
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "enum": [
+          "soft",
+          "hard",
+          "critical"
+         ]
+        }
+       ]
       },
-      "description": "at least this level (1 to 3)"
+      "description": "a number: at least this level (1 to 3); a word: exactly this level"
      },
      {
       "name": "rule",
@@ -4673,7 +5023,12 @@
         "clock",
         "certificate",
         "support",
-        "wordpress"
+        "wordpress",
+        "container_flaws",
+        "container_health",
+        "container_image",
+        "container_restarts",
+        "container_stopped"
        ]
       },
       "description": "only this rule"
@@ -4685,6 +5040,22 @@
        "type": "integer"
       },
       "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
      },
      {
       "name": "page",
@@ -4702,6 +5073,295 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/WarningPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warnings/counts": {
+   "get": {
+    "operationId": "warningCounts",
+    "summary": "How many warnings of a filter have which value (warnings.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "rule",
+        "level",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "new",
+        "acked",
+        "muted",
+        "resolved"
+       ]
+      },
+      "description": "default: open, that is neither muted nor resolved"
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "enum": [
+          "soft",
+          "hard",
+          "critical"
+         ]
+        }
+       ]
+      },
+      "description": "a number: at least this level (1 to 3); a word: exactly this level"
+     },
+     {
+      "name": "rule",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "security",
+        "updates",
+        "reboot",
+        "disk",
+        "host_key",
+        "unreachable",
+        "login",
+        "list_age",
+        "clock",
+        "certificate",
+        "support",
+        "wordpress",
+        "container_flaws",
+        "container_health",
+        "container_image",
+        "container_restarts",
+        "container_stopped"
+       ]
+      },
+      "description": "only this rule"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warnings/history": {
+   "get": {
+    "operationId": "warningHistory",
+    "summary": "Hosts by level at the end of each day, of the hosts that are there now (warnings.view)",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 366
+      },
+      "description": "default 90"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this list"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LevelDay"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warnings/export.csv": {
+   "get": {
+    "operationId": "warningExport",
+    "summary": "The warnings of a filter as CSV (warnings.view; the export is logged)",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "new",
+        "acked",
+        "muted",
+        "resolved"
+       ]
+      },
+      "description": "default: open, that is neither muted nor resolved"
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "enum": [
+          "soft",
+          "hard",
+          "critical"
+         ]
+        }
+       ]
+      },
+      "description": "a number: at least this level (1 to 3); a word: exactly this level"
+     },
+     {
+      "name": "rule",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "security",
+        "updates",
+        "reboot",
+        "disk",
+        "host_key",
+        "unreachable",
+        "login",
+        "list_age",
+        "clock",
+        "certificate",
+        "support",
+        "wordpress",
+        "container_flaws",
+        "container_health",
+        "container_image",
+        "container_restarts",
+        "container_stopped"
+       ]
+      },
+      "description": "only this rule"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
         }
        }
       }
@@ -5526,6 +6186,15 @@
       "description": "soon = within 30 days; unknown = not readable; none = not encrypted"
      },
      {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the certificate runs out on this day, in the time zone of the person"
+     },
+     {
       "name": "core",
       "in": "query",
       "schema": {
@@ -5665,6 +6334,429 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/WebsitePage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/counts": {
+   "get": {
+    "operationId": "siteCounts",
+    "summary": "How many sites of a filter have which value (inventory.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "kind",
+        "support",
+        "certificate",
+        "core",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "wordpress",
+        "joomla",
+        "drupal",
+        "typo3",
+        "nextcloud",
+        "owncloud",
+        "mediawiki",
+        "moodle",
+        "php",
+        "cgi",
+        "java",
+        "proxy",
+        "redirect",
+        "html",
+        "other",
+        "empty",
+        "unknown"
+       ]
+      },
+      "description": "kind of website"
+     },
+     {
+      "name": "certificate",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "expired",
+        "soon",
+        "ok",
+        "unknown",
+        "none"
+       ]
+      },
+      "description": "soon = within 30 days; unknown = not readable; none = not encrypted"
+     },
+     {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the certificate runs out on this day, in the time zone of the person"
+     },
+     {
+      "name": "core",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "changed",
+        "unknown"
+       ]
+      },
+      "description": "files of WordPress compared with the published ones"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "container",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "inside this container"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/duties": {
+   "post": {
+    "operationId": "siteDutiesChange",
+    "summary": "Enter or remove one responsibility on several sites, all or none (inventory.edit and inventory.contacts.read)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DutyChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/export.csv": {
+   "get": {
+    "operationId": "siteExport",
+    "summary": "The sites of a filter as CSV (inventory.view; formulas neutralised; the export is logged)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "wordpress",
+        "joomla",
+        "drupal",
+        "typo3",
+        "nextcloud",
+        "owncloud",
+        "mediawiki",
+        "moodle",
+        "php",
+        "cgi",
+        "java",
+        "proxy",
+        "redirect",
+        "html",
+        "other",
+        "empty",
+        "unknown"
+       ]
+      },
+      "description": "kind of website"
+     },
+     {
+      "name": "certificate",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "expired",
+        "soon",
+        "ok",
+        "unknown",
+        "none"
+       ]
+      },
+      "description": "soon = within 30 days; unknown = not readable; none = not encrypted"
+     },
+     {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the certificate runs out on this day, in the time zone of the person"
+     },
+     {
+      "name": "core",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "changed",
+        "unknown"
+       ]
+      },
+      "description": "files of WordPress compared with the published ones"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "container",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "inside this container"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "kind",
+        "version",
+        "host",
+        "directory",
+        "certificate",
+        "-name",
+        "-kind",
+        "-version",
+        "-host",
+        "-directory",
+        "-certificate"
+       ],
+       "default": "name"
+      },
+      "description": "with a leading - descending"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
         }
        }
       }
@@ -6083,6 +7175,319 @@
     }
    }
   },
+  "/apps/counts": {
+   "get": {
+    "operationId": "appCounts",
+    "summary": "How many apps of a filter have which value (inventory.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "support",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this application"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown",
+        "package"
+       ]
+      },
+      "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "container",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "inside this container"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/duties": {
+   "post": {
+    "operationId": "appDutiesChange",
+    "summary": "Enter or remove one responsibility on several apps, all or none (inventory.edit and inventory.contacts.read)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DutyChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/export.csv": {
+   "get": {
+    "operationId": "appExport",
+    "summary": "The apps of a filter as CSV (inventory.view; formulas neutralised; the export is logged)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "this version or series; 10 is also 10.6"
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this application"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown",
+        "package"
+       ]
+      },
+      "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "container",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "inside this container"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "version",
+        "host",
+        "support",
+        "-name",
+        "-version",
+        "-host",
+        "-support"
+       ],
+       "default": "name"
+      },
+      "description": "with a leading - descending"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/apps/{id}": {
    "get": {
     "operationId": "app",
@@ -6374,6 +7779,493 @@
     }
    }
   },
+  "/updates": {
+   "get": {
+    "operationId": "updates",
+    "summary": "Missing updates by package (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name of the package"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "security",
+        "normal",
+        "held"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this list"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "hosts",
+        "-hosts",
+        "security",
+        "-security",
+        "name",
+        "-name",
+        "since",
+        "-since"
+       ]
+      },
+      "description": "default hosts: on the most hosts first"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ]
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MissingUpdatePage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/updates/export.csv": {
+   "get": {
+    "operationId": "updateExport",
+    "summary": "The missing updates of a filter as CSV (inventory.view; the export is logged)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name of the package"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "security",
+        "normal",
+        "held"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this list"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "hosts",
+        "-hosts",
+        "security",
+        "-security",
+        "name",
+        "-name",
+        "since",
+        "-since"
+       ]
+      },
+      "description": "default hosts: on the most hosts first"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/changes": {
+   "get": {
+    "operationId": "changes",
+    "summary": "What has changed on the hosts, newest first, at most 50 (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name, address or description of the host"
+     },
+     {
+      "name": "module",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "field",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this list"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "first day, in the time zone of the person"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "last day"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "id of the last entry already shown"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Change"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/changes/export.csv": {
+   "get": {
+    "operationId": "changeExport",
+    "summary": "The changes of a filter as CSV, the newest 100,000 (inventory.view; the export is logged)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be in the name, address or description of the host"
+     },
+     {
+      "name": "module",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "field",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this list"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "first day, in the time zone of the person"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "last day"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/calendar": {
+   "get": {
+    "operationId": "calendar",
+    "summary": "Certificates that run out and support that ends in these days (inventory.view)",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this list"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Expiry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/search": {
+   "get": {
+    "operationId": "search",
+    "summary": "Search in everything the person may see: the first 8 of each kind and how many there are (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "minLength": 2,
+       "maxLength": 200
+      },
+      "description": "",
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SearchHits"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/online": {
    "get": {
     "operationId": "online",
@@ -6620,6 +8512,413 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ContainerPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/counts": {
+   "get": {
+    "operationId": "containerCounts",
+    "summary": "How many containers of a filter have which value (inventory.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "state",
+        "image_state",
+        "flaws",
+        "risk",
+        "project",
+        "support",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "version of the image, or its series"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "of the operating system inside; soon = within 90 days"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "running",
+        "restarting",
+        "paused",
+        "exited",
+        "created",
+        "unhealthy",
+        "other"
+       ]
+      },
+      "description": "unhealthy = the health check fails"
+     },
+     {
+      "name": "image_state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "current",
+        "newer",
+        "pinned",
+        "unknown"
+       ]
+      },
+      "description": "newer = the registry delivers a newer image under this name"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "fixed",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "fixed = there are known flaws with a correction"
+     },
+     {
+      "name": "risk",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none"
+       ]
+      },
+      "description": "any = privileged, or with access to the host"
+     },
+     {
+      "name": "project",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "of this Compose project"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/duties": {
+   "post": {
+    "operationId": "containerDutiesChange",
+    "summary": "Enter or remove one responsibility on several containers, all or none (inventory.edit and inventory.contacts.read)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DutyChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/export.csv": {
+   "get": {
+    "operationId": "containerExport",
+    "summary": "The containers of a filter as CSV (inventory.view; formulas neutralised; the export is logged)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "version of the image, or its series"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "of the operating system inside; soon = within 90 days"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "running",
+        "restarting",
+        "paused",
+        "exited",
+        "created",
+        "unhealthy",
+        "other"
+       ]
+      },
+      "description": "unhealthy = the health check fails"
+     },
+     {
+      "name": "image_state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "current",
+        "newer",
+        "pinned",
+        "unknown"
+       ]
+      },
+      "description": "newer = the registry delivers a newer image under this name"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "fixed",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "fixed = there are known flaws with a correction"
+     },
+     {
+      "name": "risk",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none"
+       ]
+      },
+      "description": "any = privileged, or with access to the host"
+     },
+     {
+      "name": "project",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "of this Compose project"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "image",
+        "state",
+        "host",
+        "project",
+        "os",
+        "flaws",
+        "-name",
+        "-image",
+        "-state",
+        "-host",
+        "-project",
+        "-os",
+        "-flaws"
+       ],
+       "default": "name"
+      },
+      "description": "with a leading - descending"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
         }
        }
       }
@@ -9037,6 +11336,36 @@
      "os": {
       "type": "string",
       "description": "'' while unknown"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown"
+      ],
+      "description": "of the operating system"
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "updates": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "missing ones; null: not known"
+     },
+     "security": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "missing ones for security; null: not known"
      },
      "can_edit": {
       "type": "boolean"
@@ -12707,6 +15036,242 @@
       "items": {
        "type": "integer"
       }
+     }
+    }
+   },
+   "Shares": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string",
+         "description": "what the filter of the list with the same name takes"
+        },
+        "label": {
+         "type": "string",
+         "description": "'' where the interface has the word"
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "more": {
+      "type": "integer",
+      "description": "further values not in the list"
+     },
+     "total": {
+      "type": "integer",
+      "description": "how many are counted; one can count for several values"
+     }
+    }
+   },
+   "MissingUpdate": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "hosts": {
+      "type": "integer"
+     },
+     "security": {
+      "type": "integer",
+      "description": "hosts on which it is for security"
+     },
+     "held": {
+      "type": "integer",
+      "description": "hosts on which it is held back"
+     },
+     "available": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "since": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "MissingUpdatePage": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/MissingUpdate"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
+   },
+   "Change": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "module": {
+      "type": "string"
+     },
+     "field": {
+      "type": "string"
+     },
+     "old": {},
+     "new": {},
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Expiry": {
+    "type": "object",
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date"
+     },
+     "kind": {
+      "enum": [
+       "certificate",
+       "hosts",
+       "apps",
+       "containers"
+      ],
+      "description": "certificate, or whose support ends"
+     },
+     "name": {
+      "type": "string",
+      "description": "'' for several certificates"
+     },
+     "version": {
+      "type": "string"
+     },
+     "count": {
+      "type": "integer"
+     }
+    }
+   },
+   "LevelDay": {
+    "type": "object",
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date"
+     },
+     "ok": {
+      "type": "integer"
+     },
+     "soft": {
+      "type": "integer"
+     },
+     "hard": {
+      "type": "integer"
+     },
+     "critical": {
+      "type": "integer"
+     },
+     "unknown": {
+      "type": "integer"
+     }
+    }
+   },
+   "SearchHits": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "enum": [
+       "hosts",
+       "sites",
+       "apps",
+       "containers",
+       "updates",
+       "networks",
+       "lists",
+       "contacts"
+      ]
+     },
+     "total": {
+      "type": "integer"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string"
+        },
+        "id": {
+         "type": "integer",
+         "description": "0 for an update"
+        },
+        "name": {
+         "type": "string"
+        },
+        "detail": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "DutyChange": {
+    "type": "object",
+    "required": [
+     "ids",
+     "duty",
+     "contact_id"
+    ],
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     },
+     "duty": {
+      "enum": [
+       "technical",
+       "business",
+       "privacy"
+      ]
+     },
+     "contact_id": {
+      "type": "integer"
+     },
+     "remove": {
+      "type": "boolean"
      }
     }
    }

@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/mtsonline/serverinventory/internal/apperr"
@@ -27,9 +28,18 @@ func (s *Server) warnRoutes(h func(pattern string, fn func(w http.ResponseWriter
 	}
 }
 
-func (s *Server) warnings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+// warningFilter: the level is a number, "at least this", or a word, "exactly this".
+func warningFilter(r *http.Request) (warn.Filter, error) {
 	q := r.URL.Query()
 	f := warn.Filter{State: q.Get("state"), Rule: q.Get("rule")}
+	var err error
+	if f.Network, f.List, err = area(r); err != nil {
+		return f, err
+	}
+	if i := slices.Index(warn.LevelNames, q.Get("level")); i > 0 {
+		f.Level, f.Only = i, true
+		q.Del("level")
+	}
 	for name, set := range map[string]func(int64){
 		"level": func(n int64) { f.Level = int(min(n, 100)) },
 		"host":  func(n int64) { f.Host = n },
@@ -38,10 +48,18 @@ func (s *Server) warnings(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		if v := q.Get(name); v != "" {
 			n, err := strconv.ParseInt(v, 10, 64)
 			if err != nil || n < 0 {
-				return apperr.BadRequest("err.filter")
+				return f, apperr.BadRequest("err.filter")
 			}
 			set(n)
 		}
+	}
+	return f, nil
+}
+
+func (s *Server) warnings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	f, err := warningFilter(r)
+	if err != nil {
+		return err
 	}
 	v, err := s.Warn.List(r.Context(), p, f)
 	return answer(w, v, err)
