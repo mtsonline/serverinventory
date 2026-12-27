@@ -1,24 +1,26 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, uid } from '../dom.js?v=0.8.0';
-import { get, del } from '../api.js?v=0.8.0';
-import { t, fmtDate } from '../i18n.js?v=0.8.0';
-import { goto } from '../state.js?v=0.8.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.8.0';
-import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.8.0';
-import { facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.8.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.9.0';
+import { get, post, del } from '../api.js?v=0.9.0';
+import { t, fmtDate } from '../i18n.js?v=0.9.0';
+import { goto } from '../state.js?v=0.9.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.9.0';
+import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.9.0';
+import { createList, listHref } from '../lists/list.js?v=0.9.0';
+import { num } from '../lists/shares.js?v=0.9.0';
+import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.9.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
-const LOOK = { ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
+const LOOK = { soft: ['soft', '◆'], ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
   running: ['good', '✓'], restarting: ['hard', '▲'], paused: ['none', '□'], exited: ['none', '○'], created: ['none', '○'], removing: ['none', '○'], dead: ['hard', '▲'], other: ['none', '○'],
   healthy: ['good', '✓'], unhealthy: ['hard', '▲'], starting: ['none', '○'], current: ['good', '✓'], newer: ['soft', '◆'], pinned: ['none', '□'], risk: ['soft', '◆'], flaws: ['soft', '◆'] };
 /** A state as sign and words, not only as a colour. */
-const badge = (look, text) => h('span', { class: `state ${LOOK[look][0]}` }, h('span', { 'aria-hidden': 'true' }, `${LOOK[look][1]} `), text);
+export const badge = (look, text) => h('span', { class: `state ${LOOK[look][0]}` }, h('span', { 'aria-hidden': 'true' }, `${LOOK[look][1]} `), text);
 
 /** A date without a time of day, as endoflife.date gives it. */
-const day = (s) => new Date(`${s}T12:00:00Z`).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'de-AT', { dateStyle: 'medium', timeZone: 'UTC' });
+export const day = (s) => new Date(`${s}T12:00:00Z`).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'de-AT', { dateStyle: 'medium', timeZone: 'UTC' });
 
 /** How long the version is supported. */
-function support(x) {
+export function support(x) {
   if (!x.support) return none();
   return [badge(x.support, t(`apps.support_${x.support}`)), x.support_ends && x.support !== 'package' ? h('span', { class: 'muted block' }, t(x.support === 'ended' ? 'apps.ended_on' : 'apps.ends_on', { date: day(x.support_ends) })) : null];
 }
@@ -46,144 +48,117 @@ const flaws = (x) => (x.flaws === null ? badge('unknown', t('container.flaws_unk
   x.flaws_open ? h('span', { class: 'muted block' }, t('container.flaws_open', { n: x.flaws_open })) : null]);
 const risks = (x) => (x.risks ? h('ul', { class: 'plain' }, x.risks.split(', ').map(r => h('li', {}, badge('risk', t(`container.risk_${r}`))))) : null);
 
+const code = (s) => (s ? h('code', {}, s) : none());
+/** Columns every kind has; the texts are the same everywhere. */
+const COMMON = [
+  { id: 'latest', label: 'apps.latest', cell: (x) => x.latest || none() },
+  { id: 'responsible', label: 'host.responsible', cell: (x) => t(x.responsible ? 'host.responsible_yes' : 'host.responsible_no') },
+  { id: 'comments', label: 'host.comments', cell: (x) => String(x.comments) },
+  { id: 'first_seen', label: 'apps.first_seen', cell: (x) => fmtDate(x.first_seen) },
+  { id: 'last_seen', label: 'apps.last_seen', cell: (x) => fmtDate(x.last_seen) },
+];
+const HOST = { id: 'host', label: 'nav.host', sort: 'host' };
+const name = (kind, label) => ({ id: 'name', label, sort: 'name', cell: (x) => [h('a', { href: `#/${kind}/${x.id}` }, x.name), x.aliases ? h('span', { class: 'muted block' }, x.aliases) : null,
+  x.gone_at ? h('span', { class: 'block' }, badge('gone', t('apps.gone_since', { time: fmtDate(x.gone_at) }))) : null] });
+const AREAS = [{ by: 'network', label: 'host.network', name: (v, l) => l }, { by: 'list', label: 'host.lists', name: (v, l) => l }];
+const words = (by, label, prefix, order) => ({ by, label, name: (v) => t(prefix + v), order });
+const SUPPORT = ['ended', 'soon', 'unknown', 'ok', 'package'];
+
 const LISTS = {
   containers: {
-    text: { back: 'container.back', count: 'container.count', filter: 'container.filter', help: 'container.help', none: 'container.none', none_found: 'container.none_found', name: 'container.name', state: 'container.state', image: 'container.image', flaws: 'container.flaws', os: 'container.os', host: 'nav.host' },
-    filters: ['q', 'state', 'image_state', 'flaws', 'risk', 'support', 'network', 'list', 'contact', 'host', 'project', 'gone'],
-    columns: [
-      ['name', 'name', null], ['state', 'state', boxState], ['image', 'image', (x) => [h('code', {}, x.image), h('span', { class: 'block' }, image(x))]],
-      ['os', 'os', (x) => (x.os ? [x.os, x.support === 'unknown' ? null : h('span', { class: 'block' }, support(x))] : none())], ['flaws', 'flaws', flaws], ['host', 'host', hostLink],
-    ],
+    text: { back: 'container.back', count: 'container.count', filter: 'container.filter', help: 'container.help', none: 'container.none', none_found: 'container.none_found', file: 'serverinventar-container.csv' },
+    filters: ['q', 'state', 'image_state', 'flaws', 'risk', 'support', 'expires', 'os', 'network', 'list', 'contact', 'host', 'project', 'gone'],
+    columns: [name('containers', 'container.name'), { id: 'state', label: 'container.state', sort: 'state', cell: boxState }, { id: 'image', label: 'container.image', sort: 'image', cell: (x) => [h('code', {}, x.image), h('span', { class: 'block' }, image(x))] },
+      { id: 'os', label: 'container.os', sort: 'os', cell: (x) => (x.os ? [x.os, x.support === 'unknown' ? null : h('span', { class: 'block' }, support(x))] : none()) }, { id: 'flaws', label: 'container.flaws', sort: 'flaws', cell: flaws }, { ...HOST, cell: hostLink },
+      { id: 'version', label: 'container.version', cell: (x) => x.version || none() }, { id: 'project', label: 'container.project', cell: (x) => (x.project ? h('a', { href: itemsHref('containers', { project: x.project }) }, x.project) : none()) },
+      { id: 'ports', label: 'container.ports', cell: (x) => code(x.ports) }, { id: 'risks', label: 'container.risks', cell: (x) => risks(x) || none() }, { id: 'started', label: 'container.started', cell: (x) => (x.started_at ? fmtDate(x.started_at) : none()) }, ...COMMON.slice(1)],
+    standard: ['state', 'image', 'os', 'flaws', 'host'],
+    groups: [{ by: 'state', label: 'container.state', name: (v) => badge(v, t(`container.state_${v}`)) }, { by: 'image_state', label: 'container.image', name: (v) => badge(v, t(`container.image_${v}`)) }, words('flaws', 'container.flaws', 'container.flaws_'),
+      words('risk', 'container.risks', 'container.risk_is_'), words('support', 'container.os_support', 'apps.support_', SUPPORT), { by: 'project', label: 'container.project', name: (v) => v }, ...AREAS],
   },
   sites: {
-    text: { back: 'web.back', count: 'web.count', filter: 'web.filter', help: 'web.help', none: 'web.none', none_found: 'web.none_found', name: 'web.name', kind: 'web.kind', support: 'apps.support', host: 'nav.host', directory: 'web.directory', certificate: 'web.certificate' }, filters: ['q', 'kind', 'version', 'support', 'certificate', 'core', 'network', 'list', 'contact', 'host', 'container', 'gone'],
-    columns: [
-      ['name', 'name', null], ['kind', 'kind', (x) => [kindName(x.kind), x.version ? ` ${x.version}` : null, x.core === 'changed' ? h('span', { class: 'block' }, core(x)) : null]],
-      ['support', '', support], ['host', 'host', (x) => [hostLink(x), inside(x)]], ['directory', 'directory', (x) => (x.directory ? h('code', {}, x.directory) : x.target ? h('code', {}, x.target) : none())],
-      ['certificate', 'certificate', certificate],
-    ],
+    text: { back: 'web.back', count: 'web.count', filter: 'web.filter', help: 'web.help', none: 'web.none', none_found: 'web.none_found', file: 'serverinventar-webseiten.csv' }, filters: ['q', 'kind', 'version', 'support', 'certificate', 'expires', 'core', 'network', 'list', 'contact', 'host', 'container', 'gone'],
+    columns: [name('sites', 'web.name'), { id: 'kind', label: 'web.kind', sort: 'kind', cell: (x) => [kindName(x.kind), x.version ? ` ${x.version}` : null, x.core === 'changed' ? h('span', { class: 'block' }, core(x)) : null] },
+      { id: 'support', label: 'apps.support', cell: support }, { ...HOST, cell: (x) => [hostLink(x), inside(x)] }, { id: 'directory', label: 'web.directory', sort: 'directory', cell: (x) => code(x.directory || x.target) },
+      { id: 'certificate', label: 'web.certificate', sort: 'certificate', cell: certificate }, { id: 'issuer', label: 'web.issuer', cell: (x) => x.cert_issuer || none() }, { id: 'server', label: 'web.server', cell: (x) => t(`web.server_${x.server}`) },
+      { id: 'ports', label: 'web.ports', cell: (x) => x.ports || none() }, ...COMMON],
+    standard: ['kind', 'support', 'host', 'directory', 'certificate'],
+    groups: [{ by: 'kind', label: 'web.kind', name: (v) => kindName(v) }, { by: 'certificate', label: 'web.certificate', name: (v) => t(`web.is_${v}`), order: ['expired', 'soon', 'unknown', 'ok', 'none'] }, words('support', 'apps.support', 'apps.support_', SUPPORT), words('core', 'web.core', 'web.core_'), ...AREAS],
   },
   apps: {
-    text: { back: 'apps.back', count: 'apps.count', filter: 'apps.filter', help: 'apps.help', none: 'apps.none', none_found: 'apps.none_found', name: 'apps.name', version: 'apps.version', support: 'apps.support', host: 'nav.host', running: 'apps.running', place: 'apps.place' }, filters: ['q', 'name', 'version', 'support', 'network', 'list', 'contact', 'host', 'container', 'gone'],
-    columns: [
-      ['name', 'name', null], ['version', 'version', (x) => x.version || t('apps.version_unknown')], ['support', 'support', support], ['host', 'host', (x) => [hostLink(x), inside(x)]],
-      ['running', '', running], ['place', '', (x) => (x.place ? h('code', {}, x.place) : none())],
-    ],
+    text: { back: 'apps.back', count: 'apps.count', filter: 'apps.filter', help: 'apps.help', none: 'apps.none', none_found: 'apps.none_found', file: 'serverinventar-anwendungen.csv' }, filters: ['q', 'name', 'version', 'support', 'expires', 'network', 'list', 'contact', 'host', 'container', 'gone'],
+    columns: [name('apps', 'apps.name'), { id: 'version', label: 'apps.version', sort: 'version', cell: (x) => x.version || t('apps.version_unknown') }, { id: 'support', label: 'apps.support', sort: 'support', cell: support },
+      { ...HOST, cell: (x) => [hostLink(x), inside(x)] }, { id: 'running', label: 'apps.running', cell: running }, { id: 'place', label: 'apps.place', cell: (x) => code(x.place) }, { id: 'account', label: 'apps.account', cell: (x) => x.account || none() }, ...COMMON],
+    standard: ['version', 'support', 'host', 'running', 'place'],
+    groups: [{ by: 'name', label: 'apps.name', name: (v) => v }, words('support', 'apps.support', 'apps.support_', SUPPORT), ...AREAS],
   },
 };
 
 /** Address of a list with a filter. */
-export function itemsHref(kind, filter = {}) {
-  const q = new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== '' && v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
-  return `#/${kind}${q.size ? `?${q}` : ''}`;
-}
+export const itemsHref = listHref;
+
+const said = (l) => l.map(x => ({ ...x, label: t(x.label) }));
 
 const listView = (kind) => async (query = '') => {
-  const { text, filters, columns } = LISTS[kind];
+  const { text, filters, columns, standard, groups } = LISTS[kind];
   const tt = (k, v) => t(text[k], v);
   const names = kind === 'sites' ? 'kind' : 'name';
   const boxes = kind === 'containers';
   const [counts, networks, lists, contacts] = await Promise.all([boxes ? [] : get(kind === 'sites' ? '/site-kinds' : '/app-versions'), get('/networks'), get('/lists'), seesContacts() ? get('/contacts') : []]);
-  const f = Object.fromEntries(new URLSearchParams(query));
   const label = (n) => (kind === 'sites' ? kindName(n) : n);
-  let turn = 0;
+  const l = createList({
+    kind, path: `/${kind}`, rows: d => d.items, filters, columns: said(columns), standard, sort: 'name', groups: said(groups), unit: t(`nav.${kind}`),
+    count: (n) => tt('count', { n: num(n) }), none: (filtered) => tt(filtered ? 'none_found' : 'none'),
+    onSet: (key) => { if (key === names) { delete l.f.version; again(); } }, onReset: () => again(),
+    pick: contacts.length && can(CONTACTS) ? { may: (x) => x.can_edit, key: (x) => x.id, name: (x) => (x.host ? `${x.name} (${x.host.name})` : x.name), text: (n) => t('key.chosen', { n }), all: t('host.select_page'), none: t('host.select_none'),
+      actions: (list) => h('button', { type: 'button', class: 'btn small', onclick: () => dutyDialog(kind, list, contacts, () => { l.chosen.clear(); l.load(); }) }, t('duty.change_many')) } : null,
+  }, query);
+  const { f, select } = l;
 
-  const search = h('input', { type: 'search', autocomplete: 'off', maxlength: '200', value: f.q || '' });
-  const select = (key, options) => {
-    const s = h('select', { onchange: () => set(key, s.value) });
-    const show = (l = options) => { s.replaceChildren(h('option', { value: '' }, t('any')), ...l.map(([v, x]) => h('option', { value: String(v) }, x))); s.value = f[key] || ''; if (s.selectedIndex < 0) s.value = ''; };
-    show();
-    return Object.assign(s, { show });
-  };
-  const byName = Object.entries(Object.groupBy(counts, c => c.name));
-  const what = select(names, byName.map(([n, l]) => [n, `${label(n)} (${l.reduce((sum, c) => sum + c.count, 0)})`]).sort((a, b) => a[1].localeCompare(b[1])));
   // the versions of the chosen one, and their series: "8.4" is also 8.4.1
   const versions = () => {
-    const l = counts.filter(c => c.name === f[names] && c.version).map(c => c.version);
-    const series = l.flatMap(v => { const p = v.split('.'); return p.length > 1 && /^\d+$/.test(p[0]) ? [p[0], ...(p.length > 2 && /^\d+$/.test(p[1]) ? [`${p[0]}.${p[1]}`] : [])] : []; });
-    return [...new Set([...series, ...l])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(v => [v, l.includes(v) ? v : t('apps.series', { version: v })]);
+    const own = counts.filter(c => c.name === f[names] && c.version).map(c => c.version);
+    const series = own.flatMap(v => { const p = v.split('.'); return p.length > 1 && /^\d+$/.test(p[0]) ? [p[0], ...(p.length > 2 && /^\d+$/.test(p[1]) ? [`${p[0]}.${p[1]}`] : [])] : []; });
+    return [...new Set([...(f.version ? [f.version] : []), ...series, ...own])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(v => [v, own.includes(v) ? v : t('apps.series', { version: v })]);
   };
-  const version = select('version', versions());
-  const life = select('support', ['ended', 'soon', 'ok', 'unknown', ...(kind === 'apps' ? ['package'] : [])].map(s => [s, t(`apps.support_${s}`)]));
-  const cert = select('certificate', ['expired', 'soon', 'ok', 'unknown', 'none'].map(s => [s, t(`web.is_${s}`)]));
-  const files = select('core', ['changed', 'unknown', 'ok'].map(s => [s, t(`web.core_${s}`)]));
-  const box = boxes ? [['container.state', 'state', ['running', 'restarting', 'unhealthy', 'exited', 'paused', 'created', 'other'].map(s => [s, t(s === 'unhealthy' ? 'container.health_unhealthy' : `container.state_${s}`)])],
+  const byName = Object.entries(Object.groupBy(counts, c => c.name));
+  const version = select('version', t('apps.version'), versions());
+  const again = () => { version.show(versions()); version.control.disabled = !f[names]; };
+  again();
+  const chosen = (key) => (f[key] ? get(`/${key}s/${f[key]}`).then(x => x.name, () => t('connection.hidden')) : null); // the name of what a link filters by
+  const [box, host] = await Promise.all([filters.includes('container') ? chosen('container') : null, chosen('host')]);
+
+  await l.open({ title: t(`nav.${kind}`), label: tt('filter'), before: [h('p', { class: 'help' }, tt('help')), h('div', { class: 'actions' }, l.take(text.file)),
+    filters.includes('container') ? l.origin('container', t('container.only', { name: box }), t('container.all')) : null, l.origin('host', t('apps.only_host', { name: host }), t('apps.all_hosts')),
+    filters.includes('project') ? l.origin('project', t('container.only_project', { name: f.project }), t('container.all')) : null,
+    l.origin('expires', t(kind === 'sites' ? 'web.only_expires' : 'apps.only_expires', { date: f.expires ? day(f.expires) : '' }), t('list.all_again')), boxes ? l.origin('os', t('container.only_os', { name: f.os }), t('list.all_again')) : null],
+  fields: [boxes ? [['container.state', 'state', ['running', 'restarting', 'unhealthy', 'exited', 'paused', 'created', 'other'].map(s => [s, t(s === 'unhealthy' ? 'container.health_unhealthy' : `container.state_${s}`)])],
     ['container.image', 'image_state', ['newer', 'current', 'pinned', 'unknown'].map(s => [s, t(`container.image_${s}`)])], ['container.flaws', 'flaws', ['fixed', 'none', 'unknown'].map(s => [s, t(`container.flaws_${s}`)])],
-    ['container.risks', 'risk', ['any', 'none'].map(s => [s, t(`container.risk_is_${s}`)])]].map(([l, key, options]) => [l, select(key, options)]) : [];
-  const net = select('network', networks.map(n => [n.id, areaName(n)]));
-  const list = select('list', lists.map(l => [l.id, l.name]));
-  const who = select('contact', [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]);
-  const gone = h('input', { type: 'checkbox', checked: f.gone === 'true', onchange: () => set('gone', gone.checked ? 'true' : '') });
-  const reset = h('button', { type: 'button', class: 'btn', onclick: () => {
-    for (const k of filters) delete f[k];
-    delete f.page; search.value = ''; gone.checked = false;
-    for (const s of [what, life, cert, files, net, list, who, ...box.map(b => b[1])]) s.show();
-    only?.remove(); version.show(versions()); load(); search.focus();
-  } }, t('filter.reset'));
-  let timer;
-  search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => set('q', search.value.trim()), 250); });
-
-  function set(key, value) {
-    if (value) f[key] = value; else delete f[key];
-    if (key !== 'page') delete f.page;
-    if (key === names) { delete f.version; version.show(versions()); }
-    return load();
-  }
-
-  const err = errBox();
-  const count = h('p', { role: 'status', class: 'count', id: uid('count') });
-  const out = h('div', {});
-  const pager = h('nav', { class: 'pager', 'aria-label': t('pager.label') });
-
-  async function load() {
-    const mine = ++turn;
-    history.replaceState(null, '', itemsHref(kind, f));
-    reset.hidden = !filters.some(k => f[k]);
-    version.disabled = !f[names];
-    try {
-      const d = await get(`/${kind}?${new URLSearchParams({ limit: '50', ...f })}`);
-      if (mine !== turn) return;
-      if (!d.items.length && d.page > 1) { set('page', String(Math.max(1, Math.ceil(d.total / d.limit)))); return; }
-      formError(err, null); draw(d);
-    } catch (e) { if (mine === turn) formError(err, e); }
-  }
-
-  function head([id, sort]) {
-    if (!sort) return h('th', { scope: 'col' }, tt(id));
-    const [key, down] = [(f.sort || 'name').replace(/^-/, ''), (f.sort || '').startsWith('-')];
-    const on = key === sort;
-    return h('th', { scope: 'col', 'aria-sort': on ? (down ? 'descending' : 'ascending') : null }, h('button', { type: 'button', class: 'sort', dataset: { sort }, onclick: async () => {
-      await set('sort', on && !down ? `-${sort}` : sort === 'name' ? '' : sort);
-      out.querySelector(`[data-sort="${sort}"]`)?.focus();
-    } }, tt(id), h('span', { 'aria-hidden': 'true' }, on ? (down ? ' ▼' : ' ▲') : ' ↕')));
-  }
-
-  function draw(d) {
-    const pages = Math.max(1, Math.ceil(d.total / d.limit));
-    count.textContent = tt('count', { n: d.total }) + (pages > 1 ? ` · ${t('pager.page', { n: d.page, of: pages })}` : '');
-    if (!d.items.length) out.replaceChildren(h('p', { class: 'muted' }, filters.some(k => f[k]) ? tt('none_found') : tt('none')));
-    else {
-      out.replaceChildren(h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-labelledby': count.id }, h('table', { 'aria-labelledby': count.id }, h('thead', {}, h('tr', {}, columns.map(head))),
-        h('tbody', {}, d.items.map(x => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: `#/${kind}/${x.id}` }, x.name), x.aliases ? h('span', { class: 'muted block' }, x.aliases) : null,
-          x.gone_at ? h('span', { class: 'block' }, badge('gone', t('apps.gone_since', { time: fmtDate(x.gone_at) }))) : null), columns.slice(1).map(c => h('td', {}, c[2](x)))))))));
-    }
-    pager.hidden = pages === 1;
-    const turnTo = (n, text) => h('button', { type: 'button', class: 'btn', disabled: n < 1 || n > pages, onclick: async () => { await set('page', String(n)); count.tabIndex = -1; count.focus(); } }, text);
-    pager.replaceChildren(turnTo(d.page - 1, t('pager.back')), turnTo(d.page + 1, t('pager.next')));
-  }
-
-  // a filter that comes with a link and has no field of its own
-  const from = f.container ? ['container', 'container.only', '/containers/'] : f.project ? ['project', 'container.only_project'] : f.host ? ['host', 'apps.only_host', '/hosts/'] : null;
-  const origin = from?.[2] ? await get(from[2] + f[from[0]]).catch(() => null) : { name: f.project };
-  const only = from ? h('p', { class: 'notice' }, t(from[1], { name: origin?.name || t('connection.hidden') }), ' ', h('button', { type: 'button', class: 'btn small', onclick: () => { delete f[from[0]]; only.remove(); load(); search.focus(); } }, t(from[0] === 'host' ? 'apps.all_hosts' : 'container.all'))) : null;
-  page(t(`nav.${kind}`), h('p', { class: 'help' }, tt('help')), only,
-    h('form', { class: 'filters', role: 'search', 'aria-label': tt('filter'), onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); set('q', search.value.trim()); } },
-      field(t('host.search'), search), h('details', { class: 'more', open: matchMedia('(min-width: 48rem)').matches || filters.some(k => k !== 'q' && f[k]) }, h('summary', {}, t('host.more_filters')), h('div', { class: 'filter-grid' },
-        boxes ? box.map(([l, s]) => field(t(l), s)) : [field(tt(names), what), field(t('apps.version'), version)], field(t('apps.support'), life), kind === 'sites' ? [field(t('web.certificate'), cert), field(t('web.core'), files)] : null,
-        networks.length ? field(t('host.network'), net) : null, lists.length ? field(t('host.lists'), list) : null, field(t('duty.title'), who), field(t('apps.gone'), gone))), reset),
-    err, count, out, pager, kind === 'apps' ? versionsCard(counts) : null);
-  await load();
+    ['container.risks', 'risk', ['any', 'none'].map(s => [s, t(`container.risk_is_${s}`)])]].map(([text, key, options]) => select(key, t(text), options))
+    : [select(names, t(kind === 'sites' ? 'web.kind' : 'apps.name'), byName.map(([n, own]) => [n, `${label(n)} (${own.reduce((sum, c) => sum + c.count, 0)})`]).sort((a, b) => a[1].localeCompare(b[1]))), version],
+  select('support', t('apps.support'), ['ended', 'soon', 'ok', 'unknown', ...(kind === 'apps' ? ['package'] : [])].map(s => [s, t(`apps.support_${s}`)])),
+  kind === 'sites' ? [select('certificate', t('web.certificate'), ['expired', 'soon', 'ok', 'unknown', 'none'].map(s => [s, t(`web.is_${s}`)])), select('core', t('web.core'), ['changed', 'unknown', 'ok'].map(s => [s, t(`web.core_${s}`)]))] : null,
+  networks.length ? select('network', t('host.network'), networks.map(n => [n.id, areaName(n)])) : null, lists.length ? select('list', t('host.lists'), lists.map(x => [x.id, x.name])) : null,
+  select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), l.check('gone', t('apps.gone'))],
+  after: kind === 'apps' ? versionsCard(counts) : null });
 };
+
+/** Dialog: enter somebody as responsible for several at once, or take them out. */
+function dutyDialog(kind, list, contacts, done) {
+  const what = h('select', {}, ['add', 'remove'].map(v => h('option', { value: v }, t(`duty.many_${v}`))));
+  const duty = h('select', {}, DUTIES.map(d => h('option', { value: d }, t(`duty.${d}`))));
+  const who = h('select', {}, h('option', { value: '' }, t('choose')), contacts.map(c => h('option', { value: String(c.id) }, c.email ? `${c.name} (${c.email})` : c.name)));
+  const err = errBox();
+  const dlg = dialog(t('duty.many_title', { n: list.length }), [h('p', { class: 'help' }, t('duty.many_help')), h('ul', { class: 'plain' }, list.slice(0, 10).map(x => h('li', {}, `${x.name} (${x.host.name})`))),
+    list.length > 10 ? h('p', { class: 'muted' }, t('import.more', { n: list.length - 10 })) : null, field(t('duty.many_what'), what), field(t('duty.duty'), duty), field(t('duty.who'), who, { required: true }), err], [
+    h('button', { class: 'btn primary', onclick: async () => {
+      if (!who.value) { err.textContent = t('duty.many_who'); err.hidden = false; who.focus(); return; }
+      try {
+        await post(`/${kind}/duties`, { ids: list.map(x => x.id), duty: duty.value, contact_id: Number(who.value), remove: what.value === 'remove' });
+        dlg.close(); announce(t('saved')); done();
+      } catch (e) { formError(err, e); }
+    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+}
 
 /** Every application with all its versions and on how many servers they are. */
 function versionsCard(counts) {
@@ -202,7 +177,6 @@ const itemView = (kind) => async (id) => {
   const path = `/${kind}/${id}`;
   const [x, comments, duties] = await Promise.all([get(path), get(`${path}/comments`), get(`${path}/responsible`)]);
   const own = kind.slice(0, -1);
-  const code = (s) => (s ? h('code', {}, s) : null);
   const common = [['host', t('nav.host'), [hostLink(x), inside(x)]], ['running', t('apps.running'), running(x)]];
   const rows = kind === 'containers' ? boxRows(x, common[0]) : kind === 'sites' ? [
     ['kind', t('web.kind'), [kindName(x.kind), x.version ? ` ${x.version}` : null]], ...(x.support ? [['support', t('apps.support'), support(x)], ['latest', t('apps.latest'), x.latest || null]] : []),

@@ -152,7 +152,7 @@ func (s *Service) ItemShares(ctx context.Context, p *auth.Principal, kind string
 		return nil, err
 	}
 	from := q.from
-	if b.released || f.Support != "" {
+	if b.released || f.released() {
 		from += q.release
 	}
 	return shares(ctx, s.Pool, from, where, b, a)

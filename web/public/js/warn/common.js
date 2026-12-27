@@ -1,12 +1,14 @@
 // Shared by the pages about warnings: rights, levels, the text of a warning.
-import { h } from '../dom.js?v=0.8.0';
-import { t, lang, fmtDate } from '../i18n.js?v=0.8.0';
-import { canSomewhere } from '../inventory/common.js?v=0.8.0';
-import { bytes } from '../connect/common.js?v=0.8.0';
+import { h } from '../dom.js?v=0.9.0';
+import { t, lang, fmtDate } from '../i18n.js?v=0.9.0';
+import { canSomewhere } from '../inventory/common.js?v=0.9.0';
+import { bytes } from '../connect/common.js?v=0.9.0';
 
 export const WARN = 'warnings.view', HANDLE = 'warnings.handle', RULES = 'warnings.rules';
 export const seesWarnings = () => canSomewhere(WARN);
 
+/** All states of a server, the most urgent first. */
+export const WORST = ['critical', 'hard', 'soft', 'unknown', 'ok'];
 /** The levels 0 to 3 as the API counts them. The sign and the word tell the same as the colour. */
 export const LEVELS = ['ok', 'soft', 'hard', 'critical'];
 const LOOK = { ok: ['good', '✓'], soft: ['soft', '◆'], hard: ['hard', '▲'], critical: ['critical', '✕'], unknown: ['none', '○'] };

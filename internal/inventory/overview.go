@@ -203,7 +203,7 @@ func (s *Service) Calendar(ctx context.Context, p *auth.Principal, from, to stri
 	}
 	a, err := time.Parse(time.DateOnly, from)
 	b, err2 := time.Parse(time.DateOnly, to)
-	if err != nil || err2 != nil || b.Before(a) || b.Sub(a) > 3700*24*time.Hour {
+	if err != nil || err2 != nil || b.Before(a) || b.Sub(a) > 15000*24*time.Hour {
 		return nil, apperr.BadRequest("err.filter")
 	}
 	where, args, err := Filter{Network: network, List: list}.where(p)

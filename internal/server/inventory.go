@@ -97,7 +97,7 @@ func number(r *http.Request, name string) (int64, error) {
 
 func hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
-	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), OS: q.Get("os"), Support: q.Get("support"), Update: q.Get("update"), Updates: q.Get("updates"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
+	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
 	var page, limit int64
 	for name, dst := range map[string]*int64{"network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)

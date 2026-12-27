@@ -1,14 +1,17 @@
 // The warnings: list with filter, acknowledging, muting, and the part on the page of a server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.8.0';
-import { get, post } from '../api.js?v=0.8.0';
-import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.8.0';
-import { app, goto } from '../state.js?v=0.8.0';
-import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.8.0';
-import { canSomewhere } from '../inventory/common.js?v=0.8.0';
-import { WARN, LEVELS, levelBadge, healthOf, describe } from './common.js?v=0.8.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.9.0';
+import { get, post } from '../api.js?v=0.9.0';
+import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.9.0';
+import { app } from '../state.js?v=0.9.0';
+import { errBox, formError, table, rowButton } from '../ui.js?v=0.9.0';
+import { canSomewhere } from '../inventory/common.js?v=0.9.0';
+import { createList } from '../lists/list.js?v=0.9.0';
+import { areaFields } from '../lists/common.js?v=0.9.0';
+import { num } from '../lists/shares.js?v=0.9.0';
+import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.9.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
-const RULE_IDS = ['security', 'updates', 'reboot', 'disk', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
+const RULE_IDS = ['security', 'updates', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
 const what = (w) => `${t(`warn.rule_${w.rule}`)}${w.subject ? ` ${w.subject}` : ''} (${w.host_name})`;
 
 /** Dialog: acknowledge or mute warnings, with a reason. */
@@ -39,64 +42,51 @@ async function eventsDialog(w) {
     [h('button', { class: 'btn', onclick: () => dlg.close() }, t('close'))]);
 }
 
-/** The rows of warnings. host: also name the server; boxes: checkboxes to choose. */
-function rows(list, err, { host = true, boxes } = {}) {
+/** What the columns of the warnings show; undo and history report to fail. */
+function cells(fail) {
   const undo = async (w, action, message) => {
-    try { await post('/warnings/handle', { ids: [w.id], action, note: '', until: null }); announce(t(message)); app.route(); } catch (e) { formError(err, e); }
+    try { await post('/warnings/handle', { ids: [w.id], action, note: '', until: null }); announce(t(message)); app.route(); } catch (e) { fail(e); }
   };
-  return list.map((w, i) => h('tr', {}, boxes ? h('td', {}, boxes[i]) : null, h('td', {}, levelBadge(LEVELS[w.level])),
-    h('th', { scope: 'row' }, t(`warn.rule_${w.rule}`), h('span', { class: 'block normal' }, describe(w))),
-    host ? h('td', {}, h('a', { href: `#/hosts/${w.host_id}` }, w.host_name)) : null,
-    h('td', {}, fmtDate(w.raised_at), w.resolved_at ? h('span', { class: 'block muted' }, t('warn.resolved_at', { time: fmtDate(w.resolved_at) })) : null),
-    h('td', {}, w.muted ? [t(w.muted_until ? 'warn.muted_until' : 'warn.muted_forever', { time: w.muted_until ? fmtDate(w.muted_until) : '' }), w.muted_by ? h('span', { class: 'block muted' }, w.muted_by) : null]
-      : w.acked_at ? [t('warn.acked_at', { time: fmtDate(w.acked_at) }), w.acked_by ? h('span', { class: 'block muted' }, w.acked_by) : null] : t(w.resolved_at ? 'empty' : 'warn.nobody'), w.note ? h('span', { class: 'block' }, w.note) : null),
-    h('td', {}, h('div', { class: 'row-actions' },
+  return {
+    level: (w) => levelBadge(LEVELS[w.level]),
+    what: (w) => [t(`warn.rule_${w.rule}`), h('span', { class: 'block normal' }, describe(w))],
+    raised: (w) => [fmtDate(w.raised_at), w.resolved_at ? h('span', { class: 'block muted' }, t('warn.resolved_at', { time: fmtDate(w.resolved_at) })) : null],
+    handled: (w) => [w.muted ? [t(w.muted_until ? 'warn.muted_until' : 'warn.muted_forever', { time: w.muted_until ? fmtDate(w.muted_until) : '' }), w.muted_by ? h('span', { class: 'block muted' }, w.muted_by) : null]
+      : w.acked_at ? [t('warn.acked_at', { time: fmtDate(w.acked_at) }), w.acked_by ? h('span', { class: 'block muted' }, w.acked_by) : null] : t(w.resolved_at ? 'empty' : 'warn.nobody'), w.note ? h('span', { class: 'block' }, w.note) : null],
+    action: (w) => h('div', { class: 'row-actions' },
       w.can_handle && !w.resolved_at ? [
         w.muted ? rowButton(t('warn.unmute'), what(w), () => undo(w, 'unmute', 'warn.unmuted')) : [
           w.acked_at ? rowButton(t('warn.unack'), what(w), () => undo(w, 'unack', 'warn.unacked')) : rowButton(t('warn.ack'), what(w), () => handleDialog([w], false)),
           rowButton(t('warn.mute'), what(w), () => handleDialog([w], true))]] : null,
-      rowButton(t('warn.history'), what(w), () => eventsDialog(w).catch(e => formError(err, e)))))));
+      rowButton(t('warn.history'), what(w), () => eventsDialog(w).catch(fail))),
+  };
 }
 
-const heads = (host) => [t('warn.level'), t('warn.what'), host ? t('nav.host') : null, t('warn.raised'), t('warn.handled'), t('key.action')].filter(Boolean);
+const LABELS = { level: 'warn.level', what: 'warn.what', raised: 'warn.raised', handled: 'warn.handled', action: 'key.action' };
 
+/** The list of all warnings, the most urgent first. */
 export async function warningsView(query) {
-  const f = Object.fromEntries(new URLSearchParams(query || ''));
-  const d = await get(`/warnings?${new URLSearchParams(f)}`);
-  const open = (change) => {
-    const q = new URLSearchParams(Object.entries({ ...f, page: '', ...change }).filter(([, v]) => v));
-    goto(`#/warnings${q.size ? `?${q}` : ''}`);
-  };
-  const select = (key, all, options) => {
-    const s = h('select', { onchange: () => open({ [key]: s.value }) }, all ? h('option', { value: '' }, all) : null, options.map(([v, l]) => h('option', { value: v, selected: (f[key] || '') === v }, l)));
-    return s;
-  };
-  const id = uid('warn');
-  const err = errBox();
-  const chosen = new Set();
-  const picked = () => d.warnings.filter(w => chosen.has(w.id));
-  const mayAll = d.warnings.some(w => w.can_handle && !w.resolved_at && !w.muted);
-  const status = h('p', { role: 'status' });
-  const buttons = [h('button', { type: 'button', class: 'btn', onclick: () => handleDialog(picked(), false) }, t('warn.ack_chosen')), h('button', { type: 'button', class: 'btn', onclick: () => handleDialog(picked(), true) }, t('warn.mute_chosen'))];
-  const show = () => { status.textContent = t('key.chosen', { n: chosen.size }); for (const b of buttons) b.disabled = !chosen.size; };
-  const boxes = mayAll ? d.warnings.map(w => (w.can_handle ? h('input', { type: 'checkbox', 'aria-label': t('host.select', { name: what(w) }), onchange: (ev) => { if (ev.target.checked) chosen.add(w.id); else chosen.delete(w.id); show(); } }) : null)) : null;
-  show();
-  const pages = Math.max(1, Math.ceil(d.total / d.limit));
-  const turn = (n, label) => h('button', { type: 'button', class: 'btn', disabled: n < 1 || n > pages, onclick: () => open({ page: String(n) }) }, label);
-  page(t('nav.warnings'), h('p', { class: 'help' }, t('warn.help')), h('p', {}, h('a', { class: 'btn', href: '#/warning-rules' }, t('warn.rules'))),
-    h('div', { class: 'filter-grid' }, field(t('warn.state'), select('state', null, STATES.map(s => [s === 'open' ? '' : s, t(`warn.state_${s}`)]))),
-      field(t('warn.level_from'), select('level', t('any'), [1, 2, 3].map(n => [String(n), t(`warn.level_${LEVELS[n]}`)]))),
-      field(t('warn.what'), select('rule', t('any'), RULE_IDS.map(r => [r, t(`warn.rule_${r}`)])))), err,
-    d.total ? [h('p', { id }, t('warn.count', { n: d.total }), pages > 1 ? ` · ${t('pager.page', { n: d.page, of: pages })}` : null),
-      boxes ? [h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', onclick: () => {
-        const some = d.warnings.filter(w => w.can_handle);
-        const all = some.every(w => chosen.has(w.id));
-        d.warnings.forEach((w, i) => { if (!boxes[i]) return; boxes[i].checked = !all; if (all) chosen.delete(w.id); else chosen.add(w.id); });
-        show();
-      } }, t('found.select_all')), buttons), status] : null,
-      table(id, [...(boxes ? [t('host.select_head')] : []), ...heads(true)], rows(d.warnings, err, { boxes })),
-      pages > 1 ? h('nav', { class: 'pager', 'aria-label': t('pager.label') }, turn(d.page - 1, t('pager.back')), turn(d.page + 1, t('pager.next'))) : null]
-      : h('p', { class: 'muted' }, t(Object.keys(f).length ? 'warn.none_found' : 'warn.none')));
+  let fail = null;
+  const show = cells((e) => fail(e));
+  const column = (id) => ({ id, label: t(LABELS[id]), cell: show[id] });
+  const l = createList({
+    kind: 'warnings', path: '/warnings', rows: d => d.warnings, filters: ['state', 'level', 'rule', 'network', 'list', 'host'], sort: '', unit: t('nav.warnings'),
+    columns: [column('what'), column('level'), { id: 'host', label: t('nav.host'), cell: (w) => h('a', { href: `#/hosts/${w.host_id}` }, w.host_name) }, column('raised'), column('handled'), column('action')],
+    groups: [{ by: 'rule', label: t('warn.rule'), name: (v) => t(`warn.rule_${v}`) }, { by: 'level', label: t('warn.level'), name: (v) => levelBadge(v), colour: (v) => v, order: WORST },
+      { by: 'network', label: t('host.network'), name: (v, x) => x }, { by: 'list', label: t('host.lists'), name: (v, x) => x }],
+    count: (n) => t('warn.count', { n: num(n) }), none: (filtered) => t(filtered ? 'warn.none_found' : 'warn.none'),
+    pick: { may: (w) => w.can_handle && !w.resolved_at, key: (w) => w.id, name: what, text: (n) => t('key.chosen', { n }), all: t('found.select_all'), none: t('host.select_none'),
+      actions: (list) => [h('button', { type: 'button', class: 'btn small', onclick: () => handleDialog(list, false) }, t('warn.ack_chosen')), h('button', { type: 'button', class: 'btn small', onclick: () => handleDialog(list, true) }, t('warn.mute_chosen'))] },
+  }, query);
+  fail = l.fail;
+  const host = l.f.host ? await get(`/hosts/${l.f.host}`).then(x => x.name, () => t('connection.hidden')) : '';
+  await l.open({ title: t('nav.warnings'), label: t('warn.filter'),
+    before: [h('p', { class: 'help' }, t('warn.help')), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/warning-rules' }, t('warn.rules')), h('a', { class: 'btn', href: '#/history' }, t('nav.history')), l.take('serverinventar-warnungen.csv')),
+      l.origin('host', t('apps.only_host', { name: host }), t('apps.all_hosts'))],
+    fields: [l.select('state', t('warn.state'), STATES.map(s => [s === 'open' ? '' : s, t(`warn.state_${s}`)]), { any: null }),
+      l.select('level', t('warn.level'), [...[1, 2].map(n => [String(n), t('warn.level_min', { level: t(`warn.level_${LEVELS[n]}`) })]), ...['critical', 'hard', 'soft'].map(x => [x, t(`warn.level_${x}`)])]),
+      l.select('rule', t('warn.what'), RULE_IDS.map(r => [r, t(`warn.rule_${r}`)])),
+      ...await areaFields(l.select)] });
 }
 
 /** The part "warnings" on the page of a server, drawn again after a check; null without the right. */
@@ -107,12 +97,13 @@ export async function warningsSection(x) {
   try { first = await load(); } catch (e) { if (e.status === 403) return null; throw e; }
   const box = h('section', { class: 'card' });
   const err = errBox();
+  const show = cells(e => formError(err, e));
   const draw = ([health, open, muted]) => {
     const id = uid('warn');
     const list = [...open.warnings, ...muted.warnings];
     box.replaceChildren(h('h2', { id }, t('nav.warnings')), h('p', {}, levelBadge(healthOf(health.level, health.unknown))),
       ...health.unknown.map(w => h('p', { class: 'muted' }, t(`warn.unknown_${w}`))), err,
-      list.length ? table(id, heads(false), rows(list, err, { host: false })) : h('p', { class: 'muted' }, t('warn.none_host')),
+      list.length ? table(id, ['level', 'what', 'raised', 'handled', 'action'].map(k => t(LABELS[k])), list.map(w => h('tr', {}, h('td', {}, show.level(w)), h('th', { scope: 'row' }, show.what(w)), ...['raised', 'handled', 'action'].map(k => h('td', {}, show[k](w)))))) : h('p', { class: 'muted' }, t('warn.none_host')),
       ...(open.total > open.warnings.length ? [h('p', {}, h('a', { href: `#/warnings?host=${x.id}` }, t('warn.all_host', { n: open.total })))] : []),
       h('p', {}, h('a', { href: `#/warnings?host=${x.id}&state=resolved` }, t('warn.past'))));
   };

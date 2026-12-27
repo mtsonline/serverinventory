@@ -44,6 +44,7 @@ func warningFilter(r *http.Request) (warn.Filter, error) {
 		"level": func(n int64) { f.Level = int(min(n, 100)) },
 		"host":  func(n int64) { f.Host = n },
 		"page":  func(n int64) { f.Page = int(min(n, 1_000_001)) },
+		"limit": func(n int64) { f.Limit = int(min(n, 1_000_000)) },
 	} {
 		if v := q.Get(name); v != "" {
 			n, err := strconv.ParseInt(v, 10, 64)
@@ -52,6 +53,9 @@ func warningFilter(r *http.Request) (warn.Filter, error) {
 			}
 			set(n)
 		}
+	}
+	if f.Limit != 0 && !slices.Contains(inventory.Limits, f.Limit) {
+		return f, apperr.BadRequest("err.limit")
 	}
 	return f, nil
 }

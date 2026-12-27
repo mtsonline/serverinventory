@@ -2018,6 +2018,15 @@
       "description": "of the operating system"
      },
      {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support of the operating system ends on this day"
+     },
+     {
       "name": "update",
       "in": "query",
       "schema": {
@@ -2321,6 +2330,15 @@
        ]
       },
       "description": "of the operating system"
+     },
+     {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support of the operating system ends on this day"
      },
      {
       "name": "update",
@@ -2726,6 +2744,15 @@
        ]
       },
       "description": "of the operating system"
+     },
+     {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support of the operating system ends on this day"
      },
      {
       "name": "update",
@@ -5064,6 +5091,19 @@
        "type": "integer"
       },
       "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ]
+      },
+      "description": "default 50"
      }
     ],
     "responses": {
@@ -7055,6 +7095,15 @@
       "description": "soon = within 90 days; package = maintained by the operating system"
      },
      {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support ends on this day"
+     },
+     {
       "name": "container",
       "in": "query",
       "schema": {
@@ -7234,6 +7283,15 @@
       "description": "soon = within 90 days; package = maintained by the operating system"
      },
      {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support ends on this day"
+     },
+     {
       "name": "container",
       "in": "query",
       "schema": {
@@ -7379,6 +7437,15 @@
        ]
       },
       "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support ends on this day"
      },
      {
       "name": "container",
@@ -8345,6 +8412,23 @@
       "description": "of the operating system inside; soon = within 90 days"
      },
      {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support ends on this day"
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "operating system inside, as in the field os"
+     },
+     {
       "name": "state",
       "in": "query",
       "schema": {
@@ -8576,6 +8660,23 @@
       "description": "of the operating system inside; soon = within 90 days"
      },
      {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support ends on this day"
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "operating system inside, as in the field os"
+     },
+     {
       "name": "state",
       "in": "query",
       "schema": {
@@ -8763,6 +8864,23 @@
        ]
       },
       "description": "of the operating system inside; soon = within 90 days"
+     },
+     {
+      "name": "expires",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "the support ends on this day"
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "operating system inside, as in the field os"
      },
      {
       "name": "state",

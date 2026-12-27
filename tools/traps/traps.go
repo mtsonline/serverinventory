@@ -317,7 +317,7 @@ var traps = []trap{
 	{
 		ID: "audit.csv-formula", About: "the CSV export of the change log keeps spreadsheet formulas",
 		File: "internal/auth/auditlog.go",
-		Old:  "\t\t\t\trec[i] = csvCell(rec[i])\n",
+		Old:  "\t\t\t\tcells[i] = csvCell(rec[i])\n",
 		New:  "\t\t\t\trec[i] = rec[i] + \"\"\n",
 		Pkg:  srv, Tests: "^TestAuditLog$",
 	},
@@ -485,8 +485,8 @@ var traps = []trap{
 	{
 		ID: "inventory.csv-formula", About: "the CSV export of the hosts keeps spreadsheet formulas",
 		File: "internal/inventory/hosts.go",
-		Old:  "rec[i] = csvCell(rec[i])",
-		New:  "rec[i] = rec[i] + \"\"",
+		Old:  "cells[i] = csvCell(rec[i])",
+		New:  "cells[i] = rec[i] + \"\"",
 		Pkg:  srv, Tests: "^TestResponsible$",
 	},
 	{

@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"cmp"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -108,7 +109,7 @@ func TestCounts(t *testing.T) {
 		d.must("GET", p, nil, nil, 403)
 	}
 	for _, p := range []string{"/hosts/counts", "/hosts/counts?by=name", "/sites/counts?by=os", "/hosts/counts?by=os&level=x", "/hosts?updates=x", "/sites?expires=x", "/warnings?level=x", "/warnings/history?days=0", "/warnings/history?days=367", "/warnings/history?days=x",
-		"/updates?sort=x", "/updates?kind=x", "/updates?limit=7", "/updates?limit=100000", "/sites?limit=100000", "/changes?from=x", "/changes?before=x", "/calendar", "/calendar?from=2027-02-01&to=2027-01-01", "/calendar?from=2000-01-01&to=2027-01-01", "/search", "/search?q=a"} {
+		"/updates?sort=x", "/updates?kind=x", "/updates?limit=7", "/updates?limit=100000", "/sites?limit=100000", "/changes?from=x", "/changes?before=x", "/calendar", "/calendar?from=2027-02-01&to=2027-01-01", "/calendar?from=1980-01-01&to=2027-01-01", "/search", "/search?q=a"} {
 		a.must("GET", p, nil, nil, 400)
 	}
 }
@@ -244,10 +245,12 @@ func TestCalendarChangesSearch(t *testing.T) {
 		kinds := map[string]int{}
 		for _, x := range l {
 			kinds[x.Kind]++
-			if x.Kind == "certificate" {
-				if got := len(who.sites("?expires=" + x.Day + "&limit=250")); got != x.Count {
-					t.Errorf("%s: %d certificates on %s, the list has %d", name, x.Count, x.Day, got)
-				}
+			// every number leads to exactly these
+			path := map[string]string{"certificate": "/sites?expires=" + x.Day, "hosts": "/hosts?expires=" + x.Day + "&os=" + url.QueryEscape(cmp.Or(x.Name, "none")),
+				"apps": "/apps?expires=" + x.Day + "&name=" + url.QueryEscape(x.Name), "containers": "/containers?expires=" + x.Day + "&os=" + url.QueryEscape(x.Name)}[x.Kind]
+			var page struct{ Total int }
+			if who.must("GET", path, nil, &page, 200); page.Total != x.Count {
+				t.Errorf("%s: %+v, but %s has %d", name, x, path, page.Total)
 			}
 		}
 		if kinds["certificate"] != 3 || kinds["hosts"] == 0 || kinds["apps"] != 2 || kinds["containers"] != 2 || !slices.IsSortedFunc(l, func(a, b inventory.Expiry) int { return strings.Compare(a.Day, b.Day) }) {

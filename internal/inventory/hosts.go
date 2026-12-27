@@ -122,6 +122,7 @@ type Filter struct {
 	State       string // how the last check ended; "trouble": everything but ok, partial, new and off
 	OS          string // "none": not known
 	Support     string // of the operating system
+	Expires     string // day on which the support of the operating system ends
 	Update      string // lacks this package
 	Updates     string // any, security, normal (only others), none, unknown
 	App         string // has this application, AppVersion: in this version or a series of it ("10" is also 10.6)
@@ -231,6 +232,14 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 	if f.Support != "" {
 		a["support"] = f.Support
 		c = append(c, `h.id IN (SELECT k.host_id FROM host_checks k LEFT JOIN LATERAL release_of(k.os_product, k.os_version) r ON true WHERE `+support("''")+` = @support)`)
+	}
+	if f.Expires != "" {
+		day, err := time.Parse(time.DateOnly, f.Expires)
+		if err != nil {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		a["expires"] = day
+		c = append(c, `h.id IN (SELECT k.host_id FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE r.ends_on = @expires::date)`)
 	}
 	if f.Update != "" {
 		a["update"] = f.Update

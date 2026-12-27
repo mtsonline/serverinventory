@@ -94,9 +94,12 @@ export async function saves(page, path, action) {
 /** The database of the browser tests. */
 const dbURL = () => (process.env.SI_E2E_ADMIN_URL || 'postgres://si:si@localhost:5432/si?sslmode=disable').replace(/\/[^/?]*(\?|$)/, '/si_e2e$1');
 
+/** Puts data into the database that no server of the tests has. */
+export const sql = (text) => execFileSync('psql', ['-q', '-At', '-v', 'ON_ERROR_STOP=1', dbURL(), '-c', text]).toString().trim();
+
 /** Makes all logins older than 15 minutes, so changes that give access need a fresh one. */
 export function ageLogins() {
-  execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', dbURL(), '-c', "UPDATE sessions SET created_at = created_at - interval '16 minutes'"]);
+  sql("UPDATE sessions SET created_at = created_at - interval '16 minutes'");
 }
 
 /** Test browsers reach no push service: the browser side of a subscription is simulated
