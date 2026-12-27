@@ -127,7 +127,10 @@ PR 7 ist gemergt.
 - Warnregel `folders` mit der Einheit `own`: Die Stufe kommt vom Verzeichnis. Neues Ereignis `more`, wenn etwas dazukommt.
 - Oberfläche: `web/public/js/folders/`. Entwurf und Grenzen: `plan-verzeichnisse.md`.
 
+## Etappe 8b: Webserver und Außenstellen (Version 0.12.0, Branch `webserver`)
+- Einzelne Webseiten von Caddy, lighttpd, HAProxy und Traefik, auch in Containern: `plan-webserver.md`. Keine Migration.
+
 ## Als Nächstes
-- Etappe 8b (vom Projektinhaber am 27.12.2026 gewünscht): einzelne Webseiten von Caddy, lighttpd, Traefik und HAProxy; je
+- Etappe 8b, zweiter Teil: je
   Außenstelle wählbar, ob sie nur weiterleitet oder sich mit eigenen Zugängen selbst anmeldet.
 - Etappe 9: Quellen und Datenschutz (`plan-serverinventar.md`).

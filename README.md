@@ -16,14 +16,15 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
   Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
 - **Fehlende Updates:** apt, dnf, yum, zypper, apk und pacman, mit Sicherheitsupdates, zurückgehaltenen Paketen, nötigem
   Neustart und dem Stand der Paketliste. Fehlt die Liste, steht das dort und nie „aktuell“.
-- **Webseiten:** alle Domains aus Apache, nginx und Tomcat mit Art (WordPress, Joomla, Drupal, TYPO3, Nextcloud, PHP,
+- **Webseiten:** alle Domains aus Apache, nginx, Caddy, lighttpd, HAProxy, Traefik, Tomcat und IIS mit Art (WordPress, Joomla, Drupal, TYPO3, Nextcloud, PHP,
   HTML, CGI, Java, Weiterleitung, Anwendung dahinter …), Version, Verzeichnis, Ports und Ablauf des Zertifikats.
 - **WordPress:** Plugins und Themes mit Versionen; die Kerndateien werden mit den Prüfsummen von wordpress.org
   verglichen. Veränderte, fehlende und fremde Dateien werden gemeldet. `wp-config.php` wird nie gelesen.
 - **Container** von Docker und Podman: Zustand, Healthcheck, Neustarts, Image, Ports, Verzeichnisse, Netz und riskante
   Einstellungen, dazu System, Pakete, Programme und Webseiten im Container. Das geht auch bei gestoppten Containern und
-  bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen und Befehlszeilen werden nie
-  gelesen, weil dort oft Passwörter stehen.
+  bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen werden nie
+  gelesen, weil dort oft Passwörter stehen. Von Befehlszeilen und Labels verlassen nur einzelne Angaben mit festem Namen
+  den Server, etwa die Ports und Domains von Traefik.
 - **Bekannte Sicherheitslücken** in den Paketen der Container laut [OSV](https://osv.dev), für Debian und Alpine. Die App
   lädt die ganzen Listen und vergleicht selbst. Alles andere ist „nicht verglichen“ und nie „keine Lücken“.
 - **Neuere Images:** Die App fragt öffentliche Registries, was sie für denselben Namen gerade ausliefern. Images, die am
@@ -248,7 +249,7 @@ Auch die Tests selbst werden geprüft:
   der Sammler mit normalem Benutzer, sudo und root liest, mit den Angaben des Servers. `SI_TEST_PACE=200ms go test -v
   -run TestPace ./internal/server` misst die Antwortzeiten mit 10.000 Servern (die CI erlaubt 500 ms, weil ihre
   Maschinen langsamer sind).
-- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
+- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Caddy, HAProxy, lighttpd, Traefik, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
   verändert dann eine WordPress-Datei, die auffallen muss. In der CI mit den echten Daten aus dem Internet.
 - `tests/containers/run.sh docker` (oder `podman`) startet echte Container aller Art, auch ohne Shell, gestoppt und in einer
   Neustart-Schleife, und vergleicht, was gelesen wird.

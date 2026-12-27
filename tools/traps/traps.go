@@ -1168,4 +1168,25 @@ var traps = []trap{
 		New:  "added = n.old != nil && f.Seq < 0",
 		Pkg:  "./internal/warn/", Tests: "^TestFolderWarnings$",
 	},
+	{
+		ID: "command.quotes", About: "a manifest may use what the shell executes",
+		File: "internal/probe/manifest.schema.json",
+		Old:  "\"pattern\": \"^([^\\\\n\\\\r`$;&<>",
+		New:  "\"pattern\": \"^([^\\\\n\\\\r;&<>",
+		Pkg:  "./internal/probe/", Tests: "^TestManifestQuotes$",
+	},
+	{
+		ID: "sudo.filter", About: "the rule for sudo has the filter behind the command in it and allows nothing",
+		File: "internal/probe/sudo.go",
+		Old:  "if i := slices.Index(words, \"|\"); i > 0 {",
+		New:  "if i := slices.Index(words, \"|\"); i > 1000 {",
+		Pkg:  "./internal/probe/", Tests: "^TestSudoRules$",
+	},
+	{
+		ID: "labels.off", About: "a container that Traefik is to leave out is shown as a website",
+		File: "internal/probe/container_web.go",
+		Old:  "t.enable != \"false\" && (t.enable == \"true\" || !explicit)",
+		New:  "t.enable != \"-\"",
+		Pkg:  "./internal/probe/", Tests: "^TestContainerFilters$",
+	},
 }

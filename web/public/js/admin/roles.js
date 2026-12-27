@@ -1,9 +1,9 @@
 // Administration: roles and their permissions.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.11.0';
-import { get, post, put, del } from '../api.js?v=0.11.0';
-import { t, tx } from '../i18n.js?v=0.11.0';
-import { state, app } from '../state.js?v=0.11.0';
-import { page, errBox, formError, confirmDialog, table, rowButton, roleName, permLabel } from '../ui.js?v=0.11.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.12.0';
+import { get, post, put, del } from '../api.js?v=0.12.0';
+import { t, tx } from '../i18n.js?v=0.12.0';
+import { state, app } from '../state.js?v=0.12.0';
+import { page, errBox, formError, confirmDialog, table, rowButton, roleName, permLabel } from '../ui.js?v=0.12.0';
 
 /** Dialog to add (r missing) or change a role. */
 function roleDialog(r) {

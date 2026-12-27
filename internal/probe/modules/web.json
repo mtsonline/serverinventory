@@ -4,7 +4,7 @@
   "de": "Webseiten",
   "en": "Websites"
  },
- "version": "1.0.0",
+ "version": "1.1.0",
  "commands": [
   {
    "id": "uname",
@@ -69,6 +69,114 @@
    "each": "apache",
    "root": true,
    "after": "apache"
+  },
+  {
+   "id": "web_options",
+   "run": "ps -eo args= | grep -noiE -e '^[^ ]*(caddy|haproxy|traefik|lighttpd)( |$)|(--config|--configfile|-f|--)[= ]/[^ ]+|--resume|--entrypoints[.][^. =]+[.](address|asdefault|http[.]tls)(=[^ ]*)?|--providers[.]file[.](directory|filename)=[^ ]+'",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "caddy",
+   "run": "grep -RHoE '^[[:space:]]*[^#{}[:space:]]?[^#]*[{]([[:space:]]+#|[[:space:]]*$)|^[[:space:]]*[}]|^[^#[:space:]][^#]*,[[:space:]]*$|^(https?://[^[:space:]]+|:[0-9]+|localhost(:[0-9]+)?|[A-Za-z0-9*-]+([.][A-Za-z0-9*-]+)+(:[0-9]+)?|[{][$][^}]*[}])(,?[[:space:]]+[^[:space:]]*[.:][^[:space:]]*)*[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|redir|php_fastcgi|bind|to|host|http_port|https_port|auto_https|@[^[:space:]]+[[:space:]]+host)[[:space:]]+[^#]*|^[[:space:]]*tls([[:space:]]+internal|([[:space:]]+/[^[:space:]]+)+)?|^[[:space:]]*import[[:space:]]+[^[:space:]]+([[:space:]]+([^$[:space:]]*[.:/][^$[:space:]]*|[0-9]+)([[:space:]]|$))*' {each}",
+   "optional": true,
+   "each": "caddy"
+  },
+  {
+   "id": "caddy_more",
+   "run": "grep -RHoE '^[[:space:]]*[^#{}[:space:]]?[^#]*[{]([[:space:]]+#|[[:space:]]*$)|^[[:space:]]*[}]|^[^#[:space:]][^#]*,[[:space:]]*$|^(https?://[^[:space:]]+|:[0-9]+|localhost(:[0-9]+)?|[A-Za-z0-9*-]+([.][A-Za-z0-9*-]+)+(:[0-9]+)?|[{][$][^}]*[}])(,?[[:space:]]+[^[:space:]]*[.:][^[:space:]]*)*[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|redir|php_fastcgi|bind|to|host|http_port|https_port|auto_https|@[^[:space:]]+[[:space:]]+host)[[:space:]]+[^#]*|^[[:space:]]*tls([[:space:]]+internal|([[:space:]]+/[^[:space:]]+)+)?|^[[:space:]]*import[[:space:]]+[^[:space:]]+([[:space:]]+([^$[:space:]]*[.:/][^$[:space:]]*|[0-9]+)([[:space:]]|$))*' {each}",
+   "optional": true,
+   "each": "caddy_more"
+  },
+  {
+   "id": "caddy_root",
+   "run": "grep -RHoE '^[[:space:]]*[^#{}[:space:]]?[^#]*[{]([[:space:]]+#|[[:space:]]*$)|^[[:space:]]*[}]|^[^#[:space:]][^#]*,[[:space:]]*$|^(https?://[^[:space:]]+|:[0-9]+|localhost(:[0-9]+)?|[A-Za-z0-9*-]+([.][A-Za-z0-9*-]+)+(:[0-9]+)?|[{][$][^}]*[}])(,?[[:space:]]+[^[:space:]]*[.:][^[:space:]]*)*[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|redir|php_fastcgi|bind|to|host|http_port|https_port|auto_https|@[^[:space:]]+[[:space:]]+host)[[:space:]]+[^#]*|^[[:space:]]*tls([[:space:]]+internal|([[:space:]]+/[^[:space:]]+)+)?|^[[:space:]]*import[[:space:]]+[^[:space:]]+([[:space:]]+([^$[:space:]]*[.:/][^$[:space:]]*|[0-9]+)([[:space:]]|$))*' {each}",
+   "optional": true,
+   "each": "caddy",
+   "root": true,
+   "after": "caddy"
+  },
+  {
+   "id": "caddy_saved",
+   "run": "grep -HoE '[][{}]|\"(handler|root|dial|protocol)\": *\"[^\"]*\"|\"[A-Za-z0-9_.-]+\" *:|\"(tcp/)?[A-Za-z0-9*-]*([.:][A-Za-z0-9*-]+)+\"|\"https?://[^\"@]*\"' {each}",
+   "optional": true,
+   "each": "caddy_saved"
+  },
+  {
+   "id": "caddy_saved_root",
+   "run": "grep -HoE '[][{}]|\"(handler|root|dial|protocol)\": *\"[^\"]*\"|\"[A-Za-z0-9_.-]+\" *:|\"(tcp/)?[A-Za-z0-9*-]*([.:][A-Za-z0-9*-]+)+\"|\"https?://[^\"@]*\"' {each}",
+   "optional": true,
+   "each": "caddy_saved",
+   "root": true,
+   "after": "caddy_saved"
+  },
+  {
+   "id": "lighttpd",
+   "run": "grep -RHoE '^[[:space:]}]*(else[[:space:]]*)?(if[[:space:]]*)?([$][A-Z]+[^{#]*)?[{]([[:space:]]*(server[.](document-root|port|bind)|ssl[.](engine|pemfile)|url[.]redirect|(proxy|fastcgi)[.]server|include(_shell)?)[^{}#]*)*[}]?|^[[:space:]]*((server[.](document-root|port|bind)|ssl[.](engine|pemfile)|url[.]redirect|(proxy|fastcgi)[.]server|include(_shell)?)[^#]*|(var[.])?[A-Za-z0-9_-]+[[:space:]]*=[^\"]*\"/[^\"]*\"|[}])|^[^#]*\"(host|port)\"[[:space:]]*=>[[:space:]]*\"?[^\",)]+\"?|^[^#\"]*\"[^\"]*\"[[:space:]]*=>[[:space:]]*\"https?://[^\"]*\"' {each}",
+   "optional": true,
+   "each": "lighttpd"
+  },
+  {
+   "id": "lighttpd_more",
+   "run": "grep -RHoE '^[[:space:]}]*(else[[:space:]]*)?(if[[:space:]]*)?([$][A-Z]+[^{#]*)?[{]([[:space:]]*(server[.](document-root|port|bind)|ssl[.](engine|pemfile)|url[.]redirect|(proxy|fastcgi)[.]server|include(_shell)?)[^{}#]*)*[}]?|^[[:space:]]*((server[.](document-root|port|bind)|ssl[.](engine|pemfile)|url[.]redirect|(proxy|fastcgi)[.]server|include(_shell)?)[^#]*|(var[.])?[A-Za-z0-9_-]+[[:space:]]*=[^\"]*\"/[^\"]*\"|[}])|^[^#]*\"(host|port)\"[[:space:]]*=>[[:space:]]*\"?[^\",)]+\"?|^[^#\"]*\"[^\"]*\"[[:space:]]*=>[[:space:]]*\"https?://[^\"]*\"' {each}",
+   "optional": true,
+   "each": "lighttpd_more"
+  },
+  {
+   "id": "lighttpd_root",
+   "run": "grep -RHoE '^[[:space:]}]*(else[[:space:]]*)?(if[[:space:]]*)?([$][A-Z]+[^{#]*)?[{]([[:space:]]*(server[.](document-root|port|bind)|ssl[.](engine|pemfile)|url[.]redirect|(proxy|fastcgi)[.]server|include(_shell)?)[^{}#]*)*[}]?|^[[:space:]]*((server[.](document-root|port|bind)|ssl[.](engine|pemfile)|url[.]redirect|(proxy|fastcgi)[.]server|include(_shell)?)[^#]*|(var[.])?[A-Za-z0-9_-]+[[:space:]]*=[^\"]*\"/[^\"]*\"|[}])|^[^#]*\"(host|port)\"[[:space:]]*=>[[:space:]]*\"?[^\",)]+\"?|^[^#\"]*\"[^\"]*\"[[:space:]]*=>[[:space:]]*\"https?://[^\"]*\"' {each}",
+   "optional": true,
+   "each": "lighttpd",
+   "root": true,
+   "after": "lighttpd"
+  },
+  {
+   "id": "haproxy",
+   "run": "grep -RHoE '^[[:space:]]*((global|defaults|frontend|backend|listen|peers|ring|log-forward|fcgi-app)([[:space:]]+[^ #]+)?([[:space:]]|$)|bind[[:space:]]+[^#]*|mode[[:space:]]+[a-z]+|default_backend[[:space:]]+[^ ]+|server[[:space:]]+[^ ]+[[:space:]]+[^ ]+|acl[[:space:]]+[^ ]+[[:space:]]+(req[.])?(hdr[a-z_]*[(]host|[a-z_.]*sni)[^#]*|(use_backend|(http-request[[:space:]]+)?redirect[[:space:]]+(location|prefix))[[:space:]]+[^ ]+([[:space:]]+code[[:space:]]+[0-9]+)?([[:space:]]+(if|unless)([[:space:]]+([!A-Za-z0-9_.|:-]+|[{][^}]*(hdr[a-z_]*[(]host|sni)[^}]*[}]|[!]?[{]))*)?)' {each}",
+   "optional": true,
+   "each": "haproxy"
+  },
+  {
+   "id": "haproxy_root",
+   "run": "grep -RHoE '^[[:space:]]*((global|defaults|frontend|backend|listen|peers|ring|log-forward|fcgi-app)([[:space:]]+[^ #]+)?([[:space:]]|$)|bind[[:space:]]+[^#]*|mode[[:space:]]+[a-z]+|default_backend[[:space:]]+[^ ]+|server[[:space:]]+[^ ]+[[:space:]]+[^ ]+|acl[[:space:]]+[^ ]+[[:space:]]+(req[.])?(hdr[a-z_]*[(]host|[a-z_.]*sni)[^#]*|(use_backend|(http-request[[:space:]]+)?redirect[[:space:]]+(location|prefix))[[:space:]]+[^ ]+([[:space:]]+code[[:space:]]+[0-9]+)?([[:space:]]+(if|unless)([[:space:]]+([!A-Za-z0-9_.|:-]+|[{][^}]*(hdr[a-z_]*[(]host|sni)[^}]*[}]|[!]?[{]))*)?)' {each}",
+   "optional": true,
+   "each": "haproxy",
+   "root": true,
+   "after": "haproxy"
+  },
+  {
+   "id": "haproxy_lists",
+   "run": "grep -HoE '^[[:space:]]*[^#[:space:]]+([[:space:]]+[^#[:space:]]+)?' {each}",
+   "optional": true,
+   "each": "haproxy_lists"
+  },
+  {
+   "id": "haproxy_lists_root",
+   "run": "grep -HoE '^[[:space:]]*[^#[:space:]]+([[:space:]]+[^#[:space:]]+)?' {each}",
+   "optional": true,
+   "each": "haproxy_lists",
+   "root": true,
+   "after": "haproxy_lists"
+  },
+  {
+   "id": "traefik",
+   "run": "grep -HoiE '^[[:space:]-]*([^ #]?[a-z0-9_.@/-]+[^ #]?:[[:space:]]*(#|$)|rule[[:space:]]*[:=][[:space:]]*[^a-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^a-z]*)*|(service|address|filename|directory|asDefault|exposedByDefault)[[:space:]]*[:=][[:space:]]*[^#]*|url[[:space:]]*[:=][[:space:]]*[^@#]*(#|$)|tls[[:space:]]*[:=][[:space:]]*([{][}]|true|false)|entryPoints[[:space:]]*[:=][[:space:]]*[[][^]]*[]])|^[[:space:]]*-[[:space:]]+.?[a-z]*-?(web|http|secure|tls|ssl)[a-z0-9-]*.?[[:space:]]*$|^[[:space:]]*[[]+[^]=]+[]]+' {each}",
+   "optional": true,
+   "each": "traefik"
+  },
+  {
+   "id": "traefik_more",
+   "run": "grep -RHoiE '^[[:space:]-]*([^ #]?[a-z0-9_.@/-]+[^ #]?:[[:space:]]*(#|$)|rule[[:space:]]*[:=][[:space:]]*[^a-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^a-z]*)*|(service|address|filename|directory|asDefault|exposedByDefault)[[:space:]]*[:=][[:space:]]*[^#]*|url[[:space:]]*[:=][[:space:]]*[^@#]*(#|$)|tls[[:space:]]*[:=][[:space:]]*([{][}]|true|false)|entryPoints[[:space:]]*[:=][[:space:]]*[[][^]]*[]])|^[[:space:]]*-[[:space:]]+.?[a-z]*-?(web|http|secure|tls|ssl)[a-z0-9-]*.?[[:space:]]*$|^[[:space:]]*[[]+[^]=]+[]]+' {each}",
+   "optional": true,
+   "each": "traefik_more"
+  },
+  {
+   "id": "traefik_root",
+   "run": "grep -HoiE '^[[:space:]-]*([^ #]?[a-z0-9_.@/-]+[^ #]?:[[:space:]]*(#|$)|rule[[:space:]]*[:=][[:space:]]*[^a-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^a-z]*)*|(service|address|filename|directory|asDefault|exposedByDefault)[[:space:]]*[:=][[:space:]]*[^#]*|url[[:space:]]*[:=][[:space:]]*[^@#]*(#|$)|tls[[:space:]]*[:=][[:space:]]*([{][}]|true|false)|entryPoints[[:space:]]*[:=][[:space:]]*[[][^]]*[]])|^[[:space:]]*-[[:space:]]+.?[a-z]*-?(web|http|secure|tls|ssl)[a-z0-9-]*.?[[:space:]]*$|^[[:space:]]*[[]+[^]=]+[]]+' {each}",
+   "optional": true,
+   "each": "traefik",
+   "root": true,
+   "after": "traefik"
   },
   {
    "id": "java",
@@ -209,6 +317,21 @@
     "apache",
     "apache_more",
     "apache_root",
+    "caddy",
+    "caddy_more",
+    "caddy_root",
+    "caddy_saved",
+    "caddy_saved_root",
+    "lighttpd",
+    "lighttpd_more",
+    "lighttpd_root",
+    "haproxy",
+    "haproxy_root",
+    "haproxy_lists",
+    "haproxy_lists_root",
+    "traefik",
+    "traefik_more",
+    "traefik_root",
     "tomcat",
     "tomcat_root",
     "files",
@@ -409,6 +532,34 @@
        "label": {
         "de": "IIS",
         "en": "IIS"
+       }
+      },
+      {
+       "id": "caddy",
+       "label": {
+        "de": "Caddy",
+        "en": "Caddy"
+       }
+      },
+      {
+       "id": "lighttpd",
+       "label": {
+        "de": "lighttpd",
+        "en": "lighttpd"
+       }
+      },
+      {
+       "id": "haproxy",
+       "label": {
+        "de": "HAProxy",
+        "en": "HAProxy"
+       }
+      },
+      {
+       "id": "traefik",
+       "label": {
+        "de": "Traefik",
+        "en": "Traefik"
        }
       }
      ]

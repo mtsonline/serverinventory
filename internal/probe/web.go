@@ -814,7 +814,12 @@ func rank(s *site) int {
 func allSites(out map[string]string) []*site {
 	a, _ := nginxSites(out)
 	b, _ := apacheSites(out)
-	return append(joined(a), joined(b)...)
+	list := append(joined(a), joined(b)...)
+	for _, g := range gateways {
+		sites, _ := g.read(out)
+		list = append(list, joined(sites)...)
+	}
+	return list
 }
 
 func directories(out map[string]string) []string {
@@ -929,6 +934,37 @@ var webLists = Lists{
 		_, missing := apacheSites(out)
 		return elsewhere(missing, apacheDirs)
 	},
+	"caddy": func(out map[string]string, _ Env) []string {
+		return append(slices.DeleteFunc(given(options(out["web_options"])["caddy"], "--config"), isJSON), caddyDirs...)
+	},
+	"caddy_more": func(out map[string]string, _ Env) []string {
+		_, missing := caddySites(out)
+		return elsewhere(missing, caddyDirs)
+	},
+	"caddy_saved": func(out map[string]string, _ Env) []string {
+		started := options(out["web_options"])["caddy"]
+		list := slices.DeleteFunc(given(started, "--config"), func(f string) bool { return !isJSON(f) })
+		if slices.Contains(started, "--resume") {
+			list = append(list, caddySaved...)
+		}
+		return list
+	},
+	"lighttpd": func(out map[string]string, _ Env) []string {
+		return append(given(options(out["web_options"])["lighttpd"], "-f"), lighttpdDirs...)
+	},
+	"lighttpd_more": func(out map[string]string, _ Env) []string {
+		_, missing := lighttpdSites(out)
+		return elsewhere(missing, lighttpdDirs)
+	},
+	"haproxy": func(out map[string]string, _ Env) []string { return haproxyFiles(out) },
+	"haproxy_lists": func(out map[string]string, _ Env) []string {
+		_, wanted := haproxySites(out)
+		return wanted
+	},
+	"traefik": func(out map[string]string, _ Env) []string {
+		return append(given(options(out["web_options"])["traefik"], "--configfile"), traefikMain...)
+	},
+	"traefik_more": func(out map[string]string, _ Env) []string { return traefikPlaces(out) },
 	"tomcat": func(out map[string]string, _ Env) []string {
 		list := []string{}
 		for _, t := range tomcats(out) {
@@ -1029,6 +1065,9 @@ func parseWeb(out map[string]string, _ Env) Values {
 	// without ps nobody knows which Tomcat a java belongs to
 	java := known && (!running["java"] || out["processes_proc"] == "")
 	up := map[string]bool{"nginx": running["nginx"], "apache": running["apache2"] || running["httpd"] || running["httpd-prefork"], "tomcat": strings.Contains(out["java"], "catalina.")}
+	for _, g := range gateways {
+		up[g.name] = running[g.name]
+	}
 	content, inside, certs := contents(out), nested(out), certificates(out)
 	_, versions := files(out["versions_root"], out["versions"])
 	rows := []Row{}

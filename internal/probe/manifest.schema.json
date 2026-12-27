@@ -38,7 +38,7 @@
         "type": "object", "additionalProperties": false, "required": ["id", "run"],
         "if": { "required": ["system"], "properties": { "system": { "const": "Windows" } } },
         "then": { "properties": { "run": { "pattern": "^[^\\n\\r`&<>]+$" } } },
-        "else": { "properties": { "run": { "maxLength": 500, "pattern": "^[^\\n\\r`$;&<>\\\\]+$" } } },
+        "else": { "properties": { "run": { "pattern": "^([^\\n\\r`$;&<>\\\\']|'[^\\n\\r\\\\']*')+$" } } },
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "run": { "type": "string", "minLength": 1, "maxLength": 1300, "description": "exactly this is executed; it only reads" },

@@ -75,7 +75,9 @@ func TestRealContainers(t *testing.T) {
 	has("programs", lines(v["programs"], "container", "name", "version", "source"), "si-plain~ nginx 1.29", "si-wordpress~ Apache HTTP Server 2.4", "si-httpd~ Apache HTTP Server 2.4 other")
 	has("digests", lines(v["containers"], "name", "image_digests"), "nginx@sha256:")
 	has("websites", lines(env.Found["container_web"]["sites"], "container", "server", "name", "kind", "version", "ports", "directory", "target"),
-		"si-plain~ nginx localhost ", "si-wordpress~ apache *:80 wordpress 6.", "si-httpd~ apache *:80 ", "/usr/local/apache2/htdocs", "si-proxy~ nginx shop.example.com proxy 8080 http://127.0.0.1:9000")
+		"si-plain~ nginx localhost ", "si-wordpress~ apache *:80 wordpress 6.", "si-httpd~ apache *:80 ", "/usr/local/apache2/htdocs", "si-proxy~ nginx shop.example.com proxy 8080 http://127.0.0.1:9000",
+		"si-caddy~ caddy admin.example.com proxy 80, 443 app:3000", "si-caddy~ caddy files.example.com unknown 80, 443 /srv", "si-haproxy~ haproxy blog.example.com proxy 8080 127.0.0.1:2", "si-haproxy~ haproxy *:8080 proxy 8080 127.0.0.1:1",
+		"si-routed~ traefik app.example.com proxy 443 :3000", "si-routed~ traefik key.example.com proxy 80, 443 :3000")
 	restarts := int64(0)
 	for _, r := range v["containers"].([]Row) {
 		if r["name"] == "si-loop" {
@@ -116,6 +118,13 @@ func TestStoppedPodman(t *testing.T) {
 func TestContainerCommands(t *testing.T) {
 	m := moduleOf("containers")
 	for _, c := range append(slices.Clone(m.Commands), moduleOf("container_web").Commands...) {
+		// how a container was started and its labels leave the server only through a filter for certain names
+		if strings.Contains(c.Run, "{{println") {
+			if !strings.Contains(c.Run, " {each} | grep -oiE ") || !strings.HasPrefix(c.ID, "traefik_") && !strings.HasPrefix(c.ID, "podman_traefik_") {
+				t.Errorf("%s has no filter", c.ID)
+			}
+			continue
+		}
 		for _, bad := range []string{" exec", " start", " run", ".Env", ".Cmd", ".Args", ".Entrypoint", "json .Config.Labels}", "json .State}", ".Command"} {
 			if strings.Contains(c.Run, bad) {
 				t.Errorf("%s contains %q", c.ID, bad)

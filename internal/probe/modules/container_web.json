@@ -280,6 +280,150 @@
    "each": "podman_php",
    "single": true,
    "root": true
+  },
+  {
+   "id": "caddy",
+   "run": "docker cp -L {each}:/etc/caddy - | tar -xOf - | grep -oE '^[[:space:]]*[^#{}[:space:]]?[^#]*[{]([[:space:]]+#|[[:space:]]*$)|^[[:space:]]*[}]|^[^#[:space:]][^#]*,[[:space:]]*$|^(https?://[^[:space:]]+|:[0-9]+|localhost(:[0-9]+)?|[A-Za-z0-9*-]+([.][A-Za-z0-9*-]+)+(:[0-9]+)?|[{][$][^}]*[}])(,?[[:space:]]+[^[:space:]]*[.:][^[:space:]]*)*[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|redir|php_fastcgi|bind|to|host|http_port|https_port|auto_https|@[^[:space:]]+[[:space:]]+host)[[:space:]]+[^#]*|^[[:space:]]*tls([[:space:]]+internal|([[:space:]]+/[^[:space:]]+)+)?|^[[:space:]]*import[[:space:]]+[^[:space:]]+([[:space:]]+([^$[:space:]]*[.:/][^$[:space:]]*|[0-9]+)([[:space:]]|$))*'",
+   "optional": true,
+   "each": "docker_caddy",
+   "single": true
+  },
+  {
+   "id": "caddy_root",
+   "run": "docker cp -L {each}:/etc/caddy - | tar -xOf - | grep -oE '^[[:space:]]*[^#{}[:space:]]?[^#]*[{]([[:space:]]+#|[[:space:]]*$)|^[[:space:]]*[}]|^[^#[:space:]][^#]*,[[:space:]]*$|^(https?://[^[:space:]]+|:[0-9]+|localhost(:[0-9]+)?|[A-Za-z0-9*-]+([.][A-Za-z0-9*-]+)+(:[0-9]+)?|[{][$][^}]*[}])(,?[[:space:]]+[^[:space:]]*[.:][^[:space:]]*)*[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|redir|php_fastcgi|bind|to|host|http_port|https_port|auto_https|@[^[:space:]]+[[:space:]]+host)[[:space:]]+[^#]*|^[[:space:]]*tls([[:space:]]+internal|([[:space:]]+/[^[:space:]]+)+)?|^[[:space:]]*import[[:space:]]+[^[:space:]]+([[:space:]]+([^$[:space:]]*[.:/][^$[:space:]]*|[0-9]+)([[:space:]]|$))*'",
+   "optional": true,
+   "each": "docker_caddy",
+   "single": true,
+   "root": true,
+   "after": "caddy"
+  },
+  {
+   "id": "podman_caddy_root",
+   "run": "podman cp {each}:/etc/caddy - | tar -xOf - | grep -oE '^[[:space:]]*[^#{}[:space:]]?[^#]*[{]([[:space:]]+#|[[:space:]]*$)|^[[:space:]]*[}]|^[^#[:space:]][^#]*,[[:space:]]*$|^(https?://[^[:space:]]+|:[0-9]+|localhost(:[0-9]+)?|[A-Za-z0-9*-]+([.][A-Za-z0-9*-]+)+(:[0-9]+)?|[{][$][^}]*[}])(,?[[:space:]]+[^[:space:]]*[.:][^[:space:]]*)*[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|redir|php_fastcgi|bind|to|host|http_port|https_port|auto_https|@[^[:space:]]+[[:space:]]+host)[[:space:]]+[^#]*|^[[:space:]]*tls([[:space:]]+internal|([[:space:]]+/[^[:space:]]+)+)?|^[[:space:]]*import[[:space:]]+[^[:space:]]+([[:space:]]+([^$[:space:]]*[.:/][^$[:space:]]*|[0-9]+)([[:space:]]|$))*'",
+   "optional": true,
+   "each": "podman_caddy",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "caddy_saved",
+   "run": "docker cp -L {each}:/config/caddy/autosave.json - | tar -xOf - | grep -oE '[][{}]|\"(handler|root|dial|protocol)\": *\"[^\"]*\"|\"[A-Za-z0-9_.-]+\" *:|\"(tcp/)?[A-Za-z0-9*-]*([.:][A-Za-z0-9*-]+)+\"|\"https?://[^\"@]*\"'",
+   "optional": true,
+   "each": "docker_caddy",
+   "single": true
+  },
+  {
+   "id": "caddy_saved_root",
+   "run": "docker cp -L {each}:/config/caddy/autosave.json - | tar -xOf - | grep -oE '[][{}]|\"(handler|root|dial|protocol)\": *\"[^\"]*\"|\"[A-Za-z0-9_.-]+\" *:|\"(tcp/)?[A-Za-z0-9*-]*([.:][A-Za-z0-9*-]+)+\"|\"https?://[^\"@]*\"'",
+   "optional": true,
+   "each": "docker_caddy",
+   "single": true,
+   "root": true,
+   "after": "caddy_saved"
+  },
+  {
+   "id": "podman_caddy_saved_root",
+   "run": "podman cp {each}:/config/caddy/autosave.json - | tar -xOf - | grep -oE '[][{}]|\"(handler|root|dial|protocol)\": *\"[^\"]*\"|\"[A-Za-z0-9_.-]+\" *:|\"(tcp/)?[A-Za-z0-9*-]*([.:][A-Za-z0-9*-]+)+\"|\"https?://[^\"@]*\"'",
+   "optional": true,
+   "each": "podman_caddy",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "haproxy",
+   "run": "docker cp -L {each}:/usr/local/etc/haproxy - | tar -xOf - | grep -oE '^[[:space:]]*((global|defaults|frontend|backend|listen|peers|ring|log-forward|fcgi-app)([[:space:]]+[^ #]+)?([[:space:]]|$)|bind[[:space:]]+[^#]*|mode[[:space:]]+[a-z]+|default_backend[[:space:]]+[^ ]+|server[[:space:]]+[^ ]+[[:space:]]+[^ ]+|acl[[:space:]]+[^ ]+[[:space:]]+(req[.])?(hdr[a-z_]*[(]host|[a-z_.]*sni)[^#]*|(use_backend|(http-request[[:space:]]+)?redirect[[:space:]]+(location|prefix))[[:space:]]+[^ ]+([[:space:]]+code[[:space:]]+[0-9]+)?([[:space:]]+(if|unless)([[:space:]]+([!A-Za-z0-9_.|:-]+|[{][^}]*(hdr[a-z_]*[(]host|sni)[^}]*[}]|[!]?[{]))*)?)|^[a-z0-9*-]*([.][a-z0-9*-]+)+[[:space:]]+[A-Za-z0-9._-]+[[:space:]]*$'",
+   "optional": true,
+   "each": "docker_haproxy",
+   "single": true
+  },
+  {
+   "id": "haproxy_root",
+   "run": "docker cp -L {each}:/usr/local/etc/haproxy - | tar -xOf - | grep -oE '^[[:space:]]*((global|defaults|frontend|backend|listen|peers|ring|log-forward|fcgi-app)([[:space:]]+[^ #]+)?([[:space:]]|$)|bind[[:space:]]+[^#]*|mode[[:space:]]+[a-z]+|default_backend[[:space:]]+[^ ]+|server[[:space:]]+[^ ]+[[:space:]]+[^ ]+|acl[[:space:]]+[^ ]+[[:space:]]+(req[.])?(hdr[a-z_]*[(]host|[a-z_.]*sni)[^#]*|(use_backend|(http-request[[:space:]]+)?redirect[[:space:]]+(location|prefix))[[:space:]]+[^ ]+([[:space:]]+code[[:space:]]+[0-9]+)?([[:space:]]+(if|unless)([[:space:]]+([!A-Za-z0-9_.|:-]+|[{][^}]*(hdr[a-z_]*[(]host|sni)[^}]*[}]|[!]?[{]))*)?)|^[a-z0-9*-]*([.][a-z0-9*-]+)+[[:space:]]+[A-Za-z0-9._-]+[[:space:]]*$'",
+   "optional": true,
+   "each": "docker_haproxy",
+   "single": true,
+   "root": true,
+   "after": "haproxy"
+  },
+  {
+   "id": "podman_haproxy_root",
+   "run": "podman cp {each}:/usr/local/etc/haproxy - | tar -xOf - | grep -oE '^[[:space:]]*((global|defaults|frontend|backend|listen|peers|ring|log-forward|fcgi-app)([[:space:]]+[^ #]+)?([[:space:]]|$)|bind[[:space:]]+[^#]*|mode[[:space:]]+[a-z]+|default_backend[[:space:]]+[^ ]+|server[[:space:]]+[^ ]+[[:space:]]+[^ ]+|acl[[:space:]]+[^ ]+[[:space:]]+(req[.])?(hdr[a-z_]*[(]host|[a-z_.]*sni)[^#]*|(use_backend|(http-request[[:space:]]+)?redirect[[:space:]]+(location|prefix))[[:space:]]+[^ ]+([[:space:]]+code[[:space:]]+[0-9]+)?([[:space:]]+(if|unless)([[:space:]]+([!A-Za-z0-9_.|:-]+|[{][^}]*(hdr[a-z_]*[(]host|sni)[^}]*[}]|[!]?[{]))*)?)|^[a-z0-9*-]*([.][a-z0-9*-]+)+[[:space:]]+[A-Za-z0-9._-]+[[:space:]]*$'",
+   "optional": true,
+   "each": "podman_haproxy",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "traefik",
+   "run": "docker cp -L {each}:/etc/traefik - | tar -xOf - | grep -oiE '^[[:space:]-]*([^ #]?[a-z0-9_.@/-]+[^ #]?:[[:space:]]*(#|$)|rule[[:space:]]*[:=][[:space:]]*[^a-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^a-z]*)*|(service|address|filename|directory|asDefault|exposedByDefault)[[:space:]]*[:=][[:space:]]*[^#]*|url[[:space:]]*[:=][[:space:]]*[^@#]*(#|$)|tls[[:space:]]*[:=][[:space:]]*([{][}]|true|false)|entryPoints[[:space:]]*[:=][[:space:]]*[[][^]]*[]])|^[[:space:]]*-[[:space:]]+.?[a-z]*-?(web|http|secure|tls|ssl)[a-z0-9-]*.?[[:space:]]*$|^[[:space:]]*[[]+[^]=]+[]]+'",
+   "optional": true,
+   "each": "docker_traefik",
+   "single": true
+  },
+  {
+   "id": "traefik_root",
+   "run": "docker cp -L {each}:/etc/traefik - | tar -xOf - | grep -oiE '^[[:space:]-]*([^ #]?[a-z0-9_.@/-]+[^ #]?:[[:space:]]*(#|$)|rule[[:space:]]*[:=][[:space:]]*[^a-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^a-z]*)*|(service|address|filename|directory|asDefault|exposedByDefault)[[:space:]]*[:=][[:space:]]*[^#]*|url[[:space:]]*[:=][[:space:]]*[^@#]*(#|$)|tls[[:space:]]*[:=][[:space:]]*([{][}]|true|false)|entryPoints[[:space:]]*[:=][[:space:]]*[[][^]]*[]])|^[[:space:]]*-[[:space:]]+.?[a-z]*-?(web|http|secure|tls|ssl)[a-z0-9-]*.?[[:space:]]*$|^[[:space:]]*[[]+[^]=]+[]]+'",
+   "optional": true,
+   "each": "docker_traefik",
+   "single": true,
+   "root": true,
+   "after": "traefik"
+  },
+  {
+   "id": "podman_traefik_root",
+   "run": "podman cp {each}:/etc/traefik - | tar -xOf - | grep -oiE '^[[:space:]-]*([^ #]?[a-z0-9_.@/-]+[^ #]?:[[:space:]]*(#|$)|rule[[:space:]]*[:=][[:space:]]*[^a-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^a-z]*)*|(service|address|filename|directory|asDefault|exposedByDefault)[[:space:]]*[:=][[:space:]]*[^#]*|url[[:space:]]*[:=][[:space:]]*[^@#]*(#|$)|tls[[:space:]]*[:=][[:space:]]*([{][}]|true|false)|entryPoints[[:space:]]*[:=][[:space:]]*[[][^]]*[]])|^[[:space:]]*-[[:space:]]+.?[a-z]*-?(web|http|secure|tls|ssl)[a-z0-9-]*.?[[:space:]]*$|^[[:space:]]*[[]+[^]=]+[]]+'",
+   "optional": true,
+   "each": "podman_traefik",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "traefik_args",
+   "run": "docker inspect --type container --format '{{range .Args}}{{println .}}{{end}}' {each} | grep -oiE -e '^--(entrypoints[.][^. =]+[.](address|asdefault|http[.]tls)|providers[.]docker[.]exposedbydefault)(=.*)?$'",
+   "optional": true,
+   "each": "docker_traefik",
+   "single": true
+  },
+  {
+   "id": "traefik_args_root",
+   "run": "docker inspect --type container --format '{{range .Args}}{{println .}}{{end}}' {each} | grep -oiE -e '^--(entrypoints[.][^. =]+[.](address|asdefault|http[.]tls)|providers[.]docker[.]exposedbydefault)(=.*)?$'",
+   "optional": true,
+   "each": "docker_traefik",
+   "single": true,
+   "root": true,
+   "after": "traefik_args"
+  },
+  {
+   "id": "traefik_labels",
+   "run": "docker inspect --type container --format '{{range $k, $v := .Config.Labels}}{{$k}}={{println $v}}{{end}}' {each} | grep -oiE '^traefik[.](enable=.*|http[.]routers[.][^.= ]+[.](rule=[^A-Za-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^A-Za-z]*)*|(entrypoints|service|tls)=.*|tls[.])|http[.]services[.][^.= ]+[.]loadbalancer[.]server[.](port=[0-9]+|url=[^@]*$))'",
+   "optional": true,
+   "each": "docker_traefik_labels",
+   "single": true
+  },
+  {
+   "id": "traefik_labels_root",
+   "run": "docker inspect --type container --format '{{range $k, $v := .Config.Labels}}{{$k}}={{println $v}}{{end}}' {each} | grep -oiE '^traefik[.](enable=.*|http[.]routers[.][^.= ]+[.](rule=[^A-Za-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^A-Za-z]*)*|(entrypoints|service|tls)=.*|tls[.])|http[.]services[.][^.= ]+[.]loadbalancer[.]server[.](port=[0-9]+|url=[^@]*$))'",
+   "optional": true,
+   "each": "docker_traefik_labels",
+   "single": true,
+   "root": true,
+   "after": "traefik_labels"
+  },
+  {
+   "id": "podman_traefik_args_root",
+   "run": "podman inspect --type container --format '{{range .Args}}{{println .}}{{end}}' {each} | grep -oiE -e '^--(entrypoints[.][^. =]+[.](address|asdefault|http[.]tls)|providers[.]docker[.]exposedbydefault)(=.*)?$'",
+   "optional": true,
+   "each": "podman_traefik",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_traefik_labels_root",
+   "run": "podman inspect --type container --format '{{range $k, $v := .Config.Labels}}{{$k}}={{println $v}}{{end}}' {each} | grep -oiE '^traefik[.](enable=.*|http[.]routers[.][^.= ]+[.](rule=[^A-Za-z]*((Host|HostRegexp|HostSNI|Path|PathPrefix|PathRegexp|Method|ClientIP|ALPN)[(]([^)`]|`[^`]*`)*[)][^A-Za-z]*)*|(entrypoints|service|tls)=.*|tls[.])|http[.]services[.][^.= ]+[.]loadbalancer[.]server[.](port=[0-9]+|url=[^@]*$))'",
+   "optional": true,
+   "each": "podman_traefik_labels",
+   "single": true,
+   "root": true
   }
  ],
  "fields": [
@@ -320,7 +464,25 @@
     "podman_apache_ports_root",
     "podman_apache_enabled_root",
     "podman_apache_available_root",
-    "podman_wordpress_root"
+    "podman_wordpress_root",
+    "caddy",
+    "caddy_root",
+    "podman_caddy_root",
+    "caddy_saved",
+    "caddy_saved_root",
+    "podman_caddy_saved_root",
+    "haproxy",
+    "haproxy_root",
+    "podman_haproxy_root",
+    "traefik",
+    "traefik_root",
+    "podman_traefik_root",
+    "traefik_args",
+    "traefik_args_root",
+    "traefik_labels",
+    "traefik_labels_root",
+    "podman_traefik_args_root",
+    "podman_traefik_labels_root"
    ],
    "columns": [
     {
@@ -518,6 +680,27 @@
        "label": {
         "de": "PHP-FPM, Webserver in einem anderen Container",
         "en": "PHP-FPM, web server in another container"
+       }
+      },
+      {
+       "id": "caddy",
+       "label": {
+        "de": "Caddy",
+        "en": "Caddy"
+       }
+      },
+      {
+       "id": "haproxy",
+       "label": {
+        "de": "HAProxy",
+        "en": "HAProxy"
+       }
+      },
+      {
+       "id": "traefik",
+       "label": {
+        "de": "Traefik",
+        "en": "Traefik"
        }
       }
      ]

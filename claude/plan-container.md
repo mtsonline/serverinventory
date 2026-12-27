@@ -57,3 +57,5 @@ Shell richtig erfasst werden und eine Neustart-Schleife warnt.
 - Private Registries werden nie gefragt. Zertifikate in Containern werden nicht gelesen. Konfiguration wird nur in den üblichen
   Ordnern gesucht, WordPress nur in `/var/www/html`.
 - Podman ohne root (je Benutzer) wird nicht gefunden.
+- Seit Etappe 8b werden für Traefik einzelne Angaben aus Befehlszeile und Labels gelesen (`--entrypoints…address`,
+  `traefik.http.routers.…rule` und wenige mehr). Ein `grep` am Server lässt nur diese durch, siehe `plan-webserver.md`.
