@@ -1,20 +1,20 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.8.0';
-import { get, post } from './api.js?v=0.8.0';
-import { t, loadLang } from './i18n.js?v=0.8.0';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.8.0';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.8.0';
-import { applyView } from './appview.js?v=0.8.0';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.8.0';
-import * as notify from './notify.js?v=0.8.0';
-import './fresh.js?v=0.8.0';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.8.0';
-import { homeView } from './views/home.js?v=0.8.0';
-import { profile } from './views/profile.js?v=0.8.0';
-import { helpView, aboutView } from './views/help.js?v=0.8.0';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.8.0';
-import { refreshBell } from './warn/notices.js?v=0.8.0';
-import { adminPages, adminView } from './admin/index.js?v=0.8.0';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.9.0';
+import { get, post } from './api.js?v=0.9.0';
+import { t, loadLang } from './i18n.js?v=0.9.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.9.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.9.0';
+import { applyView } from './appview.js?v=0.9.0';
+import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.9.0';
+import * as notify from './notify.js?v=0.9.0';
+import './fresh.js?v=0.9.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.9.0';
+import { homeView } from './views/home.js?v=0.9.0';
+import { profile } from './views/profile.js?v=0.9.0';
+import { helpView, aboutView } from './views/help.js?v=0.9.0';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.9.0';
+import { refreshBell } from './warn/notices.js?v=0.9.0';
+import { adminPages, adminView } from './admin/index.js?v=0.9.0';
 
 // ------------------------------------------------------------ start
 
@@ -71,6 +71,8 @@ function renderChrome() {
   const bar = document.getElementById('tabbar');
   bar.setAttribute('aria-label', t('tabbar.label'));
   bar.replaceChildren(h('ul', {}, tabs.map(([href, text]) => h('li', {}, h('a', { href }, h('span', { class: 'tab-icon', 'aria-hidden': 'true' }, TAB_ICONS[href]), h('span', {}, text))))));
+  document.getElementById('search').hidden = !state.me || !inventoryPages().includes('search');
+  document.getElementById('search-label').textContent = t('nav.search');
   applyView();
   refreshBell();
   document.getElementById('menu-label').textContent = t('nav.menu');

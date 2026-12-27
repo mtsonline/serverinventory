@@ -71,6 +71,8 @@ type ItemFilter struct {
 	Support     string
 	Certificate string // expired, soon (30 days), ok, unknown
 	Core        string
+	Expires     string // day on which the certificate of a website ends, or the support of the others
+	OS          string // of a container
 	Host        int64
 	Network     int64
 	List        int64
@@ -85,6 +87,9 @@ type ItemFilter struct {
 	Sort        string
 	Page, Limit int
 }
+
+// released: the filter asks how long a version is supported.
+func (f ItemFilter) released() bool { return f.Support != "" || f.Expires != "" }
 
 // inSeries: a version is the one asked for or belongs to its series.
 func inSeries(col, arg string) string {
@@ -186,6 +191,22 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 			return "", nil, apperr.BadRequest("err.filter")
 		}
 		c = append(c, cond)
+	}
+	if f.OS != "" && q.kind == "containers" {
+		a["os"] = f.OS
+		c = append(c, `ct.os_name=@os`)
+	}
+	if f.Expires != "" {
+		day, err := time.Parse(time.DateOnly, f.Expires)
+		if err != nil {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		a["expires"], a["zone"] = day, Zone(p)
+		if q.kind != "sites" {
+			c = append(c, `r.ends_on = @expires::date`)
+		} else {
+			c = append(c, `w.cert_until >= @expires::date::timestamp AT TIME ZONE @zone AND w.cert_until < (@expires::date + 1)::timestamp AT TIME ZONE @zone`)
+		}
 	}
 	if f.Core != "" && q.kind == "sites" {
 		a["core"] = f.Core
@@ -291,7 +312,7 @@ func items[T any](ctx context.Context, s *Service, p *auth.Principal, q itemQuer
 	if f.Page < 1 || f.Page > 1_000_000 {
 		f.Page = 1
 	}
-	if !slices.Contains(Limits, f.Limit) {
+	if !slices.Contains(Limits, f.Limit) && f.Limit != exportLimit {
 		return nil, apperr.BadRequest("err.limit")
 	}
 	order, err := q.order(f.Sort)
@@ -303,7 +324,7 @@ func items[T any](ctx context.Context, s *Service, p *auth.Principal, q itemQuer
 		return nil, err
 	}
 	from := q.from // without the support where nothing depends on it, that is much faster
-	if f.Support != "" || strings.TrimPrefix(f.Sort, "-") == "support" {
+	if f.released() || strings.TrimPrefix(f.Sort, "-") == "support" {
 		from += q.release
 	}
 	out := &ItemPage[T]{Page: f.Page, Limit: f.Limit}

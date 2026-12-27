@@ -37,8 +37,12 @@ type Host struct {
 	State       string     `json:"state"`       // how the last check ended
 	Checked     *time.Time `json:"checked_at"`
 	OS          string     `json:"os"`
-	Level       *int       `json:"level"`   // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
-	Unknown     []string   `json:"unknown"` // why it does not count as in order although there is no warning
+	Support     string     `json:"support"` // of the operating system: ok, soon, ended, unknown
+	SupportEnds *string    `json:"support_ends"`
+	Updates     *int64     `json:"updates"`  // missing ones; nil: not known
+	Security    *int64     `json:"security"` // of these for security; nil: not known
+	Level       *int       `json:"level"`    // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
+	Unknown     []string   `json:"unknown"`  // why it does not count as in order although there is no warning
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
 }
@@ -116,7 +120,11 @@ type Filter struct {
 	List        int64  // member of this list; -1: in no list
 	Tag         string
 	State       string // how the last check ended; "trouble": everything but ok, partial, new and off
-	OS          string
+	OS          string // "none": not known
+	Support     string // of the operating system
+	Expires     string // day on which the support of the operating system ends
+	Update      string // lacks this package
+	Updates     string // any, security, normal (only others), none, unknown
 	App         string // has this application, AppVersion: in this version or a series of it ("10" is also 10.6)
 	AppVersion  string
 	Site        string // has a website of this kind
@@ -145,7 +153,9 @@ var Limits = []int{25, 50, 100, 250}
 
 var sorts = map[string]string{
 	"name": "h.name", "address": "h.ip %s NULLS LAST, h.address", "created": "h.created_at", "updated": "h.updated_at",
-	"os": "(SELECT os FROM host_checks WHERE host_id=h.id)", "level": "", "checked": "(SELECT finished_at FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
+	"updates": "(SELECT updates FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id", "security": "(SELECT security FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
+	"support": "(SELECT r.ends_on FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE k.host_id=h.id) %s NULLS LAST, h.id",
+	"os":      "(SELECT os FROM host_checks WHERE host_id=h.id)", "level": "", "checked": "(SELECT finished_at FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
 }
 
 func (f Filter) order(p *auth.Principal) (string, error) {
@@ -213,9 +223,34 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		a["state"] = f.State
 		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE state=@state)`)
 	}
-	if f.OS != "" {
+	if f.OS == "none" {
+		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE os='')`)
+	} else if f.OS != "" {
 		a["os"] = f.OS
 		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE os=@os)`)
+	}
+	if f.Support != "" {
+		a["support"] = f.Support
+		c = append(c, `h.id IN (SELECT k.host_id FROM host_checks k LEFT JOIN LATERAL release_of(k.os_product, k.os_version) r ON true WHERE `+support("''")+` = @support)`)
+	}
+	if f.Expires != "" {
+		day, err := time.Parse(time.DateOnly, f.Expires)
+		if err != nil {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		a["expires"] = day
+		c = append(c, `h.id IN (SELECT k.host_id FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE r.ends_on = @expires::date)`)
+	}
+	if f.Update != "" {
+		a["update"] = f.Update
+		c = append(c, `h.id IN (SELECT host_id FROM host_updates WHERE name=@update)`)
+	}
+	if f.Updates != "" {
+		cond, ok := map[string]string{"any": `updates > 0`, "security": `security > 0`, "normal": `updates > 0 AND coalesce(security, 0) = 0`, "none": `updates = 0`, "unknown": `updates IS NULL`}[f.Updates]
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE `+cond+`)`)
 	}
 	if f.App != "" {
 		a["app"], a["app_version"] = f.App, f.AppVersion
@@ -251,6 +286,9 @@ func hostCols(p *auth.Principal) string {
 			WHERE h.ip <<= n.cidr AND ` + networksWith(p, PermView) + ` ORDER BY masklen(n.cidr) DESC LIMIT 1),
 		(SELECT count(*) FROM comments c WHERE c.host_id=h.id),
 		` + anyDuty("") + `, (SELECT state FROM host_checks WHERE host_id=h.id), (SELECT finished_at FROM host_checks WHERE host_id=h.id), (SELECT os FROM host_checks WHERE host_id=h.id),
+		(SELECT ` + support("''") + ` FROM host_checks k LEFT JOIN LATERAL release_of(k.os_product, k.os_version) r ON true WHERE k.host_id=h.id),
+		(SELECT r.ends_on::text FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE k.host_id=h.id),
+		(SELECT updates FROM host_checks WHERE host_id=h.id), (SELECT security FROM host_checks WHERE host_id=h.id),
 		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT level FROM host_health WHERE host_id=h.id) END,
 		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT unknown FROM host_health WHERE host_id=h.id) ELSE '{}' END,
 		` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment)
@@ -259,7 +297,7 @@ func hostCols(p *auth.Principal) string {
 func scanHost(r pgx.CollectableRow) (Host, error) {
 	var h Host
 	err := r.Scan(&h.ID, &h.Name, &h.Address, &h.IP, &h.Description, &h.Tags, &h.Created, &h.Updated, &h.Deleted, &h.Lists, &h.Network,
-		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment)
+		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Support, &h.SupportEnds, &h.Updates, &h.Security, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment)
 	return h, err
 }
 
@@ -581,6 +619,26 @@ func csvCell(s string) string {
 	return s
 }
 
+// WriteCSV writes a table, the first row has the names of the columns.
+func WriteCSV(w io.Writer, sep rune, table [][]string) error {
+	if _, err := io.WriteString(w, "\ufeff"); err != nil { // spreadsheets then know that it is UTF-8
+		return err
+	}
+	cw := csv.NewWriter(w)
+	cw.Comma = sep
+	for _, rec := range table {
+		cells := make([]string, len(rec))
+		for i := range rec {
+			cells[i] = csvCell(rec[i])
+		}
+		if err := cw.Write(cells); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	return cw.Error()
+}
+
 // ExportHosts writes all hosts of a filter as CSV, with who is responsible
 // where the person may see that.
 func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, sep rune, w io.Writer) error {
@@ -611,17 +669,10 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 		return err
 	}
 	head := map[string][]string{
-		"de": {"Name", "Adresse", "IP", "Netz", "Listen", "Schlagworte", "Beschreibung", "Technisch zuständig", "Fachlich zuständig", "Datenschutz"},
-		"en": {"Name", "Address", "IP", "Network", "Lists", "Tags", "Description", "Technically responsible", "Business owner", "Privacy"},
+		"de": {"Name", "Adresse", "IP", "Netz", "Listen", "Schlagworte", "Beschreibung", "Betriebssystem", "Support bis", "Fehlende Updates", "Davon für die Sicherheit", "Zuletzt geprüft", "Technisch zuständig", "Fachlich zuständig", "Datenschutz"},
+		"en": {"Name", "Address", "IP", "Network", "Lists", "Tags", "Description", "Operating system", "Supported until", "Missing updates", "Of these for security", "Last checked", "Technically responsible", "Business owner", "Privacy"},
 	}[p.Lang]
-	if _, err := io.WriteString(w, "\ufeff"); err != nil {
-		return err
-	}
-	cw := csv.NewWriter(w)
-	cw.Comma = sep
-	if err := cw.Write(head); err != nil {
-		return err
-	}
+	table := [][]string{head}
 	for _, h := range hosts {
 		network := ""
 		if h.Network != nil {
@@ -631,7 +682,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 		for _, l := range h.Lists {
 			lists = append(lists, l.Name)
 		}
-		rec := []string{h.Name, h.Address, h.IP, network, strings.Join(lists, ", "), strings.Join(h.Tags, ", "), h.Description}
+		rec := []string{h.Name, h.Address, h.IP, network, strings.Join(lists, ", "), strings.Join(h.Tags, ", "), h.Description, h.OS, deref(h.SupportEnds), count(h.Updates), count(h.Security), Stamp(p, h.Checked)}
 		for _, d := range Duties {
 			who := []string{}
 			for _, x := range duties[h.ID] {
@@ -646,13 +697,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 			}
 			rec = append(rec, strings.Join(who, ", "))
 		}
-		for i := range rec {
-			rec[i] = csvCell(rec[i])
-		}
-		if err := cw.Write(rec); err != nil {
-			return err
-		}
+		table = append(table, rec)
 	}
-	cw.Flush()
-	return cw.Error()
+	return WriteCSV(w, sep, table)
 }

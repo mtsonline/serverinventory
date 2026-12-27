@@ -12,7 +12,7 @@ import (
 func itemFilter(r *http.Request) (inventory.ItemFilter, error) {
 	q := r.URL.Query()
 	f := inventory.ItemFilter{Search: q.Get("q"), Kind: q.Get("kind"), Name: q.Get("name"), Version: q.Get("version"), Support: q.Get("support"),
-		Certificate: q.Get("certificate"), Core: q.Get("core"), State: q.Get("state"), ImageState: q.Get("image_state"), Flaws: q.Get("flaws"), Risk: q.Get("risk"), Project: q.Get("project"), Gone: q.Get("gone") == "true", Sort: q.Get("sort")}
+		Certificate: q.Get("certificate"), Core: q.Get("core"), Expires: q.Get("expires"), OS: q.Get("os"), State: q.Get("state"), ImageState: q.Get("image_state"), Flaws: q.Get("flaws"), Risk: q.Get("risk"), Project: q.Get("project"), Gone: q.Get("gone") == "true", Sort: q.Get("sort")}
 	var page, limit int64
 	for name, to := range map[string]*int64{"host": &f.Host, "container": &f.Container, "network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)

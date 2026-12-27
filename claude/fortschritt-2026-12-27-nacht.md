@@ -105,5 +105,12 @@ PR 7 ist gemergt.
   `cmd/helper`. Die Prüfmodule liegen jetzt in `internal/probe` und haben Befehle für Windows, macOS und FreeBSD.
 - Entwurf, Grenzen und offene Fragen: `plan-helfer.md`.
 
+## Etappe 7a: Auswertungen und Listen (Version 0.9.0, Branch `dashboard`)
+- Migration `0011_figures.sql`. Abfragen in `internal/inventory/figures.go`, `overview.go`, `export.go`, `internal/warn/figures.go`,
+  Texte des Servers über `internal/words`. Zählungen nehmen immer das `where` der Liste.
+- Oberfläche: `web/public/js/lists/`. `list.js` ist der gemeinsame Rahmen aller langen Listen (Filter in der Adresse, Gruppen,
+  Diagramm, Spalten, Auswahl, CSV, Druck); neue Listen bitte damit bauen. Ein Diagramm ist immer auch eine Tabelle.
+- Browser-Tests: `tests/e2e/views.spec.js` legt seine Daten mit `sql()` an.
+
 ## Als Nächstes
-- Etappe 7: Dashboard, Ansichten, Vorgaben, Berichte (siehe Plan).
+- Etappe 7b: Dashboard, gespeicherte Ansichten, Vorgaben, Berichte (`plan-dashboard.md`).

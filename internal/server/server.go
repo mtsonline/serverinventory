@@ -161,6 +161,7 @@ func (s *Server) Handler() http.Handler {
 	s.helperRoutes(h)
 	s.outpostRoutes(h)
 	s.warnRoutes(h)
+	s.figuresRoutes(h)
 	s.noticeRoutes(h)
 	s.routes = append(s.routes, "GET /api/v1/openapi.json")
 	m.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {

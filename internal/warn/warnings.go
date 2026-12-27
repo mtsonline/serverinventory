@@ -40,9 +40,32 @@ type Warning struct {
 type Filter struct {
 	State string // open (default), new (not acknowledged), acked, muted, resolved
 	Level int    // at least
+	Only  bool   // exactly this level
 	Rule  string
 	Host  int64
-	Page  int
+	// Network and List: of the host.
+	Network, List int64
+	Page, Limit   int
+}
+
+const warningsFrom = `warnings w JOIN hosts h ON h.id=w.host_id`
+
+func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
+	state, ok := states[f.State]
+	if _, known := rule(f.Rule); !ok || f.Rule != "" && !known || f.Level < 0 || f.Level > Critical {
+		return "", nil, apperr.BadRequest("err.filter")
+	}
+	c := Seeable(p) + ` AND ` + state + ` AND w.level >= @level AND (@rule = '' OR w.rule = @rule) AND (@host = 0 OR w.host_id = @host)`
+	if f.Only {
+		c += ` AND w.level = @level`
+	}
+	if f.Network != 0 {
+		c += ` AND h.ip <<= (SELECT n.cidr FROM networks n WHERE n.id=@network AND ` + inventory.NetworksWith(p, inventory.PermView) + `)`
+	}
+	if f.List != 0 {
+		c += ` AND h.id IN (SELECT lm.host_id FROM host_list_members lm JOIN host_lists l ON l.id=lm.list_id WHERE l.id=@list AND ` + inventory.ListsWith(p, inventory.PermView) + `)`
+	}
+	return c, inventory.Args(p, pgx.NamedArgs{"level": f.Level, "rule": f.Rule, "host": f.Host, "network": f.Network, "list": f.List}), nil
 }
 
 // Page of warnings, the most urgent first.
@@ -78,17 +101,19 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if !p.HasSomewhere(PermView) {
 		return nil, apperr.Forbidden("err.forbidden")
 	}
-	state, ok := states[f.State]
-	if _, known := rule(f.Rule); !ok || f.Rule != "" && !known || f.Level < 0 || f.Level > Critical {
-		return nil, apperr.BadRequest("err.filter")
+	where, a, err := f.where(p)
+	if err != nil {
+		return nil, err
+	}
+	if f.Limit == 0 {
+		f.Limit = pageSize
 	}
 	if f.Page < 1 || f.Page > 1_000_000 {
 		f.Page = 1
 	}
-	from := ` FROM warnings w JOIN hosts h ON h.id=w.host_id WHERE ` + Seeable(p) + ` AND ` + state +
-		` AND w.level >= @level AND (@rule = '' OR w.rule = @rule) AND (@host = 0 OR w.host_id = @host)`
-	a := inventory.Args(p, pgx.NamedArgs{"level": f.Level, "rule": f.Rule, "host": f.Host, "offset": (f.Page - 1) * pageSize, "limit": pageSize})
-	out := &Page{Page: f.Page, Limit: pageSize}
+	from := ` FROM ` + warningsFrom + ` WHERE ` + where
+	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
+	out := &Page{Page: f.Page, Limit: f.Limit}
 	if err := s.Pool.QueryRow(ctx, `SELECT count(*)`+from, a).Scan(&out.Total); err != nil {
 		return nil, err
 	}

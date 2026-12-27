@@ -71,8 +71,8 @@ func TestTexts(t *testing.T) {
 		}
 	}
 	missing := map[string]bool{}
-	// texts of mails: s.t("warn.today"), s.t("notice.head_"+kind)
-	for _, m := range regexp.MustCompile(`\.t\("([a-z0-9_.]+)"\s*(\+)?`).FindAllStringSubmatch(server, -1) {
+	// texts of mails: s.T("warn.today"), s.T("notice.head_"+kind)
+	for _, m := range regexp.MustCompile(`\.[tT]\("([a-z0-9_.]+)"\s*(\+)?`).FindAllStringSubmatch(server, -1) {
 		if m[2] != "" {
 			prefixes[m[1]] = true
 		} else if used[m[1]] = true; de[m[1]] == "" {

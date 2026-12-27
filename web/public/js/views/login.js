@@ -1,11 +1,11 @@
 // Logging in: mail link, passkey, OpenID Connect, reverse proxy; the offers after the first login.
-import { h, field, setFieldError, announce, dialog } from '../dom.js?v=0.8.0';
-import { get, post, ApiError } from '../api.js?v=0.8.0';
-import { t, lang } from '../i18n.js?v=0.8.0';
-import { state, main, app, goto, refreshMe, APP_VERSION } from '../state.js?v=0.8.0';
-import { page, errBox, formError, onLogin } from '../ui.js?v=0.8.0';
-import * as passkey from '../passkey.js?v=0.8.0';
-import * as notify from '../notify.js?v=0.8.0';
+import { h, field, setFieldError, announce, dialog } from '../dom.js?v=0.9.0';
+import { get, post, ApiError } from '../api.js?v=0.9.0';
+import { t, lang } from '../i18n.js?v=0.9.0';
+import { state, main, app, goto, refreshMe, APP_VERSION } from '../state.js?v=0.9.0';
+import { page, errBox, formError, onLogin } from '../ui.js?v=0.9.0';
+import * as passkey from '../passkey.js?v=0.9.0';
+import * as notify from '../notify.js?v=0.9.0';
 
 /** Text of a login button: set by an admin per language, else the default. */
 export function loginLabel(kind) {

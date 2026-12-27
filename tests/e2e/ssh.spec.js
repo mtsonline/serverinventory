@@ -187,7 +187,7 @@ test('host keys of several servers, jump host, filters', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Prüfung' }).selectOption({ label: 'Teilweise gelesen' });
   await expect(page.locator('table.hosts tbody th')).toHaveText(['ssh2']);
   await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
-  await page.getByRole('combobox', { name: 'Betriebssystem' }).selectOption({ index: 1 });
+  await page.getByRole('combobox', { name: 'Betriebssystem', exact: true }).selectOption({ index: 1 });
   await expect(page.locator('table.hosts tbody th')).toHaveText(['ssh1', 'ssh2']);
   await checkA11y(page, 'servers with state');
   await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
@@ -248,7 +248,7 @@ test('search for servers in a network', async ({ page }) => {
   await page.getByRole('button', { name: 'In den Papierkorb' }).click();
   await confirm(page, 'In den Papierkorb');
   await menu(page, 'Netze');
-  await page.getByRole('link', { name: 'Suche', exact: true }).click();
+  await page.locator('main').getByRole('link', { name: 'Suche', exact: true }).click();
   await search.getByRole('button', { name: 'Jetzt suchen' }).click();
   await expect(search.getByRole('button', { name: 'Suche stoppen' })).toBeFocused();
   await expect(search).toContainText('Suche abgeschlossen', { timeout: 20_000 });
@@ -313,7 +313,7 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   // the list of all warnings: choose, mute, bring back
   await menu(page, 'Warnungen');
   await h1(page, 'Warnungen');
-  await page.getByLabel('Was', { exact: true }).selectOption('list_age');
+  await page.getByRole('combobox', { name: 'Was', exact: true }).selectOption('list_age');
   await expect(page.getByRole('row', { name: /Paketliste veraltet/ }).first()).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'warnings');
@@ -452,12 +452,12 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(row(/^app\.example\.com/)).toContainText('http://127.0.0.1:3000');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'websites');
-  await page.getByLabel('Art der Webseite', { exact: true }).selectOption('wordpress');
+  await page.getByRole('combobox', { name: 'Art der Webseite', exact: true }).selectOption('wordpress');
   await expect(row(/^app\.example\.com/)).toHaveCount(0);
-  await page.getByLabel('Version', { exact: true }).selectOption('6.8');
+  await page.getByRole('combobox', { name: 'Version', exact: true }).selectOption('6.8');
   await expect(row(/^shop\.example\.com/)).toBeVisible();
   await expect(page).toHaveURL(/kind=wordpress&version=6\.8/);
-  await page.getByLabel('Art der Webseite', { exact: true }).selectOption('');
+  await page.getByRole('combobox', { name: 'Art der Webseite', exact: true }).selectOption('');
   await page.getByRole('button', { name: 'Server', exact: false }).filter({ hasText: '↕' }).click();
   await expect(page.getByRole('columnheader', { name: /^Server/ })).toHaveAttribute('aria-sort', 'ascending');
 
@@ -498,7 +498,7 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(page.getByRole('link', { name: 'ssh3', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'ssh1', exact: true })).toHaveCount(0);
   await menu(page, 'Anwendungen');
-  await page.getByLabel('Support', { exact: true }).selectOption('ended');
+  await page.getByRole('combobox', { name: 'Support', exact: true }).selectOption('ended');
   await page.getByRole('link', { name: 'WordPress', exact: true }).click();
   await h1(page, 'WordPress');
   await card(page, 'Angaben').getByRole('button', { name: 'Kommentieren zu Version' }).click();
@@ -587,11 +587,11 @@ test('containers: state, flaws, newer image, what is inside, forget', async ({ p
   await expect(row(/^tool/)).toContainText('Stand unbekannt');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'containers');
-  await page.getByLabel('Riskante Einstellungen', { exact: true }).selectOption('any');
+  await page.getByRole('combobox', { name: 'Riskante Einstellungen', exact: true }).selectOption('any');
   await expect(row(/^web/)).toHaveCount(0);
   await expect(row(/^tool/)).toBeVisible();
   await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
-  await page.getByLabel('Sicherheitslücken', { exact: true }).selectOption('fixed');
+  await page.getByRole('combobox', { name: 'Sicherheitslücken', exact: true }).selectOption('fixed');
   await expect(row(/^tool/)).toHaveCount(0);
   await expect(page).toHaveURL(/flaws=fixed/);
 
