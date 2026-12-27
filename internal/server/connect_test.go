@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -248,16 +249,28 @@ func TestCollect(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	// nothing else ran than what the manifests declare
-	declared := map[string]bool{}
+	declared, filled := map[string]bool{}, []*regexp.Regexp{}
 	for _, m := range collect.Manifests() {
 		for _, x := range m.Commands {
-			declared[x.Run] = true
+			if declared[x.Run] = true; x.Each != "" {
+				parts := []string{}
+				for _, w := range strings.Split(x.Run, " ") {
+					if before, after, ok := strings.Cut(w, "{each}"); ok {
+						w = `(` + regexp.QuoteMeta(before) + `[/0-9][A-Za-z0-9._/@+-]*` + regexp.QuoteMeta(after) + ` ?)+`
+					} else {
+						w = regexp.QuoteMeta(w) + " ?"
+					}
+					parts = append(parts, w)
+				}
+				filled = append(filled, regexp.MustCompile(`^`+strings.Join(parts, "")+`$`))
+			}
 		}
 	}
 	h.Lock()
 	for _, line := range h.Ran {
 		_, cmd, _ := strings.Cut(line, "/current-system/sw/bin ")
-		if !declared[strings.TrimPrefix(cmd, "sudo -n -- ")] {
+		cmd = strings.TrimPrefix(cmd, "sudo -n -- ")
+		if !declared[cmd] && !slices.ContainsFunc(filled, func(r *regexp.Regexp) bool { return r.MatchString(cmd) }) {
 			t.Errorf("ran: %s", line)
 		}
 	}

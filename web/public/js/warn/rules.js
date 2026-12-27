@@ -19,7 +19,7 @@ function ruleDialog(path, r, name) {
   const read = (s) => (yes ? (inputs[s].checked ? 1 : null) : inputs[s].value === '' ? null : Number(inputs[s].value));
   const fields = STEPS.map(s => field(t(`warn.level_${s}`), inputs[s]));
   const dlg = dialog(`${t(`warn.rule_${r.id}`)}${name ? ` (${name})` : ''}`, [h('p', {}, t(`warn.about_${r.id}`)), field(t('warn.enabled'), on),
-    h('fieldset', yes ? { class: 'choices' } : {}, h('legend', {}, t(`warn.legend_${r.unit}`)), yes ? null : h('p', { class: 'help' }, t('warn.legend_help')), fields), err], [
+    h('fieldset', yes ? { class: 'choices' } : {}, h('legend', {}, t(`warn.legend_${r.unit}`)), yes ? null : h('p', { class: 'help' }, t(r.unit === 'left' ? 'warn.legend_help_left' : 'warn.legend_help')), fields), err], [
     h('button', { class: 'btn primary', onclick: save(() => put(`${path}/warning-rules/${r.id}`, { enabled: on.checked, soft: read('soft'), hard: read('hard'), critical: read('critical') })) }, t('save')),
     r.own ? h('button', { class: 'btn', onclick: save(() => del(`${path}/warning-rules/${r.id}`)) }, t(path ? 'warn.rule_inherit' : 'warn.rule_default')) : null,
     h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))].filter(Boolean));

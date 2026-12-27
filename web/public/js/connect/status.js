@@ -93,7 +93,7 @@ function result(r, m, x, path, comments) {
   const rows = m.fields.filter(f => f.id in r.data || r.unread[f.id] || comments.some(c => c.field === `${m.id}.${f.id}`)).map(f => {
     const why = r.unread[f.id];
     const v = value(f, r.data[f.id]);
-    return [`${m.id}.${f.id}`, tx(f.label), [v, why ? h('span', { class: 'unread block' }, h('span', { 'aria-hidden': 'true' }, '○ '), t(`unread.${why}`), v === null ? null : ` ${t(why === 'incomplete' ? 'unread.partly' : 'unread.last')}`) : null, v === null && !why ? h('span', { class: 'muted' }, t('empty')) : null]];
+    return [`${m.id}.${f.id}`, tx(f.label), [v, why ? h('span', { class: 'unread block' }, h('span', { 'aria-hidden': 'true' }, '○ '), t(`unread.${why}`), v === null ? null : ` ${t(['incomplete', 'part_root'].includes(why) ? 'unread.partly' : 'unread.last')}`) : null, v === null && !why ? h('span', { class: 'muted' }, t('empty')) : null]];
   });
   return h('section', { class: 'card' }, h('h2', {}, tx(m.name)), facts(path, rows, comments, x.can_comment, null),
     h('p', { class: 'muted' }, t('check.data_times', { checked: fmtDate(r.checked_at), changed: fmtDate(r.changed_at) })));

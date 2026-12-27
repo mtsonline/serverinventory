@@ -30,6 +30,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
 	"github.com/mtsonline/serverinventory/internal/vault"
+	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
 	"github.com/mtsonline/serverinventory/web"
 )
@@ -186,6 +187,8 @@ func serve(ctx context.Context) error {
 	go a.inv.Run(ctx)
 	warnings := &warn.Service{Pool: a.manage.Pool}
 	go warnings.Run(ctx)
+	online := versions.New(a.manage.Pool)
+	go online.Run(ctx)
 	wake := func() { a.sender.Wake(); a.push.Wake() }
 	notices := &notice.Service{Pool: a.manage.Pool, Auth: a.auth, BaseURL: strings.TrimRight(cfg.BaseURL.String(), "/"), Wake: wake}
 	go notices.Run(ctx)
@@ -224,7 +227,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Warn: warnings, Notice: notices}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Warn: warnings, Versions: online, Notice: notices}
 	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() { // #nosec G118 -- shutdown after the signal: the request contexts are already gone

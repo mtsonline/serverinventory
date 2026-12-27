@@ -46,6 +46,8 @@ var programs = []program{
 	{"Elasticsearch", one("elasticsearch"), nil},
 	{"OpenSearch", one("opensearch"), nil},
 	{"RabbitMQ", one("rabbitmq-server"), nil},
+	{"PHP", one("php7*-cli", "php8*-cli", "php-cli"), nil},
+	{"Node.js", one("nodejs"), one("node")},
 	{"Docker", one("docker-ce", "docker.io", "docker", "moby-engine"), one("dockerd")},
 	{"Podman", one("podman"), nil},
 	{"containerd", one("containerd.io", "containerd"), one("containerd")},
@@ -83,6 +85,15 @@ func fits(patterns []string, s string) bool {
 	})
 }
 
+// How the programs in the search path tell their version. Only those: what
+// runs from any other folder is never started to ask, because somebody else
+// could have put a program there.
+var (
+	ownCommands = map[string]string{"nginx": "own_nginx", "Apache HTTP Server": "own_httpd", "Redis": "own_redis", "PostgreSQL": "own_postgres",
+		"MySQL": "own_mysqld", "MariaDB": "own_mysqld", "Node.js": "own_node", "PHP": "own_php"}
+	ownVersion = regexp.MustCompile(`(?:^|[ /=]|v=?|Ver )(\d+\.\d+(?:\.\d+)?)`)
+)
+
 type installed struct{ name, version string }
 
 var (
@@ -97,6 +108,9 @@ func packagesOf(out map[string]string) (list []installed, ok bool) {
 	for line := range strings.Lines(out["dpkg"]) { // "ii  nginx:amd64  1.26.3-3  amd64  description"; "rc" is removed
 		if f := strings.Fields(line); len(f) >= 4 && len(f[0]) >= 2 && f[0][1] == 'i' {
 			name, _, _ := strings.Cut(f[1], ":")
+			if name == "php-cli" { // only points to the package with the version
+				continue
+			}
 			list = append(list, installed{name, f[2]})
 		}
 	}
@@ -251,7 +265,7 @@ func parseServices(out map[string]string, _ Env) Values {
 		}
 	}
 	if seen {
-		v["programs"] = known(packages, managed, accounts)
+		v["programs"] = known(packages, managed, accounts, out)
 	}
 	if s, ok := out["failed"]; ok {
 		rows := []Row{}
@@ -267,7 +281,7 @@ func parseServices(out map[string]string, _ Env) Values {
 }
 
 // known lists the programs that are installed or running.
-func known(packages []installed, managed bool, accounts map[string][]string) []Row {
+func known(packages []installed, managed bool, accounts map[string][]string, out map[string]string) []Row {
 	rows := []Row{}
 	for _, p := range programs {
 		versions := []string{}
@@ -284,10 +298,21 @@ func known(packages []installed, managed bool, accounts map[string][]string) []R
 				users = append(users, u...)
 			}
 		}
-		if len(versions) == 0 && len(users) == 0 {
+		own := ""
+		if f := ownVersion.FindStringSubmatch(out[ownCommands[p.name]]); f != nil && len(versions) == 0 {
+			own = f[1]
+			if p.name == "MySQL" && strings.Contains(out["own_mysqld"], "MariaDB") {
+				own = ""
+			}
+		}
+		// PHP has no process of its own: that it answers is enough
+		if len(versions) == 0 && len(users) == 0 && (own == "" || p.processes != nil) {
 			continue
 		}
 		row := Row{"name": p.name, "version": strings.Join(versions, ", ")}
+		if own != "" {
+			row["version"] = own
+		}
 		if len(versions) > 0 {
 			row["source"] = "package"
 		} else if managed {

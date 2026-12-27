@@ -23,7 +23,7 @@ func (s *Server) connectRoutes(h func(pattern string, fn func(w http.ResponseWri
 	h("DELETE /api/v1/credentials/{id}", s.fresh(s.deleteCredential))
 	h("GET /api/v1/connection", s.user(s.connection("")))
 	h("PUT /api/v1/connection", s.fresh(s.saveConnection("")))
-	for kind := range inventory.Kinds {
+	for _, kind := range inventory.Areas {
 		h("GET /api/v1/"+kind+"/{id}/connection", s.user(s.connection(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/connection", s.fresh(s.saveConnection(kind)))
 	}

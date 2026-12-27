@@ -31,6 +31,7 @@
     "id": { "$ref": "#/$defs/id" },
     "name": { "$ref": "#/$defs/text" },
     "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "hours": { "type": "integer", "minimum": 1, "maximum": 168, "description": "only after so many hours again, or when somebody asks for a check" },
     "commands": {
       "type": "array", "minItems": 1,
       "items": {
@@ -42,6 +43,9 @@
           "system": { "type": "string", "description": "only on systems with this kernel name (uname -s)" },
           "after": { "$ref": "#/$defs/id", "description": "only when this command did not work" },
           "with": { "$ref": "#/$defs/id", "description": "only when this command worked" },
+          "each": { "$ref": "#/$defs/id", "description": "runs for the values of this list, put in for {each}; the module fills it from earlier answers, and only paths and local addresses of a strict form get in" },
+          "errors": { "type": "boolean", "description": "the answer comes where others write their errors" },
+          "single": { "type": "boolean", "description": "one run for every value instead of one for many" },
           "nothing": { "type": "integer", "minimum": 1, "maximum": 255, "description": "exit code without any text that means: nothing found" },
           "optional": { "type": "boolean", "description": "a missing file or command is no problem" }
         }

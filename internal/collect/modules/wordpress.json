@@ -1,0 +1,268 @@
+{
+ "id": "wordpress",
+ "name": {
+  "de": "WordPress",
+  "en": "WordPress"
+ },
+ "version": "1.0.0",
+ "hours": 24,
+ "commands": [
+  {
+   "id": "versions",
+   "run": "grep -HoE \"wp_(version|local_package) = .[^ ]+\" {each}/wp-includes/version.php",
+   "optional": true,
+   "each": "installs"
+  },
+  {
+   "id": "versions_root",
+   "run": "grep -HoE \"wp_(version|local_package) = .[^ ]+\" {each}/wp-includes/version.php",
+   "optional": true,
+   "each": "installs",
+   "root": true,
+   "after": "versions"
+  },
+  {
+   "id": "extensions",
+   "run": "grep -HiE \"^[[:space:]]*(..php)?[[:space:]*/#@]*(Plugin Name|Theme Name|Version):.*\" {each}/wp-content/plugins/*/*.php {each}/wp-content/plugins/*.php {each}/wp-content/themes/*/style.css",
+   "optional": true,
+   "each": "installs",
+   "single": true
+  },
+  {
+   "id": "extensions_root",
+   "run": "find {each}/wp-content/plugins {each}/wp-content/themes -maxdepth 2 -type f -name \"*.[pc][hs][ps]\" -exec grep -HiE \"^[[:space:]]*(..php)?[[:space:]*/#@]*(Plugin Name|Theme Name|Version):.*\" {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true,
+   "root": true,
+   "after": "extensions"
+  },
+  {
+   "id": "core",
+   "run": "find {each}/wp-admin {each}/wp-includes {each}/index.php {each}/wp-activate.php {each}/wp-blog-header.php {each}/wp-comments-post.php {each}/wp-cron.php {each}/wp-links-opml.php {each}/wp-load.php {each}/wp-login.php {each}/wp-mail.php {each}/wp-settings.php {each}/wp-signup.php {each}/wp-trackback.php {each}/xmlrpc.php -type f -exec md5sum {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true
+  },
+  {
+   "id": "core_root",
+   "run": "find {each}/wp-admin {each}/wp-includes {each}/index.php {each}/wp-activate.php {each}/wp-blog-header.php {each}/wp-comments-post.php {each}/wp-cron.php {each}/wp-links-opml.php {each}/wp-load.php {each}/wp-login.php {each}/wp-mail.php {each}/wp-settings.php {each}/wp-signup.php {each}/wp-trackback.php {each}/xmlrpc.php -type f -exec md5sum {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true,
+   "root": true,
+   "after": "core"
+  }
+ ],
+ "fields": [
+  {
+   "id": "installs",
+   "label": {
+    "de": "Installationen",
+    "en": "Installations"
+   },
+   "type": "table",
+   "from": [
+    "versions",
+    "versions_root"
+   ],
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "version",
+     "type": "text",
+     "label": {
+      "de": "Version",
+      "en": "Version"
+     }
+    },
+    {
+     "id": "locale",
+     "type": "text",
+     "label": {
+      "de": "Sprachfassung",
+      "en": "Language edition"
+     }
+    },
+    {
+     "id": "core",
+     "type": "choice",
+     "label": {
+      "de": "Kerndateien",
+      "en": "Core files"
+     },
+     "options": [
+      {
+       "id": "ok",
+       "label": {
+        "de": "wie das Original",
+        "en": "as published"
+       }
+      },
+      {
+       "id": "changed",
+       "label": {
+        "de": "verändert",
+        "en": "changed"
+       }
+      },
+      {
+       "id": "unknown",
+       "label": {
+        "de": "nicht verglichen",
+        "en": "not compared"
+       }
+      }
+     ]
+    },
+    {
+     "id": "compared",
+     "type": "number",
+     "label": {
+      "de": "Verglichene Dateien",
+      "en": "Files compared"
+     },
+     "volatile": true
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "label": {
+    "de": "Veränderte Kerndateien",
+    "en": "Changed core files"
+   },
+   "type": "table",
+   "from": [
+    "core",
+    "core_root"
+   ],
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "file",
+     "type": "text",
+     "label": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    {
+     "id": "change",
+     "type": "choice",
+     "label": {
+      "de": "Was",
+      "en": "What"
+     },
+     "options": [
+      {
+       "id": "changed",
+       "label": {
+        "de": "verändert",
+        "en": "changed"
+       }
+      },
+      {
+       "id": "missing",
+       "label": {
+        "de": "fehlt",
+        "en": "missing"
+       }
+      },
+      {
+       "id": "extra",
+       "label": {
+        "de": "gehört nicht dazu",
+        "en": "does not belong there"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extensions",
+   "label": {
+    "de": "Plugins und Themes",
+    "en": "Plugins and themes"
+   },
+   "type": "table",
+   "from": [
+    "extensions",
+    "extensions_root"
+   ],
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "kind",
+     "type": "choice",
+     "label": {
+      "de": "Art",
+      "en": "Kind"
+     },
+     "options": [
+      {
+       "id": "plugin",
+       "label": {
+        "de": "Plugin",
+        "en": "Plugin"
+       }
+      },
+      {
+       "id": "theme",
+       "label": {
+        "de": "Theme",
+        "en": "Theme"
+       }
+      }
+     ]
+    },
+    {
+     "id": "name",
+     "type": "text",
+     "label": {
+      "de": "Name",
+      "en": "Name"
+     }
+    },
+    {
+     "id": "slug",
+     "type": "text",
+     "label": {
+      "de": "Ordner",
+      "en": "Folder"
+     }
+    },
+    {
+     "id": "version",
+     "type": "text",
+     "label": {
+      "de": "Version",
+      "en": "Version"
+     }
+    }
+   ]
+  }
+ ]
+}

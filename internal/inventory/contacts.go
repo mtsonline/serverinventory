@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -132,7 +133,7 @@ func (s *Service) DeleteContact(ctx context.Context, p *auth.Principal, id int64
 		if before["duties"] != nil {
 			switch {
 			case replace != 0:
-				_, err := tx.Exec(ctx, `INSERT INTO duties (contact_id, duty, host_id, list_id, network_id) SELECT $2, duty, host_id, list_id, network_id FROM duties WHERE contact_id=$1 ON CONFLICT DO NOTHING`, id, replace)
+				_, err := tx.Exec(ctx, `INSERT INTO duties (contact_id, duty, host_id, list_id, network_id, site_id, app_id) SELECT $2, duty, host_id, list_id, network_id, site_id, app_id FROM duties WHERE contact_id=$1 ON CONFLICT DO NOTHING`, id, replace)
 				if db.IsForeignKeyViolation(err) {
 					return apperr.BadRequest("err.contact_replace")
 				}
@@ -157,24 +158,29 @@ func (s *Service) DeleteContact(ctx context.Context, p *auth.Principal, id int64
 type Duty struct {
 	Duty    string   `json:"duty"`
 	Contact *Contact `json:"contact"` // null: entered, but the person may not see who
-	From    string   `json:"from"`    // host, list, network
+	From    string   `json:"from"`    // site, app, host, list, network
 	Source  *Ref     `json:"source"`  // the list or network (null: here, or the person may not see it)
 }
 
 // duties returns who is responsible for the hosts matching where: per kind
 // of responsibility the most precise entry: host, then list, then the
-// smallest network that has one.
-func (s *Service) duties(ctx context.Context, p *auth.Principal, where string, a pgx.NamedArgs) (map[int64][]Duty, error) {
+// smallest network that has one. own is "", or "site_id" or "app_id" for the
+// website or application @own of the host, which comes before all others.
+func (s *Service) duties(ctx context.Context, p *auth.Principal, where, own string, a pgx.NamedArgs) (map[int64][]Duty, error) {
+	mine, rank, from := "", "", ""
+	if own != "" {
+		mine, rank, from = ` OR d.`+own+`=@own`, `WHEN d.`+own+` IS NOT NULL THEN 2000 `, `WHEN 2000 THEN '`+strings.TrimSuffix(own, "_id")+`' `
+	}
 	rows, err := s.Pool.Query(ctx, `
 		WITH d AS (
 			SELECT h.id AS host, d.duty, d.contact_id, d.list_id, d.network_id, `+hostsWith(p, PermContactsRead)+` AS readable,
-				CASE WHEN d.host_id IS NOT NULL THEN 1000 WHEN d.list_id IS NOT NULL THEN 500 ELSE masklen(dn.cidr) END AS prec
+				CASE `+rank+`WHEN d.host_id IS NOT NULL THEN 1000 WHEN d.list_id IS NOT NULL THEN 500 ELSE masklen(dn.cidr) END AS prec
 			FROM hosts h JOIN duties d ON d.host_id=h.id OR d.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=h.id)
-				OR d.network_id IN (SELECT id FROM networks x WHERE h.ip <<= x.cidr)
+				OR d.network_id IN (SELECT id FROM networks x WHERE h.ip <<= x.cidr)`+mine+`
 			LEFT JOIN networks dn ON dn.id=d.network_id
 			WHERE `+where+`),
 		best AS (SELECT *, rank() OVER (PARTITION BY host, duty ORDER BY prec DESC) AS r FROM d)
-		SELECT b.host, b.duty, b.readable, CASE b.prec WHEN 1000 THEN 'host' WHEN 500 THEN 'list' ELSE 'network' END,
+		SELECT b.host, b.duty, b.readable, CASE b.prec `+from+`WHEN 1000 THEN 'host' WHEN 500 THEN 'list' ELSE 'network' END,
 			(SELECT json_build_object('id', l.id, 'name', l.name) FROM host_lists l WHERE l.id=b.list_id AND `+listsWith(p, PermView)+`),
 			(SELECT json_build_object('id', n.id, 'name', n.name, 'cidr', n.cidr::text) FROM networks n WHERE n.id=b.network_id AND `+networksWith(p, PermView)+`),
 			`+contactCols+`
@@ -216,7 +222,7 @@ func (s *Service) HostDuties(ctx context.Context, p *auth.Principal, id int64) (
 	if err := Kinds["hosts"].may(ctx, s.Pool, p, id, PermView); err != nil {
 		return nil, err
 	}
-	d, err := s.duties(ctx, p, `h.id=@id`, args(p, pgx.NamedArgs{"id": id}))
+	d, err := s.duties(ctx, p, `h.id=@id`, "", args(p, pgx.NamedArgs{"id": id}))
 	if err != nil {
 		return nil, err
 	}

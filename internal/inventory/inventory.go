@@ -118,6 +118,18 @@ var Kinds = map[string]Kind{
 	"hosts":    {"hosts", "h", "host_id", "host", hostsWith},
 	"lists":    {"host_lists", "l", "list_id", "host_list", listsWith},
 	"networks": {"networks", "n", "network_id", "network", networksWith},
+	"sites":    {"sites", "w", "site_id", "site", onHosts("w")},
+	"apps":     {"apps", "a", "app_id", "app", onHosts("a")},
+}
+
+// Areas are the kinds a role can be limited to.
+var Areas = []string{"hosts", "lists", "networks"}
+
+// onHosts: what a person may do with something on a host follows from the host.
+func onHosts(alias string) func(p *auth.Principal, perm string) string {
+	return func(p *auth.Principal, perm string) string {
+		return alias + `.host_id IN (SELECT h.id FROM hosts h WHERE h.deleted_at IS NULL AND ` + hostsWith(p, perm) + `)`
+	}
 }
 
 // may checks that the object exists, is visible and the person has perm for

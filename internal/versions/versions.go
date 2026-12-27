@@ -1,0 +1,376 @@
+// Package versions gets from the internet what is known about versions: how
+// long they are supported (endoflife.date), what the files of a WordPress
+// version look like and which versions of its plugins and themes are current
+// (wordpress.org). It asks for whole lists and never tells anybody the name
+// or address of a server. Without an answer a version is "unknown", never
+// "up to date".
+package versions
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"regexp"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mtsonline/serverinventory/internal/apperr"
+	"github.com/mtsonline/serverinventory/internal/audit"
+	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/db"
+)
+
+// Products are the names endoflife.date has for the applications.
+var Products = map[string]string{
+	"Apache HTTP Server": "apache-http-server", "nginx": "nginx", "Apache Tomcat": "tomcat", "Caddy": "caddy", "HAProxy": "haproxy", "Varnish": "varnish", "Squid": "squid",
+	"Traefik": "traefik", "PHP-FPM": "php", "PHP": "php", "MariaDB": "mariadb", "MySQL": "mysql", "PostgreSQL": "postgresql", "Redis": "redis", "Valkey": "valkey", "Memcached": "memcached",
+	"MongoDB": "mongodb", "Elasticsearch": "elasticsearch", "OpenSearch": "opensearch", "RabbitMQ": "rabbitmq", "Node.js": "nodejs", "Docker": "docker-engine", "containerd": "containerd",
+	"Kubernetes (kubelet)": "kubernetes", "Postfix": "postfix", "Exim": "exim", "Dovecot": "dovecot", "Samba": "samba", "OpenVPN": "openvpn", "Grafana": "grafana",
+	"Prometheus": "prometheus", "Zabbix-Agent": "zabbix", "Zabbix-Server": "zabbix", "GitLab": "gitlab", "Jenkins": "jenkins",
+	"WordPress": "wordpress", "Joomla": "joomla", "Drupal": "drupal", "TYPO3": "typo3", "Nextcloud": "nextcloud", "MediaWiki": "mediawiki", "Moodle": "moodle",
+}
+
+// Systems are its names for operating systems, by the ID of /etc/os-release.
+var Systems = map[string]string{
+	"debian": "debian", "ubuntu": "ubuntu", "rocky": "rocky-linux", "almalinux": "almalinux", "rhel": "rhel", "fedora": "fedora", "ol": "oracle-linux", "amzn": "amazon-linux",
+	"opensuse-leap": "opensuse", "sles": "sles", "alpine": "alpine-linux", "devuan": "devuan", "raspbian": "debian", "linuxmint": "linuxmint", "freebsd": "freebsd",
+	"openbsd": "openbsd", "netbsd": "netbsd", "nixos": "nixos",
+}
+
+// System finds the product of an operating system.
+func System(id, name string) string {
+	if id == "centos" {
+		if regexp.MustCompile(`(?i)stream`).MatchString(name) {
+			return "centos-stream"
+		}
+		return "centos"
+	}
+	return Systems[id]
+}
+
+// Service gets the lists.
+type Service struct {
+	Pool   *pgxpool.Pool
+	Client *http.Client
+	// EndOfLife and WordPress are the addresses of the sources.
+	EndOfLife, WordPress string
+	// Every is the pause between two looks for work; 0: 2 seconds.
+	Every time.Duration
+}
+
+// New returns the service with the real sources.
+func New(pool *pgxpool.Pool) *Service {
+	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org"}
+}
+
+// Run keeps the lists up to date until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	every := s.Every
+	if every == 0 {
+		every = 2 * time.Second
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if err := s.Work(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("version lists", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// Work does what is due. An error is one of the database: what goes wrong
+// outside is written down and tried again later.
+func (s *Service) Work(ctx context.Context) error {
+	var versions, plugins bool
+	if err := s.Pool.QueryRow(ctx, `SELECT online_versions, online_plugins FROM settings`).Scan(&versions, &plugins); err != nil {
+		return err
+	}
+	if versions {
+		if err := s.checksums(ctx); err != nil {
+			return err
+		}
+		if err := s.list(ctx, "endoflife", s.releases); err != nil {
+			return err
+		}
+	}
+	if plugins {
+		return s.extensions(ctx)
+	}
+	return nil
+}
+
+const (
+	fresh = "interval '24 hours'"
+	again = "interval '1 hour'" // after a failure
+)
+
+// list runs get when the list is due and notes how it went.
+func (s *Service) list(ctx context.Context, id string, get func(ctx context.Context) error) error {
+	var due bool
+	err := s.Pool.QueryRow(ctx, `UPDATE version_lists SET tried_at=now() WHERE id=$1 AND (tried_at IS NULL OR tried_at < now() - CASE WHEN error='' THEN `+fresh+` ELSE `+again+` END) RETURNING true`, id).Scan(&due)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	text := ""
+	if err := get(ctx); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		slog.Warn("version list", "list", id, "err", err)
+		text = "failed"
+	}
+	_, err = s.Pool.Exec(ctx, `UPDATE version_lists SET error=$2, fetched_at=CASE WHEN $2='' THEN now() ELSE fetched_at END WHERE id=$1`, id, text)
+	return err
+}
+
+var errUnknown = errors.New("not known there")
+
+// get reads JSON from a source.
+func (s *Service) get(ctx context.Context, address string, limit int64, v any) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "serverinventory")
+	req.Header.Set("Accept", "application/json")
+	res, err := s.Client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode == http.StatusNotFound {
+		return errUnknown
+	}
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("status %d", res.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(b)) > limit {
+		return errors.New("the answer is too large")
+	}
+	return json.Unmarshal(b, v)
+}
+
+type release struct {
+	Name   string `json:"name"`
+	IsEOL  *bool  `json:"isEol"`
+	From   string `json:"eolFrom"`
+	Latest *struct {
+		Name string `json:"name"`
+	} `json:"latest"`
+}
+
+// releases loads how long everything is supported.
+func (s *Service) releases(ctx context.Context) error {
+	var in struct {
+		Result []struct {
+			Name     string    `json:"name"`
+			Releases []release `json:"releases"`
+		} `json:"result"`
+	}
+	if err := s.get(ctx, s.EndOfLife+"/api/v1/products/full/", 50<<20, &in); err != nil {
+		return err
+	}
+	wanted := map[string]bool{"centos": true, "centos-stream": true}
+	for _, m := range []map[string]string{Products, Systems} {
+		for _, p := range m {
+			wanted[p] = true
+		}
+	}
+	rows := [][]any{}
+	have := map[string]bool{}
+	for _, p := range in.Result {
+		if !wanted[p.Name] {
+			continue
+		}
+		for i, r := range p.Releases {
+			if r.Name == "" || len(r.Name) > 100 || have[p.Name+" "+r.Name] {
+				continue
+			}
+			have[p.Name+" "+r.Name] = true
+			var ends *time.Time
+			if t, err := time.Parse(time.DateOnly, r.From); err == nil {
+				ends = &t
+			}
+			latest := ""
+			if r.Latest != nil && len(r.Latest.Name) <= 100 {
+				latest = r.Latest.Name
+			}
+			rows = append(rows, []any{p.Name, r.Name, i, r.IsEOL, ends, latest})
+		}
+	}
+	if len(rows) == 0 { // an empty answer must not wipe what is known
+		return errors.New("no releases in the answer")
+	}
+	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM product_releases`); err != nil {
+			return err
+		}
+		_, err := tx.CopyFrom(ctx, pgx.Identifier{"product_releases"}, []string{"product", "release", "position", "ended", "ends_on", "latest"}, pgx.CopyFromRows(rows))
+		return err
+	})
+}
+
+var md5 = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// checksums gets the checksums the collector has asked for.
+func (s *Service) checksums(ctx context.Context) error {
+	for {
+		var version, locale string
+		err := s.Pool.QueryRow(ctx, `UPDATE wordpress_checksums SET tried_at=now() WHERE (version, locale) = (SELECT version, locale FROM wordpress_checksums
+			WHERE files IS NULL AND (tried_at IS NULL OR tried_at < now() - `+again+`) ORDER BY asked_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING version, locale`).Scan(&version, &locale)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		files, err := s.sums(ctx, version, locale)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			slog.Warn("WordPress checksums", "version", version, "locale", locale, "err", err)
+			continue
+		}
+		if _, err := s.Pool.Exec(ctx, `UPDATE wordpress_checksums SET files=$3 WHERE version=$1 AND locale=$2`, version, locale, files); err != nil {
+			return err
+		}
+	}
+}
+
+func (s *Service) sums(ctx context.Context, version, locale string) (map[string]string, error) {
+	var in struct {
+		Checksums json.RawMessage `json:"checksums"` // false: not known
+	}
+	if err := s.get(ctx, s.WordPress+"/core/checksums/1.0/?"+url.Values{"version": {version}, "locale": {locale}}.Encode(), 5<<20, &in); err != nil {
+		return nil, err
+	}
+	files := map[string]string{}
+	if json.Unmarshal(in.Checksums, &files) != nil || files["wp-includes/version.php"] == "" || files["wp-login.php"] == "" {
+		return nil, errUnknown
+	}
+	for name, sum := range files {
+		if !md5.MatchString(sum) || len(name) > 500 {
+			return nil, errors.New("unexpected answer")
+		}
+	}
+	return files, nil
+}
+
+// extensions asks for the current version of plugins and themes that were
+// found, one after the other, each once a day.
+func (s *Service) extensions(ctx context.Context) error {
+	for range 20 {
+		var kind, slug string
+		err := s.Pool.QueryRow(ctx, `UPDATE wordpress_extensions SET tried_at=now() WHERE (kind, slug) = (SELECT kind, slug FROM wordpress_extensions
+			WHERE tried_at IS NULL OR tried_at < now() - `+fresh+` ORDER BY tried_at NULLS FIRST LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING kind, slug`).Scan(&kind, &slug)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var in struct {
+			Slug    string `json:"slug"`
+			Version string `json:"version"`
+		}
+		q := url.Values{"action": {kind + "_information"}, "request[slug]": {slug}, "request[fields][sections]": {"0"}, "request[fields][versions]": {"0"}, "request[fields][reviews]": {"0"}}
+		var raw json.RawMessage
+		err = s.get(ctx, s.WordPress+"/"+kind+"s/info/1.2/?"+q.Encode(), 5<<20, &raw)
+		known := err == nil && json.Unmarshal(raw, &in) == nil && in.Slug == slug && in.Version != "" && len(in.Version) <= 100
+		failed := ""
+		if err != nil && !errors.Is(err, errUnknown) {
+			if ctx.Err() != nil {
+				return nil
+			}
+			failed = "failed"
+		}
+		if _, err := s.Pool.Exec(ctx, `UPDATE version_lists SET tried_at=now(), error=$1, fetched_at=CASE WHEN $1='' THEN now() ELSE fetched_at END WHERE id='extensions'`, failed); err != nil {
+			return err
+		}
+		if failed != "" { // all others would fail, too: this one again in an hour
+			slog.Warn("WordPress extensions", "err", err)
+			_, err := s.Pool.Exec(ctx, `UPDATE wordpress_extensions SET tried_at=now() - `+fresh+` + `+again+` WHERE (kind, slug) = ($1, $2) OR tried_at IS NULL OR tried_at < now() - `+fresh, kind, slug)
+			return err
+		}
+		if _, err := s.Pool.Exec(ctx, `UPDATE wordpress_extensions SET known=$3, latest=CASE WHEN $3 THEN $4 ELSE '' END WHERE kind=$1 AND slug=$2`, kind, slug, known, in.Version); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Online says what is fetched, and how that goes.
+type Online struct {
+	Versions   bool       `json:"versions"`
+	Plugins    bool       `json:"plugins"`
+	VersionsAt *time.Time `json:"versions_at"`
+	PluginsAt  *time.Time `json:"plugins_at"`
+	// the last try did not work
+	VersionsFailed bool `json:"versions_failed"`
+	PluginsFailed  bool `json:"plugins_failed"`
+}
+
+// Permissions of the settings, declared by package connect.
+const (
+	permView = "connect.view"
+	permEdit = "connect.edit"
+)
+
+// Online returns the settings.
+func (s *Service) Online(ctx context.Context, p *auth.Principal) (*Online, error) {
+	if p == nil {
+		return nil, apperr.Unauthorized("err.login_needed")
+	}
+	if !p.Has(permView) && !p.Has(permEdit) {
+		return nil, apperr.Forbidden("err.forbidden")
+	}
+	var o Online
+	err := s.Pool.QueryRow(ctx, `SELECT s.online_versions, s.online_plugins, e.fetched_at, w.fetched_at, e.error <> '', w.error <> '' FROM settings s, version_lists e, version_lists w WHERE e.id='endoflife' AND w.id='extensions'`).
+		Scan(&o.Versions, &o.Plugins, &o.VersionsAt, &o.PluginsAt, &o.VersionsFailed, &o.PluginsFailed)
+	return &o, err
+}
+
+// Choice is what may be fetched.
+type Choice struct {
+	Versions bool `json:"versions"`
+	Plugins  bool `json:"plugins"`
+}
+
+// SaveOnline changes what may be fetched. What is known already stays.
+func (s *Service) SaveOnline(ctx context.Context, p *auth.Principal, in Choice) error {
+	if p == nil {
+		return apperr.Unauthorized("err.login_needed")
+	}
+	if !p.Has(permEdit) {
+		return apperr.Forbidden("err.forbidden")
+	}
+	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
+		var before Choice
+		if err := tx.QueryRow(ctx, `SELECT online_versions, online_plugins FROM settings FOR UPDATE`).Scan(&before.Versions, &before.Plugins); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE settings SET online_versions=$1, online_plugins=$2`, in.Versions, in.Plugins); err != nil {
+			return err
+		}
+		return audit.Log(ctx, tx, p.UserID, "online.save", "settings", 0, before, in)
+	})
+}

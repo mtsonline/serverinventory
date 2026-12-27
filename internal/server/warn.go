@@ -20,7 +20,7 @@ func (s *Server) warnRoutes(h func(pattern string, fn func(w http.ResponseWriter
 	h("GET /api/v1/warning-rules", s.user(s.warningRules("")))
 	h("PUT /api/v1/warning-rules/{rule}", s.user(s.saveWarningRule("")))
 	h("DELETE /api/v1/warning-rules/{rule}", s.user(s.saveWarningRule("")))
-	for kind := range inventory.Kinds {
+	for _, kind := range inventory.Areas {
 		h("GET /api/v1/"+kind+"/{id}/warning-rules", s.user(s.warningRules(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/warning-rules/{rule}", s.user(s.saveWarningRule(kind)))
 		h("DELETE /api/v1/"+kind+"/{id}/warning-rules/{rule}", s.user(s.saveWarningRule(kind)))

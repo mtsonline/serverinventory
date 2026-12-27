@@ -11,15 +11,16 @@ import { loadModules, fieldKeys, statusSections, historySection } from '../conne
 import { warningsSection } from '../warn/list.js?v=0.6.0';
 import { rulesSection } from '../warn/rules.js?v=0.6.0';
 import { effectiveSection } from '../connect/settings.js?v=0.6.0';
+import { itemsSection } from './items.js?v=0.6.0';
 import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.6.0';
 
 export async function hostView(id) {
   const path = `/hosts/${id}`;
   const x = await get(path);
   const mods = await loadModules();
-  const [status, history, connection, duties, comments, lists, access, warnings, rules] = await Promise.all([get(`${path}/status`), historySection(path, mods),
+  const [status, history, connection, duties, comments, lists, access, warnings, rules, items] = await Promise.all([get(`${path}/status`), historySection(path, mods),
     canSomewhere(SEE) || can(CHANGE) ? effectiveSection(path, x.name).catch(e => { if (e.status === 403) return null; throw e; }) : null,
-    get(`${path}/responsible`), get(`${path}/comments`), x.can_edit ? get('/lists') : [], accessSection(path, x.name), warningsSection(x), rulesSection(path, x.name)]);
+    get(`${path}/responsible`), get(`${path}/comments`), x.can_edit ? get('/lists') : [], accessSection(path, x.name), warningsSection(x), rulesSection(path, x.name), x.deleted_at ? null : itemsSection(x.id)]);
   const err = errBox();
   const change = async (body, to) => { await post('/hosts/change', { ids: [x.id], ...body }); announce(t('saved')); goto(to); };
   const rows = [
@@ -36,7 +37,7 @@ export async function hostView(id) {
       x.can_edit && !x.deleted_at ? [h('button', { type: 'button', class: 'btn', onclick: () => hostDialog(x, lists) }, t('edit')),
         h('button', { type: 'button', class: 'btn danger', onclick: () => trashDialog(1, () => change({ trash: true }, '#/hosts')) }, t('host.to_trash'))] : null,
       x.can_edit && x.deleted_at ? h('button', { type: 'button', class: 'btn primary', onclick: async () => { try { await change({ restore: true }, `#/hosts/${x.id}`); } catch (e) { formError(err, e); } } }, t('host.restore')) : null),
-    err, warnings, statusSections(x, path, status, mods, comments, () => warnings?.refresh()),
+    err, warnings, items, statusSections(x, path, status, mods, comments, () => warnings?.refresh()),
     h('section', { class: 'card' }, h('h2', {}, t('host.facts')), facts(path, rows, comments, x.can_comment, fieldKeys(mods.filter(m => status.results.some(r => r.module === m.id)))),
       h('p', { class: 'muted' }, t('host.times', { created: fmtDate(x.created_at), updated: fmtDate(x.updated_at) }))),
     h('section', { class: 'card' }, h('h2', {}, t('duty.title')), responsibleList(duties),

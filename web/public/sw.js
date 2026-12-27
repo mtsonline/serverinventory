@@ -36,6 +36,7 @@ const SHELL = [
   'js/inventory/host.js',
   'js/inventory/hosts.js',
   'js/inventory/index.js',
+  'js/inventory/items.js',
   'js/inventory/notes.js',
   'js/notify.js',
   'js/passkey.js',

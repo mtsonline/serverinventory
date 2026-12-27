@@ -5,6 +5,7 @@ import { t, fmtDate } from '../i18n.js?v=0.6.0';
 import { app, goto } from '../state.js?v=0.6.0';
 import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.6.0';
 import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.6.0';
+import { kindName } from './items.js?v=0.6.0';
 import { WARN, healthOf, levelBadge } from '../warn/common.js?v=0.6.0';
 import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.6.0';
 
@@ -32,11 +33,11 @@ const COLUMNS = [
   { id: 'updated', sort: 'updated', cell: (x) => fmtDate(x.updated_at) },
 ];
 const STANDARD = ['level', 'state', 'os', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
-const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'trash'];
+const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'app', 'app_version', 'site', 'trash'];
 
 /** The list; query: filter, order and page in the address, so a view can be kept and shared as a link. */
 export async function hostsView(query = '') {
-  const [networks, lists, tags, systems, contacts] = await Promise.all([get('/networks'), get('/lists'), get('/tags'), get('/systems'), seesContacts() ? get('/contacts') : []]);
+  const [networks, lists, tags, systems, contacts, apps, kinds] = await Promise.all([get('/networks'), get('/lists'), get('/tags'), get('/systems'), seesContacts() ? get('/contacts') : [], get('/app-versions'), get('/site-kinds')]);
   const edit = canSomewhere(EDIT), check = canSomewhere(CHECK);
   const f = Object.fromEntries(new URLSearchParams(query));
   const chosen = new Map(); // id -> host, stays while turning pages
@@ -59,11 +60,17 @@ export async function hostsView(query = '') {
   const stateIs = select('state', [['trouble', t('host.trouble')], ...Object.keys(STATES).map(s => [s, t(`check.state_${s}`)])]);
   const level = select('level', ['warning', 'critical', 'hard', 'soft', 'unknown', 'ok'].map(l => [l, t(`warn.level_${l}`)]));
   const system = select('os', systems.map(x => [x.os, `${x.os} (${x.hosts})`]));
+  const program = select('app', [...new Set(apps.map(x => x.name))].map(n => [n, n]));
+  const series = () => [...new Set([...(f.app && f.app_version ? [f.app_version] : []), ...apps.filter(x => x.name === f.app && x.version).map(x => x.version)])].map(v => [v, v]);
+  const programVersion = select('app_version', series());
+  const showVersions = () => { programVersion.replaceChildren(h('option', { value: '' }, t('any')), ...series().map(([v, l]) => h('option', { value: v }, l))); programVersion.show(); programVersion.disabled = !f.app; };
+  const site = select('site', [...new Set(kinds.map(x => x.name))].map(k => [k, kindName(k)]));
   const trash = h('input', { type: 'checkbox', checked: f.trash === 'true', onchange: () => { chosen.clear(); set('trash', trash.checked ? 'true' : ''); } });
   const reset = h('button', { type: 'button', class: 'btn', onclick: () => {
     for (const k of FILTERS) delete f[k];
     delete f.page; chosen.clear();
-    search.value = ''; trash.checked = false; [net, list, tag, who, level, stateIs, system].forEach(s => s.show());
+    search.value = ''; trash.checked = false; [net, list, tag, who, level, stateIs, system, program, site].forEach(s => s.show());
+    showVersions();
     load(); search.focus();
   } }, t('filter.reset'));
   let timer;
@@ -72,6 +79,7 @@ export async function hostsView(query = '') {
   function set(key, value) {
     if (value) f[key] = value; else delete f[key];
     if (key !== 'page') delete f.page;
+    if (key === 'app') { delete f.app_version; showVersions(); }
     return load();
   }
 
@@ -183,9 +191,10 @@ export async function hostsView(query = '') {
     } }, t('host.export'))),
     h('form', { class: 'filters', role: 'search', 'aria-label': t('host.filter'), onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); set('q', search.value.trim()); } },
       field(t('host.search'), search), h('details', { class: 'more', open: matchMedia('(min-width: 48rem)').matches || FILTERS.some(k => k !== 'q' && f[k]) }, h('summary', {}, t('host.more_filters')), h('div', { class: 'filter-grid' }, networks.length ? field(t('host.network'), net) : null, lists.length ? field(t('host.lists'), list) : null, tags.length ? field(t('host.tag'), tag) : null,
-      canSomewhere(WARN) ? field(t('host.level'), level) : null, field(t('host.state'), stateIs), systems.length ? field(t('host.os'), system) : null, field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
+      canSomewhere(WARN) ? field(t('host.level'), level) : null, field(t('host.state'), stateIs), systems.length ? field(t('host.os'), system) : null, apps.length ? [field(t('apps.name'), program), field(t('apps.version'), programVersion)] : null, kinds.length ? field(t('web.kind'), site) : null, field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
     look, err, count, edit || check ? bulk : null, out, pager);
   bulk.hidden = true;
+  showVersions();
   await load();
 }
 

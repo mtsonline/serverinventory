@@ -53,6 +53,49 @@
    "after": "processes"
   },
   {
+   "id": "own_nginx",
+   "run": "nginx -v",
+   "system": "Linux",
+   "optional": true,
+   "errors": true
+  },
+  {
+   "id": "own_httpd",
+   "run": "httpd -v",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "own_redis",
+   "run": "redis-server -v",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "own_postgres",
+   "run": "postgres -V",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "own_mysqld",
+   "run": "mysqld -V",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "own_node",
+   "run": "node -v",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "own_php",
+   "run": "php -v",
+   "system": "Linux",
+   "optional": true
+  },
+  {
    "id": "dpkg",
    "run": "dpkg -l",
    "system": "Linux",
