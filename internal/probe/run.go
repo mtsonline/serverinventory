@@ -54,6 +54,9 @@ type Check struct {
 	// Watches are the folders whose files are compared, and KeepFolder gets what is in them.
 	Watches    []Watch
 	KeepFolder func(Folder) error
+	// Texts are the folders with texts about servers, and KeepTexts gets what is in them.
+	Texts     []string
+	KeepTexts func(Texts) error
 }
 
 // Do lets all modules read, one after the other.
@@ -82,7 +85,10 @@ func (c Check) Do(ctx context.Context) error {
 			return err
 		}
 	}
-	return ReadFolders(ctx, c.Runner, c.Watches, c.KeepFolder)
+	if err := ReadFolders(ctx, c.Runner, c.Watches, c.KeepFolder); err != nil {
+		return err
+	}
+	return ReadTexts(ctx, c.Runner, c.Texts, c.KeepTexts)
 }
 
 // Partial: something could not be read although the login has the rights for it.

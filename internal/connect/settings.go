@@ -21,6 +21,7 @@ type Settings struct {
 	Route       *string  `json:"route"` // direct, jump, outpost
 	JumpHost    *int64   `json:"jump_host_id"`
 	Outpost     *int64   `json:"outpost_id"`
+	Visit       *bool    `json:"visit"`       // read contact pages of websites nobody is responsible for
 	Legacy      *bool    `json:"legacy"`      // also allow outdated algorithms, for old systems
 	Credentials *[]int64 `json:"credentials"` // tried in this order
 }
@@ -35,13 +36,13 @@ func place(kind string) string {
 	return `$1 = 0 AND num_nonnulls(host_id, list_id, network_id) = 0`
 }
 
-const settingsCols = `n.method, n.port, n.route, n.jump_host_id, n.outpost_id, n.legacy,
+const settingsCols = `n.method, n.port, n.route, n.jump_host_id, n.outpost_id, n.legacy, n.visit,
 	CASE WHEN n.own_credentials THEN ARRAY(SELECT credential_id FROM connection_credentials WHERE connection_id=n.id ORDER BY position) END`
 
 func settings(ctx context.Context, q db.Querier, kind string, id int64) (*Settings, error) {
 	var s Settings
 	var ids []int64
-	err := q.QueryRow(ctx, `SELECT `+settingsCols+` FROM connections n WHERE `+place(kind), id).Scan(&s.Method, &s.Port, &s.Route, &s.JumpHost, &s.Outpost, &s.Legacy, &ids)
+	err := q.QueryRow(ctx, `SELECT `+settingsCols+` FROM connections n WHERE `+place(kind), id).Scan(&s.Method, &s.Port, &s.Route, &s.JumpHost, &s.Outpost, &s.Legacy, &s.Visit, &ids)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &s, nil
 	}
@@ -77,7 +78,7 @@ func (in *Settings) clean(everywhere bool) error {
 		(in.Route != nil && *in.Route == "jump") != (in.JumpHost != nil) ||
 		(in.Route != nil && *in.Route == "outpost") != (in.Outpost != nil) ||
 		in.Credentials != nil && len(*in.Credentials) > 100 ||
-		everywhere && (in.Method == nil || in.Port == nil || in.Route == nil || in.Legacy == nil || in.Credentials == nil)
+		everywhere && (in.Method == nil || in.Port == nil || in.Route == nil || in.Legacy == nil || in.Visit == nil || in.Credentials == nil)
 	if bad {
 		return apperr.BadRequest("err.connection")
 	}
@@ -108,12 +109,12 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 		}
 		var conn int64
 		if kind == "" {
-			err = tx.QueryRow(ctx, `UPDATE connections SET method=$1, port=$2, route=$3, jump_host_id=$4, outpost_id=$5, legacy=$6, updated_at=now()
-				WHERE num_nonnulls(host_id, list_id, network_id) = 0 RETURNING id`, in.Method, in.Port, in.Route, in.JumpHost, in.Outpost, in.Legacy).Scan(&conn)
+			err = tx.QueryRow(ctx, `UPDATE connections SET method=$1, port=$2, route=$3, jump_host_id=$4, outpost_id=$5, legacy=$6, visit=$7, updated_at=now()
+				WHERE num_nonnulls(host_id, list_id, network_id) = 0 RETURNING id`, in.Method, in.Port, in.Route, in.JumpHost, in.Outpost, in.Legacy, in.Visit).Scan(&conn)
 		} else {
-			err = tx.QueryRow(ctx, `INSERT INTO connections (`+columns[kind]+`, method, port, route, jump_host_id, outpost_id, legacy, own_credentials) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-				ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method=$2, port=$3, route=$4, jump_host_id=$5, outpost_id=$6, legacy=$7, own_credentials=$8, updated_at=now() RETURNING id`,
-				id, in.Method, in.Port, in.Route, in.JumpHost, in.Outpost, in.Legacy, in.Credentials != nil).Scan(&conn)
+			err = tx.QueryRow(ctx, `INSERT INTO connections (`+columns[kind]+`, method, port, route, jump_host_id, outpost_id, legacy, own_credentials, visit) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+				ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method=$2, port=$3, route=$4, jump_host_id=$5, outpost_id=$6, legacy=$7, own_credentials=$8, visit=$9, updated_at=now() RETURNING id`,
+				id, in.Method, in.Port, in.Route, in.JumpHost, in.Outpost, in.Legacy, in.Credentials != nil, in.Visit).Scan(&conn)
 		}
 		if db.IsForeignKeyViolation(err) { // the outpost was deleted meanwhile
 			return apperr.BadRequest("err.connection")
@@ -133,7 +134,11 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM connections WHERE id=$1 AND num_nonnulls(method, port, route, legacy) = 0 AND NOT own_credentials`, conn); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM connections WHERE id=$1 AND num_nonnulls(method, port, route, legacy, visit) = 0 AND NOT own_credentials`, conn); err != nil {
+			return err
+		}
+		// websites that were not to be visited: look again what counts now
+		if _, err := tx.Exec(ctx, `UPDATE site_visits SET next_at=now() WHERE state='off'`); err != nil {
 			return err
 		}
 		entity := "settings"
@@ -160,7 +165,7 @@ func UseHelper(ctx context.Context, tx pgx.Tx, host int64, on bool) error {
 		_, err = tx.Exec(ctx, `INSERT INTO connections (host_id, method) VALUES ($1, 'helper') ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method='helper', updated_at=now()`, host)
 	} else {
 		if _, err = tx.Exec(ctx, `UPDATE connections SET method=NULL, updated_at=now() WHERE host_id=$1 AND method='helper'`, host); err == nil {
-			_, err = tx.Exec(ctx, `DELETE FROM connections WHERE host_id=$1 AND num_nonnulls(method, port, route, legacy) = 0 AND NOT own_credentials`, host)
+			_, err = tx.Exec(ctx, `DELETE FROM connections WHERE host_id=$1 AND num_nonnulls(method, port, route, legacy, visit) = 0 AND NOT own_credentials`, host)
 		}
 	}
 	if err != nil {
@@ -194,8 +199,9 @@ type Effective struct {
 	// OutpostLogsIn: the outpost logs in itself, with credentials only it can open.
 	OutpostLogsIn bool              `json:"outpost_logs_in"`
 	Legacy        bool              `json:"legacy"`
+	Visit         bool              `json:"visit"`
 	Credentials   []int64           `json:"credentials"`
-	From          map[string]Source `json:"from"` // by setting: method, port, route, legacy, credentials
+	From          map[string]Source `json:"from"` // by setting: method, port, route, legacy, visit, credentials
 	Conflicts     []Conflict        `json:"conflicts"`
 }
 
@@ -248,7 +254,7 @@ func places(ctx context.Context, q db.Querier, where string, id int64) ([]layer,
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (layer, error) {
 		var l layer
 		var ids []int64
-		err := r.Scan(&l.rank, &l.from.Kind, &l.from.ID, &l.from.Name, &l.from.CIDR, &l.set.Method, &l.set.Port, &l.set.Route, &l.set.JumpHost, &l.set.Outpost, &l.set.Legacy, &ids)
+		err := r.Scan(&l.rank, &l.from.Kind, &l.from.ID, &l.from.Name, &l.from.CIDR, &l.set.Method, &l.set.Port, &l.set.Route, &l.set.JumpHost, &l.set.Outpost, &l.set.Legacy, &l.set.Visit, &ids)
 		if ids != nil {
 			l.set.Credentials = &ids
 		}
@@ -279,6 +285,7 @@ func settle(layers []layer) *Effective {
 		return &w
 	}, equal, func(v way) { e.Route, e.JumpHost, e.Outpost = v.route, v.jump, v.outpost })
 	pick(e, layers, "legacy", func(s Settings) *bool { return s.Legacy }, equal, func(v bool) { e.Legacy = v })
+	pick(e, layers, "visit", func(s Settings) *bool { return s.Visit }, equal, func(v bool) { e.Visit = v })
 	pick(e, layers, "credentials", func(s Settings) *[]int64 { return s.Credentials }, slices.Equal, func(v []int64) { e.Credentials = v })
 	return e
 }

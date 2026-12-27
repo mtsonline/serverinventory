@@ -35,7 +35,10 @@ type field struct {
 	behind map[string]*sshtest.Host
 	stop   func()
 	key    *vault.PrivateKey
-	real   bool // hosts are real servers, not played ones
+	real   bool   // hosts are real servers, not played ones
+	texts  string // folder with sources
+	// other servers by the address they have here
+	outside map[string]string
 }
 
 func newField(t *testing.T) *field {
@@ -52,6 +55,10 @@ func newField(t *testing.T) *field {
 
 // dial finds the played host; what it does not know does not answer.
 func (f *field) dial(_ context.Context, address, port string) (net.Conn, netip.Addr, error) {
+	if to := f.outside[address+":"+port]; to != "" {
+		c, err := net.Dial("tcp", to)
+		return c, netip.MustParseAddr(address), err
+	}
 	h, ok := f.hosts[address+":"+port]
 	if !ok {
 		return nil, netip.Addr{}, errors.New("connection refused")
@@ -67,7 +74,7 @@ func (f *field) dial(_ context.Context, address, port string) (net.Conn, netip.A
 func (f *field) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup}
+	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup, Sources: f.texts}
 	if f.real {
 		c.Dial = nil
 	}
@@ -177,7 +184,7 @@ func (f *field) credential(name, user, privilege string, more map[string]any) co
 // everywhere sets the global credentials.
 func (f *field) everywhere(ids ...int64) {
 	f.e.t.Helper()
-	f.a.must("PUT", "/connection", map[string]any{"method": "ssh", "port": 22, "route": "direct", "jump_host_id": nil, "legacy": false, "credentials": append([]int64{}, ids...)}, nil, 200)
+	f.a.must("PUT", "/connection", map[string]any{"method": "ssh", "port": 22, "route": "direct", "jump_host_id": nil, "legacy": false, "visit": false, "credentials": append([]int64{}, ids...)}, nil, 200)
 }
 
 func (h *lockedHost) logins() []string { h.Lock(); defer h.Unlock(); return slices.Clone(h.Logins) }

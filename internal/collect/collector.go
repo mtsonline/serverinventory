@@ -23,6 +23,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/probe"
+	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
 )
@@ -39,6 +40,7 @@ type Collector struct {
 	Key     *vault.PrivateKey
 	Version string
 	App     string // address of the web part, where the outposts are met
+	Sources string // folder with the folders people may name as a source
 	// Dial replaces the network in tests.
 	Dial  func(ctx context.Context, address, port string) (net.Conn, netip.Addr, error)
 	Every time.Duration // how often to look for work (0: 2 seconds)
@@ -73,7 +75,7 @@ func LoadKey(ctx context.Context, pool *pgxpool.Pool, file string) (*vault.Priva
 		return k, err
 	}
 	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM credentials WHERE outpost_id IS NULL`).Scan(&n); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM credentials WHERE outpost_id IS NULL) + (SELECT count(*) FROM sources WHERE sealed IS NOT NULL)`).Scan(&n); err != nil {
 		return nil, err
 	}
 	if n > 0 {
@@ -121,8 +123,10 @@ func (c *Collector) Run(ctx context.Context) error {
 	}
 	var wg sync.WaitGroup
 	defer func() { wg.Wait(); c.jumps.closeAll() }()
-	wg.Add(1)
-	go func() { defer wg.Done(); c.scans(ctx, every) }()
+	for _, work := range []func(context.Context, time.Duration){c.scans, c.sources, c.visits} {
+		wg.Add(1)
+		go func() { defer wg.Done(); work(ctx, every) }()
+	}
 	free := make(chan struct{}, 1)
 	var mu sync.Mutex
 	running := 0
@@ -307,7 +311,12 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 	if err != nil {
 		return "", 0, false, err
 	}
-	err = probe.Check{Runner: l, Watches: watches,
+	folder, err := sources.DueFolders(ctx, c.Pool, t.ID)
+	if err != nil {
+		return "", 0, false, err
+	}
+	err = probe.Check{Runner: l, Watches: watches, Texts: folder,
+		KeepTexts:  func(x probe.Texts) error { return sources.KeepFolder(ctx, c.Pool, t.ID, x) },
 		KeepFolder: func(f probe.Folder) error { _, err := folders.Keep(ctx, c.Pool, t.ID, f); return err },
 		Sums:       func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
 		Rests:      func(m *probe.Module) bool { return rests(m.Manifest, rested) },

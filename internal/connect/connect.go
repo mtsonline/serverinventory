@@ -78,6 +78,11 @@ func keyOf(ctx context.Context, q db.Querier, outpost *int64) (*vault.PublicKey,
 	return vault.ParsePublic(b)
 }
 
+// CollectorKey is the key only the collector can open.
+func CollectorKey(ctx context.Context, q db.Querier) (*vault.PublicKey, error) {
+	return keyOf(ctx, q, nil)
+}
+
 // Collector is what a person sees of the collector and its queue.
 type Collector struct {
 	Running       bool           `json:"running"`

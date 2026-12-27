@@ -244,6 +244,7 @@ func init() {
 	register(containerWebManifest, parseContainerWeb, containerWebLists)
 	modules[len(modules)-1].digest = containerWebDigests()
 	register(filesManifest, nil, Lists{"sums": nothing, "plain": nothing}) // reads the watched folders, see Check.folders
+	register(textsManifest, nil, Lists{"texts": nothing})                  // reads folders that are a source, see ReadTexts
 }
 
 func nothing(map[string]string, Env) []string { return nil }

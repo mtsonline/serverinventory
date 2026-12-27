@@ -1,0 +1,9 @@
+{
+  "id": "sources",
+  "name": { "de": "Quellen und Vorschläge", "en": "Sources and suggestions" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "sources.edit", "label": { "de": "Quellen verwalten: Git-Repositorys und Ordner, aus denen Vorschläge kommen", "en": "Manage sources: Git repositories and folders that suggestions come from" } }
+  ]
+}

@@ -40,6 +40,7 @@ type Secret struct {
 	Bound    bool     `json:"bound,omitempty"`
 	Username string   `json:"username,omitempty"`
 	Networks []string `json:"networks,omitempty"`
+	URL      string   `json:"url,omitempty"` // of the repository the password is for
 }
 
 // LoginID and SudoID name the two secrets of a credential.
@@ -47,6 +48,9 @@ func LoginID(credential int64) string { return fmt.Sprintf("credential:%d:login"
 
 // SudoID is the name of the password for sudo.
 func SudoID(credential int64) string { return fmt.Sprintf("credential:%d:sudo", credential) }
+
+// SourceID is the name of the login of a source.
+func SourceID(source int64) string { return fmt.Sprintf("source:%d:login", source) }
 
 func suite() (hpke.KDF, hpke.AEAD) { return hpke.HKDFSHA256(), hpke.AES256GCM() }
 

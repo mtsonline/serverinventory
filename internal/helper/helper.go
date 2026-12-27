@@ -269,6 +269,7 @@ type task struct {
 	Check   bool          `json:"check"`
 	Rest    []string      `json:"rest"`
 	Watches []probe.Watch `json:"watches"`
+	Texts   []string      `json:"texts"`
 }
 
 // Run asks and reports until ctx ends or the server throws the helper out.
@@ -338,6 +339,8 @@ func (h *Helper) check(ctx context.Context, t task) error {
 		// one the server should not have sent is left out: the others count all the same
 		Watches:    slices.DeleteFunc(t.Watches, func(w probe.Watch) bool { return !w.Good() }),
 		KeepFolder: func(f probe.Folder) error { return h.call(run, "POST", "folder", f, nil) },
+		Texts:      slices.DeleteFunc(t.Texts, func(s string) bool { return !probe.GoodTextFolder(s) }),
+		KeepTexts:  func(x probe.Texts) error { return h.call(run, "POST", "texts", x, nil) },
 	}.Do(run)
 	problem := ""
 	if err != nil {
