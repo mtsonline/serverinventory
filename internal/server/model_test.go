@@ -114,15 +114,15 @@ func TestModel(t *testing.T) {
 	if got, _ := f.a.suggested("?what=contact&state=dismissed"); got != "shop.example.com contact technical Eva Muster" {
 		t.Errorf("dismissed: %s", got)
 	}
-	write("nothing\n")
+	write("Beim Shop shop.example.com hält das niemand am Laufen.\n")
 	f.a.must("POST", fmt.Sprintf("/sources/%d/read", id), nil, nil, 200)
-	f.e.wait("nobody to be left", func() bool { return f.e.count(`SELECT count(*) FROM suggestions WHERE what='contact'`) == 0 })
+	f.e.wait("nobody to be left", func() bool { return f.e.count(`SELECT count(*) FROM suggestions WHERE what='contact'`) == 0 && m.Count() == 4 })
 	// a passage it cannot cope with does not stop the others
 	m.Fail(true)
 	write(wiki)
 	f.a.must("POST", fmt.Sprintf("/sources/%d/read", id), nil, nil, 200)
-	f.e.wait("an attempt", func() bool { return m.Count() == 4 })
-	for n := 5; n <= 6; n++ {
+	f.e.wait("an attempt", func() bool { return m.Count() == 5 })
+	for n := 6; n <= 7; n++ {
 		f.e.wait("the end of it", func() bool {
 			return f.e.count(`SELECT count(*) FROM model_questions WHERE answers IS NULL AND next_at > now() + interval '7 minutes'`) == 1
 		})

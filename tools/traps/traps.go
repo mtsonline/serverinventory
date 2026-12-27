@@ -1318,8 +1318,8 @@ var traps = []trap{
 	{
 		ID: "model.quote", About: "the model may say what does not stand in the text",
 		File: "internal/model/model.go",
-		Old:  "|| !within(text, a.Quote) ||",
-		New:  "||",
+		Old:  "!within(text, a.Quote)",
+		New:  "len(text) == 0",
 		Pkg:  "./internal/model/", Tests: "^TestAsk$",
 	},
 	{
