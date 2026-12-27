@@ -132,6 +132,53 @@
    "run": "systemctl list-units --state=failed --no-legend --plain --no-pager",
    "system": "Linux",
    "optional": true
+  },
+  {
+   "id": "win_services",
+   "run": "Get-CimInstance Win32_Service | Select-Object Name,DisplayName,State,StartMode,StartName,ProcessId,ExitCode | ConvertTo-Json -Compress",
+   "system": "Windows"
+  },
+  {
+   "id": "win_processes",
+   "run": "Get-Process | Select-Object Id,ProcessName,ProductVersion | ConvertTo-Json -Compress",
+   "system": "Windows"
+  },
+  {
+   "id": "win_tcp",
+   "run": "Get-NetTCPConnection -State Listen | Select-Object LocalAddress,LocalPort,OwningProcess | ConvertTo-Json -Compress",
+   "system": "Windows"
+  },
+  {
+   "id": "win_udp",
+   "run": "Get-NetUDPEndpoint | Select-Object LocalAddress,LocalPort,OwningProcess | ConvertTo-Json -Compress",
+   "system": "Windows"
+  },
+  {
+   "id": "sockstat",
+   "run": "sockstat -46l",
+   "system": "FreeBSD"
+  },
+  {
+   "id": "lsof",
+   "run": "lsof -nP +c 0 -iTCP -sTCP:LISTEN",
+   "system": "Darwin",
+   "root": true
+  },
+  {
+   "id": "ps_mac",
+   "run": "ps -axo user=,comm=",
+   "system": "Darwin"
+  },
+  {
+   "id": "ps_bsd",
+   "run": "ps -axo user=,comm=",
+   "system": "FreeBSD"
+  },
+  {
+   "id": "pkg_info",
+   "run": "pkg info -a",
+   "system": "FreeBSD",
+   "optional": true
   }
  ],
  "fields": [
@@ -141,7 +188,11 @@
    "from": [
     "processes",
     "processes_old",
-    "processes_proc"
+    "processes_proc",
+    "win_services",
+    "win_processes",
+    "ps_mac",
+    "ps_bsd"
    ],
    "label": {
     "de": "Bekannte Programme",
@@ -227,7 +278,11 @@
    "type": "table",
    "from": [
     "ports",
-    "ports_old"
+    "ports_old",
+    "win_tcp",
+    "win_udp",
+    "sockstat",
+    "lsof"
    ],
    "label": {
     "de": "Offene Ports",
@@ -265,7 +320,11 @@
    "type": "table",
    "from": [
     "owners",
-    "owners_old"
+    "owners_old",
+    "win_tcp",
+    "win_udp",
+    "sockstat",
+    "lsof"
    ],
    "label": {
     "de": "Programme hinter den Ports",
@@ -294,7 +353,8 @@
    "id": "failed",
    "type": "table",
    "from": [
-    "failed"
+    "failed",
+    "win_services"
    ],
    "label": {
     "de": "Fehlgeschlagene Dienste",

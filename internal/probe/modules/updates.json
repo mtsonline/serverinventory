@@ -173,6 +173,50 @@
       "run": "systemd-detect-virt -c",
       "optional": true,
       "system": "Linux"
+    },
+    {
+      "id": "win_searched",
+      "run": "$r=(New-Object -ComObject Microsoft.Update.AutoUpdate).Results.LastSearchSuccessDate; if ($r) { [DateTimeOffset]::new([DateTime]$r, [TimeSpan]::Zero).ToUnixTimeSeconds() }",
+      "system": "Windows"
+    },
+    {
+      "id": "win_updates",
+      "run": "$s=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); $s.Online=$false; $s.Search('IsInstalled=0 and IsHidden=0').Updates | Where-Object { -not $_.BrowseOnly } | ForEach-Object { [pscustomobject]@{Title=$_.Title; KB=@($_.KBArticleIDs) -join ', '; Severity=[string]$_.MsrcSeverity; Categories=@($_.Categories | ForEach-Object { [string]$_.CategoryID })} } | ConvertTo-Json -Compress",
+      "system": "Windows"
+    },
+    {
+      "id": "win_reboot",
+      "run": "Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired'",
+      "system": "Windows"
+    },
+    {
+      "id": "pkg_lists",
+      "run": "find /var/db/pkg -name '*.sqlite' -not -name local.sqlite -exec stat -f '%m %N' {} +",
+      "system": "FreeBSD",
+      "optional": true
+    },
+    {
+      "id": "pkg",
+      "run": "pkg version -vUR",
+      "system": "FreeBSD",
+      "with": "pkg_lists"
+    },
+    {
+      "id": "kernel_bsd",
+      "run": "freebsd-version -kr",
+      "system": "FreeBSD"
+    },
+    {
+      "id": "mac_searched",
+      "run": "defaults read /Library/Preferences/com.apple.SoftwareUpdate LastSuccessfulDate",
+      "system": "Darwin",
+      "optional": true
+    },
+    {
+      "id": "mac",
+      "run": "softwareupdate --list --no-scan",
+      "system": "Darwin",
+      "errors": true
     }
   ],
   "fields": [
@@ -197,7 +241,10 @@
         "yum_lists",
         "zypper_lists",
         "apk_lists",
-        "pacman_lists"
+        "pacman_lists",
+        "win_searched",
+        "pkg_lists",
+        "mac_searched"
       ],
       "label": {
         "de": "Paketliste",
@@ -238,7 +285,10 @@
         "zypper_lists",
         "apk_lists",
         "pacman_lists",
-        "apt_stamp"
+        "apt_stamp",
+        "win_searched",
+        "pkg_lists",
+        "mac_searched"
       ],
       "label": {
         "de": "Stand der Paketliste",
@@ -255,7 +305,10 @@
         "yum",
         "zypper",
         "apk",
-        "pacman"
+        "pacman",
+        "win_updates",
+        "pkg",
+        "mac"
       ],
       "label": {
         "de": "Fehlende Updates",
@@ -275,7 +328,8 @@
         "apt_list",
         "dnf_security",
         "yum_security",
-        "zypper_patches"
+        "zypper_patches",
+        "win_updates"
       ],
       "label": {
         "de": "Davon für die Sicherheit",
@@ -319,7 +373,10 @@
         "zypper",
         "apk",
         "pacman",
-        "zypper_patches"
+        "zypper_patches",
+        "win_updates",
+        "pkg",
+        "mac"
       ],
       "label": {
         "de": "Updates im Einzelnen",
@@ -398,7 +455,9 @@
         "reboot_file",
         "rpm_restart",
         "zypper_restart",
-        "kernels"
+        "kernels",
+        "win_reboot",
+        "kernel_bsd"
       ],
       "label": {
         "de": "Neustart nötig",

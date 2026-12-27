@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed modules/updates.json
@@ -27,6 +28,9 @@ func newest(s string) (at int64, paths []string) {
 // empty answer means that only when the package manager had something to
 // compare with.
 func parseUpdates(out map[string]string, env Env) Values {
+	if onWindows(out) {
+		return updatesWindows(out)
+	}
 	v := Values{}
 	kv := keyValues(out["os_release"])
 	var packages, notices []Row // notices: whole patches, which are not counted as packages
@@ -86,6 +90,20 @@ func parseUpdates(out map[string]string, env Env) Values {
 		at, paths = newest(out["pacman_lists"])
 		if s, ok := out["pacman"]; ok && len(paths) > 0 {
 			packages, done = parsePacman(s), true
+		}
+	case has("pkg_lists"):
+		v["manager"] = "pkg"
+		at, paths = newest(out["pkg_lists"])
+		if s, ok := out["pkg"]; ok && len(paths) > 0 {
+			packages, done = parsePkg(s), true
+		}
+	case strings.HasPrefix(out["uname"], "Darwin "):
+		v["manager"] = "softwareupdate"
+		if t, err := time.Parse("2006-01-02 15:04:05 -0700", strings.TrimSpace(out["mac_searched"])); err == nil {
+			at, paths = t.Unix(), []string{"/Library/Preferences"}
+			if s, ok := out["mac"]; ok {
+				packages, done = parseSoftwareUpdate(s), true
+			}
 		}
 	default:
 		v["lists"] = "unsupported"
@@ -298,6 +316,12 @@ func parseReboot(out map[string]string, v Values) {
 		names := strings.Fields(out["reboot_packages"])
 		slices.Sort(names)
 		v["reboot"], v["reboot_for"] = "yes", strings.Join(slices.Compact(names), ", ")
+		return
+	}
+	if f := strings.Fields(out["kernel_bsd"]); len(f) == 2 { // installed and running
+		if v["reboot"] = "no"; f[0] != f[1] {
+			v["reboot"], v["reboot_for"] = "yes", f[0]
+		}
 		return
 	}
 	for _, id := range []string{"rpm_restart", "zypper_restart"} {

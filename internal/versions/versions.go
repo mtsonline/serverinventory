@@ -42,7 +42,7 @@ var Products = map[string]string{
 var Systems = map[string]string{
 	"debian": "debian", "ubuntu": "ubuntu", "rocky": "rocky-linux", "almalinux": "almalinux", "rhel": "rhel", "fedora": "fedora", "ol": "oracle-linux", "amzn": "amazon-linux",
 	"opensuse-leap": "opensuse", "sles": "sles", "alpine": "alpine-linux", "devuan": "devuan", "raspbian": "debian", "linuxmint": "linuxmint", "freebsd": "freebsd",
-	"openbsd": "openbsd", "netbsd": "netbsd", "nixos": "nixos",
+	"openbsd": "openbsd", "windows-server": "windows-server", "netbsd": "netbsd", "nixos": "nixos",
 }
 
 // System finds the product of an operating system.

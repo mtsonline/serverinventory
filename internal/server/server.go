@@ -59,7 +59,9 @@ type Server struct {
 	tokens     *limiter           // other requests without login that check a token
 	devices    *limiter           // adding devices for notifications, per account
 
-	reports chan struct{} // reports of helpers read at the same time
+	Helpers  string // folder with the helper programs to download
+	programs func() ([]Program, error)
+	reports  chan struct{} // reports of helpers read at the same time
 
 	routes []string // patterns of the API
 }
@@ -82,6 +84,7 @@ func (s *Server) Handler() http.Handler {
 	s.tokens = newLimiter(300, time.Minute)
 	s.devices = newLimiter(20, time.Minute)
 	s.reports = make(chan struct{}, 8)
+	s.programs = sync.OnceValues(func() ([]Program, error) { return readPrograms(s.Helpers) })
 	m := http.NewServeMux()
 	s.routes = nil
 	h := func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error) {

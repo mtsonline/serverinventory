@@ -146,7 +146,7 @@ function credentialDialog(x) {
 /** Every command that is ever executed on a server, straight from the manifests of the modules. */
 export async function modulesView() {
   const mods = await loadModules();
-  const root = mods.flatMap(m => m.commands).filter(c => c.root);
+  const root = mods.flatMap(m => m.commands).filter(c => c.root && c.system !== 'Windows');
   const rule = list => `serverinventar ALL=(root) NOPASSWD: ${list.join(', ')}`;
   page(t('modules.title'), h('p', { class: 'help' }, t('modules.help')), mods.map(m => {
     const id = uid('mod');

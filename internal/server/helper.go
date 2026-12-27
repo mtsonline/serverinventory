@@ -29,6 +29,9 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("DELETE /api/v1/helpers/{id}", s.user(s.removeHelper)) // at once, also with an older login: it only takes rights away
 	h("GET /api/v1/hosts/{id}/helper", s.user(s.hostHelper))
 
+	h("GET /api/v1/helper-programs", s.user(s.helperPrograms))
+	h("GET /api/v1/helper/program/{name}", s.helperProgram)
+
 	h("POST /api/v1/helper/join", s.limitedTokens(s.helperJoin))
 	h("POST /api/v1/helper/next", s.helper(s.helperNext))
 	h("POST "+reportPath, s.helper(s.helperReport))
@@ -142,6 +145,7 @@ func (s *Server) helperReport(w http.ResponseWriter, r *http.Request, token stri
 		return apperr.RateLimited("err.rate_limited")
 	}
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(2 * time.Minute))
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(3 * time.Minute))
 	var in probe.Report
 	if err := readJSON(r, &in); err != nil {
 		return err

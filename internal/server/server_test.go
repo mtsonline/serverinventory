@@ -126,6 +126,7 @@ func newEnv(t *testing.T) *env {
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	s.Connect = &connect.Service{Pool: pool}
 	s.Remote = &remote.Service{Pool: pool}
+	s.Helpers = os.Getenv("SI_HELPER_DIR")
 	s.Warn = &warn.Service{Pool: pool}
 	s.Versions = versions.New(pool)
 	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"

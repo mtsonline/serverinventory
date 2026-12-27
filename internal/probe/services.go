@@ -121,6 +121,13 @@ func packagesOf(out map[string]string) (list []installed, ok bool) {
 			}
 		}
 	}
+	for line := range strings.Lines(out["pkg_info"]) { // "nginx-1.28.0,3   Robust and small WWW server"
+		if name, _, ok := strings.Cut(line, " "); ok {
+			if i := strings.LastIndex(name, "-"); i > 0 {
+				list = append(list, installed{name[:i], name[i+1:]})
+			}
+		}
+	}
 	for line := range strings.Lines(out["pacman"]) {
 		if f := strings.Fields(line); len(f) == 2 {
 			list = append(list, installed{f[0], f[1]})
@@ -204,6 +211,19 @@ func parsePorts(s string, word int, process *regexp.Regexp) []port {
 }
 
 func parseServices(out map[string]string, _ Env) Values {
+	if onWindows(out) {
+		return servicesWindows(out)
+	}
+	for id, read := range map[string]func(string) string{"sockstat": parseSockstat, "lsof": parseLsof} {
+		if s, ok := out[id]; ok {
+			out["owners"], out["port_range"] = read(s), "49152 65535"
+		}
+	}
+	for _, id := range []string{"ps_mac", "ps_bsd"} {
+		if s, ok := out[id]; ok {
+			out["processes"] = baseNames(s)
+		}
+	}
 	v := Values{}
 	var ports []port
 	read, owned := false, false

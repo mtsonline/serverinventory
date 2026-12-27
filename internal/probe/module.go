@@ -189,7 +189,7 @@ func parseManifest(raw []byte) (Manifest, error) {
 			return m, fmt.Errorf("command %s: {each} needs a list, and a list {each}", c.ID)
 		}
 		// with changing paths there is no exact rule for sudo anyway
-		if c.Root && c.Each == "" && strings.ContainsAny(c.Run, "'\"|") {
+		if c.Root && c.Each == "" && c.System != "Windows" && strings.ContainsAny(c.Run, "'\"|") {
 			return m, fmt.Errorf("command %s: commands for root must be simple enough for a sudo rule", c.ID)
 		}
 		seen[c.ID] = true

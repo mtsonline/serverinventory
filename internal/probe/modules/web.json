@@ -173,6 +173,25 @@
    "optional": true,
    "each": "served",
    "single": true
+  },
+  {
+   "id": "win_iis",
+   "run": "(Get-Service W3SVC).Name",
+   "system": "Windows",
+   "optional": true
+  },
+  {
+   "id": "win_sites",
+   "run": "Import-Module WebAdministration; Get-Website | ForEach-Object { $p=[Environment]::ExpandEnvironmentVariables($_.physicalPath); $r=Test-Path -LiteralPath $p; [pscustomobject]@{Name=$_.name; State=[string]$_.state; Path=$p; Readable=$r; Bindings=@($_.bindings.Collection | ForEach-Object { $_.protocol + ' ' + $_.bindingInformation + ' ' + $_.certificateHash }); Files=@(if ($r) { Get-ChildItem -LiteralPath $p | Select-Object -First 1000 | ForEach-Object { if ($_.PSIsContainer) { $_.Name + '/' } else { $_.Name } } })} } | ConvertTo-Json -Depth 3 -Compress",
+   "system": "Windows",
+   "root": true,
+   "with": "win_iis"
+  },
+  {
+   "id": "win_certificates",
+   "run": "Get-ChildItem Cert:\\LocalMachine\\My, Cert:\\LocalMachine\\WebHosting -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{Thumbprint=$_.Thumbprint; Issuer=$_.Issuer; Until=([DateTimeOffset]$_.NotAfter).ToUnixTimeSeconds(); Names=@($_.DnsNameList | ForEach-Object { [string]$_.Unicode })} } | ConvertTo-Json -Depth 3 -Compress",
+   "system": "Windows",
+   "with": "win_iis"
   }
  ],
  "fields": [
@@ -199,7 +218,8 @@
     "certificates",
     "certificates_root",
     "webapps",
-    "webapps_root"
+    "webapps_root",
+    "win_sites"
    ],
    "columns": [
     {
@@ -382,6 +402,13 @@
        "label": {
         "de": "Tomcat",
         "en": "Tomcat"
+       }
+      },
+      {
+       "id": "iis",
+       "label": {
+        "de": "IIS",
+        "en": "IIS"
        }
       }
      ]

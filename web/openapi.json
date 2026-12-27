@@ -7326,6 +7326,64 @@
      }
     }
    }
+  },
+  "/helper-programs": {
+   "get": {
+    "operationId": "helperPrograms",
+    "summary": "The helper programs to download, with their checksums (connect.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/HelperProgram"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/program/{name}": {
+   "get": {
+    "operationId": "helperProgram",
+    "summary": "Download a helper program (no login: it holds no secret)",
+    "security": [],
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -10768,7 +10826,8 @@
       "enum": [
        "nginx",
        "apache",
-       "tomcat"
+       "tomcat",
+       "iis"
       ]
      },
      "aliases": {
@@ -10948,7 +11007,8 @@
       "enum": [
        "nginx",
        "apache",
-       "tomcat"
+       "tomcat",
+       "iis"
       ]
      },
      "aliases": {
@@ -12163,6 +12223,26 @@
      },
      "silent": {
       "type": "integer"
+     }
+    }
+   },
+   "HelperProgram": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "arch": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "sha256": {
+      "type": "string"
      }
     }
    }

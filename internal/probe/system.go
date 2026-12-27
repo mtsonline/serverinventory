@@ -47,6 +47,9 @@ func first(values ...string) string {
 }
 
 func parseSystem(out map[string]string, env Env) Values {
+	if onWindows(out) {
+		return systemWindows(out, env)
+	}
 	v := Values{}
 	put := func(field string, n int64, ok bool) {
 		if ok {
@@ -77,6 +80,10 @@ func parseSystem(out map[string]string, env Env) Values {
 		}
 		v["os_name"], v["os_id"], v["os_version"] = first(kv["ProductName"]+" "+kv["ProductVersion"]), "macos", kv["ProductVersion"]
 	}
+	if f := strings.Fields(out["freebsd"]); len(f) == 2 { // kernel and the rest: "15.0-RELEASE-p1"
+		v["os_name"], v["os_version"] = "FreeBSD "+f[1], first(strings.Split(f[1], "-")...)
+	}
+	parseSysctl(out["sysctl_mac"]+out["sysctl_bsd"], v, env)
 	if n, ok := number(out["clock"]); ok {
 		if d := n - env.At["clock"].Unix(); d >= -2 && d <= 2 { // no more exact than the way to the host
 			put("clock_offset", 0, true)
@@ -119,7 +126,15 @@ func parseSystem(out map[string]string, env Env) Values {
 	if s, ok := out["addresses"]; ok {
 		v["addresses"] = parseAddresses(s)
 	}
-	for _, id := range []string{"disks", "disks_all"} {
+	if s, ok := out["ifconfig_mac"]; ok {
+		v["addresses"] = parseIfconfig(s)
+	} else if s, ok := out["ifconfig_bsd"]; ok {
+		v["addresses"] = parseIfconfig(s)
+	}
+	if s, ok := out["disks_mac"]; ok {
+		v["filesystems"] = parseDisksPlain(s)
+	}
+	for _, id := range []string{"disks", "disks_all", "disks_bsd"} {
 		if s, ok := out[id]; ok {
 			v["filesystems"] = parseDisks(s)
 			break
@@ -152,7 +167,7 @@ func parseAddresses(s string) []Row {
 }
 
 // virtual file systems without storage of their own.
-var noDisk = []string{"tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs", "proc", "sysfs", "devfs", "fuse.lxcfs", "fuse.snapfuse", "nsfs", "shm", "none"}
+var noDisk = []string{"tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs", "proc", "sysfs", "devfs", "fdescfs", "procfs", "linprocfs", "linsysfs", "nullfs", "fuse.lxcfs", "fuse.snapfuse", "nsfs", "shm", "none"}
 
 // parseDisks reads "Filesystem Type 1024-blocks Used Available Capacity Mounted on".
 func parseDisks(s string) []Row {

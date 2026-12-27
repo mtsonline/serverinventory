@@ -19,7 +19,7 @@ const (
 // "sudoers". Commands with values need a regular expression, which sudo
 // knows since version 1.9.10.
 func sudoRules(c Command) []string {
-	if !c.Root {
+	if !c.Root || c.System == "Windows" {
 		return nil
 	}
 	words := shellWords(c.Run)

@@ -1009,6 +1009,9 @@ func (s *site) row(kind, version string) Row {
 }
 
 func parseWeb(out map[string]string, _ Env) Values {
+	if onWindows(out) {
+		return webWindows(out)
+	}
 	v := Values{}
 	running, known := map[string]bool{}, false // known: all processes are visible, not only the own ones as with hidepid
 	for _, id := range []string{"processes", "processes_old", "processes_proc"} {
