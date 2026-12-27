@@ -854,6 +854,13 @@ var traps = []trap{
 		Pkg:  srv, Tests: "^TestContainers$",
 	},
 	{
+		ID: "sudo.text", About: "a colon in the rule for sudo makes sudo-rs refuse the whole file",
+		File: "internal/probe/sudo.go",
+		Old:  "\":\", `\\:`, ",
+		New:  "",
+		Pkg:  "./internal/probe/", Tests: "^TestSudoRules$",
+	},
+	{
 		ID: "sudo.exact", About: "the rule for sudo allows more than the command",
 		File: "internal/probe/sudo.go",
 		Old:  "strings.ContainsRune(`.*+?()|[]{}^$\\,#`, r)",
