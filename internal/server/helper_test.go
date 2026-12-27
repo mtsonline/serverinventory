@@ -95,6 +95,13 @@ func (f *field) join(h *playedHelper, code string) {
 	}
 }
 
+// soon ends what should have ended by itself, so that the test fails instead of waiting.
+func soon(t *testing.T) context.Context {
+	ctx, cancel := context.WithTimeout(t.Context(), patience)
+	t.Cleanup(cancel)
+	return ctx
+}
+
 // refused: the helper must not get in.
 func refused(t *testing.T, err error, message string) {
 	t.Helper()
@@ -255,7 +262,7 @@ func TestHelperForMany(t *testing.T) {
 	f.a.must("POST", fmt.Sprintf("/helpers/%d/confirm", o.Waiting[0].ID), map[string]any{"host_id": id}, nil, 404)
 	f.state(id, "ok")
 	f.a.must("DELETE", fmt.Sprintf("/helpers/%d", o.Waiting[1].ID), nil, nil, 200)
-	if err := h2.Run(t.Context()); !errors.Is(err, helper.ErrRefused) {
+	if err := h2.Run(soon(t)); !errors.Is(err, helper.ErrRefused) {
 		t.Fatalf("refused: %v", err)
 	}
 	// a code can be ended before its time
@@ -340,7 +347,7 @@ func TestHelperRights(t *testing.T) {
 
 	// a copy of the state on another machine reports nothing
 	h.Machine = "of another machine"
-	if err := h.Run(t.Context()); !errors.Is(err, helper.ErrMachine) {
+	if err := h.Run(soon(t)); !errors.Is(err, helper.ErrMachine) {
 		t.Fatalf("copied: %v", err)
 	}
 }

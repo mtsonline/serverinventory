@@ -313,7 +313,7 @@ func TestOutpostRights(t *testing.T) {
 	f.a.must("POST", "/outposts/999/code", nil, nil, 404)
 
 	o.Machine = "of another machine"
-	if err := o.Run(t.Context()); !errors.Is(err, helper.ErrMachine) {
+	if err := o.Run(soon(t)); !errors.Is(err, helper.ErrMachine) {
 		t.Fatalf("copied: %v", err)
 	}
 }

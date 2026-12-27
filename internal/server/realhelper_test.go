@@ -217,7 +217,7 @@ func TestRealOutpostNetwork(t *testing.T) {
 	_, _ = inside(t, "si-outpost", "timeout 60 systemctl is-system-running --wait")
 	must("si-outpost", fmt.Sprintf("echo %s | /root/helper outpost setup --server %s --ca /root/ca.pem --networks 10.213.0.0/24", f.outpostCode(o), address))
 	f.e.wait("the outpost", func() bool { return f.outpost(o.id).State == "on" })
-	if out := must("si-outpost", "ps -o user= -p $(systemctl show -p MainPID --value serverinventory-outpost)"); out != "nobody" {
+	if out := must("si-outpost", "grep -E '^(Uid|Gid|CapEff):' /proc/$(systemctl show -p MainPID --value serverinventory-outpost)/status"); strings.Join(strings.Fields(out), " ") != "Uid: 65534 65534 65534 65534 Gid: 65534 65534 65534 65534 CapEff: 0000000000000000" {
 		t.Errorf("runs as %s", out)
 	}
 	if out := must("si-outpost", "stat -c %a:%U /var/lib/serverinventory-outpost/state.json"); out != "600:root" {
