@@ -63,8 +63,8 @@ func (s *Shop) Answer(line string) (Answer, bool) {
 			return Answer{Out: out, Err: "grep: /etc/nginx/conf.d/app.conf: Permission denied\n", Exit: 2}, true
 		}
 		return Answer{Out: out}, true
-	case has("ls -1p /dev/null", root):
-		return Answer{Out: "/dev/null\n\n" + root + ":\nindex.php\nwp-admin/\nwp-content/\nwp-includes/\nwp-login.php\n"}, true
+	case has("ls -1pa /dev/null", root):
+		return Answer{Out: "/dev/null\n\n" + root + ":\n./\n../\nindex.php\nwp-admin/\nwp-content/\nwp-includes/\nwp-login.php\n"}, true
 	case has("grep -HoE", root+"/wp-includes/version.php"):
 		return Answer{Out: root + "/wp-includes/version.php:wp_version = '6.8.1'\n"}, true
 	case has("BEGIN CERT", "/etc/ssl/shop.pem"):
