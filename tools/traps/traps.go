@@ -437,7 +437,7 @@ var traps = []trap{
 		ID: "inventory.leave-area", About: "a host can be moved out of the own area",
 		File: "internal/inventory/hosts.go",
 		Old:  "\t\th, err := s.host(ctx, tx, p, id)\n\t\tif err != nil || !h.CanEdit {",
-		New:  "\t\th, err := s.host(ctx, tx, &auth.Principal{}, id)\n\t\tif err != nil && !h.CanEdit && false {",
+		New:  "\t\th, err := s.host(ctx, tx, p, id)\n\t\tif err != nil {\n\t\t\th, err = &Host{CanEdit: true}, nil\n\t\t}\n\t\tif err != nil || !h.CanEdit {",
 		Pkg:  srv, Tests: "^TestScopes$",
 	},
 	{
