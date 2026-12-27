@@ -38,6 +38,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
 	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/layout"
 	"github.com/mtsonline/serverinventory/internal/mail"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
@@ -53,6 +54,7 @@ import (
 
 // env is a running server on a fresh database.
 type env struct {
+	layout   *layout.Service
 	t        *testing.T
 	srv      *httptest.Server
 	pool     *pgxpool.Pool
@@ -133,6 +135,8 @@ func newEnv(t *testing.T) *env {
 	s.Versions.OSV, s.Versions.DockerHub = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own
 	e.versions = s.Versions
 	s.Notice = &notice.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
+	s.Layout = &layout.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
+	e.layout = s.Layout
 	e.srv.Config.Handler = s.Handler()
 	e.srv.Start()
 	t.Cleanup(e.srv.Close)

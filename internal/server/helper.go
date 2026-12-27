@@ -21,7 +21,7 @@ const (
 
 // helperRoutes adds what people do with helpers, and what helpers call.
 func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/helpers", s.user(s.helpers))
+	h("GET /api/v1/helpers", s.seen(s.helpers))
 	h("POST /api/v1/helper-codes", s.fresh(s.makeHelperCode))
 	h("DELETE /api/v1/helper-codes/{id}", s.user(s.deleteHelperCode))
 	h("POST /api/v1/helpers/{id}/confirm", s.fresh(s.confirmHelper))

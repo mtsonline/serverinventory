@@ -26,6 +26,9 @@ type MyData struct {
 	Sessions       []map[string]any `json:"sessions"`
 	NoticeSettings []map[string]any `json:"notice_settings"` // how warnings reach the person, per level
 	NoticeTimes    []map[string]any `json:"notice_times"`
+	Views          []map[string]any `json:"views"`    // saved views
+	Layout         []map[string]any `json:"layout"`   // own start page and menu, and what admins preset for the person
+	Reports        []map[string]any `json:"reports"`  // by mail
 	Notices        []map[string]any `json:"notices"`  // newest 10000
 	Comments       []map[string]any `json:"comments"` // written or changed by the person
 	Activity       []map[string]any `json:"activity"` // own changes from the audit log (newest 10000)
@@ -91,6 +94,9 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 			WHERE c.author_id=$1 OR c.edited_by=$1 ORDER BY c.id`},
 		{&d.NoticeSettings, `SELECT l.level, l.app, l.push, l.mail FROM notice_levels l WHERE l.user_id=$1 ORDER BY l.level`},
 		{&d.NoticeTimes, `SELECT only_mine, digest_hour, pushed_at, mailed_at FROM notice_people WHERE user_id=$1`},
+		{&d.Views, `SELECT name, kind, query, shared, created_at, updated_at FROM views WHERE owner_id=$1 ORDER BY id`},
+		{&d.Layout, `SELECT 'own' AS made_by, settings, updated_at FROM layouts WHERE user_id=$1 UNION ALL SELECT 'admin', settings, updated_at FROM presets WHERE user_id=$1`},
+		{&d.Reports, `SELECT r.view, r.rhythm, r.day, r.hour, r.skip_empty, r.paused, r.sent_at, r.state, r.total, r.created_at FROM reports r WHERE r.user_id=$1 ORDER BY r.id`},
 		{&d.Notices, `SELECT n.at, n.level, coalesce(e.kind, n.topic) AS kind, w.rule, n.read_at, n.done_at FROM notices n LEFT JOIN warning_events e ON e.id=n.event_id
 			LEFT JOIN warnings w ON w.id=e.warning_id WHERE n.user_id=$1 ORDER BY n.id DESC LIMIT 10000`},
 		{&d.Activity, `SELECT at, action, entity FROM audit_log WHERE actor_id=$1 ORDER BY at DESC, id DESC LIMIT 10000`},

@@ -22,6 +22,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/directory"
 	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/layout"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
 	"github.com/mtsonline/serverinventory/internal/notice"
@@ -53,11 +54,13 @@ type Server struct {
 	Remote     *remote.Service
 	Warn       *warn.Service
 	Notice     *notice.Service
+	Layout     *layout.Service
 	Versions   *versions.Service
 	Directory  *directory.Service // sync with LDAP (nil: off)
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
 	devices    *limiter           // adding devices for notifications, per account
+	sending    *limiter           // reports a person asks for at once, per account
 
 	Helpers  string // folder with the helper programs to download
 	programs func() ([]Program, error)
@@ -83,7 +86,11 @@ func (s *Server) Handler() http.Handler {
 	// the tokens themselves are far too long to guess.
 	s.tokens = newLimiter(300, time.Minute)
 	s.devices = newLimiter(20, time.Minute)
+	s.sending = newLimiter(10, time.Minute)
 	s.reports = make(chan struct{}, 8)
+	if s.Layout != nil {
+		s.Layout.Check, s.Layout.Rows = s.checkView, s.rows
+	}
 	s.programs = sync.OnceValues(func() ([]Program, error) { return readPrograms(s.Helpers) })
 	m := http.NewServeMux()
 	s.routes = nil
@@ -163,6 +170,7 @@ func (s *Server) Handler() http.Handler {
 	s.warnRoutes(h)
 	s.figuresRoutes(h)
 	s.noticeRoutes(h)
+	s.layoutRoutes(h)
 	s.routes = append(s.routes, "GET /api/v1/openapi.json")
 	m.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -454,7 +462,11 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 	if c, err := r.Cookie(cookieName); err == nil && c.Value != "" && r.Header.Get("Authorization") == "" {
 		s.setSession(w, r, c.Value) // keeps long sessions alive in the browser
 	}
-	return writeJSON(w, 200, map[string]any{"user": p, "perms": p.Perms(), "scoped": p.Scoped(), "admin": p.Admin()})
+	l, err := s.Layout.For(r.Context(), p)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, 200, map[string]any{"user": p, "perms": p.Perms(), "scoped": p.Scoped(), "admin": p.Admin(), "layout": l})
 }
 
 // pushKey is the server key the browser needs to allow notifications.

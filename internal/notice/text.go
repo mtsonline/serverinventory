@@ -30,16 +30,9 @@ func (s speaker) days(n float64) string {
 	return s.T("warn.days", "n", s.Num(n, 0))
 }
 
-// clean makes one short line of what a server told: it must not be able to
-// write its own paragraphs into a mail.
+// clean is words.Clean for what comes out of JSON.
 func clean(v any) string {
-	r := []rune(strings.Join(strings.FieldsFunc(fmt.Sprint(v), func(r rune) bool {
-		return r <= ' ' || r == 0x7f || r >= 0x80 && r <= 0xa0 || r >= 0x2028 && r <= 0x202e || r >= 0x2066 && r <= 0x2069
-	}), " "))
-	if len(r) > 200 {
-		return string(r[:199]) + "…"
-	}
-	return string(r)
+	return words.Clean(fmt.Sprint(v))
 }
 
 // describe says what a warning says, as describe() in web/public/js/warn/common.js.

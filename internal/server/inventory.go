@@ -13,7 +13,7 @@ type personFunc = func(w http.ResponseWriter, r *http.Request, p *auth.Principal
 
 // inventoryRoutes adds hosts, lists, networks, contacts and comments.
 func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/hosts", s.user(s.hosts))
+	h("GET /api/v1/hosts", s.seen(s.hosts))
 	h("POST /api/v1/hosts", s.user(s.saveHost))
 	h("GET /api/v1/hosts/{id}", s.user(s.getHost))
 	h("PUT /api/v1/hosts/{id}", s.user(s.saveHost))
@@ -31,7 +31,7 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 	h("DELETE /api/v1/comments/{id}", s.user(s.deleteComment))
 	h("GET /api/v1/comments/{id}/versions", s.user(s.commentVersions))
 	for _, kind := range []string{"lists", "networks"} {
-		h("GET /api/v1/"+kind, s.user(s.areas(kind)))
+		h("GET /api/v1/"+kind, s.seen(s.areas(kind)))
 		h("POST /api/v1/"+kind, s.user(s.saveArea(kind)))
 		h("GET /api/v1/"+kind+"/{id}", s.user(s.area(kind)))
 		h("PUT /api/v1/"+kind+"/{id}", s.user(s.saveArea(kind)))
@@ -51,11 +51,11 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 		h("DELETE /api/v1/"+kind+"/{id}", s.user(s.forget(kind)))
 		h("GET /api/v1/"+kind+"/{id}/responsible", s.user(s.itemDuties(kind)))
 	}
-	h("GET /api/v1/sites", s.user(s.sites))
+	h("GET /api/v1/sites", s.seen(s.sites))
 	h("GET /api/v1/sites/{id}", s.user(s.website))
 	h("GET /api/v1/site-kinds", s.user(s.siteKinds))
-	h("GET /api/v1/apps", s.user(s.apps))
-	h("GET /api/v1/containers", s.user(s.containers))
+	h("GET /api/v1/apps", s.seen(s.apps))
+	h("GET /api/v1/containers", s.seen(s.containers))
 	h("GET /api/v1/containers/{id}", s.user(s.container))
 	h("GET /api/v1/apps/{id}", s.user(s.app))
 	h("GET /api/v1/app-versions", s.user(s.appVersions))

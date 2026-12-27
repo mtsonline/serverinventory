@@ -32,6 +32,12 @@ var (
 	Unavailable  = mk(http.StatusBadGateway, "unavailable") // a service this one needs does not answer
 )
 
+// IsNotFound reports that something does not exist, or not for this person.
+func IsNotFound(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Status == http.StatusNotFound
+}
+
 // As returns the *Error in err, or an internal error.
 func As(err error) *Error {
 	var e *Error
