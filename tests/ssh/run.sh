@@ -24,4 +24,5 @@ for p in $pids; do
   docker run -d --name "$name" "$name" >/dev/null
   names="$names $name"
 done
-SI_REAL_SSH="$names" go test -count=1 -v -run '^TestRealServers$' ./internal/server/
+# every system installs all its updates: how long that takes depends on the mirrors
+SI_REAL_SSH="$names" go test -count=1 -timeout 30m -v -run '^TestRealServers$' ./internal/server/
