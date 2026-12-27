@@ -154,6 +154,35 @@ func (s *Service) DeleteContact(ctx context.Context, p *auth.Principal, id int64
 	})
 }
 
+// PurgeContacts deletes contacts that have been responsible for nothing as
+// long as set (0: never). The log says that, but no longer who it was.
+func (s *Service) PurgeContacts(ctx context.Context) error {
+	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE contacts c SET unused_since = CASE WHEN c.unused_since IS NULL THEN now() END
+			WHERE (c.unused_since IS NULL) <> EXISTS (SELECT 1 FROM duties d WHERE d.contact_id=c.id)`); err != nil {
+			return err
+		}
+		var days int
+		if err := tx.QueryRow(ctx, `SELECT contact_days FROM settings`).Scan(&days); err != nil || days == 0 {
+			return err
+		}
+		rows, err := tx.Query(ctx, `DELETE FROM contacts c WHERE unused_since < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM duties d WHERE d.contact_id=c.id) RETURNING id`, days)
+		if err != nil {
+			return err
+		}
+		gone, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return err
+		}
+		for _, id := range gone {
+			if err := audit.Log(ctx, tx, 0, "contact.purge", "contact", id, nil, map[string]any{"days": days}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // Duty is who is responsible for something, and where that is entered.
 type Duty struct {
 	Duty    string   `json:"duty"`

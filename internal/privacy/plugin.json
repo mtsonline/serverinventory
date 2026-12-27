@@ -1,0 +1,10 @@
+{
+  "id": "privacy",
+  "name": { "de": "Datenschutz", "en": "Data protection" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "privacy.view", "scoped": true, "label": { "de": "Datenschutz-Übersicht ansehen: was läuft wo, mit welchen Daten (ohne technische Einzelheiten)", "en": "See the data protection overview: what runs where, with which data (without technical details)" } },
+    { "key": "privacy.edit", "scoped": true, "label": { "de": "Angaben zum Datenschutz eintragen und als geprüft vermerken", "en": "Enter data protection details and mark them as reviewed" } }
+  ]
+}

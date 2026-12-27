@@ -356,6 +356,27 @@ func (s *Server) rows(ctx context.Context, p *auth.Principal, kind string, q url
 			}
 			put(x.Path, labelled("nav.host", x.Host.Name), l.T("folder.state_"+x.State), some("folder.new", x.Added), some("folder.changed", x.Changed), some("folder.gone", x.Gone), labelled("folder.since", at(x.Since)))
 		}
+	case "privacy":
+		f, err := privacyFilter(r)
+		if err != nil {
+			return nil, err
+		}
+		f.Limit = limit
+		d, err := s.Privacy.List(ctx, p, f)
+		if err != nil {
+			return nil, err
+		}
+		o.Total = d.Total
+		for i := range d.Items {
+			x, host, gaps := &d.Items[i], "", []string{}
+			if x.Host != nil {
+				host = inside(x.Host.Name, x.Container)
+			}
+			for _, g := range x.Missing {
+				gaps = append(gaps, l.T("privacy.missing_"+g))
+			}
+			put(x.Name, host, labelled("privacy.missing", strings.Join(gaps, ", ")))
+		}
 	case "changes":
 		f, err := changeFilter(r)
 		if err != nil {

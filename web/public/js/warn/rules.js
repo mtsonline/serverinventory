@@ -1,11 +1,11 @@
 // From when on something is a warning: for all servers, a network, a list or one server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.12.0';
-import { get, put, del } from '../api.js?v=0.12.0';
-import { t } from '../i18n.js?v=0.12.0';
-import { app } from '../state.js?v=0.12.0';
-import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.12.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.12.0';
-import { WARN, RULES, levelBadge, threshold } from './common.js?v=0.12.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.13.0';
+import { get, put, del } from '../api.js?v=0.13.0';
+import { t } from '../i18n.js?v=0.13.0';
+import { app } from '../state.js?v=0.13.0';
+import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.13.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.13.0';
+import { WARN, RULES, levelBadge, threshold } from './common.js?v=0.13.0';
 
 const STEPS = ['soft', 'hard', 'critical'];
 

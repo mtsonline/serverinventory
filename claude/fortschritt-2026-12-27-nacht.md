@@ -132,5 +132,11 @@ PR 7 ist gemergt.
 - Schalter je Außenstelle (weiterleiten oder selbst anmelden): Migration `0014_outpost_logins.sql`, Paket `internal/hostlogin` (aus
   `internal/collect/ssh.go` herausgelöst, damit Außenstelle und Sammler denselben Code verwenden). Entwurf und Grenzen: `plan-helfer.md`.
 
+## Etappe 9a: Datenschutz (Version 0.13.0, Branch `datenschutz`)
+- Migration `0015_privacy.sql`, Paket `internal/privacy` (`entry.go` Angaben und Prüfung, `overview.go` was gilt und was fehlt), Routen in
+  `internal/server/privacy.go`, Oberfläche `web/public/js/privacy/`. Entwurf: `plan-quellen.md`.
+- Die Seite geht ohne `inventory.view`. Auf ihr nie technische Einzelheiten (Adressen, Versionen, Verzeichnisse) ergänzen.
+- Kontakte, die nirgends mehr zuständig sind: `settings.contact_days`, stündlich in `PurgeContacts`.
+
 ## Als Nächstes
-- Etappe 9: Quellen und Datenschutz (`plan-serverinventar.md`).
+- Etappe 9b: Quellen, Webseitenbesuch, Vorschläge; dann 9c: lokales Modell (`plan-quellen.md`).

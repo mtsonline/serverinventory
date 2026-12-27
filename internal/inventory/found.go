@@ -503,13 +503,15 @@ func (s *Service) Forget(ctx context.Context, p *auth.Principal, kind string, id
 		}
 		// the change log keeps what people wrote
 		if err := tx.QueryRow(ctx, `SELECT to_jsonb(o) || jsonb_build_object('comments', (SELECT jsonb_agg(jsonb_build_object('field', c.field, 'body', c.body, 'author_id', c.author_id, 'created_at', c.created_at) ORDER BY c.id) FROM comments c WHERE c.`+k.column+`=o.id),
-			'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.`+k.column+`=o.id)) FROM `+k.table+` o WHERE o.id=$1`, id).Scan(&before); err != nil {
+			'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.`+k.column+`=o.id),
+			'privacy', (SELECT jsonb_strip_nulls(to_jsonb(x)) FROM privacy x WHERE x.`+k.column+`=o.id)) FROM `+k.table+` o WHERE o.id=$1`, id).Scan(&before); err != nil {
 			return err
 		}
 		if kind == "containers" { // what was found inside goes with it
 			var inside []any
 			if err := tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(to_jsonb(o) || jsonb_build_object('comments', (SELECT jsonb_agg(jsonb_build_object('field', c.field, 'body', c.body, 'author_id', c.author_id, 'created_at', c.created_at) ORDER BY c.id) FROM comments c WHERE c.app_id=o.app OR c.site_id=o.site),
-				'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.app_id=o.app OR d.site_id=o.site))), '[]')
+				'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.app_id=o.app OR d.site_id=o.site),
+				'privacy', (SELECT jsonb_strip_nulls(to_jsonb(x)) FROM privacy x WHERE x.app_id=o.app OR x.site_id=o.site))), '[]')
 				FROM (SELECT id AS app, NULL::bigint AS site, name, version FROM apps WHERE container_id=$1 UNION ALL SELECT NULL, id, name, version FROM sites WHERE container_id=$1) o`, id).Scan(&inside); err != nil {
 				return err
 			}

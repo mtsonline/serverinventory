@@ -123,6 +123,14 @@ var Kinds = map[string]Kind{
 	"containers": {"containers", "ct", "container_id", "container", onHosts("ct")},
 }
 
+// Table is the table with its alias, Alias that alone, Column what refers to it.
+func (k Kind) Table() string  { return k.table + " " + k.alias }
+func (k Kind) Alias() string  { return k.alias }
+func (k Kind) Column() string { return k.column }
+
+// With is the condition that the person has the permission for a row.
+func (k Kind) With(p *auth.Principal, perm string) string { return k.with(p, perm) }
+
 // Areas are the kinds a role can be limited to.
 var Areas = []string{"hosts", "lists", "networks"}
 
