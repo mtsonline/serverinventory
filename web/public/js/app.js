@@ -1,20 +1,22 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.9.0';
-import { get, post } from './api.js?v=0.9.0';
-import { t, loadLang } from './i18n.js?v=0.9.0';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.9.0';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.9.0';
-import { applyView } from './appview.js?v=0.9.0';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.9.0';
-import * as notify from './notify.js?v=0.9.0';
-import './fresh.js?v=0.9.0';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.9.0';
-import { homeView } from './views/home.js?v=0.9.0';
-import { profile } from './views/profile.js?v=0.9.0';
-import { helpView, aboutView } from './views/help.js?v=0.9.0';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.9.0';
-import { refreshBell } from './warn/notices.js?v=0.9.0';
-import { adminPages, adminView } from './admin/index.js?v=0.9.0';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.10.0';
+import { get, post } from './api.js?v=0.10.0';
+import { t, loadLang } from './i18n.js?v=0.10.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.10.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.10.0';
+import { applyView } from './appview.js?v=0.10.0';
+import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.10.0';
+import * as notify from './notify.js?v=0.10.0';
+import './fresh.js?v=0.10.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.10.0';
+import { homeView, overviewView } from './views/home.js?v=0.10.0';
+import { profile } from './views/profile.js?v=0.10.0';
+import { helpView, aboutView } from './views/help.js?v=0.10.0';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.10.0';
+import { refreshBell } from './warn/notices.js?v=0.10.0';
+import { menuViews, refOf, viewName } from './layout/common.js?v=0.10.0';
+import { layoutRoutes } from './layout/pages.js?v=0.10.0';
+import { adminPages, adminView } from './admin/index.js?v=0.10.0';
 
 // ------------------------------------------------------------ start
 
@@ -50,10 +52,13 @@ const TAB_ICONS = { '#/': '⌂', '#/hosts': '🖥', '#/profile': '👤', '#/admi
 function renderChrome() {
   document.querySelector('.skip-link').textContent = t('skip');
   const nav = document.getElementById('nav');
-  const links = [['#/', t(state.me ? 'nav.overview' : 'login.title')]];
+  const links = [['#/', t(!state.me ? 'login.title' : state.layout?.start && state.layout.start !== 'home' ? 'nav.start' : 'nav.overview')]];
   const pages = state.me ? adminPages() : [];
   if (state.me) {
-    links.push(...inventoryPages().map(id => [`#/${id}`, t(`nav.${id}`)]));
+    const menu = state.layout?.pages; // what is left out of the menu is on the page of all views
+    if (state.layout?.start && state.layout.start !== 'home') links.push(['#/overview', t('nav.overview')]);
+    if (inventoryPages().length) links.push(['#/views', t('views.title')]);
+    links.push(...inventoryPages().filter(id => !menu || menu.includes(id)).map(id => [`#/${id}`, t(`nav.${id}`)]));
     links.push(['#/profile', t('nav.profile')]);
     if (pages.length) links.push(['#/admin', t('nav.admin')]);
   }
@@ -61,7 +66,8 @@ function renderChrome() {
   const tabs = state.me ? links.filter(([href]) => TAB_ICONS[href]) : [];
   const inBar = (href) => tabs.some(([x]) => x === href);
   // in the app view the main areas are in the bar at the bottom; the menu keeps the rest
-  const ul = h('ul', {}, links.map(([href, text]) => (href === '#/admin' ? adminMenu(text, pages)
+  const ul = h('ul', {}, links.map(([href, text]) => (href === '#/admin' ? subMenu('admin', text, [['#/admin', t('admin.all')], ...pages.map(p => [`#/admin/${p.id}`, t(p.title)])])
+    : href === '#/views' ? subMenu('views', text, [...menuViews().map(v => [`#/view/${refOf(v)}`, viewName(v)]), ['#/views', t('views.all')], ['#/setup', t('layout.setup')], ['#/reports', t('report.title')]])
     : h('li', { class: inBar(href) ? 'tab-dup' : null }, h('a', { href }, text)))));
   if (install.prompt) ul.append(h('li', {}, h('button', { class: 'linklike', onclick: installApp }, t('install.button'))));
   else if (install.ios) ul.append(h('li', {}, h('p', { class: 'help install-hint' }, t('install.ios'))));
@@ -80,19 +86,16 @@ function renderChrome() {
   markCurrent();
 }
 
-/** The administration in the menu: a button that opens its pages. */
-function adminMenu(text, pages) {
-  const sub = h('ul', { class: 'subnav', id: 'nav-admin', hidden: true }, [['#/admin', t('admin.all')], ...pages.map(p => [`#/admin/${p.id}`, t(p.title)])]
-    .map(([href, label]) => h('li', {}, h('a', { href }, label))));
-  const btn = h('button', { type: 'button', class: 'linklike disclosure', 'aria-expanded': 'false', 'aria-controls': sub.id, onclick: () => openAdminMenu(sub.hidden) }, text);
+/** An entry of the menu that is a button and opens more of them. */
+function subMenu(id, text, links) {
+  const sub = h('ul', { class: 'subnav', id: `nav-${id}`, hidden: true }, links.map(([href, label]) => h('li', {}, h('a', { href }, label))));
+  const btn = h('button', { type: 'button', class: 'linklike disclosure', 'aria-expanded': 'false', 'aria-controls': sub.id, onclick: () => openSubMenu(sub, sub.hidden) }, text);
   return h('li', {}, btn, sub);
 }
 
-function openAdminMenu(open) {
-  const sub = document.getElementById('nav-admin');
-  if (!sub) return;
+function openSubMenu(sub, open) {
   sub.hidden = !open;
-  document.querySelector('[aria-controls="nav-admin"]').setAttribute('aria-expanded', String(open));
+  document.querySelector(`[aria-controls="${sub.id}"]`).setAttribute('aria-expanded', String(open));
 }
 
 // Menu: a modal side drawer (focus stays inside, Escape closes, focus returns to the button).
@@ -122,21 +125,23 @@ function setupMenu() {
 }
 
 function markCurrent() {
-  const cur = (location.hash || '#/').split('?')[0];
+  const [path, query] = (location.hash || '#/').split('?');
+  const view = `#/view/${new URLSearchParams(query).get('saved')}`;
+  const cur = document.querySelector(`#nav a[href="${CSS.escape(view)}"]`) ? view : path; // a saved view in the menu has its own entry
   for (const a of document.querySelectorAll('#nav a')) {
     const href = a.getAttribute('href');
     if (href === cur) a.setAttribute('aria-current', 'page');
-    else if (!href.startsWith('#/admin') && href !== '#/' && cur.startsWith(`${href}/`)) a.setAttribute('aria-current', 'true'); // one server belongs to "Servers"
+    else if (href !== '#/admin' && href !== '#/' && cur.startsWith(`${href}/`)) a.setAttribute('aria-current', 'true'); // one server belongs to "Servers"
     else a.removeAttribute('aria-current');
   }
   // the bar shows the area: a page of the administration belongs to "Administration"
   for (const a of document.querySelectorAll('#tabbar a')) {
     const href = a.getAttribute('href');
-    if (href === cur) a.setAttribute('aria-current', 'page');
-    else if (href !== '#/' && cur.startsWith(`${href}/`)) a.setAttribute('aria-current', 'true');
+    if (href === path) a.setAttribute('aria-current', 'page');
+    else if (href !== '#/' && path.startsWith(`${href}/`)) a.setAttribute('aria-current', 'true');
     else a.removeAttribute('aria-current');
   }
-  if (document.querySelector('#nav-admin [aria-current]')) openAdminMenu(true); // the current page stays visible
+  for (const sub of document.querySelectorAll('.subnav:has([aria-current])')) openSubMenu(sub, true); // the current page stays visible
 }
 
 async function logout() {
@@ -155,8 +160,10 @@ const routes = [
   [/^#\/login\/([\w-]+)$/, loginLink],
   [/^#\/confirmed$/, confirmedView],
   ...inventoryRoutes,
+  ...layoutRoutes,
+  [/^#\/overview$/, overviewView],
   [/^#\/profile$/, profile],
-  [/^#\/admin(?:\/([a-z]+))?$/, adminView],
+  [/^#\/admin(?:\/([a-z]+)(?:\/([a-z0-9]+))?)?$/, adminView],
   [/^#\/help$/, helpView],
   [/^#\/about$/, aboutView],
 ];

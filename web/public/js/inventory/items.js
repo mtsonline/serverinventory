@@ -1,13 +1,13 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.9.0';
-import { get, post, del } from '../api.js?v=0.9.0';
-import { t, fmtDate } from '../i18n.js?v=0.9.0';
-import { goto } from '../state.js?v=0.9.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.9.0';
-import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.9.0';
-import { createList, listHref } from '../lists/list.js?v=0.9.0';
-import { num } from '../lists/shares.js?v=0.9.0';
-import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.9.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.10.0';
+import { get, post, del } from '../api.js?v=0.10.0';
+import { t, fmtDate } from '../i18n.js?v=0.10.0';
+import { goto } from '../state.js?v=0.10.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.10.0';
+import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.10.0';
+import { createList, listHref } from '../lists/list.js?v=0.10.0';
+import { num } from '../lists/shares.js?v=0.10.0';
+import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.10.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const LOOK = { soft: ['soft', '◆'], ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
@@ -99,15 +99,18 @@ export const itemsHref = listHref;
 
 const said = (l) => l.map(x => ({ ...x, label: t(x.label) }));
 
+/** What a list of these and a tile with it have in common. */
+export const itemParts = (kind) => ({ path: `/${kind}`, rows: d => d.items, columns: said(LISTS[kind].columns), standard: LISTS[kind].standard, sort: 'name', groups: said(LISTS[kind].groups) });
+
 const listView = (kind) => async (query = '') => {
-  const { text, filters, columns, standard, groups } = LISTS[kind];
+  const { text, filters } = LISTS[kind];
   const tt = (k, v) => t(text[k], v);
   const names = kind === 'sites' ? 'kind' : 'name';
   const boxes = kind === 'containers';
   const [counts, networks, lists, contacts] = await Promise.all([boxes ? [] : get(kind === 'sites' ? '/site-kinds' : '/app-versions'), get('/networks'), get('/lists'), seesContacts() ? get('/contacts') : []]);
   const label = (n) => (kind === 'sites' ? kindName(n) : n);
   const l = createList({
-    kind, path: `/${kind}`, rows: d => d.items, filters, columns: said(columns), standard, sort: 'name', groups: said(groups), unit: t(`nav.${kind}`),
+    kind, ...itemParts(kind), filters, unit: t(`nav.${kind}`),
     count: (n) => tt('count', { n: num(n) }), none: (filtered) => tt(filtered ? 'none_found' : 'none'),
     onSet: (key) => { if (key === names) { delete l.f.version; again(); } }, onReset: () => again(),
     pick: contacts.length && can(CONTACTS) ? { may: (x) => x.can_edit, key: (x) => x.id, name: (x) => (x.host ? `${x.name} (${x.host.name})` : x.name), text: (n) => t('key.chosen', { n }), all: t('host.select_page'), none: t('host.select_none'),

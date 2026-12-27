@@ -78,8 +78,10 @@ export async function menu(page, name, role = 'link') {
   await page.getByRole('button', { name: /^(Menü|Menu)$/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Serverinventar' });
   const target = dlg.getByRole(role, { name, exact: true });
-  // the pages of the administration are inside "Verwaltung"
-  if (!(await target.isVisible())) await dlg.getByRole('button', { name: 'Verwaltung' }).click();
+  // the pages of the administration are inside "Verwaltung", saved views inside "Ansichten": open what is closed until the entry shows
+  for (const b of await dlg.locator('#nav .disclosure').all()) {
+    if (!(await target.isVisible()) && await b.getAttribute('aria-expanded') === 'false') await b.click();
+  }
   await target.click();
   await expect(dlg).toBeHidden();
 }

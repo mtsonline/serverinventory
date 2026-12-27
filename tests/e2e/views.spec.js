@@ -1,7 +1,7 @@
 // What puts the inventory together: groups, charts, updates, changes, expiry calendar, history, search.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { checkA11y, loginByCommand, menu, sql, track, writeRequests } from './helpers.js';
+import { checkA11y, loginByCommand, mailLink, menu, sql, track, writeRequests } from './helpers.js';
 
 const h1 = (page, name) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 const count = (page, text) => expect(page.locator('main > .count')).toHaveText(text);
@@ -231,12 +231,259 @@ test('updates, changes, calendar, history and search', async ({ page }) => {
   await expect(page.getByText('Zu „<b>gibtesnicht“ gibt es nichts.')).toBeVisible();
 });
 
+const confirm = async (page, name = 'Speichern') => { await dialog(page).getByRole('button', { name, exact: true }).click(); await expect(dialog(page)).toHaveCount(0); };
+const tile = (page, name) => page.locator('.board > .card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+test('saved views, own tiles, menu and first page', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  // the overview the app brings along: levels, what to do, new warnings, distribution, what ends, changes
+  await expect(tile(page, 'Stufen der Server')).toContainText('Critical');
+  await expect(tile(page, 'Zu tun').getByRole('link', { name: 'Server', exact: true })).toHaveAttribute('href', '#/hosts');
+  await expect(tile(page, 'Alle Server nach: Betriebssystem').getByRole('table')).toBeVisible();
+  await expect(tile(page, 'Ablauf in den nächsten 90 Tagen')).toContainText('Zertifikat von www.schau1.example.com');
+  await expect(tile(page, 'Letzte Änderungen').getByRole('listitem')).toHaveCount(5);
+  await page.waitForLoadState('networkidle');
+  await checkA11y(page, 'overview with tiles');
+
+  // a list with filter, columns and look gets a name
+  await page.goto('/#/hosts?q=schau&support=ended');
+  await count(page, '4 Server');
+  await page.getByText('Darstellung und Spalten').click();
+  await page.getByLabel('Ansicht', { exact: true }).selectOption('cards');
+  await page.getByRole('button', { name: 'Ansicht speichern' }).click();
+  await expect(dialog(page).getByLabel(/^Name/)).toBeFocused();
+  await checkA11y(page, 'dialog to save a view');
+  await dialog(page).getByLabel(/^Name/).fill('Schau ohne Support');
+  await dialog(page).getByLabel('Mit Link teilen').check();
+  await page.keyboard.press('Enter');
+  await h1(page, 'Schau ohne Support');
+  await count(page, '4 Server');
+  await expect(page.locator('.cards > li')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Änderungen speichern' })).toBeHidden();
+  await page.evaluate(() => localStorage.removeItem('si-hosts-view')); // the view knows by itself how it looks
+
+  // changing it is said, and saved only when asked for
+  await page.getByText('Darstellung und Spalten').click();
+  await page.getByLabel('Sortieren nach').selectOption('-name');
+  await expect(page.locator('main')).toContainText('geändert, noch nicht gespeichert');
+  await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+  await expect(page.locator('main')).not.toContainText('geändert, noch nicht gespeichert');
+  await checkA11y(page, 'saved view');
+  await page.goto('/#/profile');
+  await menu(page, 'Schau ohne Support');
+  await h1(page, 'Schau ohne Support');
+  await expect(page.locator('.cards > li').first()).toContainText('schau12');
+  await page.getByRole('button', { name: 'Menü', exact: true }).click();
+  await expect(page.locator('#nav [aria-current=page]')).toHaveText('Schau ohne Support');
+  await page.keyboard.press('Escape');
+
+  // one for everyone, from another list
+  await page.goto('/#/sites?q=schau&kind=wordpress');
+  await page.getByRole('button', { name: 'Ansicht speichern' }).click();
+  await dialog(page).getByLabel(/^Name/).fill('Schau mit WordPress');
+  await dialog(page).getByLabel('Für alle in das Menü').check();
+  await confirm(page);
+  await h1(page, 'Schau mit WordPress');
+  await menu(page, 'Alle Ansichten und Seiten');
+  await h1(page, 'Ansichten');
+  await expect(page.getByRole('table', { name: 'Eigene Ansichten' }).getByRole('row', { name: /Schau ohne Support/ })).toContainText('Alle mit dem Link');
+  await checkA11y(page, 'views');
+  await page.getByRole('button', { name: 'Bearbeiten Schau mit WordPress' }).click();
+  await expect(dialog(page).getByLabel('Für alle in das Menü')).toBeDisabled();
+  await dialog(page).getByLabel(/^Name/).fill('Schau: WordPress');
+  await confirm(page);
+  await expect(page.getByRole('link', { name: 'Schau: WordPress' })).toBeVisible();
+
+  // the own overview: tiles added, moved and removed by keyboard; first page and menu
+  await menu(page, 'Startseite und Menü einrichten');
+  await page.getByLabel('Kacheln der Übersicht: selbst festlegen').check();
+  const rows = page.locator('.tile-rows > li');
+  await expect(rows).toHaveCount(6);
+  for (const name of ['Neue Warnungen', 'Ablauf in den nächsten 90 Tagen', 'Letzte Änderungen', 'Zu tun']) await page.getByRole('button', { name: `Entfernen ${name}` }).click();
+  await page.getByRole('button', { name: 'Kachel hinzufügen' }).click();
+  await dialog(page).getByLabel('Art der Kachel').selectOption('share');
+  await dialog(page).getByLabel('Ansicht', { exact: true }).selectOption({ label: 'Schau: WordPress' });
+  await dialog(page).getByLabel('Verteilt nach').selectOption({ label: 'Zertifikat' });
+  await checkA11y(page, 'tile dialog');
+  await confirm(page, 'Übernehmen');
+  await page.getByRole('button', { name: 'Kachel hinzufügen' }).click();
+  await dialog(page).getByLabel('Art der Kachel').selectOption('number');
+  await expect(dialog(page).getByLabel('Einträge')).toBeHidden();
+  await dialog(page).getByLabel('Ansicht', { exact: true }).selectOption({ label: 'Schau ohne Support' });
+  await dialog(page).getByLabel('Eigener Titel').fill('Bitte erneuern');
+  await confirm(page, 'Übernehmen');
+  await expect(rows.last()).toContainText('Bitte erneuern');
+  const up = page.getByRole('button', { name: 'Nach oben Bitte erneuern' });
+  await up.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+  await expect(rows.first()).toContainText('Bitte erneuern');
+  await expect(up).toBeFocused();
+  await expect(page.locator('#live')).toHaveText('Jetzt an Stelle 1');
+  // by mouse as well
+  await rows.nth(1).locator('.grip').scrollIntoViewIfNeeded();
+  await rows.nth(1).locator('.grip').dragTo(rows.nth(3), { targetPosition: { x: 60, y: 110 } });
+  await expect(rows.nth(3)).toContainText('Stufen der Server');
+  await page.getByLabel('Startansicht: selbst festlegen').check();
+  await page.getByLabel('Zuerst öffnen').selectOption({ label: 'Schau ohne Support' });
+  await page.getByLabel('Seiten im Menü: selbst festlegen').check();
+  await page.getByRole('checkbox', { name: 'Ablaufkalender' }).uncheck();
+  await top(page);
+  await checkA11y(page, 'arranging the start page');
+
+  // leaving without saving asks first
+  await page.getByRole('link', { name: 'Suche', exact: true }).click();
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Speichern', exact: true }).click();
+  await h1(page, 'Suche');
+  await page.locator('a.brand').click();
+  await h1(page, 'Schau ohne Support');
+  await menu(page, 'Übersicht');
+  await h1(page, 'Übersicht');
+  await expect(page.locator('.board h2')).toHaveText(['Bitte erneuern', 'Alle Server nach: Betriebssystem', 'Schau: WordPress nach: Zertifikat', 'Stufen der Server']);
+  await expect(tile(page, 'Bitte erneuern').locator('.figure')).toHaveText('4');
+  await tile(page, 'Schau: WordPress nach: Zertifikat').getByRole('link', { name: 'läuft in 30 Tagen ab' }).click();
+  await count(page, 'Webseiten: 6');
+  await page.getByRole('button', { name: 'Menü', exact: true }).click();
+  await expect(page.locator('#nav').getByRole('link', { name: 'Server', exact: true })).toBeVisible();
+  await expect(page.locator('#nav').getByRole('link', { name: 'Ablaufkalender' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto('/#/views');
+  await expect(page.locator('main').getByRole('link', { name: 'Ablaufkalender' })).toBeVisible(); // left out of the menu, not out of reach
+
+  // a deleted view: the tile says so, the first page is the overview again
+  await page.getByRole('button', { name: 'Löschen Schau ohne Support' }).click();
+  await expect(dialog(page)).toContainText('Kacheln und Berichte damit bleiben stehen');
+  await confirm(page, 'Löschen');
+  await page.goto('/#/');
+  await h1(page, 'Übersicht');
+  await expect(tile(page, 'Bitte erneuern')).toContainText('Die Ansicht dieser Kachel gibt es nicht mehr.');
+  await page.getByRole('link', { name: 'Startseite und Menü einrichten' }).click();
+  await page.getByRole('button', { name: 'Alles auf Vorgabe zurücksetzen' }).click();
+  await confirm(page, 'Alles auf Vorgabe zurücksetzen');
+  await expect(page.getByLabel('Kacheln der Übersicht: selbst festlegen')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Alles auf Vorgabe zurücksetzen' })).toHaveCount(0);
+});
+
+test('reports by mail', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Berichte per Mail');
+  await page.getByRole('button', { name: 'Neuer Bericht' }).click();
+  await dialog(page).getByLabel('Ansicht', { exact: true }).selectOption({ label: 'Schau: WordPress' });
+  await dialog(page).getByLabel('Tag').selectOption({ label: 'Montag' });
+  await dialog(page).getByLabel('Uhrzeit').selectOption({ label: '06:00' });
+  await checkA11y(page, 'report dialog');
+  await confirm(page);
+  const row = page.getByRole('row', { name: /Schau: WordPress/ });
+  await expect(row).toContainText('Jeden Montag um 06:00');
+  await expect(row).toContainText('Noch nie');
+  const t0 = Date.now();
+  await page.getByRole('button', { name: 'Jetzt senden Schau: WordPress' }).click();
+  await expect(row).toContainText('Einträge: 6');
+  expect(await mailLink('admin@example.com', t0, /(www\.schau12\.example\.com)/)).toBe('www.schau12.example.com');
+  await checkA11y(page, 'reports');
+  await page.getByRole('button', { name: 'Bearbeiten Schau: WordPress' }).click();
+  await dialog(page).getByLabel('Wann').selectOption('daily');
+  await expect(dialog(page).getByLabel('Tag')).toBeHidden();
+  await dialog(page).getByLabel('Pausieren').check();
+  await confirm(page);
+  await expect(row).toContainText('Täglich um 06:00');
+  await expect(row).toContainText('Pausiert');
+  await page.getByRole('button', { name: 'Löschen Schau: WordPress' }).click();
+  await confirm(page, 'Löschen');
+  await expect(page.getByText('Du hast noch keinen Bericht.')).toBeVisible();
+});
+
+test('presets for a role and a person, and what that person sees', async ({ page, browser }) => {
+  // Lea may only see the inventory, not the warnings
+  sql(`DELETE FROM presets; DELETE FROM users WHERE email='lea@example.com'; DELETE FROM roles WHERE name='Lesen';
+    INSERT INTO users (email, name) VALUES ('lea@example.com', 'Lea Leser'); INSERT INTO roles (name, perms) VALUES ('Lesen', '{inventory.view}');
+    INSERT INTO role_members (role_id, user_id) SELECT r.id, u.id FROM roles r, users u WHERE r.name='Lesen' AND u.email='lea@example.com';`);
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Vorgaben für Menü und Startseite');
+  await page.getByRole('link', { name: 'Neue Vorgabe' }).click();
+  await page.getByLabel('Gilt für').selectOption('role');
+  await page.getByLabel(/^Welche/).selectOption({ label: 'Lesen' });
+  await page.getByLabel(/^Fest:/).check();
+  await page.getByLabel('Seiten im Menü: hier vorgeben').check();
+  const pages = page.getByRole('group', { name: 'Im Menü zeigen' }).first();
+  for (const box of await pages.getByRole('checkbox').all()) await box.uncheck();
+  for (const name of ['Server', 'Webseiten', 'Warnungen']) await pages.getByRole('checkbox', { name, exact: true }).check();
+  await page.locator('summary', { hasText: 'Webseiten' }).click();
+  const look = page.getByRole('group', { name: 'Webseiten' });
+  await look.getByLabel('Ansicht', { exact: true }).selectOption('cards');
+  await look.getByLabel('Spalten vorgeben').check();
+  for (const box of await look.getByRole('group', { name: 'Spalten' }).getByRole('checkbox').all()) await box.uncheck();
+  await look.getByRole('checkbox', { name: 'Server', exact: true }).check();
+  await top(page);
+  await checkA11y(page, 'preset');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Rolle Lesen/ })).toContainText('Seiten im Menü, Darstellung der Listen');
+  await expect(page.getByRole('row', { name: /Rolle Lesen/ })).toContainText('Fest');
+
+  // the person comes before the role, here only for the first page
+  await page.getByRole('link', { name: 'Neue Vorgabe' }).click();
+  await page.getByLabel('Gilt für').selectOption('user');
+  await page.getByLabel(/^Welche/).selectOption({ label: 'Lea Leser (lea@example.com)' });
+  await page.getByLabel('Startansicht: hier vorgeben').check();
+  await page.getByLabel('Zuerst öffnen').selectOption({ label: 'Schau: WordPress' });
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Person Lea Leser/ })).toContainText('Änderbar');
+  await checkA11y(page, 'presets');
+
+  // the preview: menu and tiles with her rights
+  await page.getByLabel('Person', { exact: true }).selectOption({ label: 'Lea Leser (lea@example.com)' });
+  await page.getByRole('button', { name: 'Vorschau zeigen' }).click();
+  await h1(page, 'Vorschau: Lea Leser');
+  const menuCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Seiten im Menü' }) });
+  await expect(menuCard.locator('li')).toHaveText(['Server', 'Webseiten', 'Schau: WordPress']); // no warnings: the preset gives no right
+  await expect(page.getByText('Nicht gezeigte Kacheln, weil dieser Person das Recht fehlt: 2')).toBeVisible();
+  await expect(tile(page, 'Zu tun')).toBeVisible();
+  await expect(tile(page, 'Stufen der Server')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  await checkA11y(page, 'preview');
+
+  // and the same as she finds it
+  const context = await browser.newContext({ locale: 'de-AT' });
+  track(context);
+  const lea = await context.newPage();
+  await loginByCommand(lea, 'lea@example.com').catch(() => {}); // her first page is not the overview
+  await lea.goto('/#/');
+  await h1(lea, 'Schau: WordPress');
+  await lea.getByRole('button', { name: 'Menü', exact: true }).click();
+  await expect(lea.locator('#nav > ul > li > a')).toHaveText(['Start', 'Übersicht', 'Server', 'Webseiten', 'Profil', 'Anleitung', 'Über']);
+  await lea.locator('#nav').getByRole('link', { name: 'Webseiten' }).click();
+  await expect(lea.locator('.cards > li').first()).toBeVisible();
+  await lea.getByText('Darstellung und Spalten').click();
+  await expect(lea.getByText('Einen Teil der Darstellung hat die Verwaltung festgelegt.')).toBeVisible();
+  await expect(lea.getByRole('group', { name: 'Spalten' })).toBeHidden();
+  await lea.goto('/#/setup');
+  await expect(lea.getByText('Das hat die Verwaltung festgelegt.')).toHaveCount(1);
+  await expect(lea.getByLabel('Startansicht: selbst festlegen')).toBeEnabled();
+  await checkA11y(lea, 'arranging with a fixed preset');
+  await context.close();
+
+  // changing and deleting
+  await page.getByRole('link', { name: 'Zurück zu den Vorgaben' }).click();
+  await page.getByRole('link', { name: 'Bearbeiten Rolle Lesen' }).click();
+  await h1(page, 'Vorgabe ändern: Rolle Lesen');
+  await expect(page.getByLabel('Seiten im Menü: hier vorgeben')).toBeChecked();
+  await page.getByLabel('Rang').fill('5');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Rolle Lesen/ })).toContainText('5');
+  for (const name of ['Rolle Lesen', 'Person Lea Leser (lea@example.com)']) { await page.getByRole('button', { name: `Löschen ${name}` }).click(); await confirm(page, 'Löschen'); }
+  await expect(page.getByText('Es gibt noch keine Vorgabe.')).toBeVisible();
+  await page.goto('/#/views');
+  await page.getByRole('button', { name: 'Löschen Schau: WordPress' }).click();
+  await confirm(page, 'Löschen');
+  await expect(page.getByText('Es gibt noch keine Ansicht für alle.')).toBeVisible();
+});
+
 test('all of it on a small screen, dark, in English', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark', permissions: ['notifications'] });
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('si-hosts-view', 'cards'));
   await loginByCommand(page, 'admin@example.com');
-  for (const at of ['', 'search?q=schau', 'hosts?q=schau&group=updates', 'hosts?q=schau&view=chart&group=level', 'sites?q=schau&view=chart&group=certificate', 'updates', 'changes?q=schau', 'calendar', 'calendar?view=month', 'history', 'warnings']) {
+  for (const at of ['', 'search?q=schau', 'hosts?q=schau&group=updates', 'hosts?q=schau&view=chart&group=level', 'sites?q=schau&view=chart&group=certificate', 'updates', 'changes?q=schau', 'calendar', 'calendar?view=month', 'history', 'warnings', 'view/critical', 'views', 'setup', 'reports', 'admin/presets', 'admin/presets/new']) {
     await page.goto(`/#/${at}`);
     await expect(page.locator('h1')).toBeVisible();
     await page.waitForLoadState('networkidle');

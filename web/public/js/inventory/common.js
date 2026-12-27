@@ -1,17 +1,17 @@
 // Shared by the pages of the inventory: rights, links, tags, editing in rows.
-import { h, field, announce } from '../dom.js?v=0.9.0';
-import { t } from '../i18n.js?v=0.9.0';
-import { state } from '../state.js?v=0.9.0';
+import { h, field, announce } from '../dom.js?v=0.10.0';
+import { t } from '../i18n.js?v=0.10.0';
+import { state } from '../state.js?v=0.10.0';
 
 export const VIEW = 'inventory.view', EDIT = 'inventory.edit', CONTACTS = 'inventory.contacts.read', CONTACTS_EDIT = 'inventory.contacts.edit';
 
-/** The person has the permission for everything. */
-export const can = (perm) => state.perms.includes(perm);
+/** The person has the permission for everything. who: somebody else, when an admin looks at what they see. */
+export const can = (perm, who = state) => who.perms.includes(perm);
 /** The person has it for everything or for a part (a network, list or server). */
-export const canSomewhere = (perm) => can(perm) || state.scoped.includes(perm);
+export const canSomewhere = (perm, who = state) => can(perm, who) || who.scoped.includes(perm);
 
 /** The person may choose from all contacts. */
-export const seesContacts = () => can(CONTACTS) || can(CONTACTS_EDIT);
+export const seesContacts = (who) => can(CONTACTS, who) || can(CONTACTS_EDIT, who);
 
 /** "Office (10.1.0.0/16)" */
 export const areaName = (a) => (a.cidr ? `${a.name} (${a.cidr})` : a.name);

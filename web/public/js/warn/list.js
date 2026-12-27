@@ -1,14 +1,14 @@
 // The warnings: list with filter, acknowledging, muting, and the part on the page of a server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.9.0';
-import { get, post } from '../api.js?v=0.9.0';
-import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.9.0';
-import { app } from '../state.js?v=0.9.0';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.9.0';
-import { canSomewhere } from '../inventory/common.js?v=0.9.0';
-import { createList } from '../lists/list.js?v=0.9.0';
-import { areaFields } from '../lists/common.js?v=0.9.0';
-import { num } from '../lists/shares.js?v=0.9.0';
-import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.9.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.10.0';
+import { get, post } from '../api.js?v=0.10.0';
+import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.10.0';
+import { app } from '../state.js?v=0.10.0';
+import { errBox, formError, table, rowButton } from '../ui.js?v=0.10.0';
+import { canSomewhere } from '../inventory/common.js?v=0.10.0';
+import { createList } from '../lists/list.js?v=0.10.0';
+import { areaFields } from '../lists/common.js?v=0.10.0';
+import { num } from '../lists/shares.js?v=0.10.0';
+import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.10.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
 const RULE_IDS = ['security', 'updates', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
@@ -64,16 +64,21 @@ function cells(fail) {
 
 const LABELS = { level: 'warn.level', what: 'warn.what', raised: 'warn.raised', handled: 'warn.handled', action: 'key.action' };
 
+/** What the list of warnings and a tile with it have in common; fail: shows an error of an action. */
+export function warningParts(fail) {
+  const show = cells(fail);
+  const column = (id) => ({ id, label: t(LABELS[id]), cell: show[id] });
+  return { path: '/warnings', rows: d => d.warnings, sort: '',
+    columns: [column('what'), column('level'), { id: 'host', label: t('nav.host'), cell: (w) => h('a', { href: `#/hosts/${w.host_id}` }, w.host_name) }, column('raised'), column('handled'), column('action')],
+    groups: [{ by: 'rule', label: t('warn.rule'), name: (v) => t(`warn.rule_${v}`) }, { by: 'level', label: t('warn.level'), name: (v) => levelBadge(v), colour: (v) => v, order: WORST },
+      { by: 'network', label: t('host.network'), name: (v, x) => x }, { by: 'list', label: t('host.lists'), name: (v, x) => x }] };
+}
+
 /** The list of all warnings, the most urgent first. */
 export async function warningsView(query) {
   let fail = null;
-  const show = cells((e) => fail(e));
-  const column = (id) => ({ id, label: t(LABELS[id]), cell: show[id] });
   const l = createList({
-    kind: 'warnings', path: '/warnings', rows: d => d.warnings, filters: ['state', 'level', 'rule', 'network', 'list', 'host'], sort: '', unit: t('nav.warnings'),
-    columns: [column('what'), column('level'), { id: 'host', label: t('nav.host'), cell: (w) => h('a', { href: `#/hosts/${w.host_id}` }, w.host_name) }, column('raised'), column('handled'), column('action')],
-    groups: [{ by: 'rule', label: t('warn.rule'), name: (v) => t(`warn.rule_${v}`) }, { by: 'level', label: t('warn.level'), name: (v) => levelBadge(v), colour: (v) => v, order: WORST },
-      { by: 'network', label: t('host.network'), name: (v, x) => x }, { by: 'list', label: t('host.lists'), name: (v, x) => x }],
+    kind: 'warnings', ...warningParts((e) => fail(e)), filters: ['state', 'level', 'rule', 'network', 'list', 'host'], unit: t('nav.warnings'),
     count: (n) => t('warn.count', { n: num(n) }), none: (filtered) => t(filtered ? 'warn.none_found' : 'warn.none'),
     pick: { may: (w) => w.can_handle && !w.resolved_at, key: (w) => w.id, name: what, text: (n) => t('key.chosen', { n }), all: t('found.select_all'), none: t('host.select_none'),
       actions: (list) => [h('button', { type: 'button', class: 'btn small', onclick: () => handleDialog(list, false) }, t('warn.ack_chosen')), h('button', { type: 'button', class: 'btn small', onclick: () => handleDialog(list, true) }, t('warn.mute_chosen'))] },
