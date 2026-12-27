@@ -52,7 +52,11 @@ type Suggestion struct {
 	Can     bool       `json:"can_decide"`
 }
 
-const from = `suggestions g LEFT JOIN sites s ON s.id=g.site_id JOIN hosts h ON h.id=coalesce(g.host_id, s.host_id) LEFT JOIN privacy v ON v.site_id=g.site_id OR v.host_id=g.host_id`
+const (
+	things = `suggestions g LEFT JOIN sites s ON s.id=g.site_id JOIN hosts h ON h.id=coalesce(g.host_id, s.host_id)`
+	from   = things + ` LEFT JOIN privacy v ON v.site_id=g.site_id OR v.host_id=g.host_id`
+	order  = ` ORDER BY coalesce(s.name, h.name::text), h.name, g.site_id, array_position(ARRAY['contact','purpose','legal','retention','processor','comment'], g.what), g.id`
+)
 
 // seen: who is responsible is shown only to those who may see contacts.
 func seen(p *auth.Principal) string {
@@ -125,7 +129,7 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		id   int64
 		name string
 		cond string
-	}{{f.Host, "host", `h.id=@host`}, {f.Site, "site", `g.site_id=@site`}, {f.Source, "source", `EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id AND p.source_id=@source)`},
+	}{{f.Host, "host", `(g.host_id=@host OR g.site_id IN (SELECT id FROM sites WHERE host_id=@host))`}, {f.Site, "site", `g.site_id=@site`}, {f.Source, "source", `EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id AND p.source_id=@source)`},
 		{f.List, "list", `h.id IN (SELECT host_id FROM host_list_members WHERE list_id=@list)`}, {f.Net, "network", `h.ip <<= (SELECT cidr::inet FROM networks WHERE id=@network)`}} {
 		if x.id != 0 {
 			a[x.name] = x.id
@@ -158,11 +162,12 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 		f.Page = 1
 	}
 	out := &Page{Page: f.Page, Limit: f.Limit}
-	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM `+from+` WHERE `+where, a).Scan(&out.Total); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM `+things+` WHERE `+where, a).Scan(&out.Total); err != nil {
 		return nil, err
 	}
 	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
-	rows, err := s.Pool.Query(ctx, `SELECT `+cols(p)+` FROM `+from+` WHERE `+where+` ORDER BY coalesce(s.name, h.name::text), h.name, g.site_id, array_position(ARRAY['contact','purpose','legal','retention','processor','comment'], g.what), g.id LIMIT @limit OFFSET @offset`, a)
+	// which ones first, then all about these few
+	rows, err := s.Pool.Query(ctx, `SELECT `+cols(p)+` FROM `+from+` WHERE g.id = ANY(ARRAY(SELECT g.id FROM `+things+` WHERE `+where+order+` LIMIT @limit OFFSET @offset))`+order, a)
 	if err != nil {
 		return nil, err
 	}
