@@ -2,7 +2,8 @@
 // 127.0.0.2:8093, 127.0.0.10:8093 and, with websites, 127.0.0.9:8093. Every key of the user "inventar" is accepted; nothing
 // is ever executed. POST /key and /kernel on 127.0.0.1:8094 give the first
 // one another host key or kernel, POST /folder changes its /etc/app, POST /shop changes a file of the WordPress of the
-// third one and takes a website and Redis away, POST /docker its container "web". There is also the internet it knows.
+// third one and takes a website and Redis away, POST /docker its container "web". POST /model starts the language model.
+// There is also the internet it knows.
 package main
 
 import (
@@ -10,9 +11,11 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
+	"github.com/mtsonline/serverinventory/internal/modeltest"
 	"github.com/mtsonline/serverinventory/internal/sshtest"
 )
 
@@ -44,6 +47,11 @@ func main() {
 		hosts[0].Lock()
 		defer hosts[0].Unlock()
 		hosts[0].Key = sshtest.NewKey()
+	})
+	http.HandleFunc("POST /model", func(http.ResponseWriter, *http.Request) {
+		if _, err := modeltest.Start(os.Getenv("SI_MODEL_SOCKET")); err != nil {
+			log.Print(err)
+		}
 	})
 	http.HandleFunc("POST /kernel", func(http.ResponseWriter, *http.Request) {
 		hosts[0].Lock()

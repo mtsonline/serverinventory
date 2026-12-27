@@ -50,6 +50,7 @@ serverinventory collect            start the collector, which reads the hosts ov
 serverinventory collector-key      make a new key file for the collector (never replaces one)
 serverinventory admin EMAIL [NAME] create or promote an administrator
 serverinventory login-link EMAIL  print a login link (when no mail can be sent)
+serverinventory model FOLDER       fetch the small language model for the notes (2.7 GB) into a folder
 serverinventory version            print the version
 Settings come from environment variables, see README.`
 
@@ -73,6 +74,12 @@ func main() {
 		err = admin(ctx, os.Args[2:])
 	case "login-link":
 		err = loginLink(ctx, os.Args[2:])
+	case "model":
+		if len(os.Args) != 3 {
+			err = errors.New("usage: serverinventory model FOLDER")
+			break
+		}
+		err = model.Fetch(ctx, model.Chosen, os.Args[2])
 	case "version":
 		fmt.Println(version)
 	default:

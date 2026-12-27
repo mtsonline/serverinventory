@@ -89,10 +89,11 @@ func (c *Collector) model(ctx context.Context, every time.Duration) {
 		}
 		return
 	}
+	pause := min(modelPause, 15*every) // shorter in tests
 	var looked time.Time
 	ready := false
 	c.each(ctx, every, func() (bool, error) {
-		if time.Since(looked) > modelPause {
+		if time.Since(looked) > pause {
 			name, err := c.Model.Name(ctx)
 			if ctx.Err() != nil {
 				return false, ctx.Err()

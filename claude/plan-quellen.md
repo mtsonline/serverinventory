@@ -68,10 +68,9 @@ mit dem bekannten Server, nie mit dem, was DNS sagt; höchstens fünf Seiten, nu
 Vorschlag. Übernommen werden nur Zuständige. Schalter `visit` je Server, Liste, Netz oder überall. Webseiten in Containern werden nicht besucht:
 Sie sind meist über einen Proxy erreichbar, der selbst als Webseite erscheint.
 
-## 9c: Modell (Entwurf)
+## 9c: Modell
 
-- Eigener Container ohne Netz und ohne Zugang zur Datenbank; ohne ihn laufen die festen Regeln weiter.
-- Auswahl nach einer Messung mit deutschen und englischen Beispielen auf reiner CPU, Ergebnis kommt hierher.
+Gebaut, siehe `plan-modell.md`.
 
 ## Fertig, wenn
 

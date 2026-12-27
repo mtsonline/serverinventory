@@ -182,6 +182,24 @@ Schlüssel bleiben gleich.
 
 **Updates:** `git pull && docker compose up -d`. Änderungen an der Datenbank laufen beim Start von selbst.
 
+### Sprachmodell (freiwillig)
+
+Ein kleines Sprachmodell liest in „Quellen“ und beim Besuch von Webseiten auch gewöhnliche Sätze, in denen feste Regeln
+nichts erkennen, deutsch und englisch. Es läuft nur auf dem eigenen Rechner, in einem Container ohne Netz und ohne Zugang
+zur Datenbank, und sieht nur Text, aus dem Zeilen mit Passwörtern und Schlüsseln entfernt sind. Alles, was es findet, ist
+ein Vorschlag mit Fundstelle.
+
+- **Einschalten:** `./scripts/setup-server.sh` fragt danach, dann `docker compose up -d`. Beim ersten Mal lädt es das
+  Modell (Qwen3.5 mit 4 Milliarden Parametern, Apache 2.0, 2,7 GB) von Docker Hub und prüft die Prüfsumme.
+- **Bedarf:** etwa 5 GB Arbeitsspeicher, keine Grafikkarte. Auf vier Prozessorkernen dauert ein Absatz etwa 5 Sekunden.
+  Die Absätze warten in der Datenbank und werden nacheinander gelesen, jeder nur einmal. `SI_MODEL_THREADS` begrenzt die Kerne.
+- **Mit NVIDIA-Grafikkarte:** `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` in `.env` eintragen (nötig ist das
+  NVIDIA Container Toolkit). Für andere Karten lässt sich mit `SI_MODEL_IMAGE` ein anderes Image von llama.cpp wählen.
+- **Ausschalten:** `docker compose --profile model rm -sf model model-file`, dann das Skript erneut ausführen und
+  `docker compose up -d`. Die festen Regeln gelten weiter.
+
+Wie gut es ist und wie es ausgewählt wurde, steht in `claude/plan-modell.md`; `tests/model/run.sh` misst es nach.
+
 ### Sicherung
 
 Drei Dinge sichern, und zwar **getrennt voneinander**:
@@ -237,9 +255,11 @@ Beides steht im Protokoll.
 | `SI_OSV_URL`, `SI_DOCKERHUB_URL` | optional: eigene Spiegel für die Listen bekannter Sicherheitslücken von OSV und für Docker Hub (z. B. ein Pull-Through-Cache) |
 | `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
 | `SI_SOURCES_DIR` | nur Sammler: Verzeichnis mit den Ordnern für „Quellen“, Standard `/sources` |
+| `SI_MODEL_SOCKET` | nur Sammler: Socket des Sprachmodells, leer: keines |
 | `SI_APP_URL` | nur Sammler: Adresse der App, über die er die Außenstellen erreicht, Standard `http://app:8080` |
 | `SI_HELPER_DIR` | Ordner mit den Helfer-Programmen zum Herunterladen, Standard `/helpers` (im Image vorhanden) |
 | `SI_SOURCES` | nur in `.env` für Compose: dieser Ordner des Rechners wird zu `/sources`, Standard `./sources` |
+| `SI_MODEL_THREADS`, `SI_MODEL_IMAGE` | nur in `.env` für Compose: Prozessorkerne und Image für das Sprachmodell |
 | `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
 
 ## Entwicklung und Tests

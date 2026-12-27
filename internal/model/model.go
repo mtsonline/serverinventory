@@ -150,6 +150,8 @@ var shown = []struct {
 	{Passage{[]string{"survey.example.net"}, "We collect feedback from visitors here. Answers are deleted after 90 days, contact details after a year. The page runs at Cloudbox Inc, call Olivia Ops when it is down."},
 		[]Answer{{1, "purpose", "collect feedback from visitors"}, {1, "retention", "90 days"}, {1, "retention", "a year"}, {1, "processor", "Cloudbox Inc"}, {1, "technical", "Olivia Ops"}}},
 	{Passage{[]string{"alt.example.net"}, "Früher war Bernd Bald zuständig. Wer macht das jetzt?"}, []Answer{}},
+	{Passage{[]string{"www.example.net"}, "Impressum\nFilmklub Nordstadt\nHafengasse 3, 8888 Nordstadt\nObmann: Kurt Kranz\nTelefon 09 8765432\nWebdesign: Studio Blau"},
+		[]Answer{{1, "business", "Filmklub Nordstadt"}}},
 	{Passage{[]string{"proxy1.example.net", "proxy2.example.net"}, "Beide verteilen die Anfragen an die Anwendungen, proxy2 springt nur ein, wenn proxy1 steht. Zuständig ist die Netzwerkgruppe."},
 		[]Answer{{1, "purpose", "verteilen die Anfragen an die Anwendungen"}, {2, "purpose", "springt nur ein, wenn proxy1 steht"}, {1, "technical", "Netzwerkgruppe"}, {2, "technical", "Netzwerkgruppe"}}},
 }

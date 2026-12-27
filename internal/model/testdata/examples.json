@@ -78,18 +78,18 @@
  {
   "id": "en06",
   "things": [
-   "shop.example.com",
-   "wiki.example.com"
+   "wiki.example.com",
+   "shop.example.com"
   ],
   "text": "Ask Anna Placeholder about anything on wiki.example.com. The shop at shop.example.com belongs to the sales team.",
   "want": [
    {
-    "thing": 1,
+    "thing": 2,
     "what": "business",
     "quote": "sales team"
    },
    {
-    "thing": 2,
+    "thing": 1,
     "what": "technical",
     "quote": "Anna Placeholder"
    }

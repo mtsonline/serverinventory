@@ -30,18 +30,18 @@ type Passage struct {
 	Excerpt  string    `json:"excerpt"`
 }
 
-// Key: the same passage is asked only once.
-func (p *Passage) Key(name string) []byte {
-	return sum(strings.Join(append([]string{model.Version, name, p.Text}, p.Things...), "\x1f"))
+// Key: the same passage is asked only once, also after a change of the model.
+func (p *Passage) Key() []byte {
+	return sum(strings.Join(append([]string{model.Version, p.Text}, p.Things...), "\x1f"))
 }
 
 const minAsked = 15 // letters besides names
 
 // hint: words without which a passage says nothing the model looks for. Wide
-// on purpose; it only spares the model what is plainly something else.
-var hint = regexp.MustCompile(`(?i)(zuständ|verantwort|kümmer|betreu|betreib|betrieb|gehör|gehost|hosting|ansprech|kontakt|wend|frag|meld|ruf|hilft|schaut|macht|pfleg|wart|admin|technik|leit|eigent|inhaber|übernomm|übernimmt|vertret|` +
-	`zweck|dient|dafür|für d|für uns|nutz|verwend|läuft|liegt bei|verwalt|zeigt|speicher|sammel|sammelt|verkauf|verschick|buch|bestell|reserve|produktion|test|lösch|aufbewahr|aufgehoben|heben|entfernt|verschwind|datenschutz|` +
-	`respons|owne|own|belong|contact|ask|call|write to|reach|look|maint|care|charge|run|operat|manage|team|handle|keep|kept|host|purpose|used|use|serve|store|hold|collect|sell|send|delete|remov|wipe|retain|disappear|privacy|data protection|backup|sicher)`)
+// on purpose, and two words like a name are enough; it only spares the model what is plainly something else.
+var hint = regexp.MustCompile(`(?i:zuständ|verantwort|kümmer|betreu|betreib|betrieb|gehör|gehost|hosting|ansprech|kontakt|wend|frag|meld|ruf|hilft|schaut|macht|hält|halt|lauf|richtige|fällt|pfleg|wart|admin|technik|leit|eigent|inhaber|übernomm|übernimmt|vertret|` +
+	`zweck|dient|dafür|für d|für uns|nutz|verwend|läuft|liegt bei|verwalt|zeigt|speicher|sammel|verkauf|verschick|buch|bestell|reserve|produktion|test|lösch|aufbewahr|aufgehoben|heben|entfernt|verschwind|datenschutz|` +
+	`respons|owne|own|belong|contact|ask|call|write to|reach|look|maint|care|charge|run|operat|manage|team|handle|keep|kept|host|purpose|used|use|serve|store|hold|collect|sell|send|delete|remov|wipe|retain|disappear|privacy|data protection|backup|sicher)|\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+`)
 
 // Passages returns the running text of a cleaned file that says something about
 // known things. What has a label is left to the rules.

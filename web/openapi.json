@@ -12757,6 +12757,27 @@
     }
    }
   },
+  "/model": {
+   "get": {
+    "operationId": "model",
+    "summary": "State of the language model that reads passages for suggestions (sources.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelStatus"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/sources": {
    "get": {
     "operationId": "sources",
@@ -19987,6 +20008,14 @@
      "skipped": {
       "type": "integer"
      },
+     "waiting": {
+      "type": "integer",
+      "description": "passages the language model has not read yet"
+     },
+     "unasked": {
+      "type": "integer",
+      "description": "passages read with fixed rules only: too many, or the model could not cope with them"
+     },
      "open": {
       "type": "integer",
       "description": "suggestions nobody has decided about"
@@ -20009,6 +20038,35 @@
      "next_at": {
       "type": "string",
       "format": "date-time"
+     }
+    }
+   },
+   "ModelStatus": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "off",
+       "ok",
+       "unreachable"
+      ],
+      "description": "off: not set up"
+     },
+     "name": {
+      "type": "string"
+     },
+     "seen_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "last reached"
+     },
+     "waiting": {
+      "type": "integer",
+      "description": "passages it has not read yet"
      }
     }
    },
@@ -20078,6 +20136,10 @@
      "verified": {
       "type": "boolean",
       "description": "false: read without a valid certificate"
+     },
+     "model": {
+      "type": "boolean",
+      "description": "found by the language model, not by a fixed rule"
      },
      "seen_at": {
       "type": "string",

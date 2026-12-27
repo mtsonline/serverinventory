@@ -30,6 +30,7 @@ type At struct {
 	Line     int       `json:"line"`
 	Excerpt  string    `json:"excerpt"` // empty when the person may not see who is responsible
 	Verified bool      `json:"verified"`
+	Model    bool      `json:"model"` // found by the language model, not by a rule
 	Seen     time.Time `json:"seen_at"`
 }
 
@@ -76,7 +77,7 @@ func cols(p *auth.Principal) string {
 		WHEN g.what='processor' THEN CASE v.processing WHEN 'none' THEN 'none' WHEN 'some' THEN (SELECT string_agg(x->>'name', ', ') FROM jsonb_array_elements(v.processors) x) END END,
 	g.state, coalesce((SELECT name FROM users WHERE id=g.decided_by), ''), g.decided_at, g.created_at,
 	coalesce((SELECT json_agg(json_build_object('source', coalesce(q.name, ''), 'file', p.file, 'line', p.line, 'excerpt', CASE WHEN ` + inventory.HostsWith(p, inventory.PermContactsRead) + ` THEN p.excerpt ELSE '' END,
-		'verified', p.verified, 'seen_at', p.seen_at) ORDER BY q.name NULLS FIRST, p.file, p.line) FROM (SELECT * FROM suggestion_places WHERE suggestion_id=g.id ORDER BY id LIMIT 20) p LEFT JOIN sources q ON q.id=p.source_id), '[]'), ` + deciding(p)
+		'verified', p.verified, 'model', p.model, 'seen_at', p.seen_at) ORDER BY q.name NULLS FIRST, p.file, p.line) FROM (SELECT * FROM suggestion_places WHERE suggestion_id=g.id ORDER BY id LIMIT 20) p LEFT JOIN sources q ON q.id=p.source_id), '[]'), ` + deciding(p)
 }
 
 func scanSuggestion(r pgx.CollectableRow) (Suggestion, error) {

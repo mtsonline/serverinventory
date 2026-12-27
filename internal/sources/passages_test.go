@@ -2,6 +2,8 @@ package sources
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -81,8 +83,8 @@ Hier läuft die Buchung der Räume für alle Schulen.
 	long := strings.Repeat("Um shop.example.com kümmert sich jemand mit Namen. ", 100)
 	n := 0
 	for _, p := range Passages(x, "doc", long, nil) {
-		if len(p.Text) > model.MaxText {
-			t.Errorf("%d characters", len(p.Text))
+		if len([]rune(p.Text)) > model.MaxText {
+			t.Errorf("%d characters", len([]rune(p.Text)))
 		}
 		n += strings.Count(p.Text, "kümmert")
 	}
@@ -111,5 +113,27 @@ func TestVisitModel(t *testing.T) {
 	}
 	if i := p[0].Items("x", []model.Answer{{Thing: 1, What: "business", Quote: "Eva Muster"}}); len(i) != 1 || i[0].Line != 3 {
 		t.Errorf("%+v", i)
+	}
+}
+
+// TestHint: what the model is spared must not be what it is there for.
+func TestHint(t *testing.T) {
+	for _, f := range []string{"examples.json", "control.json"} {
+		b, err := os.ReadFile("../model/testdata/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var list []struct {
+			Text string         `json:"text"`
+			Want []model.Answer `json:"want"`
+		}
+		if err := json.Unmarshal(b, &list); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range list {
+			if len(e.Want) > 0 && !hint.MatchString(e.Text) {
+				t.Errorf("%s: %s", f, e.Text)
+			}
+		}
 	}
 }

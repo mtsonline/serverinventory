@@ -812,6 +812,35 @@ test('sources: add, confirm the Git server, suggestions, visit of a website', as
   await expect(row(/^Betrieb/)).toHaveCount(0);
 });
 
+test('sources: the language model reads ordinary sentences', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  // the language model reads what the rules cannot; until it runs, the passage waits
+  await page.goto('/#/sources');
+  await h1(page, 'Quellen');
+  const row = (name) => page.getByRole('row', { name }), model = page.locator('p.model');
+  await expect(model).toContainText('Das Sprachmodell antwortet nicht');
+  await page.getByRole('button', { name: 'Quelle anlegen' }).click();
+  await dialog(page).getByLabel('Name', { exact: false }).first().fill('Notizen');
+  await dialog(page).getByLabel('Art', { exact: true }).selectOption('folder');
+  await dialog(page).getByRole('textbox', { name: /^Ordner/ }).fill('notiz');
+  await confirm(page);
+  await expect(row(/^Notizen/)).toContainText('Absätze, die noch auf das Sprachmodell warten: 1', { timeout: 30_000 });
+  await checkA11y(page, 'sources without the model');
+  await page.request.post('http://127.0.0.1:8094/model');
+  await expect.poll(() => sql('SELECT state FROM model_status'), { timeout: 60_000 }).toBe('ok');
+  await page.reload();
+  await expect(model).toContainText('✓ test-model läuft');
+  await expect(row(/^Notizen/).getByRole('link', { name: /Vorschläge aus Notizen/ })).toBeVisible({ timeout: 30_000 });
+  await expect(row(/^Notizen/)).not.toContainText('auf das Sprachmodell warten');
+  await row(/^Notizen/).getByRole('link', { name: /Vorschläge aus Notizen/ }).click();
+  const item = (what) => page.locator('.suggestion').filter({ has: page.locator('p.muted').getByText(what, { exact: true }) });
+  await expect(page.locator('main > .count')).toHaveText('1 Vorschlag');
+  await expect(item('Zuständig: Technik')).toContainText('Nora Notiz');
+  await item('Zuständig: Technik').locator('summary').click();
+  await expect(item('Zuständig: Technik')).toContainText('Vom Sprachmodell gefunden, nicht von einer festen Regel.');
+  await checkA11y(page, 'suggestion of the model');
+});
+
 test('connections on a small screen', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   await page.setViewportSize({ width: 320, height: 640 });

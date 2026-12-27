@@ -45,10 +45,21 @@ func (s *Service) Model(ctx context.Context, p *auth.Principal) (*ModelStatus, e
 	return &m, err
 }
 
-// SetModel writes down how the collector finds the model. Without a name the last one stays.
+// SetModel writes down how the collector finds the model. Without a name the
+// last one stays. Without a model nothing waits for it any more.
 func SetModel(ctx context.Context, pool *pgxpool.Pool, state, name string) error {
-	_, err := pool.Exec(ctx, `UPDATE model_status SET state=$1, name=CASE WHEN $2 = '' THEN name ELSE left($2, 200) END, seen_at=CASE WHEN $1 = 'ok' THEN now() ELSE seen_at END`, state, name)
-	return err
+	return db.Tx(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE model_status SET state=$1, name=CASE WHEN $2 = '' THEN name ELSE left($2, 200) END, seen_at=CASE WHEN $1 = 'ok' THEN now() ELSE seen_at END`, state, name); err != nil || state != "off" {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('suggestions', 0))`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM model_questions WHERE answers IS NULL`); err != nil {
+			return err
+		}
+		return sweep(ctx, tx)
+	})
 }
 
 type question struct {
@@ -66,8 +77,8 @@ type open struct {
 // questions looks up what the model has said about these passages.
 func questions(ctx context.Context, q db.Querier, source int64, passages []asked) (*open, error) {
 	o := &open{all: [][]byte{}}
-	var state, name string
-	if err := q.QueryRow(ctx, `SELECT state, name FROM model_status`).Scan(&state, &name); err != nil {
+	var state string
+	if err := q.QueryRow(ctx, `SELECT state FROM model_status`).Scan(&state); err != nil {
 		return nil, err
 	}
 	rows, err := q.Query(ctx, `SELECT key, answers FROM model_questions WHERE source_id=$1 AND answers IS NOT NULL`, source)
@@ -85,7 +96,7 @@ func questions(ctx context.Context, q db.Querier, source int64, passages []asked
 	}
 	at := map[string]int{}
 	for _, p := range passages {
-		k := p.Key(name)
+		k := p.Key()
 		if a, ok := have[string(k)]; ok {
 			o.all, o.found = append(o.all, k), append(o.found, p.Items(p.File, a)...)
 			continue
@@ -210,13 +221,16 @@ func answered(ctx context.Context, pool *pgxpool.Pool, source int64, key []byte,
 		for _, p := range now {
 			items = append(items, p.Items(p.File, answers)...)
 		}
-		if items, err = known(ctx, tx, items); err != nil || len(items) == 0 {
+		if items, err = known(ctx, tx, items); err != nil {
 			return err
 		}
 		if items, err = notFound(ctx, tx, source, items); err != nil {
 			return err
 		}
-		return insert(ctx, tx, "source_id", source, items)
+		if err := insert(ctx, tx, "source_id", source, items); err != nil {
+			return err
+		}
+		return sweep(ctx, tx)
 	})
 }
 

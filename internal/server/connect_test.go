@@ -20,6 +20,7 @@ import (
 
 	"github.com/mtsonline/serverinventory/internal/collect"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/model"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/sshtest"
 	"github.com/mtsonline/serverinventory/internal/vault"
@@ -35,8 +36,9 @@ type field struct {
 	behind map[string]*sshtest.Host
 	stop   func()
 	key    *vault.PrivateKey
-	real   bool   // hosts are real servers, not played ones
-	texts  string // folder with sources
+	real   bool          // hosts are real servers, not played ones
+	texts  string        // folder with sources
+	model  *model.Client // nil: none
 	// other servers by the address they have here
 	outside map[string]string
 }
@@ -74,7 +76,7 @@ func (f *field) dial(_ context.Context, address, port string) (net.Conn, netip.A
 func (f *field) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup, Sources: f.texts}
+	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup, Sources: f.texts, Model: f.model}
 	if f.real {
 		c.Dial = nil
 	}

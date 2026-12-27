@@ -191,13 +191,12 @@ func Store(ctx context.Context, pool *pgxpool.Pool, id int64, visit bool, items 
 		if err := insert(ctx, tx, from, id, items); err != nil {
 			return err
 		}
-		if err := Tidy(ctx, tx, before); err != nil {
-			return err
+		if done != nil {
+			if err := done(tx); err != nil {
+				return err
+			}
 		}
-		if done == nil {
-			return nil
-		}
-		return done(tx)
+		return Tidy(ctx, tx, before)
 	})
 }
 
@@ -267,9 +266,18 @@ func Fail(ctx context.Context, pool *pgxpool.Pool, id int64, state, offered stri
 func NewProblem(state string, err error) error { return &Problem{state, err} }
 
 // Tidy deletes suggestions that stand nowhere any more: the open ones, and all
-// with a person in them, who is not kept longer than the text about them.
+// with a person in them, who is not kept longer than the text about them. As
+// long as the model has something to read, a decision about a person waits: the
+// same may stand in a passage that only changed a little.
 func Tidy(ctx context.Context, tx pgx.Tx, ids []int64) error {
-	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.id = ANY($1) AND (g.state='open' OR g.what='contact') AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`, ids)
+	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.id = ANY($1) AND (g.state='open' OR g.what='contact' AND NOT EXISTS (SELECT 1 FROM model_questions WHERE answers IS NULL))
+		AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`, ids)
+	return err
+}
+
+// sweep does what Tidy had to leave, once the model has read everything.
+func sweep(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `DELETE FROM suggestions g WHERE g.what='contact' AND NOT EXISTS (SELECT 1 FROM model_questions WHERE answers IS NULL) AND NOT EXISTS (SELECT 1 FROM suggestion_places p WHERE p.suggestion_id=g.id)`)
 	return err
 }
 

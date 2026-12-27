@@ -68,11 +68,52 @@ services:
       SI_DATABASE_URL: postgres://serverinventory:${SI_DB_PASSWORD}@db:5432/serverinventory?sslmode=disable
       SI_COLLECTOR_KEY_FILE: /keys/collector.key
       SI_APP_URL: http://app:8080 # dort trifft er die Außenstellen
+      SI_MODEL_SOCKET: ${SI_MODEL_SOCKET:-} # leer: ohne Sprachmodell
     volumes:
+      - model-socket:/run/model
       - collector-key:/keys
       - ${SI_SOURCES:-./sources}:/sources:ro # Ordner mit Texten für „Quellen“; er liest sie nur
     networks: [internal, web]
     read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  # Kleines Sprachmodell für „Quellen“ und Webseitenbesuche (freiwillig, Profil „model“). Es hat kein Netz und
+  # keinen Zugang zur Datenbank: Der Sammler gibt ihm bereinigte Absätze über einen Socket. Mit NVIDIA-Grafikkarte
+  # zusätzlich docker-compose.gpu.yml verwenden (README, „Sprachmodell“).
+  model-file:
+    image: ghcr.io/mtsonline/serverinventory:${SI_IMAGE_TAG:-latest}
+    pull_policy: always
+    profiles: [model]
+    restart: "no"
+    command: ["model", "/model"] # lädt es einmal (2,7 GB) und prüft die Prüfsumme
+    volumes:
+      - model:/model
+      - model-socket:/run/model
+    networks: [web]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  model:
+    image: ${SI_MODEL_IMAGE:-ghcr.io/ggml-org/llama.cpp:server}
+    profiles: [model]
+    restart: unless-stopped
+    depends_on:
+      model-file:
+        condition: service_completed_successfully
+    user: "65532:65532"
+    command: ["--model", "/model/model.gguf", "--alias", "Qwen3.5 4B", "--host", "/run/model/model.sock", "--ctx-size", "4096", "--parallel", "1", "--cache-ram", "0",
+      "--threads", "${SI_MODEL_THREADS:--1}", "--jinja", "--offline"]
+    volumes:
+      - model:/model:ro
+      - model-socket:/run/model
+    network_mode: none
+    cpu_shares: 256 # alles andere geht vor
+    read_only: true
+    tmpfs: [/tmp]
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -104,5 +145,7 @@ networks:
 volumes:
   db:
   collector-key:
+  model:
+  model-socket:
   caddy:
   caddy-config:

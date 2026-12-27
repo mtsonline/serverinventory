@@ -2,7 +2,7 @@
 -- Ein Absatz (bereinigt) steht nur hier, bis das Modell ihn gelesen hat; danach bleibt nur die Antwort.
 CREATE TABLE model_questions (
   source_id   bigint NOT NULL REFERENCES sources ON DELETE CASCADE,
-  key         bytea NOT NULL,                -- Prüfsumme über Absatz, Namen, Modell und Fassung der Frage
+  key         bytea NOT NULL,                -- Prüfsumme über Absatz, Namen und Fassung der Frage
   files       text[] NOT NULL,               -- darin steht der Absatz
   places      jsonb,                         -- Absatz mit Fundstellen, leer sobald beantwortet
   answers     jsonb,                         -- leer: noch nicht gefragt
