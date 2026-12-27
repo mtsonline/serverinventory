@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { loginByCommand, checkA11y, menu, track, writeRequests } from './helpers.js';
 
@@ -653,4 +655,199 @@ test('containers: state, flaws, newer image, what is inside, forget', async ({ p
   await expect(card(page, 'Angaben')).toContainText('privilegiert');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await checkA11y(page, 'container, small and dark');
+});
+
+test('helpers: set up, report, confirm, block', async ({ page, request }) => {
+  const csrf = { 'X-Requested-With': 'serverinventory' };
+  const helper = (token) => ({ post: async (path, data, want = 200) => {
+    const r = await request.post(`/api/v1/helper/${path}`, { data, headers: token ? { ...csrf, Authorization: `Helper ${token}` } : csrf });
+    expect(r.status(), path).toBe(want);
+    return r.json();
+  } });
+  /** What a helper does: ask, report, done. */
+  const report = async (token, name) => {
+    const f = helper(token);
+    await expect.poll(async () => (await f.post('next', { hostname: name, system: 'linux/amd64', version: 'e2e', root: true })).check, { timeout: 15_000 }).toBe(true);
+    await f.post('report', { module: 'system', values: { os_name: 'Debian GNU/Linux 13', os_id: 'debian', os_version: '13', hostname: name, cpu_count: 4 }, unread: {} });
+    await f.post('done', { problem: '' });
+  };
+  const about = (hostname) => ({ hostname, system: 'linux/amd64', version: 'e2e', root: true });
+  const code = async () => (await dialog(page).getByRole('region', { name: 'Code, nach dem das Programm fragt' }).textContent()).trim();
+
+  await loginByCommand(page, 'admin@example.com');
+  await addServer(page, '10.99.0.1', 'innen');
+  await expect(card(page, 'Helfer')).toContainText('kein Helfer eingerichtet');
+  await card(page, 'Helfer').getByRole('button', { name: 'Helfer einrichten' }).click();
+  const shell = dialog(page).getByRole('region', { name: 'Auf dem Server ausführen' });
+  await expect(shell).toContainText('sha256sum -c');
+  await checkA11y(page, 'set up a helper');
+  // the command really fetches a program with this checksum
+  const text = await shell.textContent();
+  const file = await request.get(text.match(/http\S+program\/\S+/)[0]);
+  expect(createHash('sha256').update(await file.body()).digest('hex')).toBe(text.match(/[0-9a-f]{64}/)[0]);
+  await dialog(page).getByLabel('System').selectOption({ label: 'Windows (x86-64)' });
+  await expect(dialog(page).getByRole('region', { name: /PowerShell als Administrator/ })).toContainText('Get-FileHash');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkA11y(page, 'set up a helper, small');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { token } = await helper().post('join', { code: await code(), ...about('innen') });
+  await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+  await expect(card(page, 'Helfer')).toContainText('Meldet sich');
+  await report(token, 'innen');
+  await page.reload();
+  await state(page, '✓ Vollständig gelesen');
+  await expect(card(page, 'System')).toContainText('Debian GNU/Linux 13');
+  await expect(card(page, 'Verbindung')).toContainText('Über den Helfer am Server');
+  await checkA11y(page, 'server with a helper');
+
+  // blocked: refused at once, the data stays
+  await card(page, 'Helfer').getByRole('button', { name: 'Helfer sperren' }).click();
+  await confirm(page, 'Helfer sperren');
+  await expect(card(page, 'Helfer')).toContainText('kein Helfer eingerichtet');
+  await helper(token).post('next', about('innen'), 401);
+  await expect(card(page, 'System')).toContainText('Debian GNU/Linux 13');
+
+  // many: a code, and each one is confirmed
+  await menu(page, 'Helfer');
+  await h1(page, 'Helfer');
+  await page.getByRole('button', { name: 'Sammelcode erzeugen' }).click();
+  await dialog(page).getByRole('button', { name: 'Code erzeugen' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Gib einen Namen an');
+  await dialog(page).getByLabel('Bezeichnung des Codes').fill('Rollout');
+  await checkA11y(page, 'code for many');
+  await dialog(page).getByRole('button', { name: 'Code erzeugen' }).click();
+  const many = await code();
+  const tokens = [];
+  for (const name of ['innen', 'neu1', 'fremd']) tokens.push((await helper().post('join', { code: many, ...about(name) })).token);
+  await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByRole('row', { name: /^Rollout/ })).toContainText('47');
+  await checkA11y(page, 'helpers');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await checkA11y(page, 'helpers, dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  await menu(page, 'Übersicht');
+  await expect(page.locator('.tile').filter({ hasText: 'Helfer zu bestätigen' })).toContainText('3');
+  await menu(page, 'Helfer');
+  await page.getByRole('button', { name: 'Bestätigen innen' }).click();
+  await expect(dialog(page).getByLabel('Server', { exact: false }).last()).toContainText('innen');
+  await checkA11y(page, 'confirm a helper');
+  await confirm(page, 'Bestätigen');
+  await expect(page.getByRole('row', { name: /^innen/ })).toHaveCount(0);
+  await report(tokens[0], 'innen');
+  await page.getByRole('button', { name: 'Bestätigen neu1' }).click();
+  await dialog(page).getByLabel('Zu welchem Server gehört er?').selectOption('new');
+  await dialog(page).getByLabel('Adresse').fill('10.99.0.2');
+  await confirm(page, 'Bestätigen');
+  await report(tokens[1], 'neu1');
+  await page.getByRole('button', { name: 'Ablehnen fremd' }).click();
+  await confirm(page, 'Ablehnen');
+  await expect(page.getByText('Kein Helfer wartet')).toBeVisible();
+  await helper(tokens[2]).post('next', about('fremd'), 401);
+  await page.getByRole('button', { name: 'Löschen Rollout' }).click();
+  await confirm(page, 'Löschen');
+  await expect(page.getByText('Es gibt keinen gültigen Sammelcode.')).toBeVisible();
+  await helper().post('join', { code: many, ...about('spät') }, 401);
+  await menu(page, 'Server');
+  await page.getByRole('link', { name: 'neu1', exact: true }).click();
+  await state(page, '✓ Vollständig gelesen');
+});
+
+test('outposts: add, set up, check through, block, delete', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Verbindungen');
+  await page.getByRole('button', { name: 'Zugang anlegen' }).click();
+  await dialog(page).getByLabel('Name', { exact: false }).first().fill('Außen');
+  await dialog(page).getByLabel('Benutzer').fill('inventar');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+
+  // without an outpost the settings say where to get one
+  await addServer(page, '127.0.0.10', 'außen');
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Weg').selectOption('outpost');
+  await dialog(page).getByRole('link', { name: 'Außenstellen' }).click();
+  await h1(page, 'Außenstellen');
+  await expect(page.getByText('Es gibt noch keine Außenstelle.')).toBeVisible();
+  await page.getByRole('button', { name: 'Außenstelle anlegen' }).click();
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Gib der Außenstelle einen Namen');
+  await dialog(page).getByLabel('Name der Außenstelle').fill('Werk 1');
+  await checkA11y(page, 'add an outpost');
+  await confirm(page);
+  const row = (name) => page.getByRole('row', { name: new RegExp(`^${name}`) });
+  await expect(row('Werk 1')).toContainText('Noch nicht eingerichtet');
+  await page.getByRole('button', { name: 'Umbenennen Werk 1' }).click();
+  await dialog(page).getByLabel('Name der Außenstelle').fill('Werk Nord');
+  await confirm(page);
+
+  // the command follows what is typed
+  await page.getByRole('button', { name: 'Einrichten Werk Nord' }).click();
+  const shell = dialog(page).getByRole('region', { name: 'Auf dem Server ausführen' });
+  await expect(shell).toContainText('--networks 192.0.2.0/24');
+  await dialog(page).getByLabel('Erlaubte Netze').fill('127.0.0.10/32, $(rm)');
+  await dialog(page).getByLabel('Erlaubte Ports').fill('8093');
+  await expect(shell).toContainText(/outpost setup --server \S+ --networks 127\.0\.0\.10\/32 --ports 8093$/);
+  await checkA11y(page, 'set up an outpost');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkA11y(page, 'set up an outpost, small');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const code = (await dialog(page).getByRole('region', { name: 'Code, nach dem das Programm fragt' }).textContent()).trim();
+  const program = spawn('/tmp/si-e2e-outpost', [new URL(page.url()).origin, code, '127.0.0.10/32', '8093'], { stdio: 'inherit' });
+  const ended = new Promise(done => { program.on('exit', done); });
+  try {
+    await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+    await expect(async () => { await page.reload(); await expect(row('Werk Nord')).toContainText('Verbunden', { timeout: 500 }); }).toPass({ timeout: 15_000 });
+    await expect(row('Werk Nord')).toContainText('127.0.0.10/32');
+    await checkA11y(page, 'outposts');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await checkA11y(page, 'outposts, dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await checkA11y(page, 'outposts, small');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // a server behind it
+    await menu(page, 'Server');
+    await page.getByRole('link', { name: 'außen', exact: true }).click();
+    await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+    await dialog(page).getByLabel('Weg').selectOption('outpost');
+    await dialog(page).getByLabel('Außenstelle', { exact: false }).last().selectOption({ label: 'Werk Nord' });
+    await dialog(page).getByLabel('Port').fill('8093');
+    await dialog(page).getByLabel('Zugänge hier festlegen').check();
+    await dialog(page).getByRole('button', { name: 'Zugang hinzufügen' }).click();
+    await dialog(page).getByLabel('Zugang', { exact: true }).selectOption({ label: 'Außen (inventar)' });
+    await checkA11y(page, 'connection through an outpost');
+    await confirm(page);
+    await expect(card(page, 'Verbindung')).toContainText('Über eine Außenstelle: Werk Nord');
+    await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+    await card(page, 'Prüfung').getByRole('button', { name: 'Bestätigen' }).click({ timeout: 20_000 });
+    await confirm(page, 'Bestätigen');
+    await state(page, '✓ Vollständig gelesen');
+    await expect(card(page, 'System')).toContainText('web4');
+
+    // blocked: the program is thrown out, and the server says why it cannot be checked
+    await menu(page, 'Außenstellen');
+    await expect(page.getByRole('button', { name: 'Löschen Werk Nord' })).toHaveCount(0); // in use
+    await page.getByRole('button', { name: 'Sperren Werk Nord' }).click();
+    await confirm(page, 'Sperren');
+    await expect(row('Werk Nord')).toContainText('Gesperrt');
+    expect(await ended).toBe(1);
+  } finally { program.kill(); }
+  await menu(page, 'Server');
+  await page.getByRole('link', { name: 'außen', exact: true }).click();
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await state(page, '▲ Außenstelle nicht verfügbar');
+  await expect(card(page, 'Prüfung')).toContainText('noch nicht eingerichtet oder wurde gesperrt');
+  await checkA11y(page, 'server behind a blocked outpost');
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Weg').selectOption('direct');
+  await confirm(page);
+  await menu(page, 'Außenstellen');
+  await page.getByRole('button', { name: 'Löschen Werk Nord' }).click();
+  await confirm(page, 'Löschen');
+  await expect(page.getByText('Es gibt noch keine Außenstelle.')).toBeVisible();
 });

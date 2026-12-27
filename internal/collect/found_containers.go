@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/versions"
 )
 
@@ -45,19 +46,19 @@ func (m restartMarks) next(count int64, now time.Time, same, recent bool) restar
 	return append(slices.Clone(m), [2]int64{at, count})
 }
 
-func foundContainers(ctx context.Context, tx pgx.Tx, host int64, v Values, unread map[string]string) error {
-	rows, ok := v["containers"].([]Row)
+func foundContainers(ctx context.Context, tx pgx.Tx, host int64, v probe.Values, unread map[string]string) error {
+	rows, ok := v["containers"].([]probe.Row)
 	if !ok {
 		return nil
 	}
-	text := func(r Row, id string) string { s, _ := r[id].(string); return s }
-	number := func(r Row, id string) *int64 {
+	text := func(r probe.Row, id string) string { s, _ := r[id].(string); return s }
+	number := func(r probe.Row, id string) *int64 {
 		if n, ok := r[id].(int64); ok {
 			return &n
 		}
 		return nil
 	}
-	moment := func(r Row, id string) *time.Time {
+	moment := func(r probe.Row, id string) *time.Time {
 		n := number(r, id)
 		if n == nil {
 			return nil
@@ -65,9 +66,9 @@ func foundContainers(ctx context.Context, tx pgx.Tx, host int64, v Values, unrea
 		t := time.Unix(*n, 0)
 		return &t
 	}
-	programs, _ := v["programs"].([]Row)
-	contents, _ := v["contents"].([]Row)
-	inside, apps := map[string][]Row{}, map[string][]Row{}
+	programs, _ := v["programs"].([]probe.Row)
+	contents, _ := v["contents"].([]probe.Row)
+	inside, apps := map[string][]probe.Row{}, map[string][]probe.Row{}
 	for _, c := range contents {
 		inside[text(c, "container")] = append(inside[text(c, "container")], c)
 	}
@@ -150,7 +151,7 @@ func foundContainers(ctx context.Context, tx pgx.Tx, host int64, v Values, unrea
 
 // keepPackages replaces the packages of a container if they are others; then
 // they are compared with the known flaws anew.
-func keepPackages(b *pgx.Batch, id int64, was string, rows []Row) {
+func keepPackages(b *pgx.Batch, id int64, was string, rows []probe.Row) {
 	columns := [4][]string{}
 	h := sha256.New()
 	for _, r := range rows {
@@ -171,8 +172,8 @@ func keepPackages(b *pgx.Batch, id int64, was string, rows []Row) {
 
 // foundContainerSites keeps the websites inside of containers, and those
 // that are applications with a version, like WordPress.
-func foundContainerSites(ctx context.Context, tx pgx.Tx, host int64, v Values, unread map[string]string) error {
-	rows, ok := v["sites"].([]Row)
+func foundContainerSites(ctx context.Context, tx pgx.Tx, host int64, v probe.Values, unread map[string]string) error {
+	rows, ok := v["sites"].([]probe.Row)
 	if !ok {
 		return nil
 	}

@@ -98,5 +98,12 @@ PR 5 ist gemergt.
 - Die Zahl der Lücken steht in `containers.flaws_fixed` und `flaws_open`, damit die Liste auch mit 40.000 Containern schnell ist.
 - `tests/containers/run.sh docker|podman` und `tests/ssh/sudo.sh` prüfen mit echten Programmen, `SI_ONLINE=1` mit echten Listen.
 
+PR 7 ist gemergt.
+
+## Etappe 6: Helfer-App und Außenstellen (Version 0.8.0, Branch `helfer`, PR 8)
+- Migrationen `0009_helpers.sql` und `0010_outposts.sql`, Pakete `internal/helper`, `internal/remote`, `internal/tunnel`, Programm
+  `cmd/helper`. Die Prüfmodule liegen jetzt in `internal/probe` und haben Befehle für Windows, macOS und FreeBSD.
+- Entwurf, Grenzen und offene Fragen: `plan-helfer.md`.
+
 ## Als Nächstes
-- Etappe 6: Helfer-App und Außenstellen (siehe Plan).
+- Etappe 7: Dashboard, Ansichten, Vorgaben, Berichte (siehe Plan).

@@ -13,13 +13,16 @@ export SI_DATABASE_URL="$DB_URL" SI_BASE_URL="http://localhost:8091" SI_LISTEN="
 # what is fetched from the internet comes from fakessh, too
 export SI_ENDOFLIFE_URL="http://127.0.0.1:8094" SI_WORDPRESS_URL="http://127.0.0.1:8094" SI_OSV_URL="http://127.0.0.1:8094" SI_DOCKERHUB_URL="http://127.0.0.1:8094"
 go build -o /tmp/serverinventory-e2e ./cmd/serverinventory
+scripts/build-helpers.sh /tmp/si-helpers e2e linux/amd64 windows/amd64
+export SI_HELPER_DIR=/tmp/si-helpers
 # OpenID provider for the login test, on 127.0.0.1:8092 (another site than localhost)
 go build -o /tmp/si-fakeidp ./tests/e2e/fakeidp
 /tmp/si-fakeidp &
-# servers for the collector, on 127.0.0.1:8093, 127.0.0.2:8093 and 127.0.0.9:8093
+go build -o /tmp/si-e2e-outpost ./tests/e2e/outpost
+# servers for the collector, on 127.0.0.1:8093, 127.0.0.2:8093, 127.0.0.9:8093 and 127.0.0.10:8093
 go build -o /tmp/si-fakessh ./tests/e2e/fakessh
 /tmp/si-fakessh &
 /tmp/serverinventory-e2e admin admin@example.com "Ada Admin"
 KEY_DIR=$(mktemp -d)
-SI_COLLECTOR_KEY_FILE="$KEY_DIR/key" /tmp/serverinventory-e2e collect &
+SI_COLLECTOR_KEY_FILE="$KEY_DIR/key" SI_APP_URL=http://localhost:8091 /tmp/serverinventory-e2e collect &
 exec /tmp/serverinventory-e2e serve

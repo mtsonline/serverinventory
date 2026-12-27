@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -137,8 +138,8 @@ func (c *Collector) search(ctx context.Context, s *scan) error {
 	if err != nil {
 		return err
 	}
-	if e.Route == "jump" && e.JumpHost == 0 {
-		return fail("jump", "gone")
+	if v, between := way(e); between && v.id == 0 {
+		return fail(v.state(), "gone")
 	}
 	first, count := span(s.CIDR)
 	if s.Done >= count {
@@ -183,8 +184,9 @@ type find struct {
 // batch tries the ports of some addresses at the pace of the network.
 func (c *Collector) batch(ctx context.Context, s *scan, e *connect.Effective, ips []netip.Addr, pace *time.Ticker) ([]*find, error) {
 	dial := c.direct
-	if e.Route == "jump" {
-		j, release, err := c.jumps.get(ctx, c, e.JumpHost)
+	v, between := way(e)
+	if between {
+		j, release, err := c.jumps.get(ctx, c, v)
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +215,7 @@ func (c *Collector) batch(ctx context.Context, s *scan, e *connect.Effective, ip
 				defer wg.Done()
 				conn, err := dial(ctx, net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 				if err != nil {
-					if f := broken(err, e.Route == "jump"); f != nil && ctx.Err() == nil {
+					if f := broken(err, v, between); f != nil && ctx.Err() == nil {
 						cancel(f)
 					}
 					return
@@ -262,14 +264,21 @@ func (c *Collector) direct(ctx context.Context, address string) (net.Conn, error
 
 // broken tells an address without an answer (nil) from a search that cannot
 // work at all: then it ends, instead of saying that nothing is there.
-func broken(err error, jump bool) *failure {
-	if jump {
+func broken(err error, v via, between bool) *failure {
+	if between {
 		var o *ssh.OpenChannelError
 		switch {
+		case errors.As(err, &o) && o.Reason == ssh.Prohibited && v.outpost:
+			return errNotThere
 		case errors.As(err, &o) && o.Reason == ssh.Prohibited:
 			return fail("jump", "the jump host does not allow forwarding")
+		case errors.As(err, &o) && o.Reason == ssh.ResourceShortage:
+			return fail("error", "too many connections at once")
 		case errors.As(err, &o), errors.Is(err, context.DeadlineExceeded):
 			return nil
+		}
+		if v.outpost {
+			return errAway
 		}
 		return fail("jump", "the connection to the jump host broke")
 	}
@@ -304,7 +313,7 @@ func greeting(conn net.Conn) string {
 	if !strings.HasPrefix(l, "SSH-") {
 		return ""
 	}
-	return clean(strings.TrimSpace(l), 200)
+	return probe.Clean(strings.TrimSpace(l), 200)
 }
 
 var dnsName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_-]{0,62}\.?)+$`)

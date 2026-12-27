@@ -16,10 +16,11 @@ import (
 // Settings of a connection at one place. nil: nothing set here, the next
 // wider place decides (host, list, smallest network, larger networks, everywhere).
 type Settings struct {
-	Method      *string  `json:"method"` // ssh, off
+	Method      *string  `json:"method"` // ssh, helper, off
 	Port        *int     `json:"port"`
-	Route       *string  `json:"route"` // direct, jump
+	Route       *string  `json:"route"` // direct, jump, outpost
 	JumpHost    *int64   `json:"jump_host_id"`
+	Outpost     *int64   `json:"outpost_id"`
 	Legacy      *bool    `json:"legacy"`      // also allow outdated algorithms, for old systems
 	Credentials *[]int64 `json:"credentials"` // tried in this order
 }
@@ -34,13 +35,13 @@ func place(kind string) string {
 	return `$1 = 0 AND num_nonnulls(host_id, list_id, network_id) = 0`
 }
 
-const settingsCols = `n.method, n.port, n.route, n.jump_host_id, n.legacy,
+const settingsCols = `n.method, n.port, n.route, n.jump_host_id, n.outpost_id, n.legacy,
 	CASE WHEN n.own_credentials THEN ARRAY(SELECT credential_id FROM connection_credentials WHERE connection_id=n.id ORDER BY position) END`
 
 func settings(ctx context.Context, q db.Querier, kind string, id int64) (*Settings, error) {
 	var s Settings
 	var ids []int64
-	err := q.QueryRow(ctx, `SELECT `+settingsCols+` FROM connections n WHERE `+place(kind), id).Scan(&s.Method, &s.Port, &s.Route, &s.JumpHost, &s.Legacy, &ids)
+	err := q.QueryRow(ctx, `SELECT `+settingsCols+` FROM connections n WHERE `+place(kind), id).Scan(&s.Method, &s.Port, &s.Route, &s.JumpHost, &s.Outpost, &s.Legacy, &ids)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &s, nil
 	}
@@ -70,10 +71,11 @@ func (s *Service) Settings(ctx context.Context, p *auth.Principal, kind string, 
 }
 
 func (in *Settings) clean(everywhere bool) error {
-	bad := in.Method != nil && *in.Method != "ssh" && *in.Method != "off" ||
+	bad := in.Method != nil && !slices.Contains([]string{"ssh", "helper", "off"}, *in.Method) ||
 		in.Port != nil && (*in.Port < 1 || *in.Port > 65535) ||
-		in.Route != nil && *in.Route != "direct" && *in.Route != "jump" ||
+		in.Route != nil && !slices.Contains([]string{"direct", "jump", "outpost"}, *in.Route) ||
 		(in.Route != nil && *in.Route == "jump") != (in.JumpHost != nil) ||
+		(in.Route != nil && *in.Route == "outpost") != (in.Outpost != nil) ||
 		in.Credentials != nil && len(*in.Credentials) > 100 ||
 		everywhere && (in.Method == nil || in.Port == nil || in.Route == nil || in.Legacy == nil || in.Credentials == nil)
 	if bad {
@@ -106,12 +108,15 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 		}
 		var conn int64
 		if kind == "" {
-			err = tx.QueryRow(ctx, `UPDATE connections SET method=$1, port=$2, route=$3, jump_host_id=$4, legacy=$5, updated_at=now()
-				WHERE num_nonnulls(host_id, list_id, network_id) = 0 RETURNING id`, in.Method, in.Port, in.Route, in.JumpHost, in.Legacy).Scan(&conn)
+			err = tx.QueryRow(ctx, `UPDATE connections SET method=$1, port=$2, route=$3, jump_host_id=$4, outpost_id=$5, legacy=$6, updated_at=now()
+				WHERE num_nonnulls(host_id, list_id, network_id) = 0 RETURNING id`, in.Method, in.Port, in.Route, in.JumpHost, in.Outpost, in.Legacy).Scan(&conn)
 		} else {
-			err = tx.QueryRow(ctx, `INSERT INTO connections (`+columns[kind]+`, method, port, route, jump_host_id, legacy, own_credentials) VALUES ($1,$2,$3,$4,$5,$6,$7)
-				ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method=$2, port=$3, route=$4, jump_host_id=$5, legacy=$6, own_credentials=$7, updated_at=now() RETURNING id`,
-				id, in.Method, in.Port, in.Route, in.JumpHost, in.Legacy, in.Credentials != nil).Scan(&conn)
+			err = tx.QueryRow(ctx, `INSERT INTO connections (`+columns[kind]+`, method, port, route, jump_host_id, outpost_id, legacy, own_credentials) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+				ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method=$2, port=$3, route=$4, jump_host_id=$5, outpost_id=$6, legacy=$7, own_credentials=$8, updated_at=now() RETURNING id`,
+				id, in.Method, in.Port, in.Route, in.JumpHost, in.Outpost, in.Legacy, in.Credentials != nil).Scan(&conn)
+		}
+		if db.IsForeignKeyViolation(err) { // the outpost was deleted meanwhile
+			return apperr.BadRequest("err.connection")
 		}
 		if err != nil {
 			return err
@@ -135,7 +140,7 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 		if kind != "" {
 			entity = inventory.Entity(kind)
 		}
-		if err := retry(ctx, tx, `($1 = 0 AND $2 = '' OR k.state = 'jump' OR `+map[string]string{
+		if err := retry(ctx, tx, `($1 = 0 AND $2 = '' OR k.state IN ('jump', 'outpost') OR `+map[string]string{
 			"":         `false`,
 			"hosts":    `k.host_id = $1`,
 			"lists":    `k.host_id IN (SELECT host_id FROM host_list_members WHERE list_id = $1)`,
@@ -145,6 +150,24 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 		}
 		return audit.Log(ctx, tx, p.UserID, "connection.save", entity, id, before, in)
 	})
+}
+
+// UseHelper sets at the host itself that its helper checks it, or takes that
+// back: then the settings of its lists and networks count again.
+func UseHelper(ctx context.Context, tx pgx.Tx, host int64, on bool) error {
+	var err error
+	if on {
+		_, err = tx.Exec(ctx, `INSERT INTO connections (host_id, method) VALUES ($1, 'helper') ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method='helper', updated_at=now()`, host)
+	} else {
+		if _, err = tx.Exec(ctx, `UPDATE connections SET method=NULL, updated_at=now() WHERE host_id=$1 AND method='helper'`, host); err == nil {
+			_, err = tx.Exec(ctx, `DELETE FROM connections WHERE host_id=$1 AND num_nonnulls(method, port, route, legacy) = 0 AND NOT own_credentials`, host)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE host_checks SET next_at=clock_timestamp(), failures=0, skip=0 WHERE host_id=$1`, host)
+	return err
 }
 
 // Source says where a setting comes from.
@@ -167,6 +190,7 @@ type Effective struct {
 	Port        int               `json:"port"`
 	Route       string            `json:"route"`
 	JumpHost    int64             `json:"jump_host_id"` // 0: none, or it does not exist any more
+	Outpost     int64             `json:"outpost_id"`   // 0: none, or it does not exist any more
 	Legacy      bool              `json:"legacy"`
 	Credentials []int64           `json:"credentials"`
 	From        map[string]Source `json:"from"` // by setting: method, port, route, legacy, credentials
@@ -217,7 +241,7 @@ func places(ctx context.Context, q db.Querier, where string, id int64) ([]layer,
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (layer, error) {
 		var l layer
 		var ids []int64
-		err := r.Scan(&l.rank, &l.from.Kind, &l.from.ID, &l.from.Name, &l.from.CIDR, &l.set.Method, &l.set.Port, &l.set.Route, &l.set.JumpHost, &l.set.Legacy, &ids)
+		err := r.Scan(&l.rank, &l.from.Kind, &l.from.ID, &l.from.Name, &l.from.CIDR, &l.set.Method, &l.set.Port, &l.set.Route, &l.set.JumpHost, &l.set.Outpost, &l.set.Legacy, &ids)
 		if ids != nil {
 			l.set.Credentials = &ids
 		}
@@ -231,8 +255,8 @@ func settle(layers []layer) *Effective {
 	pick(e, layers, "method", func(s Settings) *string { return s.Method }, equal, func(v string) { e.Method = v })
 	pick(e, layers, "port", func(s Settings) *int { return s.Port }, equal, func(v int) { e.Port = v })
 	type way struct {
-		route string
-		jump  int64
+		route         string
+		jump, outpost int64
 	}
 	pick(e, layers, "route", func(s Settings) *way {
 		if s.Route == nil {
@@ -242,8 +266,11 @@ func settle(layers []layer) *Effective {
 		if s.JumpHost != nil {
 			w.jump = *s.JumpHost
 		}
+		if s.Outpost != nil {
+			w.outpost = *s.Outpost
+		}
 		return &w
-	}, equal, func(v way) { e.Route, e.JumpHost = v.route, v.jump })
+	}, equal, func(v way) { e.Route, e.JumpHost, e.Outpost = v.route, v.jump, v.outpost })
 	pick(e, layers, "legacy", func(s Settings) *bool { return s.Legacy }, equal, func(v bool) { e.Legacy = v })
 	pick(e, layers, "credentials", func(s Settings) *[]int64 { return s.Credentials }, slices.Equal, func(v []int64) { e.Credentials = v })
 	return e
@@ -280,8 +307,9 @@ func pick[T any](e *Effective, layers []layer, name string, get func(Settings) *
 // HostEffective is what counts for a host, with names for the person.
 type HostEffective struct {
 	Effective
-	JumpName string `json:"jump_host"`
-	Names    []Name `json:"credential_names"`
+	JumpName    string `json:"jump_host"`
+	OutpostName string `json:"outpost"`
+	Names       []Name `json:"credential_names"`
 }
 
 // Name of a credential in the order it is tried.
@@ -330,6 +358,11 @@ func (s *Service) Effective(ctx context.Context, p *auth.Principal, host int64) 
 			return nil, err
 		}
 		if err := hide("hosts", e.JumpHost, &out.JumpName); err != nil {
+			return nil, err
+		}
+	}
+	if e.Outpost != 0 {
+		if err := s.Pool.QueryRow(ctx, `SELECT name FROM outposts WHERE id=$1`, e.Outpost).Scan(&out.OutpostName); err != nil {
 			return nil, err
 		}
 	}

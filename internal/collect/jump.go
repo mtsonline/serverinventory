@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mtsonline/serverinventory/internal/connect"
 )
 
 const (
@@ -15,10 +16,35 @@ const (
 	jumpPause = time.Minute     // a jump host that did not answer is not asked again for each host behind it
 )
 
-// jumpPool shares one connection per jump host among all hosts behind it.
+// via is what stands between the collector and a host: a jump host or an outpost.
+type via struct {
+	outpost bool
+	id      int64
+}
+
+// state is that of a host, or of a search, that could not be reached this way.
+func (v via) state() string {
+	if v.outpost {
+		return "outpost"
+	}
+	return "jump"
+}
+
+// way returns what the settings put between; false: nothing.
+func way(e *connect.Effective) (via, bool) {
+	switch e.Route {
+	case "jump":
+		return via{id: e.JumpHost}, true
+	case "outpost":
+		return via{outpost: true, id: e.Outpost}, true
+	}
+	return via{}, false
+}
+
+// jumpPool shares one connection per jump host or outpost among all hosts behind it.
 type jumpPool struct {
 	mu  sync.Mutex
-	all map[int64]*jump
+	all map[via]*jump
 }
 
 type jump struct {
@@ -48,15 +74,22 @@ func (j *jump) usable() bool {
 	}
 	if j.err != nil {
 		// for all other reasons the state of the jump host in the database decides (openJump)
-		return errors.Is(j.err, errSilent) && time.Since(j.made) < jumpPause
+		pause := time.Duration(0)
+		switch {
+		case errors.Is(j.err, errSilent):
+			pause = jumpPause
+		case errors.Is(j.err, errAway):
+			pause = awayPause
+		}
+		return time.Since(j.made) < pause
 	}
 	return !j.gone && time.Since(j.made) < jumpAge
 }
 
-// get returns the connection to a jump host; release gives it back.
-func (p *jumpPool) get(ctx context.Context, c *Collector, host int64) (*link, func(), error) {
+// get returns the connection to a jump host or an outpost; release gives it back.
+func (p *jumpPool) get(ctx context.Context, c *Collector, v via) (*link, func(), error) {
 	p.mu.Lock()
-	j := p.all[host]
+	j := p.all[v]
 	if j == nil || !j.usable() {
 		if j != nil {
 			j.gone = true
@@ -64,13 +97,17 @@ func (p *jumpPool) get(ctx context.Context, c *Collector, host int64) (*link, fu
 		}
 		j = &jump{ready: make(chan struct{}), made: time.Now()}
 		if p.all == nil {
-			p.all = map[int64]*jump{}
+			p.all = map[via]*jump{}
 		}
-		p.all[host] = j
+		p.all[v] = j
 		go func() { // not bound to the check that came first: others wait for it as well
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 			defer cancel()
-			l, err := c.openJump(ctx, host)
+			open := c.openJump
+			if v.outpost {
+				open = c.openOutpost
+			}
+			l, err := open(ctx, v.id)
 			p.mu.Lock()
 			j.link, j.err, j.made = l, err, time.Now()
 			close(j.ready)
@@ -98,7 +135,7 @@ func (p *jumpPool) get(ctx context.Context, c *Collector, host int64) (*link, fu
 	select {
 	case <-ctx.Done():
 		release()
-		return nil, nil, fail("jump", "no answer in time")
+		return nil, nil, fail(v.state(), "no answer in time")
 	case <-j.ready:
 	}
 	if j.err != nil {
@@ -112,11 +149,11 @@ func (p *jumpPool) get(ctx context.Context, c *Collector, host int64) (*link, fu
 func (p *jumpPool) tidy() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for host, j := range p.all {
+	for v, j := range p.all {
 		if !j.usable() && j.refs == 0 {
 			j.gone = true
 			j.drop()
-			delete(p.all, host)
+			delete(p.all, v)
 		}
 	}
 }
@@ -160,13 +197,13 @@ func (c *Collector) openJump(ctx context.Context, host int64) (*link, error) {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	if !slices.Contains([]string{"new", "ok", "partial", "unreachable", "jump", "error", "unsupported"}, t.State) && t.Next.After(time.Now()) {
+	if !slices.Contains([]string{"new", "ok", "partial", "unreachable", "jump", "error", "unsupported", "no_helper"}, t.State) && t.Next.After(time.Now()) {
 		return nil, fail("jump", t.State)
 	}
 	l, err := c.login(ctx, t)
 	var f *failure
 	if errors.As(err, &f) {
-		if err := c.record(ctx, t, result{state: f.state, detail: f.detail, tried: f.tried}); err != nil {
+		if err := c.recordJump(ctx, t, result{state: f.state, detail: f.detail, tried: f.tried}); err != nil {
 			return nil, err
 		}
 		switch f.state {

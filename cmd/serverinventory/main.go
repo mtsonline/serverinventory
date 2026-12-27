@@ -28,6 +28,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
 	"github.com/mtsonline/serverinventory/internal/push"
+	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
 	"github.com/mtsonline/serverinventory/internal/vault"
@@ -116,7 +117,7 @@ func runCollector(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return (&collect.Collector{Pool: pool, Key: key, Version: version}).Run(ctx)
+	return (&collect.Collector{Pool: pool, Key: key, Version: version, App: cfg.App}).Run(ctx)
 }
 
 func collectorKey() error {
@@ -209,6 +210,7 @@ func serve(ctx context.Context) error {
 			}
 		}
 	}()
+	helpers := &remote.Service{Pool: a.manage.Pool}
 	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
@@ -218,6 +220,9 @@ func serve(ctx context.Context) error {
 			}
 			if err := a.manage.Purge(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge", "err", err)
+			}
+			if err := helpers.Purge(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("purge codes of helpers", "err", err)
 			}
 			if err := a.inv.PurgeTrash(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge trash", "err", err)
@@ -230,7 +235,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Warn: warnings, Versions: online, Notice: notices}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Versions: online, Notice: notices}
 	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() { // #nosec G118 -- shutdown after the signal: the request contexts are already gone

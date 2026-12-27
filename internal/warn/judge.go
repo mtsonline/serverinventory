@@ -224,12 +224,12 @@ func (h *host) observe() map[string][]finding {
 	switch h.State {
 	case "ok", "partial":
 		out["unreachable"], out["login"], out["host_key"] = nil, nil, nil
-	case "unreachable", "jump", "error":
+	case "unreachable", "jump", "outpost", "error":
 		broken("unreachable")
 	case "login_failed", "refused":
 		out["unreachable"], out["host_key"] = nil, nil
 		broken("login")
-	case "no_access", "conflict":
+	case "no_access", "no_helper", "conflict":
 		broken("login")
 	case "key_changed", "key_rejected", "key_new":
 		out["unreachable"], out["host_key"] = nil, nil

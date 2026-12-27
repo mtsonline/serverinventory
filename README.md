@@ -4,7 +4,7 @@ Barrierefreie Web-App, die Server im eigenen Netz erfasst: Betriebssystem, fehle
 laufende Anwendungen, Webseiten und Container, mit Warnungen und einstellbaren Ansichten.
 Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 
-**Stand: im Aufbau.** Fertig ist, was unten steht. Es fehlen noch die Helfer-App, Dashboards und einstellbare Ansichten,
+**Stand: im Aufbau.** Fertig ist, was unten steht. Es fehlen noch Dashboards und einstellbare Ansichten,
 die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
 [claude/plan-serverinventar.md](claude/plan-serverinventar.md).
 
@@ -45,6 +45,11 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
 - **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
   normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
   Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.
+- **Helfer-App** für Server, an denen kein Port offen sein soll: ein kleines Programm für Linux, Windows, macOS und FreeBSD, das
+  sich selbst per HTTPS meldet. Es nimmt nie Befehle an, sondern führt nur die Lesebefehle aus, die fest darin stehen.
+- **Außenstellen** für Netze, die der Server nicht erreicht: dasselbe Programm baut von dort eine Verbindung auf, und der Sammler
+  meldet sich durch sie hindurch per SSH an. Zugänge bekommt sie nicht, und sie verbindet nur in die Netze, die am Ort
+  selbst eingestellt sind.
 - **Kommentare** zu Servern, Webseiten, Anwendungen, Containern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
   frühere Fassungen bleiben lesbar.
 - **Zuständige** für Technik, Fachliches und Datenschutz, an Webseite, Anwendung, Container, Server, an einer Liste oder an einem Netz. Es gilt der
@@ -86,6 +91,44 @@ Braucht nur Docker mit Compose. Keine Domain, kein Mailserver: Mails landen als 
 4. Im Ordner `mails` die neueste `.eml`-Datei öffnen und den Link anklicken.
 
 Beenden: `docker compose -f docker-compose.local.yml down`, samt allen Daten: zusätzlich `-v`.
+
+## Helfer und Außenstellen
+
+Beides ist ein Programm, `serverinventory-helper`. Es liegt im Image, die App bietet es zum Herunterladen an und zeigt die
+fertigen Befehle samt Prüfsumme. Nach außen braucht es nur HTTPS zur Adresse der App, eingehend nichts.
+
+**Helfer:** auf der Seite eines Servers „Helfer einrichten“ wählen. Für viele Server gibt es unter „Helfer“ einen Sammelcode; was
+sich damit meldet, muss dort erst jemand bestätigen.
+
+```bash
+sudo ./serverinventory-helper setup --server https://inventar.example.com   # fragt nach dem Code
+serverinventory-helper commands                # jeder Befehl, den er hier ausführen kann
+sudo ./serverinventory-helper update           # neue Version an die Stelle der alten
+sudo serverinventory-helper remove
+```
+
+- Er läuft mit allen Rechten, damit er alles lesen kann. Mit `--user NAME` läuft er als vorhandener Benutzer, mit `--sudo` oder
+  `--doas` zusätzlich mit den Regeln, die die App anzeigt (nicht unter Windows).
+- `--ca DATEI` nimmt zusätzlich eine eigene Zertifizierungsstelle an, `--no-service` legt keinen Dienst an.
+- Er aktualisiert sich nicht selbst. Seine Version steht auf der Seite des Servers.
+
+**Außenstelle:** unter „Außenstellen“ anlegen und auf einem Rechner im entfernten Netz einrichten, danach bei der Verbindung eines
+Netzes, einer Liste oder eines Servers den Weg „Über eine Außenstelle“ wählen.
+
+```bash
+sudo ./serverinventory-helper outpost setup --server https://inventar.example.com --networks 192.0.2.0/24 --ports 22
+sudo serverinventory-helper outpost allow --networks 192.0.2.0/24,198.51.100.0/24   # später ändern, nur am Ort
+sudo serverinventory-helper outpost remove
+```
+
+- SSH ist vom Sammler bis zum Server verschlüsselt. Weder die Außenstelle noch die Webanwendung kann mitlesen, und beide
+  Seiten erkennen einander an Schlüsseln. Nach dem Start gibt das Programm alle Rechte ab.
+- Ein eigener Reverse Proxy muss WebSocket durchlassen. Bei nginx sind das
+  `proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;` und `proxy_set_header Connection "upgrade";` für
+  `/api/v1/outpost/line`.
+- Bekommt der Sammler einen neuen Schlüssel, müssen die Außenstellen neu eingerichtet werden.
+
+„Sperren“ in der App wirkt bei beiden sofort.
 
 ## Betrieb auf dem Server
 
@@ -167,6 +210,8 @@ Beides steht im Protokoll.
 | `SI_ENDOFLIFE_URL`, `SI_WORDPRESS_URL` | optional: eigene Spiegel von `https://endoflife.date` (Supportzeiträume) und `https://api.wordpress.org` (Prüfsummen, Versionen der Plugins und Themes) |
 | `SI_OSV_URL`, `SI_DOCKERHUB_URL` | optional: eigene Spiegel für die Listen bekannter Sicherheitslücken von OSV und für Docker Hub (z. B. ein Pull-Through-Cache) |
 | `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
+| `SI_APP_URL` | nur Sammler: Adresse der App, über die er die Außenstellen erreicht, Standard `http://app:8080` |
+| `SI_HELPER_DIR` | Ordner mit den Helfer-Programmen zum Herunterladen, Standard `/helpers` (im Image vorhanden) |
 | `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
 
 ## Entwicklung und Tests
@@ -198,6 +243,8 @@ Auch die Tests selbst werden geprüft:
 - `tests/containers/run.sh docker` (oder `podman`) startet echte Container aller Art, auch ohne Shell, gestoppt und in einer
   Neustart-Schleife, und vergleicht, was gelesen wird.
 - `tests/ssh/sudo.sh` fragt ein echtes sudo, ob die angezeigten Regeln genau die Befehle der Prüfmodule erlauben.
+- `tests/helper/run.sh` richtet den Helfer auf echten Systemen mit systemd und OpenRC ein, `tests/helper/outpost.sh` eine
+  Außenstelle vor einem abgeschotteten Netz, `tests/helper/freebsd.sh` beides auf FreeBSD. Windows und macOS prüft die CI.
 - `tools/uicoverage` prüft, dass die Browser-Tests jede API-Route der Oberfläche erfolgreich benutzen.
 - `web/texts_test.go` prüft, dass jeder benutzte Text auf Deutsch und Englisch da ist und keiner unbenutzt herumliegt.
 
@@ -205,6 +252,7 @@ Auch die Tests selbst werden geprüft:
 
 ```
 cmd/serverinventory/  Programm: serve, collect, collector-key, admin, login-link, version
+cmd/helper/           Helfer und Außenstelle: das Programm auf den Servern
 internal/db/          PostgreSQL und Migrationen
 internal/secret/      Verschlüsselung der Geheimnisse in der Datenbank
 internal/auth/        Anmeldung, Sitzungen, API-Schlüssel, Benutzer, Gruppen, Rollen, Protokoll
@@ -212,7 +260,11 @@ internal/directory/   Verzeichnis-Abgleich (LDAP)
 internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
 internal/inventory/   Server, Netze, Listen, Kommentare, Zuständige
 internal/connect/     SSH-Zugänge, Verbindungseinstellungen, Host-Keys
-internal/collect/     Sammler: SSH, Prüfmodule mit Manifest (`modules/*.json`)
+internal/probe/       Prüfmodule mit Manifest (`modules/*.json`), Auswertung, Ablauf einer Prüfung; ohne Datenbank und SSH
+internal/collect/     Sammler: Warteschlange, SSH, Netzsuche, Speichern
+internal/helper/      Helfer und Außenstelle: Einrichten, Dienst, Melden, Weiterleiten
+internal/remote/      Gegenstelle der Helfer und Außenstellen im Webteil
+internal/tunnel/      Verbindung zwischen Sammler und Außenstelle über WebSocket
 internal/versions/    Supportzeiträume, Prüfsummen und Versionen aus dem Internet
 internal/vault/       Verschlüsselung der Zugänge für den Sammler
 internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)

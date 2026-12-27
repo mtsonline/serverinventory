@@ -29,6 +29,7 @@ type Config struct {
 	WordPress    string // SI_WORDPRESS_URL: a mirror of api.wordpress.org
 	OSV          string // SI_OSV_URL: a mirror of the lists of known flaws
 	DockerHub    string // SI_DOCKERHUB_URL: a mirror of registry-1.docker.io
+	Helpers      string // SI_HELPER_DIR: folder with the helper programs to download, default /helpers
 	SecretKey    []byte // SI_SECRET_KEY or SI_SECRET_KEY_FILE: encrypts the secrets in the database
 	SecretKeyOld []byte // SI_SECRET_KEY_OLD or SI_SECRET_KEY_OLD_FILE: the previous key, while changing it
 }
@@ -43,6 +44,7 @@ func Load() (*Config, error) {
 		TrustProxy:   os.Getenv("SI_TRUST_PROXY") == "true",
 		AdminEmail:   strings.TrimSpace(os.Getenv("SI_ADMIN_EMAIL")),
 		OIDCSecret:   os.Getenv("SI_OIDC_CLIENT_SECRET"),
+		Helpers:      env("SI_HELPER_DIR", "/helpers"),
 		LDAPPassword: os.Getenv("SI_LDAP_BIND_PASSWORD"),
 	}
 	var errs []error
@@ -91,11 +93,12 @@ func Load() (*Config, error) {
 type Collector struct {
 	DatabaseURL string // SI_DATABASE_URL
 	KeyFile     string // SI_COLLECTOR_KEY_FILE: opens the credentials for the hosts
+	App         string // SI_APP_URL: the web part, where the collector meets the outposts
 }
 
 // LoadCollector reads them from the environment.
 func LoadCollector() (*Collector, error) {
-	c := &Collector{DatabaseURL: os.Getenv("SI_DATABASE_URL"), KeyFile: os.Getenv("SI_COLLECTOR_KEY_FILE")}
+	c := &Collector{DatabaseURL: os.Getenv("SI_DATABASE_URL"), KeyFile: os.Getenv("SI_COLLECTOR_KEY_FILE"), App: strings.TrimRight(env("SI_APP_URL", "http://app:8080"), "/")}
 	if c.DatabaseURL == "" || c.KeyFile == "" {
 		return nil, errors.New("configuration: SI_DATABASE_URL and SI_COLLECTOR_KEY_FILE are required")
 	}

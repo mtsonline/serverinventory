@@ -7,9 +7,9 @@ import (
 
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/auth"
-	"github.com/mtsonline/serverinventory/internal/collect"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/probe"
 )
 
 // connectRoutes adds credentials, connections, host keys and the results of the checks.
@@ -60,7 +60,7 @@ func (s *Server) modules(w http.ResponseWriter, _ *http.Request, p *auth.Princip
 	if !p.HasSomewhere(inventory.PermView) {
 		return apperr.Forbidden("err.forbidden")
 	}
-	return writeJSON(w, 200, collect.Manifests())
+	return writeJSON(w, 200, probe.Manifests())
 }
 
 func (s *Server) credentials(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
@@ -145,9 +145,9 @@ func (s *Server) hostStatus(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			return nil, err
 		}
-		order := collect.Manifests() // the system first
+		order := probe.Manifests() // the system first
 		place := func(x connect.Result) int {
-			return slices.IndexFunc(order, func(m collect.Manifest) bool { return m.ID == x.Module })
+			return slices.IndexFunc(order, func(m probe.Manifest) bool { return m.ID == x.Module })
 		}
 		slices.SortStableFunc(v.Results, func(a, b connect.Result) int { return place(a) - place(b) })
 		return v, nil

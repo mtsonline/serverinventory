@@ -144,6 +144,6 @@ func (s *Service) SavePace(ctx context.Context, p *auth.Principal, in Pace) erro
 // check that began in between must run again.
 func retry(ctx context.Context, tx pgx.Tx, where string, args ...any) error {
 	_, err := tx.Exec(ctx, `UPDATE host_checks k SET next_at=clock_timestamp(), failures=0, skip=0
-		WHERE (k.lease_until IS NOT NULL OR k.state IN ('new', 'off', 'conflict', 'no_access', 'login_failed', 'refused', 'unreachable', 'jump', 'key_new', 'key_changed', 'key_rejected')) AND `+where, args...)
+		WHERE (k.lease_until IS NOT NULL OR k.state IN ('new', 'off', 'conflict', 'no_access', 'no_helper', 'login_failed', 'refused', 'unreachable', 'jump', 'outpost', 'key_new', 'key_changed', 'key_rejected')) AND `+where, args...)
 	return err
 }

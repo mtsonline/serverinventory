@@ -1,11 +1,11 @@
 // What the collector found out about one server: result of the check, host key, data, history.
-import { h, announce } from '../dom.js?v=0.7.0';
-import { get, post } from '../api.js?v=0.7.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.7.0';
-import { errBox, formError } from '../ui.js?v=0.7.0';
-import { facts } from '../inventory/notes.js?v=0.7.0';
-import { stateBadge, value } from './common.js?v=0.7.0';
-import { decideDialog } from './keys.js?v=0.7.0';
+import { h, announce } from '../dom.js?v=0.8.0';
+import { get, post } from '../api.js?v=0.8.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.8.0';
+import { errBox, formError } from '../ui.js?v=0.8.0';
+import { facts } from '../inventory/notes.js?v=0.8.0';
+import { stateBadge, value, outpostDetail } from './common.js?v=0.8.0';
+import { decideDialog } from './keys.js?v=0.8.0';
 
 let modules = null;
 /** What the check modules declare: names of fields, their types, the commands. */
@@ -14,13 +14,15 @@ export const loadModules = async () => (modules ??= await get('/modules'));
 /** Names of the fields that have comments of their own on the page of a server. */
 export const fieldKeys = (mods) => mods.flatMap(m => m.fields.map(f => `${m.id}.${f.id}`));
 
-const DETAILS = ['jump', 'no_access', 'conflict']; // states whose detail is a word of ours, not a technical text
+const DETAILS = ['jump', 'outpost', 'no_access', 'conflict']; // states whose detail is a word of ours, not a technical text
 
 /** Text for the detail of a state. */
 function detail(s) {
   if (!s.detail) return null;
   if (s.state === 'no_access' && s.detail === 'address') return t('check.no_access_address');
+  if (s.state === 'unreachable' && s.detail === 'helper') return t('check.helper_silent');
   if (s.state === 'conflict') return s.detail.split(', ').map(k => t(`connection.${k}`)).join(', ');
+  if (s.state === 'outpost') return outpostDetail(s.detail);
   if (s.state === 'jump') return s.detail === 'gone' || s.detail === 'loop' ? t(`check.jump_${s.detail}`) : [t('check.jump_state'), ' ', stateBadge(s.detail.split(' ')[0])];
   return DETAILS.includes(s.state) ? s.detail : h('code', {}, s.detail);
 }

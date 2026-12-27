@@ -1981,12 +1981,14 @@
         "off",
         "conflict",
         "no_access",
+        "no_helper",
         "key_new",
         "key_changed",
         "key_rejected",
         "unreachable",
         "login_failed",
         "jump",
+        "outpost",
         "refused",
         "unsupported",
         "error"
@@ -2393,12 +2395,14 @@
         "off",
         "conflict",
         "no_access",
+        "no_helper",
         "key_new",
         "key_changed",
         "key_rejected",
         "unreachable",
         "login_failed",
         "jump",
+        "outpost",
         "refused",
         "unsupported",
         "error"
@@ -6868,6 +6872,847 @@
      }
     }
    }
+  },
+  "/helpers": {
+   "get": {
+    "operationId": "helpers",
+    "summary": "Codes for many hosts and helpers that wait for a decision (connect.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HelperOverview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper-codes": {
+   "post": {
+    "operationId": "makeHelperCode",
+    "summary": "Make a code with which helpers join; shown only once (connect.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HelperCodeNew"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HelperCodeMade"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper-codes/{id}": {
+   "delete": {
+    "operationId": "deleteHelperCode",
+    "summary": "End a code for many hosts; helpers that joined stay (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helpers/{id}/confirm": {
+   "post": {
+    "operationId": "confirmHelper",
+    "summary": "Give a waiting helper its host (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "host_id"
+        ],
+        "properties": {
+         "host_id": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helpers/{id}": {
+   "delete": {
+    "operationId": "removeHelper",
+    "summary": "Throw a helper out; its token does not work any more (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/helper": {
+   "get": {
+    "operationId": "hostHelper",
+    "summary": "The helper of a host, null if there is none (connect.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "helper": {
+           "oneOf": [
+            {
+             "$ref": "#/components/schemas/Helper"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/join": {
+   "post": {
+    "operationId": "helperJoin",
+    "summary": "For the helper program: trade a code for a token",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "type": "object",
+          "required": [
+           "code"
+          ],
+          "properties": {
+           "code": {
+            "type": "string"
+           }
+          }
+         },
+         {
+          "$ref": "#/components/schemas/HelperAbout"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "token": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/next": {
+   "post": {
+    "operationId": "helperNext",
+    "summary": "For the helper program: is a check due?",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HelperAbout"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "waiting": {
+           "type": "boolean"
+          },
+          "check": {
+           "type": "boolean"
+          },
+          "rest": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/report": {
+   "post": {
+    "operationId": "helperReport",
+    "summary": "For the helper program: the result of one check module (at most 32 MiB)",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "module",
+         "values",
+         "unread"
+        ],
+        "properties": {
+         "module": {
+          "type": "string"
+         },
+         "values": {
+          "type": "object"
+         },
+         "unread": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/done": {
+   "post": {
+    "operationId": "helperDone",
+    "summary": "For the helper program: the check has ended",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "problem": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/checksums": {
+   "get": {
+    "operationId": "helperChecksums",
+    "summary": "For the helper program: official checksums of a WordPress version",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "version",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "locale",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "files": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "additionalProperties": {
+            "type": "string"
+           }
+          },
+          "wait": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/leave": {
+   "post": {
+    "operationId": "helperLeave",
+    "summary": "For the helper program: it is being uninstalled",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper-programs": {
+   "get": {
+    "operationId": "helperPrograms",
+    "summary": "The helper programs to download, with their checksums (connect.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/HelperProgram"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/program/{name}": {
+   "get": {
+    "operationId": "helperProgram",
+    "summary": "Download a helper program (no login: it holds no secret)",
+    "security": [],
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts": {
+   "get": {
+    "operationId": "outposts",
+    "summary": "Outposts, the ways into networks the collector does not reach itself (connect.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Outpost"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addOutpost",
+    "summary": "Add one; it is set up with a code (connect.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OutpostName"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts/{id}": {
+   "put": {
+    "operationId": "renameOutpost",
+    "summary": "Rename it (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OutpostName"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteOutpost",
+    "summary": "Delete it; refused while connection settings name it (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts/{id}/code": {
+   "post": {
+    "operationId": "outpostCode",
+    "summary": "Make a code to set it up; shown only once. Until it is used, the outpost of the last setup goes on (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HelperCodeMade"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts/{id}/block": {
+   "post": {
+    "operationId": "blockOutpost",
+    "summary": "Take its access away at once; open connections end (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/join": {
+   "post": {
+    "operationId": "outpostJoin",
+    "summary": "For the outpost program: trade a code for a token",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "type": "object",
+          "required": [
+           "code",
+           "public_key"
+          ],
+          "properties": {
+           "code": {
+            "type": "string"
+           },
+           "public_key": {
+            "type": "string",
+            "description": "its Ed25519 key, as in authorized_keys"
+           }
+          }
+         },
+         {
+          "$ref": "#/components/schemas/OutpostAbout"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "token": {
+           "type": "string"
+          },
+          "collector_key": {
+           "type": "string",
+           "description": "the only key it lets in"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/about": {
+   "post": {
+    "operationId": "outpostAbout",
+    "summary": "For the outpost program: tell its networks and version",
+    "security": [
+     {
+      "outpost": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OutpostAbout"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/leave": {
+   "post": {
+    "operationId": "outpostLeave",
+    "summary": "For the outpost program: it is being removed",
+    "security": [
+     {
+      "outpost": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/line": {
+   "get": {
+    "operationId": "outpostLine",
+    "summary": "For the outpost program: WebSocket that waits until the collector talks through it (SSH, encrypted from end to end)",
+    "security": [
+     {
+      "outpost": []
+     }
+    ],
+    "responses": {
+     "101": {
+      "description": "WebSocket"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/meet": {
+   "get": {
+    "operationId": "outpostMeet",
+    "summary": "For the collector: WebSocket to an outpost, with a ticket from the database",
+    "security": [
+     {
+      "ticket": []
+     }
+    ],
+    "responses": {
+     "101": {
+      "description": "WebSocket"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -8168,12 +9013,14 @@
        "off",
        "conflict",
        "no_access",
+       "no_helper",
        "key_new",
        "key_changed",
        "key_rejected",
        "unreachable",
        "login_failed",
        "jump",
+       "outpost",
        "refused",
        "unsupported",
        "error"
@@ -9213,6 +10060,7 @@
        {
         "enum": [
          "ssh",
+         "helper",
          "off"
         ]
        },
@@ -9234,7 +10082,8 @@
        {
         "enum": [
          "direct",
-         "jump"
+         "jump",
+         "outpost"
         ]
        },
        {
@@ -9248,6 +10097,13 @@
        "null"
       ],
       "description": "for route jump"
+     },
+     "outpost_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "for route outpost"
      },
      "legacy": {
       "type": [
@@ -9274,6 +10130,7 @@
      "method": {
       "enum": [
        "ssh",
+       "helper",
        "off"
       ]
      },
@@ -9283,7 +10140,8 @@
      "route": {
       "enum": [
        "direct",
-       "jump"
+       "jump",
+       "outpost"
       ]
      },
      "jump_host_id": {
@@ -9293,6 +10151,14 @@
      "jump_host": {
       "type": "string",
       "description": "its name, '' if the person may not see it"
+     },
+     "outpost_id": {
+      "type": "integer",
+      "description": "0: none, or it does not exist any more"
+     },
+     "outpost": {
+      "type": "string",
+      "description": "its name"
      },
      "legacy": {
       "type": "boolean"
@@ -9463,12 +10329,14 @@
        "off",
        "conflict",
        "no_access",
+       "no_helper",
        "key_new",
        "key_changed",
        "key_rejected",
        "unreachable",
        "login_failed",
        "jump",
+       "outpost",
        "refused",
        "unsupported",
        "error"
@@ -9662,6 +10530,7 @@
        "new",
        "ok",
        "jump",
+       "outpost",
        "unreachable",
        "stopped",
        "error"
@@ -10306,7 +11175,8 @@
       "enum": [
        "nginx",
        "apache",
-       "tomcat"
+       "tomcat",
+       "iis"
       ]
      },
      "aliases": {
@@ -10486,7 +11356,8 @@
       "enum": [
        "nginx",
        "apache",
-       "tomcat"
+       "tomcat",
+       "iis"
       ]
      },
      "aliases": {
@@ -11553,6 +12424,291 @@
      "flaw_list",
      "flaws_more"
     ]
+   },
+   "HelperAbout": {
+    "type": "object",
+    "properties": {
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "root": {
+      "type": "boolean"
+     }
+    }
+   },
+   "HelperCodeNew": {
+    "type": "object",
+    "properties": {
+     "host_id": {
+      "type": "integer",
+      "description": "0: for many hosts; what joins has to be confirmed"
+     },
+     "name": {
+      "type": "string"
+     },
+     "uses": {
+      "type": "integer"
+     },
+     "hours": {
+      "type": "integer"
+     }
+    }
+   },
+   "HelperCodeMade": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "HelperCode": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "uses_left": {
+      "type": "integer"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     }
+    }
+   },
+   "Helper": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host_id": {
+      "type": "integer"
+     },
+     "host_name": {
+      "type": "string"
+     },
+     "code_name": {
+      "type": "string"
+     },
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "root": {
+      "type": "boolean"
+     },
+     "address": {
+      "type": "string"
+     },
+     "used": {
+      "type": "boolean"
+     },
+     "joined_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "seen_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "silent": {
+      "type": "boolean"
+     },
+     "known_host_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "HelperOverview": {
+    "type": "object",
+    "properties": {
+     "codes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/HelperCode"
+      }
+     },
+     "waiting": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Helper"
+      }
+     },
+     "waiting_total": {
+      "type": "integer"
+     },
+     "active": {
+      "type": "integer"
+     },
+     "silent": {
+      "type": "integer"
+     }
+    }
+   },
+   "HelperProgram": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "arch": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "sha256": {
+      "type": "string"
+     }
+    }
+   },
+   "Outpost": {
+    "type": "object",
+    "description": "from networks on: what it says about itself",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "new",
+       "blocked",
+       "on",
+       "off"
+      ],
+      "description": "new: not set up yet; on: connected"
+     },
+     "address": {
+      "type": "string",
+      "description": "where its connection comes from"
+     },
+     "joined_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "seen_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "code_expires_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "there is a code nobody has used yet"
+     },
+     "uses": {
+      "type": "integer",
+      "description": "places whose connection settings name it"
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "OutpostName": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     }
+    }
+   },
+   "OutpostAbout": {
+    "type": "object",
+    "required": [
+     "networks",
+     "ports"
+    ],
+    "properties": {
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the only ones it connects to"
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    }
    }
   },
   "responses": {
@@ -11587,6 +12743,24 @@
     "type": "http",
     "scheme": "bearer",
     "description": "API key from the profile (si_…)"
+   },
+   "helper": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "Authorization",
+    "description": "“Helper sih_…”: token of the helper of one host"
+   },
+   "outpost": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "Authorization",
+    "description": "“Outpost sio_…”: token of an outpost"
+   },
+   "ticket": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "Authorization",
+    "description": "“Ticket …”: of the collector, works once"
    }
   }
  }

@@ -116,6 +116,75 @@ jobs:
         env: { SI_REAL_VERSIONS: "1" }
         run: go test -count=1 -v ./internal/versions/
 
+  helper:
+    name: Helper and outpost on real systems (systemd, OpenRC)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env: { POSTGRES_USER: si, POSTGRES_PASSWORD: si, POSTGRES_DB: si }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U si" --health-interval 5s --health-retries 20
+    env:
+      SI_TEST_DATABASE_URL: postgres://si:si@localhost:5432/si?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - run: tests/helper/run.sh
+      - name: an outpost checks a network that is cut off
+        if: ${{ !cancelled() }}
+        run: tests/helper/outpost.sh
+
+  helper-systems:
+    name: Helper and outpost on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - name: a website in IIS
+        if: runner.os == 'Windows'
+        run: |
+          Install-WindowsFeature -Name Web-Server -IncludeManagementTools | Out-Null
+          Import-Module WebAdministration
+          New-Item -ItemType Directory -Force C:\shop | Out-Null
+          Set-Content C:\shop\index.html '<title>Shop</title>'
+          New-Website -Name shop -HostHeader shop.example.com -Port 8081 -PhysicalPath C:\shop -Force
+          Start-Website -Name shop
+      - name: read this system, run as a service
+        if: runner.os == 'Windows'
+        env: { SI_REAL_SYSTEM: "1", SI_REAL_IIS: "1" }
+        run: |
+          go build -o $env:RUNNER_TEMP\helper.exe ./cmd/helper
+          $env:SI_REAL_SERVICE = "$env:RUNNER_TEMP\helper.exe"
+          go test -count=1 -v ./internal/helper
+          exit $LASTEXITCODE
+      - name: read this system, run as a service
+        if: runner.os == 'macOS'
+        run: |
+          go build -o "$RUNNER_TEMP/helper" ./cmd/helper
+          go test -c -o "$RUNNER_TEMP/helper.test" ./internal/helper
+          cd "$RUNNER_TEMP"
+          sudo SI_REAL_SYSTEM=1 SI_REAL_SERVICE="$RUNNER_TEMP/helper" ./helper.test -test.v
+
+  helper-freebsd:
+    name: Helper and outpost on FreeBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso xz-utils
+          sudo chmod a+rw /dev/kvm
+      - run: tests/helper/freebsd.sh
+
   e2e:
     name: Browser tests (Playwright, axe WCAG 2.2 AA)
     runs-on: ubuntu-latest
@@ -157,3 +226,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: docker build --build-arg VERSION="$(cat VERSION)+${GITHUB_SHA::7}" -t serverinventory:ci .
       - run: docker run --rm serverinventory:ci version
+      - name: the helper programs are in it
+        run: |
+          id=$(docker create serverinventory:ci)
+          docker cp "$id:/helpers" /tmp/helpers
+          test "$(ls /tmp/helpers | wc -l)" = 11
+          /tmp/helpers/serverinventory-helper-linux-amd64 version | grep -F "$(cat VERSION)"

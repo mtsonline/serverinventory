@@ -1,13 +1,13 @@
 // Search for servers in a network, and what the searches found. A find becomes a server only when a person takes it over.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
-import { get, post, put } from '../api.js?v=0.7.0';
-import { t, fmtDate } from '../i18n.js?v=0.7.0';
-import { app, goto } from '../state.js?v=0.7.0';
-import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.7.0';
-import { EDIT, canSomewhere, parseTags, listBoxes } from '../inventory/common.js?v=0.7.0';
-import { mayScan } from './common.js?v=0.7.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.8.0';
+import { get, post, put } from '../api.js?v=0.8.0';
+import { t, fmtDate } from '../i18n.js?v=0.8.0';
+import { app, goto } from '../state.js?v=0.8.0';
+import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.8.0';
+import { EDIT, canSomewhere, parseTags, listBoxes } from '../inventory/common.js?v=0.8.0';
+import { mayScan, outpostDetail } from './common.js?v=0.8.0';
 
-const LEVEL = { ok: 'good', new: 'none', stopped: 'none', jump: 'hard', unreachable: 'hard', error: 'hard' };
+const LEVEL = { ok: 'good', new: 'none', stopped: 'none', jump: 'hard', outpost: 'hard', unreachable: 'hard', error: 'hard' };
 const SIGN = { good: '✓', none: '○', hard: '▲' };
 
 /** The part "search" on the page of a network; null without the right to search here. */
@@ -48,7 +48,7 @@ export async function scanSection(id) {
     box.replaceChildren(h('h2', {}, t('scan.title')), h('p', { class: 'help' }, t('scan.help')),
       ...(s.possible ? [
         busy(s) ? progress : h('p', {}, h('span', { class: `state ${level}` }, h('span', { 'aria-hidden': 'true' }, `${SIGN[level]} `), t(`scan.state_${s.state}`)), s.finished_at ? h('span', { class: 'muted' }, ` · ${fmtDate(s.finished_at)}`) : null),
-        !busy(s) && level === 'hard' ? h('p', { class: 'notice' }, t(`scan.help_${s.state}`), s.detail ? ` (${s.detail})` : null) : null,
+        !busy(s) && level === 'hard' ? h('p', { class: 'notice' }, t(`scan.help_${s.state}`), s.detail ? ` (${s.state === 'outpost' ? outpostDetail(s.detail) : s.detail})` : null) : null,
         h('p', {}, s.found ? h('a', { href: `#/found?network=${id}` }, t('scan.found', { n: s.found })) : t('scan.found_none')),
         h('p', { class: 'muted' }, t('scan.settings', { ports: s.ports.join(', '), pace: s.per_second }), ' ', t(s.every_hours ? 'scan.every' : 'scan.manual', { n: s.every_hours }), s.next_at ? ` ${t('scan.next', { time: fmtDate(s.next_at) })}` : null),
         h('div', { class: 'actions' }, button, h('button', { type: 'button', class: 'btn', onclick: () => settingsDialog(path, s, async () => draw(await get(path))) }, t('scan.edit')))]

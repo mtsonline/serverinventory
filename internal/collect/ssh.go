@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
 )
@@ -20,9 +21,6 @@ import (
 const (
 	dialTime      = 10 * time.Second
 	handshakeTime = 20 * time.Second
-	commandTime   = 30 * time.Second
-	maxOutput     = 1 << 20 // bytes of one command
-	maxErrors     = 8 << 10
 	maxLogins     = 3 // more credentials per check after the one that worked last; OpenSSH locks out who tries too often
 )
 
@@ -34,7 +32,9 @@ type failure struct {
 
 func (f *failure) Error() string { return f.state + ": " + f.detail }
 
-func fail(state, detail string) *failure { return &failure{state: state, detail: clean(detail, 300)} }
+func fail(state, detail string) *failure {
+	return &failure{state: state, detail: probe.Clean(detail, 300)}
+}
 
 // credential as the collector needs it.
 type credential struct {
@@ -172,10 +172,15 @@ func handshake(ctx context.Context, conn net.Conn, user string, auth []ssh.AuthM
 	return ssh.NewClient(c, chans, reqs), shown, nil
 }
 
-// dial opens a connection to the port of a host, directly or through the jump host.
+func isLoginRefused(err error) bool {
+	return strings.Contains(err.Error(), "unable to authenticate") || strings.Contains(err.Error(), "ssh: disconnect")
+}
+
+// dial opens a connection to the port of a host, directly or through a jump host or an outpost.
 func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, limited bool) (net.Conn, netip.Addr, func(), error) {
 	port := strconv.Itoa(e.Port)
-	if e.Route == "direct" {
+	v, between := way(e)
+	if !between {
 		ctx, cancel := context.WithTimeout(ctx, dialTime)
 		defer cancel()
 		if c.Dial != nil {
@@ -192,11 +197,11 @@ func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, l
 		}
 		return conn, ip, func() {}, nil
 	}
-	j, release, err := c.jumps.get(ctx, c, e.JumpHost)
+	j, release, err := c.jumps.get(ctx, c, v)
 	if err != nil {
 		return nil, netip.Addr{}, nil, err
 	}
-	// The jump host looks up the name itself. With credentials limited to
+	// Who stands between looks up the name itself. With credentials limited to
 	// address ranges the address must be the one we know.
 	address, ip := t.Address, netip.Addr{}
 	if t.IP != nil {
@@ -213,6 +218,10 @@ func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, l
 	conn, err := j.client.DialContext(ctx, "tcp", net.JoinHostPort(address, port))
 	if err != nil {
 		release()
+		var o *ssh.OpenChannelError
+		if v.outpost && errors.As(err, &o) && o.Reason == ssh.Prohibited {
+			err = errNotThere
+		}
 		return nil, netip.Addr{}, nil, err
 	}
 	return conn, ip, release, nil
@@ -233,8 +242,9 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 			names = append(names, x.Setting)
 		}
 		return nil, fail("conflict", strings.Join(names, ", "))
-	case e.Route == "jump" && e.JumpHost == 0:
-		return nil, fail("jump", "gone")
+	}
+	if v, between := way(e); between && v.id == 0 {
+		return nil, fail(v.state(), "gone")
 	}
 	creds, err := c.credentials(ctx, e.Credentials)
 	if err != nil {
@@ -286,7 +296,7 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 				return nil, kerr
 			}
 			return nil, fail(state, ssh.FingerprintSHA256(shown))
-		case shown != nil && (strings.Contains(err.Error(), "unable to authenticate") || strings.Contains(err.Error(), "ssh: disconnect")):
+		case shown != nil && isLoginRefused(err):
 			return nil, errLogin
 		}
 		return nil, err
@@ -368,16 +378,10 @@ func attempts(creds []credential, last *int64, skip int) []credential {
 	return append(out, rest...)
 }
 
-// answer of one command.
-type answer struct {
-	out    string
-	reason string // why it did not work; "" if it did; "incomplete": it answered, but not everything
-}
-
 const searchPath = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin"
 
 // line builds what is executed for a command.
-func (l *link) line(cmd Command) (line, stdin string, ok bool) {
+func (l *link) line(cmd probe.Command) (line, stdin string, ok bool) {
 	prefix := ""
 	if cmd.Root && l.cred.Username != "root" {
 		switch l.cred.Privilege {
@@ -395,44 +399,45 @@ func (l *link) line(cmd Command) (line, stdin string, ok bool) {
 	return "env LC_ALL=C LANG=C " + searchPath + " " + prefix + cmd.Run, stdin, true
 }
 
-// run executes a command of a module: the only way to execute something, and
-// only by the id in the manifest. The error is for a broken connection.
-// values are put in for {each}.
-func (l *link) run(ctx context.Context, m *Module, id string, values ...string) (answer, error) {
-	cmd, ok := m.command(id)
-	if !ok {
-		return answer{}, errors.New("collect: command " + m.ID + "/" + id + " is not registered")
+// lost: the way to the host broke while it was asked.
+type lost struct{ err error }
+
+func (e *lost) Error() string { return e.err.Error() }
+
+// Run executes a command of a module over SSH.
+func (l *link) Run(ctx context.Context, o probe.Order) (probe.Answer, error) {
+	a, err := l.run(ctx, o.Command())
+	if err != nil {
+		return a, &lost{err}
 	}
-	if cmd.Each != "" {
-		if len(values) == 0 || slices.ContainsFunc(values, func(v string) bool { return !goodValue(v) }) {
-			return answer{}, errors.New("collect: command " + m.ID + "/" + id + ": bad value")
-		}
-		cmd.Run = fill(cmd.Run, values)
-	}
+	return a, nil
+}
+
+func (l *link) run(ctx context.Context, cmd probe.Command) (probe.Answer, error) {
 	line, stdin, ok := l.line(cmd)
 	if !ok {
-		return answer{reason: "needs_root"}, nil
+		return probe.Answer{Reason: "needs_root"}, nil
 	}
 	s, err := l.client.NewSession()
 	if err != nil {
-		return answer{}, err
+		return probe.Answer{}, err
 	}
 	defer func() { _ = s.Close() }()
 	stdout, err := s.StdoutPipe()
 	if err != nil {
-		return answer{}, err
+		return probe.Answer{}, err
 	}
 	stderr, err := s.StderrPipe()
 	if err != nil {
-		return answer{}, err
+		return probe.Answer{}, err
 	}
 	s.Stdin = strings.NewReader(stdin)
 	if err := s.Start(line); err != nil {
 		var exit *ssh.ExitError
 		if ctx.Err() == nil && !errors.As(err, &exit) && strings.Contains(err.Error(), "command") { // "ssh: command … failed": not allowed here
-			return answer{reason: "denied"}, nil
+			return probe.Answer{Reason: "denied"}, nil
 		}
-		return answer{}, err
+		return probe.Answer{}, err
 	}
 	type read struct {
 		out, errs []byte
@@ -443,80 +448,41 @@ func (l *link) run(ctx context.Context, m *Module, id string, values ...string) 
 		var r read
 		errs := make(chan []byte, 1)
 		go func() {
-			b, _ := io.ReadAll(io.LimitReader(stderr, maxErrors))
+			b, _ := io.ReadAll(io.LimitReader(stderr, probe.MaxErrors))
 			errs <- b
 			_, _ = io.Copy(io.Discard, stderr)
 		}()
-		r.out, _ = io.ReadAll(io.LimitReader(stdout, cmd.limit()+1))
-		if int64(len(r.out)) <= cmd.limit() {
+		r.out, _ = io.ReadAll(io.LimitReader(stdout, cmd.Limit()+1))
+		if int64(len(r.out)) <= cmd.Limit() {
 			r.err = s.Wait()
 			r.errs = <-errs
 		}
 		done <- r
 	}()
-	timer := time.NewTimer(commandTime)
+	timer := time.NewTimer(probe.CommandTime)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
-		return answer{}, ctx.Err()
+		return probe.Answer{}, ctx.Err()
 	case <-timer.C:
-		return answer{reason: "timeout"}, nil
+		return probe.Answer{Reason: "timeout"}, nil
 	case r := <-done:
-		return judge(cmd, string(r.out), string(r.errs), r.err)
+		return ended(cmd, string(r.out), string(r.errs), r.err)
 	}
 }
 
-func (c Command) limit() int64 {
-	if c.Large {
-		return 16 * maxOutput
-	}
-	return maxOutput
-}
-
-// judge decides what the end of a command means.
-func judge(cmd Command, out, errs string, err error) (answer, error) {
-	if int64(len(out)) > cmd.limit() {
-		return answer{reason: "too_large"}, nil
-	}
-	if err == nil {
-		if cmd.Errors {
-			out += errs
-		}
-		return answer{out: out}, nil
-	}
+func ended(cmd probe.Command, out, errs string, err error) (probe.Answer, error) {
+	code := 0
 	var exit *ssh.ExitError
-	if !errors.As(err, &exit) {
+	switch {
+	case errors.As(err, &exit):
+		code = exit.ExitStatus()
+	case err != nil && int64(len(out)) <= cmd.Limit():
 		var missing *ssh.ExitMissingError
 		if errors.As(err, &missing) && out == "" {
-			return answer{}, err // the connection broke
+			return probe.Answer{}, err // the connection broke
 		}
-		return answer{out: out, reason: "incomplete"}, nil
+		return probe.Answer{Out: out, Reason: "incomplete"}, nil
 	}
-	errs = strings.ToLower(errs)
-	if cmd.Optional { // what is not there is no problem, what cannot be read is
-		left := ""
-		for l := range strings.Lines(errs) {
-			if !strings.Contains(l, "no such file or directory") {
-				left += l
-			}
-		}
-		if errs != "" && left == "" && strings.TrimSpace(out) == "" {
-			return answer{reason: "missing"}, nil
-		}
-		errs = left
-	}
-	denied := strings.Contains(errs, "permission denied") || strings.Contains(errs, "not permitted")
-	switch {
-	case cmd.Nothing != 0 && exit.ExitStatus() == cmd.Nothing && strings.TrimSpace(out+errs) == "":
-		return answer{}, nil
-	case strings.TrimSpace(out) != "" && strings.TrimSpace(errs) == "":
-		return answer{out: out}, nil // e.g. grep and systemd-detect-virt answer with an exit code, too
-	case strings.TrimSpace(out) != "":
-		return answer{out: out, reason: "incomplete"}, nil
-	case denied, cmd.Root && (exit.ExitStatus() == 127 || strings.Contains(errs, "sudo:") || strings.Contains(errs, "doas:") || strings.Contains(errs, "sorry, ")):
-		return answer{reason: "denied"}, nil
-	case cmd.Optional:
-		return answer{reason: "missing"}, nil
-	}
-	return answer{reason: "failed"}, nil
+	return probe.Judge(cmd, out, errs, code), nil
 }

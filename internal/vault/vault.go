@@ -10,6 +10,8 @@
 package vault
 
 import (
+	"crypto/ed25519"
+	"crypto/hkdf"
 	"crypto/hpke"
 	"crypto/sha256"
 	"encoding/base64"
@@ -19,6 +21,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/crypto/ssh"
 )
 
 const info = "serverinventory credential v1"
@@ -131,6 +135,20 @@ func (p *PrivateKey) Open(id string, sealed []byte) (Secret, error) {
 		return s, ErrValue
 	}
 	return s, nil
+}
+
+// Signer is the key with which the collector logs in to outposts. It follows
+// from the private key, so there is no second secret to keep.
+func (p *PrivateKey) Signer() (ssh.Signer, error) {
+	raw, err := p.k.Bytes()
+	if err != nil {
+		return nil, err
+	}
+	seed, err := hkdf.Key(sha256.New, raw, nil, "serverinventory outpost login v1", ed25519.SeedSize)
+	if err != nil {
+		return nil, err
+	}
+	return ssh.NewSignerFromKey(ed25519.NewKeyFromSeed(seed))
 }
 
 const prefix = "serverinventory-collector-key-v1:"

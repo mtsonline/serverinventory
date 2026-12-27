@@ -1,13 +1,13 @@
 // Connections: the collector, the settings for everywhere, the credentials, and what runs on the servers.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
-import { get, post, put, del } from '../api.js?v=0.7.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.7.0';
-import { app } from '../state.js?v=0.7.0';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.7.0';
-import { can, areaName, hostsHref } from '../inventory/common.js?v=0.7.0';
-import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.7.0';
-import { connectionSection } from './settings.js?v=0.7.0';
-import { loadModules } from './status.js?v=0.7.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.8.0';
+import { get, post, put, del } from '../api.js?v=0.8.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.8.0';
+import { app } from '../state.js?v=0.8.0';
+import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.8.0';
+import { can, areaName, hostsHref } from '../inventory/common.js?v=0.8.0';
+import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.8.0';
+import { connectionSection } from './settings.js?v=0.8.0';
+import { loadModules } from './status.js?v=0.8.0';
 
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 
@@ -146,7 +146,7 @@ function credentialDialog(x) {
 /** Every command that is ever executed on a server, straight from the manifests of the modules. */
 export async function modulesView() {
   const mods = await loadModules();
-  const root = mods.flatMap(m => m.commands).filter(c => c.root);
+  const root = mods.flatMap(m => m.commands).filter(c => c.root && c.system !== 'Windows');
   const rule = list => `serverinventar ALL=(root) NOPASSWD: ${list.join(', ')}`;
   page(t('modules.title'), h('p', { class: 'help' }, t('modules.help')), mods.map(m => {
     const id = uid('mod');
