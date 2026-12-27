@@ -5,12 +5,14 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /serverinventory ./cmd/serverinventory
+RUN mkdir -p /keys && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /serverinventory ./cmd/serverinventory
 
 FROM gcr.io/distroless/static-debian13:nonroot
 LABEL org.opencontainers.image.licenses="Apache-2.0" org.opencontainers.image.source="https://github.com/mtsonline/serverinventory"
 COPY --from=build /serverinventory /serverinventory
 COPY LICENSE /LICENSE
+# hier legt der Sammler seinen Schlüssel ab (eigenes Volume)
+COPY --from=build --chown=nonroot:nonroot --chmod=700 /keys /keys
 EXPOSE 8080
 USER nonroot:nonroot
 HEALTHCHECK NONE

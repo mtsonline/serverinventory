@@ -199,4 +199,7 @@ func TestLine(t *testing.T) {
 	if line, _, ok := (&link{cred: credential{Username: "root", Privilege: "none"}}).line(cmd); !ok || !strings.HasSuffix(line, "/bin cat /x") {
 		t.Errorf("root: %q", line)
 	}
+	if _, err := (&link{}).run(t.Context(), modules[0], "rm"); err == nil || !strings.Contains(err.Error(), "not registered") {
+		t.Errorf("a command that is not in the manifest: %v", err)
+	}
 }

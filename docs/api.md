@@ -128,6 +128,29 @@ curl -sf -H "$H" $B/hosts/$HOST/responsible   # vom Netz übernommen
 - Rollen nur für einen Bereich setzt `PUT /{hosts|lists|networks}/{id}/access` (Recht `core.admin`, frische
   Anmeldung nötig).
 
+## Verbindungen, Host-Keys und Ergebnisse
+
+Rechte: `connect.view` (Verbindungen und Zugänge ansehen, nie die Geheimnisse), `connect.edit` (ändern, nur für alles),
+`connect.trust` (Host-Keys bestätigen), `connect.check` (Prüfung starten). Zugänge und Einstellungen ändern sowie
+Host-Keys bestätigen verlangt eine frische Anmeldung und geht darum nicht mit einem API-Schlüssel.
+
+```sh
+curl -sf -H "$H" $B/collector                 # läuft der Sammler, was ist fällig
+curl -sf -H "$H" $B/credentials               # Zugänge ohne Geheimnisse
+curl -sf -H "$H" $B/hosts/$HOST/effective     # was für diesen Server gilt und woher es kommt
+curl -sf -H "$H" $B/hosts/$HOST/status        # Zustand, Host-Keys, gelesene Daten
+curl -sf -H "$H" $B/hosts/$HOST/changes       # was sich geändert hat
+curl -sf -H "$H" $B/hosts/check -d '{"ids":['$HOST']}'   # bald prüfen
+curl -sf -H "$H" "$B/hosts?state=trouble"     # Server, bei denen die Prüfung nicht klappt
+curl -sf -H "$H" $B/host-keys                 # Host-Keys, die auf eine Entscheidung warten
+curl -sf -H "$H" $B/modules                   # alle Befehle, die auf Servern ausgeführt werden
+curl -sf -H "$H" $B/systems                   # Betriebssysteme mit Zahl der Server
+```
+
+- `status.results[].unread` nennt Angaben, die nicht lesbar waren, mit Grund. Ihr Wert in `data` ist der letzte bekannte.
+- Einstellungen gelten einzeln vom Genauesten zum Allgemeinen: Server, Listen, kleinstes Netz, größere Netze, alle.
+  Widersprechen sich zwei Listen, ist der Zustand `conflict` und es wird nicht geprüft, bis am Server entschieden ist.
+
 ## Einstellungen (Recht `core.admin`)
 
 Aufbewahrungsfristen in Tagen, für Protokoll, Mail-Protokoll und Papierkorb:

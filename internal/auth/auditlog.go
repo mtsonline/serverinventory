@@ -105,7 +105,8 @@ func (f AuditFilter) where() (string, []any, error) {
 
 const auditCols = `a.id, a.at, a.actor_id, coalesce(u.name, ''), coalesce(u.email, ''), a.action, a.entity, a.entity_id,
 	coalesce(t.name, CASE a.entity WHEN 'host' THEN (SELECT name::text FROM hosts WHERE id=a.entity_id) WHEN 'host_list' THEN (SELECT name FROM host_lists WHERE id=a.entity_id)
-		WHEN 'network' THEN (SELECT name FROM networks WHERE id=a.entity_id) WHEN 'contact' THEN (SELECT name FROM contacts WHERE id=a.entity_id) END, ''), coalesce(t.email, ''), a.before, a.after
+		WHEN 'network' THEN (SELECT name FROM networks WHERE id=a.entity_id) WHEN 'contact' THEN (SELECT name FROM contacts WHERE id=a.entity_id)
+		WHEN 'credential' THEN (SELECT name FROM credentials WHERE id=a.entity_id) END, ''), coalesce(t.email, ''), a.before, a.after
 	FROM audit_log a
 	LEFT JOIN users u ON u.id = a.actor_id
 	LEFT JOIN users t ON a.entity = 'user' AND t.id = a.entity_id`
