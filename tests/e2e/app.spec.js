@@ -511,6 +511,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await menu(sso, 'Abmelden', 'button');
   await expect(sso.getByRole('button', { name: 'Mit Firmenkonto anmelden' })).toBeVisible();
   expect(await sso.evaluate(async () => (await (await fetch('api/v1/me')).json()).user)).toBeNull();
+  await sso.context().close(); // a page left open would be shown as the page of a later test that fails
   // behind the proxy: logged in at once, without any right
   const behind = await (await track(await browser.newContext({ locale: 'de-AT', extraHTTPHeaders: { 'Remote-User': 'proxy@example.com' } }))).newPage();
   await behind.goto('/');
@@ -518,6 +519,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   expect(await behind.evaluate(async () => (await fetch('api/v1/me')).json())).toMatchObject({ user: { email: 'proxy@example.com' }, perms: [], admin: false });
   await behind.goto('/#/admin/users');
   await expect(behind.getByRole('alert')).toContainText('fehlt dir das Recht');
+  await behind.context().close();
   // switch both off again: the other tests see the plain login page
   await menu(page, 'Gruppen');
   await expect(page.getByRole('rowheader', { name: 'E2E-Gruppe (von OpenID Connect)' })).toBeVisible(); // group from the claim
@@ -531,6 +533,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await expect(plain.getByRole('button', { name: 'Anmelde-Link senden' })).toBeVisible();
   await expect(plain.getByRole('button', { name: 'Mit Firmenkonto anmelden' })).toHaveCount(0);
   await expect(plain.getByRole('button', { name: 'Mit Fingerabdruck anmelden' })).toBeVisible();
+  await plain.context().close();
   // directory (LDAP): no server in the browser tests, so preview and run fail visibly
   await menu(page, 'Verzeichnis (LDAP)');
   const dir = page.locator('form').filter({ has: page.getByLabel('Adresse des Verzeichnisses') });

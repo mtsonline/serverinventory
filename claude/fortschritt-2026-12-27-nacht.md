@@ -151,3 +151,11 @@ PR 7 ist gemergt.
 
 ## Als Nächstes
 - Alle Etappen des Plans sind gebaut. Offene Vorschläge an den Projektinhaber: weitere Angaben für das Verzeichnis nach Art. 30 DSGVO.
+
+## Browser-Test „watched folders": keine Abmeldung, sondern ein zu früher Klick
+- Die Fehlerseite auf GitHub zeigte „Anmelden". Sie gehörte aber zu einem Fenster, das ein früherer
+  Test offen gelassen hatte (Playwright nimmt das erste offene Fenster). Erkennbar an „Mit Firmenkonto
+  anmelden", das zu dem Zeitpunkt ausgeschaltet war. Tests schließen darum jedes eigene Fenster.
+- Ursache: Nach `page.goto('/#/…')` steht die alte Seite noch da, bis die neue geladen ist. Hat sie
+  denselben Knopf, trifft der Klick die alte. Darum erst auf die Überschrift der neuen Seite warten.
+  Mit verzögerter Antwort des Servers nachgestellt.

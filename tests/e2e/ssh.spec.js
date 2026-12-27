@@ -547,9 +547,10 @@ test('watched folders: set up, changes, accept, history', async ({ page, request
   await expect(page.getByText('Hier ist nichts festgelegt.')).toBeVisible();
 
   // the same at every place: add, change, take away
-  const first = async (kind) => { const d = await (await page.request.get(`/api/v1/${kind}`)).json(); return `/#/${kind}/${(d.hosts || d)[0].id}`; };
-  for (const place of ['/#/watches', await first('hosts'), await first('lists'), await first('networks')]) {
+  const first = async (kind) => { const d = await (await page.request.get(`/api/v1/${kind}`)).json(), x = (d.hosts || d)[0]; return [`/#/${kind}/${x.id}`, x.name]; };
+  for (const [place, title] of [['/#/watches', 'Für alle Server festlegen'], await first('hosts'), await first('lists'), await first('networks')]) {
     await page.goto(place);
+    await h1(page, title); // the page before has the same button, it stays until the new one is loaded
     await page.getByRole('button', { name: 'Verzeichnis hinzufügen' }).click();
     await dialog(page).getByLabel('Verzeichnis', { exact: false }).first().fill('/srv/ort');
     await confirm(page);
