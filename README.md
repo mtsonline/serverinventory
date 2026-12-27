@@ -16,14 +16,15 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
   Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
 - **Fehlende Updates:** apt, dnf, yum, zypper, apk und pacman, mit Sicherheitsupdates, zurückgehaltenen Paketen, nötigem
   Neustart und dem Stand der Paketliste. Fehlt die Liste, steht das dort und nie „aktuell“.
-- **Webseiten:** alle Domains aus Apache, nginx und Tomcat mit Art (WordPress, Joomla, Drupal, TYPO3, Nextcloud, PHP,
+- **Webseiten:** alle Domains aus Apache, nginx, Caddy, lighttpd, HAProxy, Traefik, Tomcat und IIS mit Art (WordPress, Joomla, Drupal, TYPO3, Nextcloud, PHP,
   HTML, CGI, Java, Weiterleitung, Anwendung dahinter …), Version, Verzeichnis, Ports und Ablauf des Zertifikats.
 - **WordPress:** Plugins und Themes mit Versionen; die Kerndateien werden mit den Prüfsummen von wordpress.org
   verglichen. Veränderte, fehlende und fremde Dateien werden gemeldet. `wp-config.php` wird nie gelesen.
 - **Container** von Docker und Podman: Zustand, Healthcheck, Neustarts, Image, Ports, Verzeichnisse, Netz und riskante
   Einstellungen, dazu System, Pakete, Programme und Webseiten im Container. Das geht auch bei gestoppten Containern und
-  bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen und Befehlszeilen werden nie
-  gelesen, weil dort oft Passwörter stehen.
+  bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen werden nie
+  gelesen, weil dort oft Passwörter stehen. Von Befehlszeilen und Labels verlassen nur einzelne Angaben mit festem Namen
+  den Server, etwa die Ports und Domains von Traefik.
 - **Bekannte Sicherheitslücken** in den Paketen der Container laut [OSV](https://osv.dev), für Debian und Alpine. Die App
   lädt die ganzen Listen und vergleicht selbst. Alles andere ist „nicht verglichen“ und nie „keine Lücken“.
 - **Neuere Images:** Die App fragt öffentliche Registries, was sie für denselben Namen gerade ausliefern. Images, die am
@@ -51,8 +52,8 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
 - **Helfer-App** für Server, an denen kein Port offen sein soll: ein kleines Programm für Linux, Windows, macOS und FreeBSD, das
   sich selbst per HTTPS meldet. Es nimmt nie Befehle an, sondern führt nur die Lesebefehle aus, die fest darin stehen.
 - **Außenstellen** für Netze, die der Server nicht erreicht: dasselbe Programm baut von dort eine Verbindung auf, und der Sammler
-  meldet sich durch sie hindurch per SSH an. Zugänge bekommt sie nicht, und sie verbindet nur in die Netze, die am Ort
-  selbst eingestellt sind.
+  meldet sich durch sie hindurch per SSH an. Auf Wunsch meldet sie sich selbst an, mit Zugängen, die nur sie lesen kann. Sie
+  verbindet nur in die Netze, die am Ort selbst eingestellt sind.
 - **Auswertungen:** jede Liste als Tabelle, Karten oder Diagramm, mit Gruppen, wählbaren Spalten, CSV und Druck; fehlende
   Updates nach Paket, Änderungen aller Server, Ablaufkalender für Zertifikate und Support, Verlauf der Stufen je Tag und ein
   Suchfeld über alles. Jede Zahl entsteht mit denselben Bedingungen wie die Liste, zu der sie führt, und zeigt nie mehr, als
@@ -131,8 +132,16 @@ sudo serverinventory-helper outpost allow --networks 192.0.2.0/24,198.51.100.0/2
 sudo serverinventory-helper outpost remove
 ```
 
-- SSH ist vom Sammler bis zum Server verschlüsselt. Weder die Außenstelle noch die Webanwendung kann mitlesen, und beide
-  Seiten erkennen einander an Schlüsseln. Nach dem Start gibt das Programm alle Rechte ab.
+- Je Außenstelle wählst du unter „Anmeldung ändern“, wer sich an den Servern dahinter anmeldet:
+  - **Sammler, durch sie hindurch** (Vorgabe): SSH ist vom Sammler bis zum Server verschlüsselt. Weder die Außenstelle noch die
+    Webanwendung kann mitlesen. Alle Zugänge bleiben beim Sammler.
+  - **Außenstelle selbst:** Lege unter „Verbindungen“ Zugänge nur für sie an und trage sie wie andere ein. Lesen kann sie nur
+    diese Außenstelle, auch der Sammler nicht. Wird die Zentrale übernommen, sind diese Schlüssel also nicht dabei. Wird die
+    Außenstelle übernommen, sind nur ihre eigenen betroffen. Sie führt damit nur Befehle aus ihren eigenen Prüfmodulen aus.
+    Halte darum ihr Programm auf dem Stand der App (`sudo ./serverinventory-helper update`); was sie nicht kennt, ist als nicht
+    lesbar gekennzeichnet.
+- Sammler und Außenstelle erkennen einander an Schlüsseln. Nach dem Start gibt das Programm alle Rechte ab.
+- Wird eine Außenstelle gestohlen oder übernommen: sperren, löschen, neu anlegen und ihre Schlüssel auf den Servern entfernen.
 - Ein eigener Reverse Proxy muss WebSocket durchlassen. Bei nginx sind das
   `proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;` und `proxy_set_header Connection "upgrade";` für
   `/api/v1/outpost/line`.
@@ -248,7 +257,7 @@ Auch die Tests selbst werden geprüft:
   der Sammler mit normalem Benutzer, sudo und root liest, mit den Angaben des Servers. `SI_TEST_PACE=200ms go test -v
   -run TestPace ./internal/server` misst die Antwortzeiten mit 10.000 Servern (die CI erlaubt 500 ms, weil ihre
   Maschinen langsamer sind).
-- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
+- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Caddy, HAProxy, lighttpd, Traefik, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
   verändert dann eine WordPress-Datei, die auffallen muss. In der CI mit den echten Daten aus dem Internet.
 - `tests/containers/run.sh docker` (oder `podman`) startet echte Container aller Art, auch ohne Shell, gestoppt und in einer
   Neustart-Schleife, und vergleicht, was gelesen wird.
@@ -273,11 +282,12 @@ internal/layout/      Gespeicherte Ansichten, eigene Einrichtung, Vorgaben, Beri
 internal/connect/     SSH-Zugänge, Verbindungseinstellungen, Host-Keys
 internal/probe/       Prüfmodule mit Manifest (`modules/*.json`), Auswertung, Ablauf einer Prüfung; ohne Datenbank und SSH
 internal/collect/     Sammler: Warteschlange, SSH, Netzsuche, Speichern
+internal/hostlogin/   SSH-Anmeldung an einem Server und Ausführen der Prüfbefehle, für Sammler und Außenstelle
 internal/helper/      Helfer und Außenstelle: Einrichten, Dienst, Melden, Weiterleiten
 internal/remote/      Gegenstelle der Helfer und Außenstellen im Webteil
 internal/tunnel/      Verbindung zwischen Sammler und Außenstelle über WebSocket
 internal/versions/    Supportzeiträume, Prüfsummen und Versionen aus dem Internet
-internal/vault/       Verschlüsselung der Zugänge für den Sammler
+internal/vault/       Verschlüsselung der Zugänge für den Sammler oder eine Außenstelle
 internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)
 internal/mail, push/  Versand von Mails und Mitteilungen
 internal/server/      REST-API /api/v1, Sicherheits-Header, CSRF-Schutz, Begrenzungen

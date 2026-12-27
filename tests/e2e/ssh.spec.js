@@ -963,6 +963,44 @@ test('outposts: add, set up, check through, block, delete', async ({ page }) => 
     await state(page, '✓ Vollständig gelesen');
     await expect(card(page, 'System')).toContainText('web4');
 
+    // it logs in itself: with a login only it can read, and never with that of the collector
+    await menu(page, 'Außenstellen');
+    await h1(page, 'Außenstellen');
+    await expect(row('Werk Nord')).toContainText('Sammler, durch die Außenstelle hindurch');
+    await page.getByRole('button', { name: 'Anmeldung ändern Werk Nord' }).click();
+    await dialog(page).getByRole('radio', { name: 'Außenstelle selbst, mit eigenen Zugängen' }).check();
+    await checkA11y(page, 'who logs in behind an outpost');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await checkA11y(page, 'who logs in behind an outpost, small');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await confirm(page);
+    await expect(row('Werk Nord')).toContainText('Außenstelle selbst, mit eigenen Zugängen');
+    await menu(page, 'Server');
+    await page.getByRole('link', { name: 'außen', exact: true }).click();
+    await expect(card(page, 'Verbindung')).toContainText('Die Außenstelle meldet sich selbst an.');
+    await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+    await expect(card(page, 'Prüfung')).toContainText('hier ist kein Zugang für sie eingetragen', { timeout: 20_000 });
+    await menu(page, 'Verbindungen');
+    await page.getByRole('button', { name: 'Zugang anlegen' }).click();
+    await dialog(page).getByLabel('Name', { exact: false }).first().fill('Nur Nord');
+    await dialog(page).getByLabel('Benutzer').fill('inventar');
+    await dialog(page).getByLabel('Wer meldet sich damit an').selectOption({ label: 'Außenstelle Werk Nord' });
+    await checkA11y(page, 'login for an outpost');
+    await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+    await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.getByRole('row', { name: /^Nur Nord/ })).toContainText('Außenstelle Werk Nord');
+    await menu(page, 'Server');
+    await page.getByRole('link', { name: 'außen', exact: true }).click();
+    await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+    await dialog(page).getByRole('button', { name: 'Zugang hinzufügen' }).click();
+    await dialog(page).getByLabel('Zugang', { exact: true }).last().selectOption({ label: 'Nur Nord (inventar), Außenstelle Werk Nord' });
+    await confirm(page);
+    await expect(card(page, 'Verbindung')).toContainText('Nur Nord (inventar)');
+    await expect(card(page, 'Verbindung')).not.toContainText('Außen (inventar)');
+    await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+    await state(page, '✓ Vollständig gelesen');
+
     // blocked: the program is thrown out, and the server says why it cannot be checked
     await menu(page, 'Außenstellen');
     await expect(page.getByRole('button', { name: 'Löschen Werk Nord' })).toHaveCount(0); // in use
@@ -980,6 +1018,12 @@ test('outposts: add, set up, check through, block, delete', async ({ page }) => 
   await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
   await dialog(page).getByLabel('Weg').selectOption('direct');
   await confirm(page);
+  await menu(page, 'Außenstellen');
+  await h1(page, 'Außenstellen');
+  await expect(page.getByRole('button', { name: 'Löschen Werk Nord' })).toHaveCount(0); // a login still belongs to it
+  await menu(page, 'Verbindungen');
+  await page.getByRole('button', { name: 'Löschen Nur Nord' }).click();
+  await confirm(page, 'Löschen');
   await menu(page, 'Außenstellen');
   await page.getByRole('button', { name: 'Löschen Werk Nord' }).click();
   await confirm(page, 'Löschen');

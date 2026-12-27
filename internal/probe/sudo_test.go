@@ -20,11 +20,21 @@ func TestSudoRules(t *testing.T) {
 			`/usr/bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$; /bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$`},
 		{Command{Root: true, Each: "x", Single: true, Run: "cat {each}/a.b"}, `/usr/bin/cat ^/[A-Za-z0-9._/@+-]+/a\.b$; /bin/cat ^/[A-Za-z0-9._/@+-]+/a\.b$`},
 		{Command{Root: true, Each: "x", Run: `grep "a (b|c),#" {each}/x -s`}, `/usr/bin/grep ^a \(b\|c\)\,\#( /[A-Za-z0-9._/@+-]+/x)+ -s$; /bin/grep ^a \(b\|c\)\,\#( /[A-Za-z0-9._/@+-]+/x)+ -s$`},
+		{Command{Root: true, Each: "x", Single: true, Run: "cat {each}/x | grep -o '^a|b'"}, `/usr/bin/cat ^/[A-Za-z0-9._/@+-]+/x$; /bin/cat ^/[A-Za-z0-9._/@+-]+/x$`},
 	} {
 		if got := strings.Join(sudoRules(x.c), "; "); got != x.want {
 			t.Errorf("%s:\n got %s\nwant %s", x.c.Run, got, x.want)
 		}
 	}
+}
+
+// rootWords is the part of a command that sudo starts: what filters the answer does not need it.
+func rootWords(line string) []string {
+	words := shellWords(line)
+	if i := slices.Index(words, "|"); i > 0 {
+		return words[:i]
+	}
+	return words
 }
 
 // TestRealSudo asks a real sudo whether the rules allow every command of the
@@ -65,7 +75,7 @@ func TestRealSudo(t *testing.T) {
 		program = "sudo-rs"
 		use("visudo-rs", simple)
 		for _, c := range commands {
-			args := shellWords(c.Run)
+			args := rootWords(c.Run)
 			if _, err := exec.LookPath(args[0]); err != nil || c.Each != "" {
 				continue
 			}
@@ -80,7 +90,7 @@ func TestRealSudo(t *testing.T) {
 		use("visudo", rules)
 	}
 	for _, c := range commands {
-		if _, err := exec.LookPath(shellWords(c.Run)[0]); err != nil {
+		if _, err := exec.LookPath(rootWords(c.Run)[0]); err != nil {
 			t.Logf("not on this machine: %s", c.Run)
 			continue
 		}
@@ -91,16 +101,16 @@ func TestRealSudo(t *testing.T) {
 		if c.Single {
 			values = values[:1]
 		}
-		args := shellWords(fill(c.Run, values))
+		args := rootWords(fill(c.Run, values))
 		if strings.Contains(c.Run, "{skip}") { // a watched folder, with and without exclusions
 			for _, x := range [][]string{nil, {"/cache"}, {"*.log", "/a/*/b", "x@y"}} {
 				o, err := Find("files").orderFolder(c, Watch{Path: values[0], Excludes: x})
-				if args = shellWords(o.cmd.Run); err != nil || !allowed(args) {
+				if args = rootWords(o.cmd.Run); err != nil || !allowed(args) {
 					t.Errorf("not allowed with %v: %v, %s", x, err, o.cmd.Run)
 				}
 			}
 			for _, bad := range []string{"-delete", "-path /x -exec sh {} +", "-name x -o", "-path /x -prune -o -exec id ;", "-name 'a b' -prune -o"} {
-				if allowed(shellWords(strings.NewReplacer("{each}", values[0], "{skip}", bad).Replace(c.Run))) {
+				if allowed(rootWords(strings.NewReplacer("{each}", values[0], "{skip}", bad).Replace(c.Run))) {
 					t.Errorf("allowed with %s: %s", bad, c.Run)
 				}
 			}
@@ -116,7 +126,7 @@ func TestRealSudo(t *testing.T) {
 			continue
 		}
 		for _, bad := range []string{"-x", "web", "/a b", "/a,b", ""} {
-			if allowed(shellWords(strings.ReplaceAll(c.Run, "{each}", `"`+bad+`"`))) {
+			if allowed(rootWords(strings.ReplaceAll(c.Run, "{each}", `"`+bad+`"`))) {
 				t.Errorf("allowed with %q: %s", bad, c.Run)
 			}
 		}

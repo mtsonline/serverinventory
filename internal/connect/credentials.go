@@ -7,7 +7,6 @@ import (
 	"crypto/rsa"
 	"encoding/pem"
 	"errors"
-	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -38,7 +37,9 @@ type Credential struct {
 	PublicKey   string     `json:"public_key"` // line for authorized_keys, without options
 	Fingerprint string     `json:"fingerprint"`
 	SudoSecret  bool       `json:"sudo_secret"` // a password for sudo is stored
-	Readable    bool       `json:"readable"`    // encrypted for the current key of the collector
+	Outpost     *int64     `json:"outpost_id"`  // it belongs to this outpost, which logs in itself; nil: to the collector
+	OutpostName string     `json:"outpost"`
+	Readable    bool       `json:"readable"` // encrypted for the current key of who logs in with it
 	Enabled     bool       `json:"enabled"`
 	Used        *time.Time `json:"used_at"` // last successful login
 	Hosts       int        `json:"hosts"`   // hosts whose last login used it
@@ -48,7 +49,8 @@ type Credential struct {
 
 // #nosec G101 -- column names, no secret
 const credentialCols = `c.id, c.name, c.description, c.kind, c.username, c.privilege, c.networks::text[], c.public_key, c.fingerprint, c.sealed_sudo IS NOT NULL,
-	c.sealed_for = coalesce((SELECT fingerprint FROM collector), ''), c.enabled, c.used_at, (SELECT count(*) FROM host_checks k WHERE k.credential_id=c.id),
+	c.outpost_id, coalesce((SELECT name FROM outposts WHERE id=c.outpost_id), ''),
+	c.sealed_for = coalesce(CASE WHEN c.outpost_id IS NULL THEN (SELECT fingerprint FROM collector) ELSE (SELECT seal_fingerprint FROM outposts WHERE id=c.outpost_id) END, ''), c.enabled, c.used_at, (SELECT count(*) FROM host_checks k WHERE k.credential_id=c.id),
 	coalesce((SELECT json_agg(json_build_object('kind', CASE WHEN n.host_id IS NOT NULL THEN 'host' WHEN n.list_id IS NOT NULL THEN 'list' WHEN n.network_id IS NOT NULL THEN 'network' ELSE 'global' END,
 		'id', coalesce(n.host_id, n.list_id, n.network_id, 0), 'name', coalesce(h.name::text, l.name, w.name, ''), 'cidr', coalesce(w.cidr::text, '')) ORDER BY n.id)
 		FROM connection_credentials cc JOIN connections n ON n.id=cc.connection_id AND n.own_credentials
@@ -57,7 +59,7 @@ const credentialCols = `c.id, c.name, c.description, c.kind, c.username, c.privi
 func scanCredential(r pgx.CollectableRow) (Credential, error) {
 	var c Credential
 	err := r.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Username, &c.Privilege, &c.Networks, &c.PublicKey, &c.Fingerprint, &c.SudoSecret,
-		&c.Readable, &c.Enabled, &c.Used, &c.Hosts, &c.Places, &c.Updated)
+		&c.Outpost, &c.OutpostName, &c.Readable, &c.Enabled, &c.Used, &c.Hosts, &c.Places, &c.Updated)
 	return c, err
 }
 
@@ -87,6 +89,7 @@ type CredentialInput struct {
 	Privilege    string   `json:"privilege"`
 	Networks     []string `json:"networks"`
 	Enabled      bool     `json:"enabled"`
+	Outpost      *int64   `json:"outpost_id"`    // only this outpost can open it; a change needs the secrets anew
 	Generate     string   `json:"generate"`      // make a new key: "ed25519" or "rsa"
 	PrivateKey   string   `json:"private_key"`   // or use this one
 	Passphrase   string   `json:"passphrase"`    // opens private_key; not kept
@@ -186,7 +189,7 @@ func parseKey(text, passphrase string) (any, error) {
 
 func (c *Credential) audited() map[string]any {
 	return map[string]any{"name": c.Name, "description": c.Description, "kind": c.Kind, "username": c.Username, "privilege": c.Privilege,
-		"networks": c.Networks, "fingerprint": c.Fingerprint, "enabled": c.Enabled}
+		"networks": c.Networks, "fingerprint": c.Fingerprint, "enabled": c.Enabled, "outpost": c.OutpostName}
 }
 
 func credential(ctx context.Context, q db.Querier, id int64) (*Credential, error) {
@@ -221,7 +224,7 @@ func (s *Service) SaveCredential(ctx context.Context, p *auth.Principal, id int6
 	}
 	var out *Credential
 	err := db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
-		pub, err := collectorKey(ctx, tx)
+		pub, err := keyOf(ctx, tx, in.Outpost)
 		if err != nil {
 			return err
 		}
@@ -248,7 +251,7 @@ func (s *Service) SaveCredential(ctx context.Context, p *auth.Principal, id int6
 			if before.Kind != in.Kind {
 				login, publicKey, fingerprint = nil, "", ""
 			}
-			if !before.Readable { // nobody can open the old values any more
+			if !before.Readable || !sameOutpost(before.Outpost, in.Outpost) { // nobody who logs in from now on can open the old values
 				login, sudo = nil, nil
 			}
 		}
@@ -284,11 +287,11 @@ func (s *Service) SaveCredential(ctx context.Context, p *auth.Principal, id int6
 		case sudo == nil || !same:
 			return apperr.BadRequest("err.credential_sudo_needed")
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO credentials (id, name, description, kind, username, privilege, networks, public_key, fingerprint, sealed_login, sealed_sudo, sealed_for, enabled)
-			VALUES ($1,$2,$3,$4,$5,$6,$7::text[]::cidr[],$8,$9,$10,$11,$12,$13)
+		_, err = tx.Exec(ctx, `INSERT INTO credentials (id, name, description, kind, username, privilege, networks, public_key, fingerprint, sealed_login, sealed_sudo, sealed_for, enabled, outpost_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7::text[]::cidr[],$8,$9,$10,$11,$12,$13,$14)
 			ON CONFLICT (id) DO UPDATE SET name=$2, description=$3, kind=$4, username=$5, privilege=$6, networks=$7::text[]::cidr[], public_key=$8, fingerprint=$9,
-			sealed_login=$10, sealed_sudo=$11, sealed_for=$12, enabled=$13, updated_at=now()`,
-			id, in.Name, in.Description, in.Kind, in.Username, in.Privilege, in.Networks, publicKey, fingerprint, login, sudo, pub.Fingerprint(), in.Enabled)
+			sealed_login=$10, sealed_sudo=$11, sealed_for=$12, enabled=$13, outpost_id=$14, updated_at=now()`,
+			id, in.Name, in.Description, in.Kind, in.Username, in.Privilege, in.Networks, publicKey, fingerprint, login, sudo, pub.Fingerprint(), in.Enabled, in.Outpost)
 		if db.IsUniqueViolation(err) {
 			return apperr.Conflict("err.credential_exists")
 		}
@@ -310,6 +313,8 @@ func (s *Service) SaveCredential(ctx context.Context, p *auth.Principal, id int6
 	return out, err
 }
 
+func sameOutpost(a, b *int64) bool { return a == b || a != nil && b != nil && *a == *b }
+
 // DeleteCredential deletes a credential for good, wherever it is entered.
 func (s *Service) DeleteCredential(ctx context.Context, p *auth.Principal, id int64) error {
 	if err := need(p, PermEdit); err != nil {
@@ -324,16 +329,5 @@ func (s *Service) DeleteCredential(ctx context.Context, p *auth.Principal, id in
 			return err
 		}
 		return audit.Log(ctx, tx, p.UserID, "credential.delete", "credential", id, c.audited(), nil)
-	})
-}
-
-// Covers reports whether a credential with these address ranges may be used for ip.
-func Covers(networks []string, ip netip.Addr) bool {
-	if len(networks) == 0 {
-		return true
-	}
-	return slices.ContainsFunc(networks, func(n string) bool {
-		pre, err := netip.ParsePrefix(n)
-		return err == nil && ip.IsValid() && pre.Contains(ip.Unmap())
 	})
 }

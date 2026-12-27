@@ -40,11 +40,31 @@ Außenstelle ein abgetrenntes Testnetz prüft und beide nach Widerruf abgewiesen
   wieder da, werden die betroffenen Server von selbst geprüft.
 - Die offenen Verbindungen kennt nur der eine Webteil-Prozess. Mehrere Webteile nebeneinander bräuchten hier eine Ergänzung.
 
+## Außenstelle meldet sich selbst an (ab 0.12.0, Entscheidung vom 2026-12-27: „Beides, je Außenstelle wählbar“)
+- Schalter `outposts.logs_in`. Vorgabe bleibt Weiterleiten.
+- **Eigenes Schlüsselpaar:** Die Außenstelle hat neben ihrem SSH-Schlüssel einen für Zugänge (`vault`, wie der Sammler). Der Webteil
+  kennt nur den öffentlichen Teil. Ein Zugang gehört entweder dem Sammler oder genau einer Außenstelle (`credentials.outpost_id`)
+  und ist nur für sie verschlüsselt.
+- **Bewusst kein Umverschlüsseln vorhandener Zugänge durch den Sammler:** Sonst könnte, wer nur die Datenbank ändern kann, eine
+  eigene „Außenstelle“ eintragen und bekäme alle Schlüssel. Darum gibt ein Mensch Zugänge für die Außenstelle eigens ein oder
+  lässt sie neu erzeugen. Den Besitzer eines Zugangs zu wechseln verlangt das Geheimnis neu.
+- **Ablauf:** Der Sammler steuert weiter (Warteschlange, Host-Key, Reihenfolge, Auswertung). Je Anmeldung öffnet er einen Kanal
+  `login@serverinventory` in seiner SSH-Verbindung zur Außenstelle und schickt Adresse, bestätigten Host-Key und den verschlüsselten
+  Zugang. Die Außenstelle speichert keine Zugänge: Löschen in der App wirkt mit der nächsten Prüfung.
+- **Befehle** gehen als Name aus dem Manifest plus Werte und Prüfsumme hinaus (`probe.Recipe`), nie als Text. Die Außenstelle baut
+  den Befehl aus ihren eigenen Manifesten und führt nur aus, was genau übereinstimmt; sonst `old_program` (nicht lesbar, letzter
+  Wert bleibt).
+- Netze und Ports am Ort gelten auch hier; Adressbereiche eines Zugangs prüft die Außenstelle an der echten Adresse.
+- Neu einrichten auf demselben Rechner behält den Schlüssel, auf einem anderen sind die Zugänge neu einzugeben. Mit dem Token allein
+  lässt sich der Schlüssel nicht tauschen, nur mit einem neuen Code.
+- **Grenzen:** Ein Server, an dem sich eine Außenstelle selbst anmeldet, taugt nicht als Jump-Host (`own_login`). Weiterleiten kann
+  sie immer noch, für die Netzsuche. Eine übernommene Außenstelle kann über die Server hinter ihr Falsches melden. Schlüssel, die
+  nie im Webteil waren (am Ort erzeugt), gibt es nicht; selbst mitgebrachte gehen durch den Webteil und werden dort sofort verschlüsselt.
+
 ## Offen
-- Ob es zusätzlich eigene Keys in der Außenstelle gibt (sie meldet sich dann selbst an), ist gefragt (Projektinhaber, 2026-12-27).
 - Dieselben privaten Adressen in zwei entfernten Netzen (etwa zweimal 192.168.1.0/24) gehen noch nicht: Netze und Adressen sind
   in der Datenbank eindeutig. Vor einem Umbau besprechen.
 
 ## Prüfung
 - `tests/helper/run.sh`, `outpost.sh`, `freebsd.sh`; Windows und macOS in der CI (`internal/helper/real_test.go`).
-- `internal/server/helper_test.go`, `outpost_test.go`, Fallen `helper.*` und `outpost.*`, Browser-Tests in `ssh.spec.js`.
+- `internal/server/helper_test.go`, `outpost_test.go`, `outpost_login_test.go`, Fallen `helper.*` und `outpost.*`, Browser-Tests in `ssh.spec.js`.

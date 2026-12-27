@@ -186,15 +186,17 @@ type Conflict struct {
 
 // Effective is what counts for one host.
 type Effective struct {
-	Method      string            `json:"method"`
-	Port        int               `json:"port"`
-	Route       string            `json:"route"`
-	JumpHost    int64             `json:"jump_host_id"` // 0: none, or it does not exist any more
-	Outpost     int64             `json:"outpost_id"`   // 0: none, or it does not exist any more
-	Legacy      bool              `json:"legacy"`
-	Credentials []int64           `json:"credentials"`
-	From        map[string]Source `json:"from"` // by setting: method, port, route, legacy, credentials
-	Conflicts   []Conflict        `json:"conflicts"`
+	Method   string `json:"method"`
+	Port     int    `json:"port"`
+	Route    string `json:"route"`
+	JumpHost int64  `json:"jump_host_id"` // 0: none, or it does not exist any more
+	Outpost  int64  `json:"outpost_id"`   // 0: none, or it does not exist any more
+	// OutpostLogsIn: the outpost logs in itself, with credentials only it can open.
+	OutpostLogsIn bool              `json:"outpost_logs_in"`
+	Legacy        bool              `json:"legacy"`
+	Credentials   []int64           `json:"credentials"`
+	From          map[string]Source `json:"from"` // by setting: method, port, route, legacy, credentials
+	Conflicts     []Conflict        `json:"conflicts"`
 }
 
 type layer struct {
@@ -214,6 +216,11 @@ func Resolve(ctx context.Context, q db.Querier, host int64) (*Effective, error) 
 	e := settle(layers)
 	if e.Route == "jump" && e.JumpHost == host { // the jump host of a network is usually in this network itself
 		e.Route, e.JumpHost = "direct", 0
+	}
+	if e.Outpost != 0 {
+		if err := q.QueryRow(ctx, `SELECT logs_in FROM outposts WHERE id=$1`, e.Outpost).Scan(&e.OutpostLogsIn); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
 	}
 	return e, nil
 }
@@ -366,7 +373,8 @@ func (s *Service) Effective(ctx context.Context, p *auth.Principal, host int64) 
 			return nil, err
 		}
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT id, name, username, enabled FROM credentials WHERE id = ANY($1) ORDER BY array_position($1, id)`, e.Credentials)
+	rows, err := s.Pool.Query(ctx, `SELECT id, name, username, enabled FROM credentials WHERE id = ANY($1) AND outpost_id IS NOT DISTINCT FROM CASE WHEN $2 THEN $3::bigint END
+		ORDER BY array_position($1, id)`, e.Credentials, e.OutpostLogsIn, e.Outpost) // only who logs in can use them
 	if err != nil {
 		return nil, err
 	}

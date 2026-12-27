@@ -1,12 +1,14 @@
 // How servers are reached: settings for one server, a list, a network or everywhere.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.11.0';
-import { get, put } from '../api.js?v=0.11.0';
-import { t } from '../i18n.js?v=0.11.0';
-import { app } from '../state.js?v=0.11.0';
-import { errBox, formError, showError } from '../ui.js?v=0.11.0';
-import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.11.0';
-import { CHANGE, SEE } from './common.js?v=0.11.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.12.0';
+import { get, put } from '../api.js?v=0.12.0';
+import { t } from '../i18n.js?v=0.12.0';
+import { app } from '../state.js?v=0.12.0';
+import { errBox, formError, showError } from '../ui.js?v=0.12.0';
+import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.12.0';
+import { CHANGE, SEE } from './common.js?v=0.12.0';
 
+/** A credential in a choice or a list: its name, its user and the outpost it belongs to. */
+const credentialText = (c) => `${c.name} (${c.username})${c.outpost ? `, ${t('credential.for_outpost', { name: c.outpost })}` : ''}`;
 const option = (value, label, now) => h('option', { value, selected: value === now }, label);
 
 /** Choice of a server: a search and the servers found. */
@@ -43,7 +45,7 @@ export async function connectionDialog(path, name) {
   const place = h('div', {}, outposts.length ? field(t('connection.outpost'), outpost, { required: true }) : h('p', { class: 'notice' }, t('connection.no_outposts'), ' ', h('a', { href: '#/outposts', onclick: () => dlg.close() }, t('nav.outposts'))));
   const legacy = h('select', {}, inherit?.cloneNode(true), option('no', t('no'), s.legacy === false ? 'no' : ''), option('yes', t('yes'), s.legacy ? 'yes' : ''));
   const rows = rowsEditor(t('connection.credentials'), t('connection.add_credential'), (id) => {
-    const pick = h('select', {}, h('option', { value: '' }, t('choose')), credentials.map(c => option(String(c.id), `${c.name} (${c.username})`, String(id))));
+    const pick = h('select', {}, h('option', { value: '' }, t('choose')), credentials.map(c => option(String(c.id), credentialText(c), String(id))));
     return { fields: field(t('credential.one'), pick), get: () => (pick.value ? Number(pick.value) : null) };
   }, s.credentials || [], { ordered: true });
   const own = h('input', { type: 'checkbox', checked: s.credentials !== null });
@@ -69,7 +71,7 @@ const editButton = (path, name) => (can(CHANGE) ? h('button', { type: 'button', 
 
 const METHOD = (m) => t(`connection.method_${m}`);
 const ROUTE = (r) => t(`connection.route_${r}`);
-const list = (names) => (names.length ? h('ol', { class: 'plain-ol' }, names.map(c => h('li', {}, `${c.name} (${c.username})`, c.enabled ? null : ` – ${t('credential.disabled')}`))) : t('connection.no_credential'));
+const list = (names) => (names.length ? h('ol', { class: 'plain-ol' }, names.map(c => h('li', {}, credentialText(c), c.enabled ? null : ` – ${t('credential.disabled')}`))) : t('connection.no_credential'));
 
 /** What is set at a list, a network or everywhere itself. */
 export async function connectionSection(path, name) {
@@ -105,6 +107,6 @@ export async function effectiveSection(path, name) {
     e.conflicts.length ? h('p', { class: 'notice' }, t('connection.conflict_help')) : null,
     h('dl', { class: 'facts' }, row('method', METHOD(e.method)),
       e.method !== 'ssh' ? null : [row('route', e.route === 'jump' ? [ROUTE('jump'), ': ', e.jump_host_id ? (e.jump_host ? h('a', { href: `#/hosts/${e.jump_host_id}` }, e.jump_host) : t('connection.hidden')) : t('connection.jump_gone')]
-        : e.route === 'outpost' ? [ROUTE('outpost'), ': ', e.outpost || t('connection.jump_gone')] : ROUTE('direct')),
+        : e.route === 'outpost' ? [ROUTE('outpost'), ': ', e.outpost || t('connection.jump_gone'), e.outpost_logs_in ? h('span', { class: 'block' }, t('connection.outpost_logs_in')) : null] : ROUTE('direct')),
         row('port', String(e.port)), row('legacy', t(e.legacy ? 'yes' : 'no')), row('credentials', list(e.credential_names))]), editButton(path, name));
 }

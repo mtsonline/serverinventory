@@ -237,6 +237,20 @@ func TestRealOutpostNetwork(t *testing.T) {
 	f.a.must("POST", path+"/scan/start", nil, nil, 200)
 	f.e.wait("the search", func() bool { return f.e.count(`SELECT count(*) FROM network_scans WHERE state='ok'`) == 1 })
 
+	// it logs in itself, with a key that only works there and only it can read; the old one is gone from the server
+	own := f.credential("own", "sudoer", "sudo", map[string]any{"outpost_id": o.id})
+	must("si-outpost-inside", "echo 'restrict "+own.PublicKey+"' > ~sudoer/.ssh/authorized_keys")
+	f.a.must("PUT", fmt.Sprintf("/outposts/%d", o.id), map[string]any{"logs_in": true}, nil, 200)
+	f.check(id)
+	if s := f.state(id, "no_access"); s.Detail != "outpost" {
+		t.Errorf("%+v", s)
+	}
+	f.everywhere(cred.ID, own.ID)
+	f.check(id)
+	if s := f.state(id, "ok"); data(t, s)["hostname"] != must("si-outpost-inside", "cat /etc/hostname") {
+		t.Errorf("%v", data(t, s))
+	}
+
 	// a restart of the service, then blocked
 	must("si-outpost", "systemctl restart serverinventory-outpost")
 	f.check(id)

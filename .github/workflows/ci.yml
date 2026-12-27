@@ -141,7 +141,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [windows-latest, macos-latest]
+        # GitHub often has no free Mac with Apple silicon and cancels the job after a quarter of an hour. Pull requests
+        # are tested on an Intel Mac, main on both: the program is the same, only built for another processor.
+        system: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest", "macos-26-intel"]' || '["windows-latest", "macos-26-intel", "macos-latest"]') }}
     runs-on: ${{ matrix.system }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

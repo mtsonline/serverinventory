@@ -1,20 +1,21 @@
 #!/bin/sh
 # Installs nginx (ports 80, 443) and Apache (8080) as each distribution does it, and Tomcat (8081) from its maker, with websites of every kind.
+# Where the distribution has them, also Caddy (8090), HAProxy (8091), lighttpd (8092) and Traefik (8093).
 set -eu
 if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -q; apt-get install -qy --no-install-recommends nginx apache2 openssl procps default-jre-headless
+  apt-get update -q; apt-get install -qy --no-install-recommends nginx apache2 openssl procps default-jre-headless caddy haproxy lighttpd
   nginx=/etc/nginx/sites-enabled/test; apache=/etc/apache2/sites-enabled/test.conf; ports=/etc/apache2/ports.conf
   rm -f /etc/nginx/sites-enabled/default /etc/apache2/sites-enabled/000-default.conf
 elif command -v apk >/dev/null; then
-  apk add nginx apache2 openssl openjdk21-jre-headless
+  apk add nginx apache2 openssl openjdk21-jre-headless caddy haproxy lighttpd traefik
   nginx=/etc/nginx/http.d/test.conf; apache=/etc/apache2/conf.d/test.conf; ports=/etc/apache2/httpd.conf
   rm -f /etc/nginx/http.d/default.conf
 elif command -v dnf >/dev/null; then
-  dnf install -qy nginx httpd openssl java-21-openjdk-headless procps-ng tar gzip findutils
+  dnf install -qy nginx httpd openssl java-21-openjdk-headless procps-ng tar gzip findutils haproxy
   nginx=/etc/nginx/conf.d/test.conf; apache=/etc/httpd/conf.d/test.conf; ports=/etc/httpd/conf/httpd.conf
 else
-  zypper -nq install nginx apache2 openssl java-21-openjdk-headless procps tar gzip findutils
+  zypper -nq install nginx apache2 openssl java-21-openjdk-headless procps tar gzip findutils haproxy lighttpd
   nginx=/etc/nginx/conf.d/test.conf; apache=/etc/apache2/vhosts.d/test.conf; ports=/etc/apache2/listen.conf
 fi
 sed -i 's/^\([[:space:]]*Listen\) 80$/\1 8080/' "$ports"
@@ -69,4 +70,46 @@ cat > "$apache" <<'CONF'
 CONF
 tar -xzf /tomcat.tar.gz -C /opt && rm /tomcat.tar.gz
 sed -i 's/port="8080"/port="8081"/' /opt/apache-tomcat-*/conf/server.xml
+if command -v caddy >/dev/null; then
+  mkdir -p /etc/caddy/sites
+  printf '{\n\tauto_https off\n\tadmin off\n}\nimport sites/*\n' > /etc/caddy/Caddyfile
+  printf 'http://caddy.example.com:8090 {\n\troot * /srv/www/static\n\tfile_server\n}\n' > /etc/caddy/sites/static
+  caddy validate --config /etc/caddy/Caddyfile
+fi
+if command -v haproxy >/dev/null; then
+  mkdir -p /etc/haproxy
+  cat > /etc/haproxy/haproxy.cfg <<'CONF'
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 5s
+    timeout server 5s
+frontend web
+    bind *:8091
+    acl app hdr(host) -i haproxy.example.com
+    use_backend app if app
+    default_backend rest
+backend app
+    server a 127.0.0.1:3000
+backend rest
+    server a 127.0.0.1:8080
+CONF
+  haproxy -c -f /etc/haproxy/haproxy.cfg
+fi
+if command -v lighttpd >/dev/null; then
+  cat > /etc/lighttpd/lighttpd.conf <<'CONF'
+var.base = "/srv/www"
+server.port = 8092
+server.document-root = var.base + "/static"
+$HTTP["host"] =~ "^(www\.)?lighttpd\.example\.com$" {
+    server.document-root = var.base + "/wordpress"
+}
+CONF
+  lighttpd -tt -f /etc/lighttpd/lighttpd.conf
+fi
+if command -v traefik >/dev/null; then
+  mkdir -p /etc/traefik/dynamic; rm -f /etc/traefik/traefik.*
+  printf 'entryPoints:\n  web:\n    address: ":8093"\nproviders:\n  file:\n    directory: /etc/traefik/dynamic\n' > /etc/traefik/traefik.yml
+  printf 'http:\n  routers:\n    app:\n      rule: Host(`traefik.example.com`)\n      service: app\n  services:\n    app:\n      loadBalancer:\n        servers:\n          - url: http://127.0.0.1:3000\n' > /etc/traefik/dynamic/app.yml
+fi
 nginx -t

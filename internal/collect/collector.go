@@ -73,7 +73,7 @@ func LoadKey(ctx context.Context, pool *pgxpool.Pool, file string) (*vault.Priva
 		return k, err
 	}
 	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM credentials`).Scan(&n); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM credentials WHERE outpost_id IS NULL`).Scan(&n); err != nil {
 		return nil, err
 	}
 	if n > 0 {
@@ -296,7 +296,7 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 		return "", 0, false, err
 	}
 	defer l.close()
-	if _, err := c.Pool.Exec(ctx, `UPDATE credentials SET used_at=now() WHERE id=$1`, l.cred.ID); err != nil {
+	if _, err := c.Pool.Exec(ctx, `UPDATE credentials SET used_at=now() WHERE id=$1`, l.cred); err != nil {
 		return "", 0, false, err
 	}
 	rested, err := rested(ctx, c.Pool, t.ID)
@@ -330,7 +330,7 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 	case err != nil:
 		return "", 0, false, err
 	}
-	return os, l.cred.ID, partial, nil
+	return os, l.cred, partial, nil
 }
 
 // rested says when the modules last read a host, without those that have to
@@ -435,10 +435,15 @@ func plain(v probe.Values) (map[string]any, error) {
 	return out, json.Unmarshal(b, &out)
 }
 
-// credentials loads the enabled ones in the given order.
-func (c *Collector) credentials(ctx context.Context, ids []int64) ([]credential, error) {
+// credentials loads the enabled ones in the given order: those of an outpost
+// that logs in itself, or those of the collector. Neither gets those of the other.
+func (c *Collector) credentials(ctx context.Context, e *connect.Effective) ([]credential, error) {
+	var outpost *int64
+	if e.OutpostLogsIn {
+		outpost = &e.Outpost
+	}
 	rows, err := c.Pool.Query(ctx, `SELECT id, kind, username, privilege, networks::text[], sealed_login, sealed_sudo FROM credentials
-		WHERE id = ANY($1) AND enabled ORDER BY array_position($1, id)`, ids)
+		WHERE id = ANY($1) AND enabled AND outpost_id IS NOT DISTINCT FROM $2 ORDER BY array_position($1, id)`, e.Credentials, outpost)
 	if err != nil {
 		return nil, err
 	}

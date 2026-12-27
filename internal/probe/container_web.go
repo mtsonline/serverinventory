@@ -33,6 +33,34 @@ func boxesWith(engine string, programs ...string) func(map[string]string, Env) [
 	}
 }
 
+// routed: where there is a Traefik, every container may say with labels what
+// names it is to be reached at.
+func routed(engine string) func(map[string]string, Env) []string {
+	return func(_ map[string]string, env Env) []string {
+		boxes, _ := env.Found["containers"]["containers"].([]Row)
+		if !hasTraefik(env) {
+			return nil
+		}
+		ids := []string{}
+		for _, b := range boxes {
+			if id, _ := b["id"].(string); b["engine"] == engine {
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	}
+}
+
+func hasTraefik(env Env) bool {
+	for _, place := range []string{"containers", "services"} {
+		programs, _ := env.Found[place]["programs"].([]Row)
+		if slices.ContainsFunc(programs, func(p Row) bool { return p["name"] == "Traefik" }) {
+			return true
+		}
+	}
+	return false
+}
+
 // boxLabel is the name of a container that is unique on its server, like
 // containers.label in the database.
 func boxLabel(r Row) string {
@@ -45,6 +73,8 @@ func boxLabel(r Row) string {
 
 var containerWebLists = Lists{
 	"docker_nginx": boxesWith("docker", "nginx"), "docker_apache": boxesWith("docker", "Apache HTTP Server"), "docker_php": boxesWith("docker", "Apache HTTP Server", "PHP", "PHP-FPM"),
+	"docker_caddy": boxesWith("docker", "Caddy"), "docker_haproxy": boxesWith("docker", "HAProxy"), "docker_traefik": boxesWith("docker", "Traefik"), "docker_traefik_labels": routed("docker"),
+	"podman_caddy": boxesWith("podman", "Caddy"), "podman_haproxy": boxesWith("podman", "HAProxy"), "podman_traefik": boxesWith("podman", "Traefik"), "podman_traefik_labels": routed("podman"),
 	"podman_nginx": boxesWith("podman", "nginx"), "podman_apache": boxesWith("podman", "Apache HTTP Server"), "podman_php": boxesWith("podman", "Apache HTTP Server", "PHP", "PHP-FPM"),
 }
 
@@ -65,7 +95,7 @@ var (
 )
 
 // ownConfig: the configuration of a web server is mounted.
-var ownConfig = regexp.MustCompile(`→ (/etc/nginx|/etc/apache2|/usr/local/apache2)(/|,| |$)`)
+var ownConfig = regexp.MustCompile(`→ (/etc/nginx|/etc/apache2|/usr/local/apache2|/etc/caddy|/config|/usr/local/etc/haproxy|/etc/traefik)(/|,| |$)`)
 
 // linked marks a file that only points to another one.
 const linked = "\x01-> "
@@ -153,27 +183,44 @@ func parseContainerWeb(out map[string]string, env Env) Values {
 		parts[id] = blocks(out[id])
 	}
 	rows := []Row{}
-	for _, b := range boxes {
+	read := func(b Row, name string) string {
 		id, _ := b["id"].(string)
+		if b["engine"] == "podman" {
+			return parts["podman_"+name+"_root"][id]
+		}
+		return parts[name][id] + parts[name+"_root"][id]
+	}
+	points, explicit := map[string]*traefikPoint{}, false
+	for _, b := range boxes { // the entry points of the Traefik that reads the labels
+		if t := boxedTraefik(read(b, "traefik"), read(b, "traefik_args")); len(t.points) > 0 {
+			points, explicit = t.points, t.explicit
+		}
+	}
+	for _, b := range boxes {
 		if mounts, _ := b["mounts"].(string); b["engine"] == "podman" && b["state"] != "running" && ownConfig.MatchString(mounts) {
 			continue // Podman then shows the file of the image and not the mounted one
-		}
-		read := func(name string) string {
-			if b["engine"] == "podman" {
-				return parts["podman_"+name+"_root"][id]
-			}
-			return parts[name][id] + parts[name+"_root"][id]
 		}
 		join := func(names ...string) string {
 			s := strings.Builder{}
 			for _, n := range names {
-				s.WriteString(read(n))
+				s.WriteString(read(b, n))
 			}
 			return followed(s.String())
 		}
 		one := map[string]string{"nginx": join("nginx_main", "nginx_parts", "nginx_enabled", "nginx_available"), "apache": join("apache_own", "apache_main", "apache_ports", "apache_enabled", "apache_available")}
-		wordpress := strings.TrimSpace(read("wordpress"))
+		for name, file := range boxGateways {
+			one[name] = inFile(file, read(b, name))
+		}
+		wordpress := strings.TrimSpace(read(b, "wordpress"))
 		sites := allSites(one)
+		if t := boxedTraefik(read(b, "traefik"), read(b, "traefik_args")); len(t.routers) > 0 {
+			sites = append(sites, joined(t.sites(t.points, func(string) string { return "/etc/traefik" }))...)
+		}
+		if t := newTraefik(); read(b, "traefik_labels") != "" {
+			if t.labels(read(b, "traefik_labels")); t.enable != "false" && (t.enable == "true" || !explicit) {
+				sites = append(sites, joined(t.sites(points, func(router string) string { return "traefik.http.routers." + router }))...)
+			}
+		}
 		if wordpress != "" && len(sites) == 0 { // PHP-FPM: the web server is in another container
 			sites = append(sites, &site{server: "php", names: []string{"WordPress"}, dir: "/var/www/html"})
 		}
@@ -195,4 +242,25 @@ func parseContainerWeb(out map[string]string, env Env) Values {
 		}
 	}
 	return Values{"sites": rows}
+}
+
+// boxGateways are the files of Caddy and HAProxy in their images. The
+// answers are the lines of all files in the folder.
+var boxGateways = map[string]string{"caddy": caddyMain[0], "caddy_saved": "/config/caddy/autosave.json", "haproxy": "/usr/local/etc/haproxy/haproxy.cfg"}
+
+// inFile puts the name of the file in front of every line, like grep -H.
+func inFile(file, text string) string {
+	b := strings.Builder{}
+	for l := range strings.Lines(text) {
+		b.WriteString(file + ":" + l)
+	}
+	return b.String()
+}
+
+// boxedTraefik is a Traefik in a container: all files of its folder and how it was started.
+func boxedTraefik(text, args string) *traefik {
+	t := newTraefik()
+	settings(strings.Split(text, "\n"), t.set)
+	t.started(strings.Split(args, "\n"))
+	return t
 }

@@ -50,7 +50,7 @@ func SudoID(credential int64) string { return fmt.Sprintf("credential:%d:sudo", 
 
 func suite() (hpke.KDF, hpke.AEAD) { return hpke.HKDFSHA256(), hpke.AES256GCM() }
 
-// PublicKey encrypts for one collector.
+// PublicKey encrypts for one collector, or for one outpost that logs in itself.
 type PublicKey struct{ k hpke.PublicKey }
 
 // ParsePublic reads the bytes of a public key.
@@ -89,7 +89,7 @@ func (p *PublicKey) Seal(id string, s Secret) ([]byte, error) {
 	return append(enc, ct...), nil
 }
 
-// PrivateKey belongs to the collector.
+// PrivateKey belongs to the collector, or to an outpost.
 type PrivateKey struct {
 	k   hpke.PrivateKey
 	enc int // length of the encapsulated key
@@ -166,17 +166,32 @@ func Load(path string) (*PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	text, ok := strings.CutPrefix(strings.TrimSpace(string(b)), prefix)
+	k, err := Parse(string(b))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return k, nil
+}
+
+// Text is the key as it is kept in a file.
+func (p *PrivateKey) Text() (string, error) {
+	raw, err := p.k.Bytes()
+	return prefix + base64.StdEncoding.EncodeToString(raw), err
+}
+
+// Parse reads what Text wrote.
+func Parse(text string) (*PrivateKey, error) {
+	text, ok := strings.CutPrefix(strings.TrimSpace(text), prefix)
 	if !ok {
-		return nil, fmt.Errorf("%s is no collector key", path)
+		return nil, errors.New("this is no collector key")
 	}
 	raw, err := base64.StdEncoding.DecodeString(text)
 	if err != nil {
-		return nil, fmt.Errorf("%s is damaged", path)
+		return nil, errors.New("the key is damaged")
 	}
 	k, err := hpke.MLKEM768X25519().NewPrivateKey(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%s is damaged: %w", path, err)
+		return nil, fmt.Errorf("the key is damaged: %w", err)
 	}
 	return private(k)
 }
@@ -187,7 +202,7 @@ func Create(path string) (*PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := k.k.Bytes()
+	text, err := k.Text()
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +212,7 @@ func Create(path string) (*PrivateKey, error) {
 		return nil, err
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
-	_, err = f.WriteString(prefix + base64.StdEncoding.EncodeToString(raw) + "\n")
+	_, err = f.WriteString(text + "\n")
 	if err := errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return nil, err
 	}

@@ -114,6 +114,21 @@ func TestRealWebsites(t *testing.T) {
 					t.Errorf("%s: core %s", n, c)
 				}
 			}
+			more := 0
+			for _, x := range []struct{ program, site, want, ports string }{{"caddy", "caddy.example.com", "caddy html", "8090"}, {"haproxy", "haproxy.example.com", "haproxy proxy", "8091"}, {"haproxy", "*:8091", "haproxy proxy", "8091"},
+				{"lighttpd", "lighttpd.example.com", "lighttpd wordpress " + version, "8092"}, {"lighttpd", "*:8092", "lighttpd html", "8092"}, {"traefik", "traefik.example.com", "traefik proxy", "8093"}} {
+				if says(name, "command -v "+x.program) == "" {
+					continue
+				}
+				more++
+				compare(x.program, sites, map[string]string{x.site: x.want})
+				if y := sites[x.site]; y.Ports != x.ports || y.Running == nil || !*y.Running {
+					t.Errorf("%s: ports %s, running %v", x.site, y.Ports, y.Running)
+				}
+			}
+			if more == 0 {
+				t.Error("none of Caddy, HAProxy, lighttpd and Traefik is there")
+			}
 			if got, want := sites["shop.example.com"].Ports, "80, 443"; got != want {
 				t.Errorf("ports %s", got)
 			}

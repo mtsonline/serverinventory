@@ -102,7 +102,7 @@ func TestReach(t *testing.T) {
 		{"", 22, ""},
 	} {
 		got = ""
-		c, err := o.reach(t.Context(), x.host, x.port)
+		c, _, err := o.reach(t.Context(), x.host, x.port)
 		if got != x.want || (err == nil) != (x.want != "") {
 			t.Errorf("%s %d: %q %v", x.host, x.port, got, err)
 		}

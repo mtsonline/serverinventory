@@ -27,6 +27,9 @@ func sudoRules(c Command) []string {
 		return nil
 	}
 	words := shellWords(c.Run)
+	if i := slices.Index(words, "|"); i > 0 { // the filter runs without the rights of root
+		words = words[:i]
+	}
 	args := sudoText.Replace(strings.Join(words[1:], " "))
 	if c.Each != "" {
 		value := sudoPath
