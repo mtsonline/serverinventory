@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginByMail, loginLink, checkA11y, menu, ageLogins, fakePushService, track, newPage, writeRequests } from './helpers.js';
+import { loginByMail, loginLink, checkA11y, menu, ageLogins, fakePushService, track, newPage, saves, writeRequests } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -412,7 +412,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await menu(page, 'Angemeldet bleiben');
   await expect(page.getByLabel('Nach Anmeldung mit Passkey (Tage)')).toHaveValue('30');
   await page.getByLabel('Nach Anmeldung per Mail-Link (Tage)').fill('3');
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await saves(page, '/session-days', () => page.getByRole('button', { name: 'Speichern' }).click());
   await expect(page.locator('#live')).toContainText('Gespeichert');
   await page.reload();
   await expect(page.getByLabel('Nach Anmeldung per Mail-Link (Tage)')).toHaveValue('3');
@@ -602,7 +602,7 @@ test('small screens: no horizontal scrolling (WCAG 1.4.10 reflow)', async ({ pag
   await page.getByRole('button', { name: 'Mitteilungen erlauben' }).click();
   await expect(page.getByText('Dieses Gerät bekommt Mitteilungen.')).toBeVisible();
   await page.getByLabel('Dringlichkeit auf diesem Gerät').selectOption('normal');
-  await page.locator('form').filter({ has: page.getByLabel('Dringlichkeit auf diesem Gerät') }).getByRole('button', { name: 'Speichern' }).click();
+  await saves(page, '/me/push/urgency', () => page.locator('form').filter({ has: page.getByLabel('Dringlichkeit auf diesem Gerät') }).getByRole('button', { name: 'Speichern' }).click());
   await expect(page.locator('#live')).toContainText('Gespeichert');
   await checkA11y(page, 'profile with notifications on a small screen');
   await noOverflow('Profil (Mitteilungen)', false);

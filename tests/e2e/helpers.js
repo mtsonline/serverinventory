@@ -70,6 +70,13 @@ export async function menu(page, name, role = 'link') {
   await expect(dlg).toBeHidden();
 }
 
+/** Does something that saves and waits for the answer of the server ("Gespeichert" may still stand there from before). */
+export async function saves(page, path, action) {
+  const answer = page.waitForResponse(r => r.url().endsWith('/api/v1' + path) && r.request().method() !== 'GET');
+  await action();
+  expect((await answer).ok()).toBe(true);
+}
+
 /** Makes all logins older than 15 minutes, so changes that give access need a fresh one. */
 export function ageLogins() {
   const url = (process.env.SI_E2E_ADMIN_URL || 'postgres://si:si@localhost:5432/si?sslmode=disable').replace(/\/[^/?]*(\?|$)/, '/si_e2e$1');
