@@ -204,8 +204,10 @@ test('updates, changes, calendar, history and search', async ({ page }) => {
   // history: by keyboard to the day on which four were critical
   await menu(page, 'Verlauf der Stufen');
   await h1(page, 'Verlauf der Stufen');
-  await page.getByRole('combobox', { name: 'Netz' }).selectOption({ label: 'Schau (198.18.0.0/24)' });
   const slider = page.getByRole('slider', { name: 'Tag wählen' });
+  await slider.evaluate(x => { x.dataset.old = ''; });
+  await page.getByRole('combobox', { name: 'Netz' }).selectOption({ label: 'Schau (198.18.0.0/24)' });
+  await expect(slider).not.toHaveAttribute('data-old', ''); // drawn again for this network
   await slider.focus(); await page.keyboard.press('Home');
   await expect(slider).toHaveAttribute('aria-valuetext', /: Critical 4, Hard 0, Soft 0, Unbekannt 0, In Ordnung 8$/);
   await expect(page.locator('.history .row').first()).toContainText('Critical 4');
