@@ -122,6 +122,25 @@ Drei Grenzen gibt es:
 - **Gestoppte Container und Images ohne Shell:** Ihr Inhalt wird nur gelesen, wenn das Dateisystem ohne Start zugänglich ist. Die App startet nie einen Container.
 - **Registry-Abfragen:** Sie verraten dem Anbieter die Image-Namen und sind deshalb abschaltbar. Private Registries brauchen eigene Zugangsdaten.
 
+## Kommentare, Zuständige und Datenschutz
+
+Jeder Host, jedes Netz, jede Liste und jede gefundene Angabe kann Kommentare und Zuständige bekommen. Sie bleiben, bis jemand sie bearbeitet oder löscht.
+
+- **Kommentare:** mit Person und Zeitpunkt, frühere Fassungen im Verlauf. Eine neue Prüfung ändert sie nie. Verschwindet die Angabe selbst, etwa eine abgeschaltete Webseite, bleibt der Kommentar bei ihr auffindbar.
+- **Zuständige:** Person oder Stelle mit Kontakt, je Host, Netz, Liste oder Webseite. Es gilt die genaueste Angabe.
+- **Kommentarquellen:** Verzeichnisse mit Dateien und Git-Repositorys, zum Beispiel auf GitHub. Zuordnen lassen sie sich Netzen, Listen, Hosts, Webseiten und einzelnen Feldern.
+- **Suche in den Quellen:** Feste Regeln finden Hostnamen, Domains und Adressen samt den Kommentaren daneben. Ein kleines lokales Modell ordnet Zusammenhänge zu, etwa einen Kommentar bei einer Webseite im Ansible-Eintrag eines Hosts.
+- **Webseiten ohne Angaben:** Die App ruft Startseite, Impressum, Kontakt und Datenschutzerklärung ab. Daraus ermittelt sie Eigentümer, Zuständige und Kontakt, zuerst mit festen Regeln, dann mit dem Modell.
+- **Fund ist nicht Tatsache:** Automatische Funde sind als Vorschlag mit Fundstelle und Datum gekennzeichnet. Sie stehen getrennt von Kommentaren und überschreiben nie etwas. Eine Person übernimmt oder verwirft sie.
+- **Datenschutz-Ansicht:** was läuft wo, wer ist zuständig, welche Angaben fehlen. Mit Filter, Druckansicht und CSV, und als eigene Rolle ohne Zugriff auf technische Einzelheiten. Vorgeschlagene Zusatzfelder: Datenarten, Zweck, Rechtsgrundlage, Löschfrist, Auftragsverarbeiter.
+
+Schutz dabei:
+
+- **Modell nur lokal:** Es läuft in einem Container ohne Netz und ohne Zugriff auf Keys. Ohne Modell funktionieren die festen Regeln weiter.
+- **Zugangsdaten in Quellen:** Passwörter und Keys, etwa in Ansible-Dateien, werden vor dem Speichern und vor dem Modell entfernt. Ein Rest-Risiko bleibt bei ungewöhnlichen Schreibweisen, darum sind Dateitypen und Ordner je Quelle einschränkbar.
+- **Fremde Inhalte:** Texte aus Quellen und Webseiten gelten als nicht vertrauenswürdig. Das Modell kann nur Vorschläge liefern und nichts auslösen.
+- **Webseitenbesuch:** nur lesend, ohne Anmeldung, nur auf bereits erfassten Webseiten, mit begrenzter Seitenzahl und Größe. Er ist je Netz abschaltbar.
+
 ## Warnungen
 
 Die Farben sind Grün, Gelb, Orange und Rot. Jede Stufe hat zusätzlich ein eigenes Symbol und Text, weil Farbe allein für WCAG nicht reicht und manche Menschen Rot und Grün nicht unterscheiden. Gelb bekommt dunkle Schrift und einen dunklen Rand, damit es auf hellem Grund lesbar bleibt.
@@ -222,12 +241,12 @@ Jede Etappe ist für sich benutzbar und wird erst nach grünem Precheck und grü
 
 1. **Grundgerüst:** Übernahme aus tickytally ohne Listen, Login, OIDC, LDAP, Rollen, Protokoll, Verschlüsselung.
    - Fertig, wenn alle übernommenen Tests laufen und kein Geheimnis im Klartext in der Datenbank steht.
-2. **Inventar über SSH:** Hosts, Listen, Netze, Zugänge mit Reihenfolge und Rechteart, Jump-Hosts, Suche im Netz, Systemdaten, Filter.
+2. **Inventar über SSH:** Hosts, Listen, Netze, Zugänge mit Reihenfolge und Rechteart, Jump-Hosts, Suche im Netz, Systemdaten, Filter, Kommentare und Zuständige.
    - Fertig, wenn echte SSH-Server mit Debian, Ubuntu, Rocky, openSUSE und Alpine richtig erfasst werden, mit normalem Benutzer, sudo und root.
 3. **Updates und Warnungen:** fehlende Updates, Regeln, Meldungsliste, Push und Mail.
    - Fertig, wenn ein absichtlich veralteter Test-Host genau eine Meldung auslöst und nach dem Update die Entwarnung.
 4. **Anwendungen und Webseiten:** Apache, nginx, Tomcat, offene Ports, Webseitentypen, WordPress, Zertifikate.
-   - Fertig, wenn echte Installationen im Test erkannt werden und eine veränderte WordPress-Datei auffällt.
+   - Fertig, wenn echte Installationen im Test erkannt werden und eine veränderte WordPress-Datei auffällt. Webseiten und Anwendungen nehmen Kommentare und Zuständige auf.
 5. **Container:** Docker und Podman mit Status, Aufbau, Inhalt und Updates.
    - Fertig, wenn echte Container mit und ohne Shell richtig erfasst werden und eine Neustart-Schleife warnt.
 6. **Helfer-App und Außenstellen:** zuerst Linux und Windows, dann macOS und FreeBSD.
@@ -236,6 +255,8 @@ Jede Etappe ist für sich benutzbar und wird erst nach grünem Precheck und grü
    - Fertig, wenn alles nur mit Tastatur bedienbar ist, Vorgaben für Person, Gruppe und Rolle richtig greifen und niemand mehr sieht als erlaubt.
 8. **Verzeichnisüberwachung:** Verzeichnisse, Ausnahmen, Vergleichsstand, Warnstufe je Verzeichnis.
    - Fertig, wenn neue, geänderte und gelöschte Dateien sowie geänderte Rechte erkannt werden.
+9. **Quellen und Datenschutz:** Kommentarquellen, Besuch von Webseiten ohne Angaben, lokales Modell, Datenschutz-Ansicht.
+   - Fertig, wenn ein Kommentar aus einem Test-Repository der richtigen Webseite zugeordnet wird, kein Passwort aus den Testdateien in der Datenbank oder beim Modell landet und die Ansicht jede Webseite ohne Zuständige zeigt.
 
 Weitere Systeme kommen als eigene Prüfmodule dazu. Ein nicht unterstütztes System erscheint als „nicht unterstützt“ und nie als in Ordnung.
 
@@ -245,10 +266,10 @@ Diese Punkte sind nicht eingeplant, bis du sie freigibst:
 
 - **Sicherheitslücken auch für Hosts:** Der OSV-Abgleich aus der Container-Etappe gilt dann auch für Pakete auf den Hosts.
 - **Wartungsfenster**, in denen geplante Neustarts keine Warnung auslösen.
-- **Zuständige Person und Notizen** je Host, damit Warnungen gleich an die Richtigen gehen.
+- **Warnungen direkt an Zuständige** eines Hosts oder einer Webseite schicken.
 - **Vergleich zweier Zeitpunkte:** Was hat sich an diesem Host seit letzter Woche geändert?
 
-## Später: lokales LLM
+## Später: lokales LLM für verdächtige Änderungen
 
 Machbar als zweite Stufe hinter festen Prüfungen. Das Modell bewertet und erklärt Auffälligkeiten, die Prüfungen vorher gefunden haben. Es durchsucht nicht selbst den ganzen Server.
 
