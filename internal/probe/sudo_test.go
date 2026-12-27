@@ -92,6 +92,20 @@ func TestRealSudo(t *testing.T) {
 			values = values[:1]
 		}
 		args := shellWords(fill(c.Run, values))
+		if strings.Contains(c.Run, "{skip}") { // a watched folder, with and without exclusions
+			for _, x := range [][]string{nil, {"/cache"}, {"*.log", "/a/*/b", "x@y"}} {
+				o, err := Find("files").orderFolder(c, Watch{Path: values[0], Excludes: x})
+				if args = shellWords(o.cmd.Run); err != nil || !allowed(args) {
+					t.Errorf("not allowed with %v: %v, %s", x, err, o.cmd.Run)
+				}
+			}
+			for _, bad := range []string{"-delete", "-path /x -exec sh {} +", "-name x -o", "-path /x -prune -o -exec id ;", "-name 'a b' -prune -o"} {
+				if allowed(shellWords(strings.NewReplacer("{each}", values[0], "{skip}", bad).Replace(c.Run))) {
+					t.Errorf("allowed with %s: %s", bad, c.Run)
+				}
+			}
+			c.Run = strings.Replace(c.Run, "{skip} ", "", 1)
+		}
 		if !allowed(args) {
 			t.Errorf("not allowed: %s", c.Run)
 		}

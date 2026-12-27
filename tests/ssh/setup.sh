@@ -11,7 +11,7 @@ elif command -v apk >/dev/null; then
   apk update
   apk add openssh-server sudo doas
 elif command -v dnf >/dev/null; then
-  dnf install -qy openssh-server sudo iproute
+  dnf install -qy openssh-server sudo iproute findutils
 elif command -v zypper >/dev/null; then
   zypper -nq install openssh-server sudo iproute2
 fi

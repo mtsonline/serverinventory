@@ -51,6 +51,9 @@ type Check struct {
 	Rests func(*Module) bool
 	// Keep gets every result as soon as it is there.
 	Keep func(Result) error
+	// Watches are the folders whose files are compared, and KeepFolder gets what is in them.
+	Watches    []Watch
+	KeepFolder func(Folder) error
 }
 
 // Do lets all modules read, one after the other.
@@ -60,6 +63,9 @@ func (c Check) Do(ctx context.Context) error {
 	}
 	found := map[string]Values{}
 	for _, m := range modules {
+		if m.parse == nil {
+			continue
+		}
 		if m.Hours > 0 && c.Rests(m) {
 			continue
 		}
@@ -76,7 +82,7 @@ func (c Check) Do(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return ReadFolders(ctx, c.Runner, c.Watches, c.KeepFolder)
 }
 
 // Partial: something could not be read although the login has the rights for it.
@@ -286,6 +292,14 @@ func (c Command) Limit() int64 {
 	return MaxOutput
 }
 
+// Time is how long the command may take.
+func (c Command) Time() time.Duration {
+	if c.Minutes > 0 {
+		return time.Duration(c.Minutes) * time.Minute
+	}
+	return CommandTime
+}
+
 // Judge decides what the end of a command means: what it wrote and its exit code.
 func Judge(cmd Command, out, errs string, code int) Answer {
 	if int64(len(out)) > cmd.Limit() {
@@ -301,7 +315,8 @@ func Judge(cmd Command, out, errs string, code int) Answer {
 	if cmd.Optional { // what is not there is no problem, what cannot be read is
 		left := ""
 		for l := range strings.Lines(errs) {
-			if !strings.Contains(l, "no such file or directory") {
+			// "nice: 'find': no such file or directory" is a program that is missing, not a file
+			if !strings.Contains(l, "no such file or directory") || cmd.Strict && !strings.Contains(l, "/") {
 				left += l
 			}
 		}
@@ -318,9 +333,11 @@ func Judge(cmd Command, out, errs string, code int) Answer {
 		return Answer{Out: out} // e.g. grep and systemd-detect-virt answer with an exit code, too
 	case strings.TrimSpace(out) != "":
 		return Answer{Out: out, Reason: "incomplete"}
+	case cmd.Strict && code == 127 && strings.Contains(errs, "nice:"): // it runs already, so the rights are not the problem
+		return Answer{Reason: "no_tool"}
 	case denied, cmd.Root && (code == 127 || strings.Contains(errs, "sudo:") || strings.Contains(errs, "doas:") || strings.Contains(errs, "sorry, ")):
 		return Answer{Reason: "denied"}
-	case cmd.Optional:
+	case cmd.Optional && !cmd.Strict:
 		return Answer{Reason: "missing"}
 	}
 	return Answer{Reason: "failed"}

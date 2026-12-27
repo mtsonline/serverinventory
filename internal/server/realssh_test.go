@@ -149,6 +149,26 @@ func TestRealServers(t *testing.T) {
 				check(a.name, creds[i].ID, a.root, "needs_root")
 			}
 			check("sudo without the right", refused.ID, false, "denied")
+			// a watched folder: read by root, changed, and then read by somebody who may not see all of it
+			says("mkdir -p /opt/si/closed; cd /opt/si; echo a > a; echo b > b; echo s > closed/s; chmod 755 /opt /opt/si; chmod 644 a b; chmod 700 closed")
+			f.a.add(fmt.Sprintf("/hosts/%d/watches", id), watch("/opt/si", 2, nil))
+			folder := func(account int, state string, open int) int64 {
+				t.Helper()
+				check(accounts[account].name, creds[account].ID, accounts[account].root, "needs_root")
+				l := f.a.folders(fmt.Sprintf("?host=%d", id))
+				if len(l) != 1 || l[0].State != state || l[0].Added+l[0].Changed+l[0].Gone != open || l[0].Entries != 5 {
+					t.Fatalf("%s: %+v", accounts[account].name, l)
+				}
+				return l[0].ID
+			}
+			folder(4, "ok", 0)
+			says("cd /opt/si; echo x > a; chmod 600 b; rm closed/s; echo n > new")
+			if got := f.a.changes(folder(4, "changed", 4), ""); got != "a changed content, b changed mode, closed/s gone, new new" {
+				t.Error(got)
+			}
+			if l := f.a.folders(fmt.Sprintf("?host=%d", folder(0, "changed", 4))); len(l) > 0 && l[0].Reason != "part_root" {
+				t.Errorf("%+v", l[0])
+			}
 			// a message for the missing updates, exactly one although the host has been checked several times
 			told := func() string {
 				t.Helper()

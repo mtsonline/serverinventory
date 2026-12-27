@@ -205,6 +205,20 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 		at[id].Containers = append(at[id].Containers, c)
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	rows, err = q.Query(ctx, `SELECT f.host_id, f.path, f.level, f.state, f.added + f.changed + f.gone, f.since, f.seq,
+		CASE WHEN f.since IS NULL THEN '{}' ELSE ARRAY(SELECT CASE WHEN c.path='' THEN f.path ELSE c.path END FROM folder_changes c WHERE c.folder_id=f.id AND c.settled_at IS NULL ORDER BY c.found_at DESC, c.path LIMIT 3) END
+		FROM host_folders f WHERE f.host_id = ANY($1) AND f.watched ORDER BY f.id`, ids)
+	if err != nil {
+		return err
+	}
+	var f folder
+	_, err = pgx.ForEachRow(rows, []any{&id, &f.Path, &f.Level, &f.State, &f.Open, &f.Since, &f.Seq, &f.Files}, func() error {
+		at[id].Folders = append(at[id].Folders, f)
+		return nil
+	})
 	return err
 }
 
@@ -249,11 +263,11 @@ func save(b *pgx.Batch, host int64, n next, now time.Time) {
 	case n.over: // the last value stays
 		b.Queue(`UPDATE warnings SET resolved_at=now() WHERE id=$1`, n.old.ID)
 	default:
-		// a higher level needs a new look, also when somebody had acknowledged the lower one
+		// a higher level, or something that was added, needs a new look, also when somebody had acknowledged it before
 		b.Queue(`UPDATE warnings SET since=$2, value=$3, detail=$4, seen=$5, level_at=CASE WHEN level <> $6::int THEN now() ELSE level_at END,
-			raised_at=CASE WHEN $6::int > 0 THEN coalesce(raised_at, now()) END, acked_at=CASE WHEN $6::int <= level THEN acked_at END, acked_by=CASE WHEN $6::int <= level THEN acked_by END,
+			raised_at=CASE WHEN $6::int > 0 THEN coalesce(raised_at, now()) END, acked_at=CASE WHEN $6::int <= level AND NOT $7 THEN acked_at END, acked_by=CASE WHEN $6::int <= level AND NOT $7 THEN acked_by END,
 			muted_until=CASE WHEN muted_until > now() THEN muted_until END, muted_by=CASE WHEN muted_until > now() THEN muted_by END, level=$6::int WHERE id=$1`,
-			n.old.ID, n.since, n.value, detail, seen, n.level)
+			n.old.ID, n.since, n.value, detail, seen, n.level, n.event == "more")
 	}
 	if n.event != "" {
 		level := n.level

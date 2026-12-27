@@ -210,3 +210,27 @@ func TestFound(t *testing.T) {
 		t.Error(why)
 	}
 }
+
+func TestFolderWarnings(t *testing.T) {
+	w := newWorld(t)
+	at := func(level, open int, seq int64, state string) *host {
+		h := with("ok", "", "")
+		h.Folders = []folder{{Path: "/srv", Level: level, State: state, Open: open, Since: &t0, Seq: seq, Files: []string{"a"}}}
+		return h
+	}
+	w.step(at(Hard, 0, 0, "ok"), t0)
+	w.step(at(Hard, 1, 5, "ok"), after(1), "raised folders/srv 2")
+	w.step(at(Hard, 1, 5, "unread"), after(2)) // still there, although it cannot be read now
+	w.step(at(Hard, 2, 6, "ok"), after(2), "more folders/srv 2")
+	w.step(at(Critical, 3, 7, "ok"), after(2), "higher folders/srv 3")
+	w.step(at(None, 3, 7, "ok"), after(2), "resolved folders/srv 3")
+	w.step(at(Soft, 3, 7, "ok"), after(2), "raised folders/srv 1")
+	w.step(at(Soft, 0, 7, "ok"), after(2), "resolved folders/srv 1")
+	w.rules["folders"] = Thresholds{}
+	w.step(at(Critical, 3, 8, "ok"), after(2))
+	for state, want := range map[string]bool{"ok": false, "missing": false, "partly": true, "unread": true, "new": true} {
+		if got := slices.Contains(at(Soft, 0, 0, state).unknown(t0, time.Hour), "folders"); got != want {
+			t.Errorf("%s: %v", state, got)
+		}
+	}
+}

@@ -22,6 +22,7 @@ import (
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/layout"
 	"github.com/mtsonline/serverinventory/internal/mail"
@@ -237,7 +238,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Versions: online, Notice: notices, Layout: layouts}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Versions: online, Notice: notices, Layout: layouts}
 	handler := s.Handler() // it also tells the reports how to read the lists
 	go layouts.Run(ctx)
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second,

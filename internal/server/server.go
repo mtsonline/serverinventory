@@ -21,6 +21,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/branding"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/layout"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
@@ -53,6 +54,7 @@ type Server struct {
 	Connect    *connect.Service
 	Remote     *remote.Service
 	Warn       *warn.Service
+	Folders    *folders.Service
 	Notice     *notice.Service
 	Layout     *layout.Service
 	Versions   *versions.Service
@@ -168,6 +170,7 @@ func (s *Server) Handler() http.Handler {
 	s.helperRoutes(h)
 	s.outpostRoutes(h)
 	s.warnRoutes(h)
+	s.folderRoutes(h)
 	s.figuresRoutes(h)
 	s.noticeRoutes(h)
 	s.layoutRoutes(h)
@@ -198,7 +201,7 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			hd.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
 		limit := int64(maxBody)
-		if r.URL.Path == reportPath {
+		if r.URL.Path == reportPath || r.URL.Path == folderPath {
 			limit = maxReport
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -207,7 +210,10 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 			var err error
 			if p, err = s.Auth.FromAPIKey(r.Context(), bearer); err != nil {
-				writeErr(w, r, apperr.Unauthorized("err.api_key"))
+				if errors.Is(err, auth.ErrNoLogin) {
+					err = apperr.Unauthorized("err.api_key")
+				}
+				writeErr(w, r, err)
 				return
 			}
 		} else {
@@ -222,7 +228,14 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 				}
 			}
 			if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
-				p, _ = s.Auth.FromSession(r.Context(), c.Value)
+				var err error
+				p, err = s.Auth.FromSession(r.Context(), c.Value)
+				// a login that could not be checked is an error, not "logged out";
+				// the files of the web app need no login and load anyway
+				if err != nil && !errors.Is(err, auth.ErrNoLogin) && strings.HasPrefix(r.URL.Path, "/api/") {
+					writeErr(w, r, err)
+					return
+				}
 			}
 		}
 		if p != nil {

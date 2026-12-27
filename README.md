@@ -32,8 +32,11 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
   Betriebssystems werden nie mit der neuesten Version des Herstellers verglichen. Ohne Daten steht „unbekannt“, nie
   „aktuell“. Die App lädt ganze Listen; Namen und Adressen von Servern gehen nie hinaus, und alles ist abschaltbar.
 - **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten WordPress-Dateien, Updates,
-  Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
+  Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, überwachten Verzeichnissen, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
+- **Überwachte Verzeichnisse,** freiwillig und für alles, ein Netz, eine Liste oder einen Server: neue, geänderte und gelöschte
+  Dateien, geänderte Rechte und Besitzer, mit Prüfsummen, Ausnahmen und Warnstufe je Verzeichnis. Änderungen bleiben offen, bis
+  sie jemand übernimmt. Gelesen wird in Abständen; das ist ein Hinweis und kein Beweis, denn wer root ist, kann auch die Antwort fälschen.
 - **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
   auf Geräten (Web Push), per Mail sofort oder als Tagesübersicht, je Person und Stufe. Vieles auf einmal kommt gesammelt.
   Steht der Sammler still, meldet das die Webanwendung.

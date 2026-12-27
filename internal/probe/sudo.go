@@ -37,8 +37,10 @@ func sudoRules(c Command) []string {
 		for _, w := range words[1:] {
 			before, after, found := strings.Cut(w, "{each}")
 			switch {
-			case !found:
+			case !found && w != "{skip}":
 				list = append(list, " "+sudoQuote(w))
+			case w == "{skip}":
+				list = append(list, `( -(path|name) [A-Za-z0-9*._/@+-]+ -prune -o)*`) // not "+*" in the class: sudo takes it for two repetitions
 			case c.Single:
 				list = append(list, " "+sudoQuote(before)+value+sudoQuote(after))
 			default:

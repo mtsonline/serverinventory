@@ -39,7 +39,9 @@ type Command struct {
 	Errors   bool   `json:"errors,omitempty"`
 	Single   bool   `json:"single,omitempty"` // one run for every value
 	Large    bool   `json:"large,omitempty"`
-	Nothing  int    `json:"nothing"` // exit code for "nothing found"
+	Nothing  int    `json:"nothing"`           // exit code for "nothing found"
+	Strict   bool   `json:"strict,omitempty"`  // only a missing file counts as missing
+	Minutes  int    `json:"minutes,omitempty"` // how long it may take (0: CommandTime)
 	// Sudo are the rules for sudoers that allow exactly this command. Not in a manifest.
 	Sudo []string `json:"sudo,omitempty"`
 }
@@ -188,6 +190,9 @@ func parseManifest(raw []byte) (Manifest, error) {
 		if (c.Each != "") != strings.Contains(c.Run, "{each}") || c.Single && c.Each == "" {
 			return m, fmt.Errorf("command %s: {each} needs a list, and a list {each}", c.ID)
 		}
+		if c.Each != "" && c.System == "Windows" && !c.Single {
+			return m, fmt.Errorf("command %s: on Windows one value at a time", c.ID)
+		}
 		// with changing paths there is no exact rule for sudo anyway
 		if c.Root && c.Each == "" && c.System != "Windows" && strings.ContainsAny(c.Run, "'\"|") {
 			return m, fmt.Errorf("command %s: commands for root must be simple enough for a sudo rule", c.ID)
@@ -236,7 +241,10 @@ func init() {
 	modules[len(modules)-1].digest = containerDigests()
 	register(containerWebManifest, parseContainerWeb, containerWebLists)
 	modules[len(modules)-1].digest = containerWebDigests()
+	register(filesManifest, nil, Lists{"sums": nothing, "plain": nothing}) // reads the watched folders, see Check.folders
 }
+
+func nothing(map[string]string, Env) []string { return nil }
 
 // register adds a module; an invalid manifest stops the program at start.
 func register(raw []byte, parse Parse, lists Lists) {

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/probe"
 )
 
@@ -84,6 +85,16 @@ func StoreLeased(ctx context.Context, pool *pgxpool.Pool, host int64, r probe.Re
 		return false, err
 	}
 	return true, Store(ctx, pool, host, r)
+}
+
+// KeepLeased is folders.Keep for a helper: only while it does a check.
+func KeepLeased(ctx context.Context, pool *pgxpool.Pool, host int64, f probe.Folder) (bool, error) {
+	t, err := leased(ctx, pool, host)
+	if t == nil || err != nil {
+		return false, err
+	}
+	_, err = folders.Keep(ctx, pool, host, f)
+	return true, err
 }
 
 // Finish ends the check of a helper. How it went follows from what it has

@@ -1,0 +1,211 @@
+{
+ "id": "files",
+ "name": {
+  "de": "Überwachte Verzeichnisse",
+  "en": "Watched folders"
+ },
+ "version": "1.0.0",
+ "commands": [
+  {
+   "id": "uname",
+   "run": "uname -sr"
+  },
+  {
+   "id": "linux_sums",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} + -type f -size -52428801c -exec sha256sum {} +",
+   "system": "Linux",
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true
+  },
+  {
+   "id": "linux_sums_root",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} + -type f -size -52428801c -exec sha256sum {} +",
+   "system": "Linux",
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "root": true,
+   "after": "linux_sums",
+   "strict": true
+  },
+  {
+   "id": "linux_plain",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} +",
+   "system": "Linux",
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true
+  },
+  {
+   "id": "linux_plain_root",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} +",
+   "system": "Linux",
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "root": true,
+   "after": "linux_plain",
+   "strict": true
+  },
+  {
+   "id": "freebsd_sums",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec openssl dgst -sha256 -r {} +",
+   "system": "FreeBSD",
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true
+  },
+  {
+   "id": "freebsd_sums_root",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec openssl dgst -sha256 -r {} +",
+   "system": "FreeBSD",
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "root": true,
+   "after": "freebsd_sums",
+   "strict": true
+  },
+  {
+   "id": "freebsd_plain",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+   "system": "FreeBSD",
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true
+  },
+  {
+   "id": "freebsd_plain_root",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+   "system": "FreeBSD",
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "root": true,
+   "after": "freebsd_plain",
+   "strict": true
+  },
+  {
+   "id": "mac_sums",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec shasum -a 256 {} +",
+   "system": "Darwin",
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true
+  },
+  {
+   "id": "mac_sums_root",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} + -type f -size -52428801c -exec shasum -a 256 {} +",
+   "system": "Darwin",
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "root": true,
+   "after": "mac_sums",
+   "strict": true
+  },
+  {
+   "id": "mac_plain",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+   "system": "Darwin",
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true
+  },
+  {
+   "id": "mac_plain_root",
+   "run": "nice -n 19 find -H {each} -xdev {skip} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+   "system": "Darwin",
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "root": true,
+   "after": "mac_plain",
+   "strict": true
+  },
+  {
+   "id": "win_sums",
+   "run": "$r='{each}'; $x=@({paths}); $y=@({names}); $t=[string][char]9; if (-not (Test-Path -LiteralPath $r)) { exit 3 }; $h=[Security.Cryptography.SHA256]::Create(); $q=New-Object Collections.Stack; $q.Push((Get-Item -LiteralPath $r -Force)); while ($q.Count) { $i=$q.Pop(); $p=$i.FullName; $m=$i.Name; if ($p -ne $r -and (@($x | Where-Object { $p -like $_ }).Count -or @($y | Where-Object { $m -like $_ }).Count)) { continue }; $k='file'; if ($i.Attributes -band 1024) { $k='link' } elseif ($i.PSIsContainer) { $k='dir' }; try { $n=0; $s=''; if (-not $i.PSIsContainer) { $n=$i.Length }; $a=Get-Acl -LiteralPath $p; if ($k -eq 'file' -and $n -le 52428800) { try { $f=New-Object IO.FileStream($p,'Open','Read','ReadWrite, Delete'); try { $s=[BitConverter]::ToString($h.ComputeHash($f)).Replace('-','') } finally { $f.Dispose() } } catch { '!' + $t + $p } }; [string]::Join($t, @($k, $n, ([DateTimeOffset]$i.LastWriteTimeUtc).ToUnixTimeSeconds(), $a.Owner, $a.GetSecurityDescriptorSddlForm('Access'), $s, $p)) } catch { '!' + $t + $p }; if ($k -eq 'dir') { try { Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | ForEach-Object { $q.Push($_) } } catch { '!' + $t + $p } } }",
+   "system": "Windows",
+   "root": true,
+   "optional": true,
+   "each": "sums",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true,
+   "nothing": 3
+  },
+  {
+   "id": "win_plain",
+   "run": "$r='{each}'; $x=@({paths}); $y=@({names}); $t=[string][char]9; if (-not (Test-Path -LiteralPath $r)) { exit 3 }; $q=New-Object Collections.Stack; $q.Push((Get-Item -LiteralPath $r -Force)); while ($q.Count) { $i=$q.Pop(); $p=$i.FullName; $m=$i.Name; if ($p -ne $r -and (@($x | Where-Object { $p -like $_ }).Count -or @($y | Where-Object { $m -like $_ }).Count)) { continue }; $k='file'; if ($i.Attributes -band 1024) { $k='link' } elseif ($i.PSIsContainer) { $k='dir' }; try { $n=0; $s=''; if (-not $i.PSIsContainer) { $n=$i.Length }; $a=Get-Acl -LiteralPath $p; [string]::Join($t, @($k, $n, ([DateTimeOffset]$i.LastWriteTimeUtc).ToUnixTimeSeconds(), $a.Owner, $a.GetSecurityDescriptorSddlForm('Access'), $s, $p)) } catch { '!' + $t + $p }; if ($k -eq 'dir') { try { Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | ForEach-Object { $q.Push($_) } } catch { '!' + $t + $p } } }",
+   "system": "Windows",
+   "root": true,
+   "optional": true,
+   "each": "plain",
+   "single": true,
+   "large": true,
+   "minutes": 5,
+   "strict": true,
+   "nothing": 3
+  }
+ ],
+ "fields": [
+  {
+   "id": "folders",
+   "label": {
+    "de": "Dateien",
+    "en": "Files"
+   },
+   "type": "number",
+   "from": [
+    "linux_sums",
+    "linux_sums_root",
+    "linux_plain",
+    "linux_plain_root",
+    "freebsd_sums",
+    "freebsd_sums_root",
+    "freebsd_plain",
+    "freebsd_plain_root",
+    "mac_sums",
+    "mac_sums_root",
+    "mac_plain",
+    "mac_plain_root",
+    "win_sums",
+    "win_plain"
+   ],
+   "quiet": true
+  }
+ ]
+}

@@ -121,7 +121,7 @@ func (s *Service) Save(ctx context.Context, p *auth.Principal, in Settings) erro
 // Notice as the person sees it.
 type Notice struct {
 	ID    int64      `json:"id"`
-	Kind  string     `json:"kind"` // raised, higher, unmuted, resolved; collector_down, collector_up
+	Kind  string     `json:"kind"` // raised, higher, more, unmuted, resolved; collector_down, collector_up
 	Level int        `json:"level"`
 	At    time.Time  `json:"at"`
 	Read  *time.Time `json:"read_at"`

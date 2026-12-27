@@ -1,13 +1,13 @@
 // The pages about saved views, the own arrangement and reports by mail.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.10.0';
-import { get, post, put, del } from '../api.js?v=0.10.0';
-import { t, fmtDate, lang } from '../i18n.js?v=0.10.0';
-import { state, app, refreshMe } from '../state.js?v=0.10.0';
-import { page, errBox, formError, confirmDialog, table, rowButton, onLogin, guardForm, saved } from '../ui.js?v=0.10.0';
-import { inventoryPages } from '../inventory/index.js?v=0.10.0';
-import { KINDS, seesKind, findView, known, refOf, viewName, viewHref, viewDialog } from './common.js?v=0.10.0';
-import { SUPPLIED } from './tiles.js?v=0.10.0';
-import { layoutForm, viewOptions } from './editor.js?v=0.10.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.11.0';
+import { get, post, put, del } from '../api.js?v=0.11.0';
+import { t, fmtDate, lang } from '../i18n.js?v=0.11.0';
+import { state, app, refreshMe } from '../state.js?v=0.11.0';
+import { page, errBox, formError, confirmDialog, table, rowButton, onLogin, guardForm, saved } from '../ui.js?v=0.11.0';
+import { inventoryPages } from '../inventory/index.js?v=0.11.0';
+import { KINDS, seesKind, findView, known, refOf, viewName, viewHref, viewDialog } from './common.js?v=0.11.0';
+import { SUPPLIED } from './tiles.js?v=0.11.0';
+import { layoutForm, viewOptions } from './editor.js?v=0.11.0';
 
 /** #/view/12: goes on to the list with the filter of the view. */
 async function openView(ref) {

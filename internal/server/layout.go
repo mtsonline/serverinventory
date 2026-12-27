@@ -335,6 +335,27 @@ func (s *Server) rows(ctx context.Context, p *auth.Principal, kind string, q url
 		for _, x := range d.Items {
 			put(x.Name, labelled("updates.hosts", number(int64(x.Hosts))), labelled("updates.security", number(int64(x.Security))), labelled("updates.available", strings.Join(x.Available, ", ")))
 		}
+	case "folders":
+		f, err := folderFilter(r)
+		if err != nil {
+			return nil, err
+		}
+		f.Limit = limit
+		d, err := s.Folders.List(ctx, p, f)
+		if err != nil {
+			return nil, err
+		}
+		o.Total = d.Total
+		for i := range d.Folders {
+			x := &d.Folders[i]
+			some := func(key string, n int) string {
+				if n == 0 {
+					return ""
+				}
+				return labelled(key, number(int64(n)))
+			}
+			put(x.Path, labelled("nav.host", x.Host.Name), l.T("folder.state_"+x.State), some("folder.new", x.Added), some("folder.changed", x.Changed), some("folder.gone", x.Gone), labelled("folder.since", at(x.Since)))
+		}
 	case "changes":
 		f, err := changeFilter(r)
 		if err != nil {

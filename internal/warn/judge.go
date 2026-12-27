@@ -29,7 +29,7 @@ func (t Thresholds) steps() [4]*float64 { return [4]*float64{nil, t.Soft, t.Hard
 // Rule is something that can be a warning.
 type Rule struct {
 	ID   string  `json:"id"`
-	Unit string  `json:"unit"` // days, left (days that are left), percent, times, seconds, yes
+	Unit string  `json:"unit"` // days, left (days that are left), percent, times, seconds, yes, own (the level comes with it)
 	Max  float64 `json:"max"`
 	Thresholds
 }
@@ -50,6 +50,7 @@ var Rules = []Rule{
 	{"certificate", "left", 3650, Thresholds{true, at(30), at(7), at(0)}},
 	{"support", "left", 3650, Thresholds{true, at(90), at(0), nil}},
 	{"wordpress", "yes", 1, Thresholds{true, nil, nil, at(1)}},
+	{"folders", "own", 3, Thresholds{true, at(Soft), at(Hard), at(Critical)}}, // the level is set with each folder
 	{"container_restarts", "times", 100_000, Thresholds{true, at(3), at(10), nil}},
 	{"container_health", "yes", 1, Thresholds{true, nil, at(1), nil}},
 	{"container_stopped", "yes", 1, Thresholds{true, nil, at(1), nil}},
@@ -128,6 +129,18 @@ type host struct {
 	ContainersRead facts
 	Containers     []container
 	Flaws, Images  bool // the known flaws and the registries are asked
+	Folders        []folder
+}
+
+// folder is a watched folder.
+type folder struct {
+	Path  string
+	Level int
+	State string
+	Open  int // changes nobody has accepted
+	Since *time.Time
+	Seq   int64    // goes up with every new change
+	Files []string // the first of them
 }
 
 // container is what counts for the warnings about one.
@@ -188,6 +201,8 @@ type finding struct {
 	Names   []string       // each with a time of its own: the oldest counts
 	Detail  map[string]any // for the text
 	Unsure  bool           // not known right now: an open warning stays as it is
+	Since   *time.Time     // nil: since it was seen for the first time
+	Seq     int64          // when it goes up, something has been added
 }
 
 func good(state string) bool { return state == "ok" || state == "partial" }
@@ -242,7 +257,17 @@ func (h *host) observe() map[string][]finding {
 	h.websites(out)
 	h.support(out)
 	h.containers(out)
+	h.folders(out)
 	return out
+}
+
+func (h *host) folders(out map[string][]finding) {
+	out["folders"] = nil
+	for _, f := range h.Folders {
+		if f.Open > 0 && f.Level > None {
+			out["folders"] = append(out["folders"], finding{Subject: f.Path, Value: float64(f.Level), Since: f.Since, Seq: f.Seq, Detail: map[string]any{"count": f.Open, "files": f.Files}})
+		}
+	}
 }
 
 // left are the days until t, 0 or less when it is over.
@@ -449,6 +474,9 @@ func (h *host) unknown(now time.Time, stale time.Duration) []string {
 	if h.ContainersRead.Unread["containers"] != "" {
 		why = append(why, "containers")
 	}
+	if slices.ContainsFunc(h.Folders, func(f folder) bool { return f.State != "ok" && f.State != "missing" }) {
+		why = append(why, "folders")
+	}
 	return why
 }
 
@@ -522,6 +550,14 @@ func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []n
 				}
 				n.since = time.Unix(oldest, 0)
 			}
+			if f.Since != nil {
+				n.since = *f.Since
+			}
+			added := false
+			if f.Seq > 0 {
+				n.seen = map[string]int64{"seq": f.Seq}
+				added = n.old != nil && f.Seq > n.old.Seen["seq"]
+			}
 			if f.Days {
 				n.value = math.Floor(max(0, now.Sub(n.since).Hours()/24))
 			}
@@ -541,6 +577,8 @@ func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []n
 				n.event = "lower"
 			case n.level > None && n.old.muteOver:
 				n.event = "unmuted"
+			case n.level > None && added:
+				n.event = "more"
 			}
 			if n.level == None && n.old == nil && !f.Days {
 				continue // nothing to remember

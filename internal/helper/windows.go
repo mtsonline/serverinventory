@@ -48,7 +48,8 @@ func (l *local) uname(cmd probe.Command) (probe.Answer, bool) {
 }
 
 // line builds what is executed for a command: PowerShell without the profile
-// of anybody, with an answer in UTF-8.
+// of anybody, with an answer in UTF-8. Only the modules of Windows count: a
+// list inherited from PowerShell 7 names some that do not load here (Get-Acl).
 func (l *local) line(cmd probe.Command) (name string, args []string, reason string) {
 	if cmd.System != "Windows" { // meant for the shell of other systems
 		return "", nil, "missing"
@@ -60,7 +61,7 @@ func (l *local) line(cmd probe.Command) (name string, args []string, reason stri
 	if err != nil {
 		return "", nil, "failed"
 	}
-	script := "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);" + cmd.Run
+	script := "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$env:PSModulePath=\"$PSHOME\\Modules\";[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);" + cmd.Run
 	return filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), []string{"-NoProfile", "-NonInteractive", "-NoLogo", "-EncodedCommand", encoded(script)}, ""
 }
 

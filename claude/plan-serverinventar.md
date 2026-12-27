@@ -256,6 +256,7 @@ Jede Etappe ist für sich benutzbar und wird erst nach grünem Precheck und grü
    - Fertig, wenn alles nur mit Tastatur bedienbar ist, Vorgaben für Person, Gruppe und Rolle richtig greifen und niemand mehr sieht als erlaubt.
 8. **Verzeichnisüberwachung:** Verzeichnisse, Ausnahmen, Vergleichsstand, Warnstufe je Verzeichnis.
    - Fertig, wenn neue, geänderte und gelöschte Dateien sowie geänderte Rechte erkannt werden.
+8b. **Webserver und Außenstellen** (ergänzt am 27.12.2026): die einzelnen Webseiten von Caddy, lighttpd, Traefik und HAProxy, so wie schon bei nginx, Apache, Tomcat und IIS. Je Außenstelle wählbar: nur weiterleiten (Keys bleiben zentral) oder mit eigenen, freigegebenen Zugängen selbst anmelden.
 9. **Quellen und Datenschutz:** Kommentarquellen, Besuch von Webseiten ohne Angaben, lokales Modell, Datenschutz-Ansicht.
    - Fertig, wenn ein Kommentar aus einem Test-Repository der richtigen Webseite zugeordnet wird, kein Passwort aus den Testdateien in der Datenbank oder beim Modell landet und die Ansicht jede Webseite ohne Zuständige zeigt.
 

@@ -170,9 +170,16 @@ func VisibleHosts(p *auth.Principal, network, list int64, perm string) (string, 
 // WarningShares counts warnings w of the hosts h by a property; the condition
 // for what the person sees comes from package warn.
 func WarningShares(ctx context.Context, q db.Querier, p *auth.Principal, from, where, by string, a pgx.NamedArgs) (*Shares, error) {
+	return SharesOnHosts(ctx, q, p, from, where, by, map[string]string{"rule": `w.rule`, "level": `(ARRAY['ok', 'soft', 'hard', 'critical'])[w.level + 1]`}, a)
+}
+
+// SharesOnHosts counts anything that is joined with the hosts h, by their
+// networks and lists or by an expression of its own.
+func SharesOnHosts(ctx context.Context, q db.Querier, p *auth.Principal, from, where, by string, own map[string]string, a pgx.NamedArgs) (*Shares, error) {
 	m := memberProperties(p)
-	m["rule"] = property{value: `w.rule`}
-	m["level"] = property{value: `(ARRAY['ok', 'soft', 'hard', 'critical'])[w.level + 1]`}
+	for k, v := range own {
+		m[k] = property{value: v}
+	}
 	b, ok := m[by]
 	if !ok {
 		return nil, apperr.BadRequest("err.filter")

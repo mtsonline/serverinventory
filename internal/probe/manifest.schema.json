@@ -37,11 +37,11 @@
       "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "run"],
         "if": { "required": ["system"], "properties": { "system": { "const": "Windows" } } },
-        "then": { "properties": { "run": { "pattern": "^[^\\n\\r`&<>]+$" }, "each": false } },
+        "then": { "properties": { "run": { "pattern": "^[^\\n\\r`&<>]+$" } } },
         "else": { "properties": { "run": { "maxLength": 500, "pattern": "^[^\\n\\r`$;&<>\\\\]+$" } } },
         "properties": {
           "id": { "$ref": "#/$defs/id" },
-          "run": { "type": "string", "minLength": 1, "maxLength": 900, "description": "exactly this is executed; it only reads" },
+          "run": { "type": "string", "minLength": 1, "maxLength": 1300, "description": "exactly this is executed; it only reads" },
           "root": { "type": "boolean", "description": "needs the rights of root" },
           "system": { "type": "string", "description": "only on systems with this kernel name (uname -s)" },
           "after": { "$ref": "#/$defs/id", "description": "only when this command did not work" },
@@ -50,6 +50,8 @@
           "errors": { "type": "boolean", "description": "the answer comes where others write their errors" },
           "single": { "type": "boolean", "description": "one run for every value instead of one for many" },
           "large": { "type": "boolean", "description": "the answer may be larger than usual, for whole files of a container" },
+          "strict": { "type": "boolean", "description": "with optional: only a missing file is no problem, everything else that goes wrong is one" },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 5, "description": "it may take so long; otherwise half a minute" },
           "nothing": { "type": "integer", "minimum": 1, "maximum": 255, "description": "exit code without any text that means: nothing found" },
           "optional": { "type": "boolean", "description": "a missing file or command is no problem" }
         }

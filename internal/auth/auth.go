@@ -431,13 +431,26 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	return err
 }
 
-// FromSession resolves a session cookie.
+// ErrNoLogin says that a session or key does not count (unknown, expired, or
+// the account is disabled or gone). Any other error means that it could not
+// be checked: that must never look like being logged out.
+var ErrNoLogin = errors.New("no valid login")
+
+// noLogin turns "there is none" into ErrNoLogin and keeps every other error.
+func noLogin(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNoLogin
+	}
+	return err
+}
+
+// FromSession resolves a session cookie; ErrNoLogin when it does not count.
 func (s *Service) FromSession(ctx context.Context, token string) (*Principal, error) {
 	var uid int64
 	var age time.Duration
 	err := s.Pool.QueryRow(ctx, `SELECT user_id, now() - created_at FROM sessions WHERE token_hash=$1 AND expires_at > now()`, Hash(token)).Scan(&uid, &age)
 	if err != nil {
-		return nil, err
+		return nil, noLogin(err)
 	}
 	p, err := s.Load(ctx, uid)
 	if err != nil {
@@ -447,26 +460,27 @@ func (s *Service) FromSession(ctx context.Context, token string) (*Principal, er
 	return p, nil
 }
 
-// FromAPIKey resolves a bearer token.
+// FromAPIKey resolves a bearer token; ErrNoLogin when it does not count.
 func (s *Service) FromAPIKey(ctx context.Context, token string) (*Principal, error) {
 	var uid int64
 	err := s.Pool.QueryRow(ctx, `UPDATE api_keys SET last_used = now() WHERE token_hash=$1 RETURNING user_id`, Hash(token)).Scan(&uid)
 	if err != nil {
-		return nil, err
+		return nil, noLogin(err)
 	}
 	return s.Load(ctx, uid)
 }
 
-// Load reads a person with groups and permissions; disabled accounts fail.
+// Load reads a person with groups and permissions; ErrNoLogin when
+// the account is disabled or gone.
 func (s *Service) Load(ctx context.Context, uid int64) (*Principal, error) {
 	p := &Principal{UserID: uid, perms: map[string]bool{}, scoped: map[string]bool{}, Groups: []int64{}}
 	var disabled *time.Time
 	if err := s.Pool.QueryRow(ctx, `SELECT email, name, coalesce(username, ''), lang, time_zone, push_asked, disabled_at FROM users WHERE id=$1 AND kind='user'`, uid).
 		Scan(&p.Email, &p.Name, &p.Username, &p.Lang, &p.TimeZone, &p.PushAsked, &disabled); err != nil {
-		return nil, err
+		return nil, noLogin(err)
 	}
 	if disabled != nil {
-		return nil, errors.New("disabled")
+		return nil, ErrNoLogin
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT group_id FROM user_groups WHERE user_id=$1 ORDER BY group_id`, uid)
 	if err != nil {
