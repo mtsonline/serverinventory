@@ -10,7 +10,7 @@ export const mayTrust = (who) => canSomewhere(TRUST, who);
 export const mayScan = (who) => canSomewhere(SCAN, who);
 
 /** Why the way through an outpost does not work. */
-export const outpostDetail = (d) => (['gone', 'not_set_up', 'offline', 'other_key', 'not_allowed', 'no_app'].includes(d) ? t(`check.outpost_${d}`) : d);
+export const outpostDetail = (d) => (['gone', 'not_set_up', 'offline', 'other_key', 'not_allowed', 'no_app', 'old_program'].includes(d) ? t(`check.outpost_${d}`) : d);
 
 /** All states a check can end in, with how much they matter. The sign tells the same as the colour. */
 export const STATES = {

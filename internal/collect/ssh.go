@@ -1,10 +1,8 @@
 package collect
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
 	"net"
 	"net/netip"
 	"slices"
@@ -13,15 +11,14 @@ import (
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/hostlogin"
 	"github.com/mtsonline/serverinventory/internal/probe"
-	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
 )
 
 const (
-	dialTime      = 10 * time.Second
-	handshakeTime = 20 * time.Second
-	maxLogins     = 3 // more credentials per check after the one that worked last; OpenSSH locks out who tries too often
+	dialTime  = 10 * time.Second
+	maxLogins = 3 // more credentials per check after the one that worked last; OpenSSH locks out who tries too often
 )
 
 // failure ends a check with one of the states of host_checks.
@@ -36,144 +33,22 @@ func fail(state, detail string) *failure {
 	return &failure{state: state, detail: probe.Clean(detail, 300)}
 }
 
-// credential as the collector needs it.
-type credential struct {
-	ID                  int64
-	Kind                string
-	Username, Privilege string
-	Networks            []string
-	Login, Sudo         []byte
-}
+type credential = hostlogin.Credential
 
 // link is an open connection to a host.
 type link struct {
-	client    *ssh.Client
-	cred      credential
-	sudo      string // password for sudo
+	client    *ssh.Client // nil: an outpost holds it
+	on        probe.Runner
+	cred      int64
+	closeHost func()
 	closeJump func()
 }
 
 func (l *link) close() {
-	_ = l.client.Close()
+	if l.closeHost != nil {
+		l.closeHost()
+	}
 	l.closeJump()
-}
-
-// secret opens a sealed value and checks that it was entered for this use.
-func (c *Collector) secret(name string, sealed []byte, cred credential) (string, error) {
-	s, err := c.Key.Open(name, sealed)
-	if err != nil {
-		return "", fail("refused", "the stored secret cannot be opened with the key of this collector")
-	}
-	if s.Bound && (s.Username != cred.Username || !slices.Equal(s.Networks, cred.Networks)) {
-		return "", fail("refused", "the password was entered for another user name or other address ranges")
-	}
-	return s.Value, nil
-}
-
-// auth prepares the login with a credential.
-func (c *Collector) auth(cred credential, legacy bool) ([]ssh.AuthMethod, string, error) {
-	login, err := c.secret(vault.LoginID(cred.ID), cred.Login, cred)
-	if err != nil {
-		return nil, "", err
-	}
-	sudo := ""
-	if cred.Privilege == "sudo_password" {
-		if sudo, err = c.secret(vault.SudoID(cred.ID), cred.Sudo, cred); err != nil {
-			return nil, "", err
-		}
-	}
-	if cred.Kind == "password" {
-		ask := func(_, _ string, questions []string, echos []bool) ([]string, error) {
-			if len(questions) == 0 {
-				return nil, nil
-			}
-			if len(questions) > 1 || echos[0] { // not a question for a password
-				return nil, errors.New("unknown question")
-			}
-			return []string{login}, nil
-		}
-		return []ssh.AuthMethod{ssh.Password(login), ssh.KeyboardInteractive(ask)}, sudo, nil
-	}
-	signer, err := ssh.ParsePrivateKey([]byte(login))
-	if err != nil {
-		return nil, "", fail("refused", "the stored key cannot be read")
-	}
-	if as, ok := signer.(ssh.AlgorithmSigner); ok && signer.PublicKey().Type() == ssh.KeyAlgoRSA {
-		algorithms := []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}
-		if legacy {
-			algorithms = append(algorithms, ssh.KeyAlgoRSA)
-		}
-		if signer, err = ssh.NewSignerWithAlgorithms(as, algorithms); err != nil {
-			return nil, "", fail("refused", "the stored key cannot be used")
-		}
-	}
-	return []ssh.AuthMethod{ssh.PublicKeys(signer)}, sudo, nil
-}
-
-// algorithms for the handshake. known: the type of the confirmed host key; a
-// server with several keys then shows the same one again.
-func algorithms(legacy bool, known string) (ssh.Config, []string) {
-	a := ssh.SupportedAlgorithms()
-	cfg := ssh.Config{KeyExchanges: a.KeyExchanges, Ciphers: a.Ciphers, MACs: a.MACs}
-	keys := a.HostKeys
-	if legacy {
-		old := ssh.InsecureAlgorithms()
-		cfg.KeyExchanges = append(slices.Clone(cfg.KeyExchanges), old.KeyExchanges...)
-		cfg.Ciphers = append(slices.Clone(cfg.Ciphers), old.Ciphers...)
-		cfg.MACs = append(slices.Clone(cfg.MACs), old.MACs...)
-		keys = append(slices.Clone(keys), old.HostKeys...)
-	}
-	keys = slices.DeleteFunc(slices.Clone(keys), func(k string) bool {
-		if strings.Contains(k, "-cert-") {
-			return true // certificates would need a confirmed authority
-		}
-		plain := k
-		if k == ssh.KeyAlgoRSASHA256 || k == ssh.KeyAlgoRSASHA512 {
-			plain = ssh.KeyAlgoRSA
-		}
-		return known != "" && plain != known
-	})
-	return cfg, keys
-}
-
-var (
-	errUnknownKey = errors.New("host key is not confirmed")
-	errOtherKey   = errors.New("host key is not the confirmed one")
-)
-
-// handshake opens SSH on a connection. It returns the key the host showed,
-// also when it is refused. Without a confirmed key it ends before any login.
-func handshake(ctx context.Context, conn net.Conn, user string, auth []ssh.AuthMethod, legacy bool, known []byte, knownType string) (*ssh.Client, ssh.PublicKey, error) {
-	ctx, cancel := context.WithTimeout(ctx, handshakeTime)
-	defer cancel()
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() }) // connections through a jump host know no deadline
-	defer stop()
-	var shown ssh.PublicKey
-	base, hostKeys := algorithms(legacy, knownType)
-	cfg := &ssh.ClientConfig{Config: base, User: user, Auth: auth, HostKeyAlgorithms: hostKeys, ClientVersion: "SSH-2.0-Serverinventory",
-		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-			shown = key
-			switch {
-			case known == nil:
-				return errUnknownKey
-			case !bytes.Equal(known, key.Marshal()):
-				return errOtherKey
-			}
-			return nil
-		}}
-	c, chans, reqs, err := ssh.NewClientConn(conn, conn.RemoteAddr().String(), cfg)
-	if err != nil {
-		_ = conn.Close()
-		if ctx.Err() != nil {
-			err = errors.New("no answer in time")
-		}
-		return nil, shown, err
-	}
-	return ssh.NewClient(c, chans, reqs), shown, nil
-}
-
-func isLoginRefused(err error) bool {
-	return strings.Contains(err.Error(), "unable to authenticate") || strings.Contains(err.Error(), "ssh: disconnect")
 }
 
 // dial opens a connection to the port of a host, directly or through a jump host or an outpost.
@@ -246,12 +121,12 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 	if v, between := way(e); between && v.id == 0 {
 		return nil, fail(v.state(), "gone")
 	}
-	creds, err := c.credentials(ctx, e.Credentials)
+	creds, err := c.credentials(ctx, e)
 	if err != nil {
 		return nil, err
 	}
 	if len(creds) == 0 {
-		return nil, fail("no_access", "")
+		return nil, fail("no_access", map[bool]string{true: "outpost"}[e.OutpostLogsIn])
 	}
 	known, knownType, err := c.trusted(ctx, t.ID)
 	if err != nil {
@@ -260,56 +135,48 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 	limited := slices.ContainsFunc(creds, func(x credential) bool { return len(x.Networks) > 0 })
 	// try makes one connection with one credential (nil: only to see the host key).
 	try := func(cred *credential, keyType string) (*link, error) {
-		var auth []ssh.AuthMethod
-		l := &link{}
-		user := "serverinventory"
-		if cred != nil {
-			var err error
-			if auth, l.sudo, err = c.auth(*cred, e.Legacy); err != nil {
+		r := hostlogin.Request{Address: t.Address, Port: e.Port, Legacy: e.Legacy, Known: known, KnownType: keyType, Credential: cred}
+		var l *link
+		var err error
+		if e.OutpostLogsIn {
+			l, err = c.askOutpost(ctx, e.Outpost, r)
+		} else {
+			l, err = c.open(ctx, t, e, r, limited)
+		}
+		var p *hostlogin.Problem
+		if !errors.As(err, &p) {
+			return l, err
+		}
+		switch p.Kind {
+		case hostlogin.UnknownKey, hostlogin.OtherKey:
+			shown, err := ssh.ParsePublicKey(p.Key)
+			if err != nil {
+				return nil, fail("unreachable", "damaged host key")
+			}
+			state, err := c.showKey(ctx, t.ID, shown, known != nil)
+			if err != nil {
 				return nil, err
 			}
-			l.cred, user = *cred, cred.Username
-		}
-		conn, ip, release, err := c.dial(ctx, t, e, limited)
-		if err != nil {
-			var f *failure
-			if errors.As(err, &f) {
-				return nil, f
-			}
-			return nil, fail("unreachable", err.Error())
-		}
-		if cred != nil && !connect.Covers(cred.Networks, ip) {
-			_ = conn.Close()
-			release()
-			return nil, errNotCovered
-		}
-		client, shown, err := handshake(ctx, conn, user, auth, e.Legacy, known, keyType)
-		if err == nil {
-			l.client, l.closeJump = client, release
-			return l, nil
-		}
-		release()
-		switch {
-		case errors.Is(err, errUnknownKey), errors.Is(err, errOtherKey):
-			state, kerr := c.showKey(ctx, t.ID, shown, known != nil)
-			if kerr != nil {
-				return nil, kerr
-			}
 			return nil, fail(state, ssh.FingerprintSHA256(shown))
-		case shown != nil && isLoginRefused(err):
-			return nil, errLogin
+		case hostlogin.NotAllowed:
+			return nil, errNotThere
+		case hostlogin.Unusable:
+			return nil, fail("refused", p.Text)
 		}
-		return nil, err
+		return nil, p
+	}
+	is := func(err error, kind string) bool {
+		var p *hostlogin.Problem
+		return errors.As(err, &p) && p.Kind == kind
 	}
 	once := func(cred *credential) (*link, error) {
 		l, err := try(cred, knownType)
-		var n *ssh.AlgorithmNegotiationError
-		if knownType != "" && errors.As(err, &n) { // perhaps the host has no key of this type any more
+		if knownType != "" && is(err, hostlogin.Algorithms) { // perhaps the host has no key of this type any more
 			l, err = try(cred, "")
 		}
-		var f *failure
-		if err != nil && !errors.As(err, &f) && !errors.Is(err, errLogin) && !errors.Is(err, errNotCovered) && ctx.Err() == nil {
-			err = fail("unreachable", err.Error())
+		var p *hostlogin.Problem
+		if errors.As(err, &p) && p.Kind != hostlogin.Refused && p.Kind != hostlogin.NotCovered && ctx.Err() == nil {
+			err = fail("unreachable", p.Text)
 		}
 		return l, err
 	}
@@ -328,12 +195,12 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 		l, err := once(&cred)
 		var f *failure
 		switch {
-		case errors.Is(err, errNotCovered):
+		case is(err, hostlogin.NotCovered):
 			continue
 		case errors.As(err, &f) && f.state == "refused":
 			refused = f
 			continue
-		case errors.Is(err, errLogin):
+		case is(err, hostlogin.Refused):
 			if tried++; tried < limit {
 				continue
 			}
@@ -355,10 +222,31 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 	return nil, fail("no_access", "address")
 }
 
-var (
-	errLogin      = errors.New("the host refused the login")
-	errNotCovered = errors.New("credential is not for this address")
-)
+// open makes one attempt from here, directly or through what stands between.
+func (c *Collector) open(ctx context.Context, t *target, e *connect.Effective, r hostlogin.Request, limited bool) (*link, error) {
+	release := func() {}
+	h, err := hostlogin.Open(ctx, c.Key, r, func(ctx context.Context, _ string, _ int) (net.Conn, netip.Addr, error) {
+		conn, ip, end, err := c.dial(ctx, t, e, limited)
+		if err != nil {
+			var f *failure
+			if !errors.As(err, &f) {
+				err = fail("unreachable", err.Error())
+			}
+			return nil, ip, err
+		}
+		release = end
+		return conn, ip, nil
+	})
+	if err != nil {
+		release()
+		return nil, err
+	}
+	l := &link{client: h.Client, on: h, closeHost: h.Close, closeJump: release}
+	if r.Credential != nil {
+		l.cred = r.Credential.ID
+	}
+	return l, nil
+}
 
 // attempts orders the credentials: the one that worked last, then the
 // others in their order, starting where the last check without success ended.
@@ -378,27 +266,6 @@ func attempts(creds []credential, last *int64, skip int) []credential {
 	return append(out, rest...)
 }
 
-const searchPath = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin"
-
-// line builds what is executed for a command.
-func (l *link) line(cmd probe.Command) (line, stdin string, ok bool) {
-	prefix := ""
-	if cmd.Root && l.cred.Username != "root" {
-		switch l.cred.Privilege {
-		case "sudo":
-			prefix = "sudo -n -- "
-		case "sudo_password":
-			prefix, stdin = "sudo -S -k -p '' -- ", l.sudo+"\n"
-		case "doas":
-			prefix = "doas -n "
-		case "root": // another name for root
-		default:
-			return "", "", false
-		}
-	}
-	return "env LC_ALL=C LANG=C " + searchPath + " " + prefix + cmd.Run, stdin, true
-}
-
 // lost: the way to the host broke while it was asked.
 type lost struct{ err error }
 
@@ -406,83 +273,9 @@ func (e *lost) Error() string { return e.err.Error() }
 
 // Run executes a command of a module over SSH.
 func (l *link) Run(ctx context.Context, o probe.Order) (probe.Answer, error) {
-	a, err := l.run(ctx, o.Command())
+	a, err := l.on.Run(ctx, o)
 	if err != nil {
 		return a, &lost{err}
 	}
 	return a, nil
-}
-
-func (l *link) run(ctx context.Context, cmd probe.Command) (probe.Answer, error) {
-	line, stdin, ok := l.line(cmd)
-	if !ok {
-		return probe.Answer{Reason: "needs_root"}, nil
-	}
-	s, err := l.client.NewSession()
-	if err != nil {
-		return probe.Answer{}, err
-	}
-	defer func() { _ = s.Close() }()
-	stdout, err := s.StdoutPipe()
-	if err != nil {
-		return probe.Answer{}, err
-	}
-	stderr, err := s.StderrPipe()
-	if err != nil {
-		return probe.Answer{}, err
-	}
-	s.Stdin = strings.NewReader(stdin)
-	if err := s.Start(line); err != nil {
-		var exit *ssh.ExitError
-		if ctx.Err() == nil && !errors.As(err, &exit) && strings.Contains(err.Error(), "command") { // "ssh: command … failed": not allowed here
-			return probe.Answer{Reason: "denied"}, nil
-		}
-		return probe.Answer{}, err
-	}
-	type read struct {
-		out, errs []byte
-		err       error
-	}
-	done := make(chan read, 1)
-	go func() {
-		var r read
-		errs := make(chan []byte, 1)
-		go func() {
-			b, _ := io.ReadAll(io.LimitReader(stderr, probe.MaxErrors))
-			errs <- b
-			_, _ = io.Copy(io.Discard, stderr)
-		}()
-		r.out, _ = io.ReadAll(io.LimitReader(stdout, cmd.Limit()+1))
-		if int64(len(r.out)) <= cmd.Limit() {
-			r.err = s.Wait()
-			r.errs = <-errs
-		}
-		done <- r
-	}()
-	timer := time.NewTimer(cmd.Time())
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return probe.Answer{}, ctx.Err()
-	case <-timer.C:
-		return probe.Answer{Reason: "timeout"}, nil
-	case r := <-done:
-		return ended(cmd, string(r.out), string(r.errs), r.err)
-	}
-}
-
-func ended(cmd probe.Command, out, errs string, err error) (probe.Answer, error) {
-	code := 0
-	var exit *ssh.ExitError
-	switch {
-	case errors.As(err, &exit):
-		code = exit.ExitStatus()
-	case err != nil && int64(len(out)) <= cmd.Limit():
-		var missing *ssh.ExitMissingError
-		if errors.As(err, &missing) && out == "" {
-			return probe.Answer{}, err // the connection broke
-		}
-		return probe.Answer{Out: out, Reason: "incomplete"}, nil
-	}
-	return probe.Judge(cmd, out, errs, code), nil
 }

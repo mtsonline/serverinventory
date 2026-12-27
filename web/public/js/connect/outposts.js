@@ -24,7 +24,7 @@ async function guide(x) {
   const programs = await programBox(() => `outpost setup --server ${location.origin} --networks ${words(nets.value) || '192.0.2.0/24'}${words(ports.value) === '22' || !words(ports.value) ? '' : ` --ports ${words(ports.value)}`}${x.state === 'new' ? '' : ' --replace'}`);
   nets.addEventListener('input', programs.draw); ports.addEventListener('input', programs.draw);
   const dlg = dialog(t('outpost.guide', { name: x.name }), [h('p', {}, t('outpost.guide_text')), field(t('outpost.networks'), nets, { help: t('outpost.networks_help') }), field(t('outpost.ports'), ports), programs.el,
-    copyBox(t('helper.code'), code.code), h('p', { class: 'help' }, t('outpost.code_help', { time: fmtDate(code.expires_at) })), h('p', { class: 'help' }, t('outpost.rights_help'))],
+    copyBox(t('helper.code'), code.code), h('p', { class: 'help' }, t('outpost.code_help', { time: fmtDate(code.expires_at) })), h('p', { class: 'help' }, t('outpost.rights_help')), x.credentials ? h('p', { class: 'help' }, t('outpost.new_key_help')) : null],
   [h('button', { class: 'btn', onclick: () => { dlg.close(); app.route(); } }, t('close'))]);
 }
 
@@ -40,6 +40,20 @@ function nameDialog(x) {
     } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
 }
 
+/** Dialog: who logs in to the servers behind outpost x. */
+function loginDialog(x) {
+  const name = uid('login');
+  const own = h('input', { type: 'radio', name, checked: x.logs_in, disabled: !x.can_log_in && !x.logs_in });
+  const collector = h('input', { type: 'radio', name, checked: !x.logs_in });
+  const err = errBox();
+  const dlg = dialog(t('outpost.login_title', { name: x.name }), [
+    h('fieldset', {}, h('legend', {}, t('outpost.login')), field(t('outpost.login_collector'), collector, { help: t('outpost.login_collector_help') }), field(t('outpost.login_own'), own, { help: t('outpost.login_own_help') })),
+    x.can_log_in ? null : h('p', { class: 'notice' }, t('outpost.login_no')), err], [
+    h('button', { class: 'btn primary', onclick: async () => {
+      try { await put(`/outposts/${x.id}`, { logs_in: own.checked }); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
+    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+}
+
 const act = (x, what, run) => confirmDialog(t(`outpost.${what}_title`), t(`outpost.${what}_text`, { name: x.name }), t(`outpost.${what}`), async () => { await run(); announce(t(`outpost.${what}_done`)); app.route(); });
 
 export async function outpostsView() {
@@ -48,14 +62,15 @@ export async function outpostsView() {
   const id = uid('outposts');
   page(t('nav.outposts'), h('p', { class: 'help' }, t('outpost.help')),
     h('section', { class: 'card' }, h('h2', { id }, t('outpost.list')),
-      list.length ? table(id, [t('outpost.name'), t('outpost.state'), t('outpost.networks'), t('outpost.ports'), t('outpost.uses'), t('outpost.about'), edit ? t('key.action') : null].filter(Boolean), list.map(x => h('tr', {},
+      list.length ? table(id, [t('outpost.name'), t('outpost.state'), t('outpost.login'), t('outpost.networks'), t('outpost.ports'), t('outpost.uses'), t('outpost.about'), edit ? t('key.action') : null].filter(Boolean), list.map(x => h('tr', {},
         h('th', { scope: 'row' }, x.name),
         h('td', {}, outpostState(x), x.seen_at && x.state !== 'on' ? h('span', { class: 'muted block' }, t('outpost.seen', { time: fmtDate(x.seen_at) })) : null, x.code_expires_at ? h('span', { class: 'muted block' }, t('outpost.code_open', { time: fmtDate(x.code_expires_at) })) : null),
+        h('td', {}, t(x.logs_in ? 'outpost.login_own' : 'outpost.login_collector'), x.credentials ? h('span', { class: 'muted block' }, t('outpost.credentials', { n: x.credentials })) : null),
         h('td', {}, x.networks.length ? x.networks.map(n => h('span', { class: 'block' }, n)) : t('empty')), h('td', {}, x.ports.join(', ') || t('empty')), h('td', {}, String(x.uses)),
         h('td', {}, x.hostname ? [h('span', { class: 'block' }, x.hostname), h('span', { class: 'muted block' }, [x.system, x.version, x.address].filter(Boolean).join(' · '))] : t('empty')),
-        edit ? h('td', {}, h('div', { class: 'row-actions' }, rowButton(t(x.state === 'new' ? 'outpost.set_up' : 'outpost.set_up_again'), x.name, () => guide(x).catch(showError)), rowButton(t('outpost.rename'), x.name, () => nameDialog(x)),
+        edit ? h('td', {}, h('div', { class: 'row-actions' }, rowButton(t(x.state === 'new' ? 'outpost.set_up' : 'outpost.set_up_again'), x.name, () => guide(x).catch(showError)), rowButton(t('outpost.rename'), x.name, () => nameDialog(x)), rowButton(t('outpost.login_edit'), x.name, () => loginDialog(x)),
           ['on', 'off'].includes(x.state) ? rowButton(t('outpost.block'), x.name, () => act(x, 'block', () => post(`/outposts/${x.id}/block`)), 'danger') : null,
-          x.uses ? null : rowButton(t('delete'), x.name, () => act(x, 'delete', () => del(`/outposts/${x.id}`)), 'danger'))) : null))) : h('p', { class: 'muted' }, t('outpost.none')),
+          x.uses || x.credentials ? null : rowButton(t('delete'), x.name, () => act(x, 'delete', () => del(`/outposts/${x.id}`)), 'danger'))) : null))) : h('p', { class: 'muted' }, t('outpost.none')),
       edit ? h('button', { type: 'button', class: 'btn', onclick: () => nameDialog(null) }, t('outpost.add')) : null),
     h('p', { class: 'help' }, t('outpost.use_help')));
 }

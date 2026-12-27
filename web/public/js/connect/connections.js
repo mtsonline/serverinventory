@@ -12,10 +12,10 @@ import { loadModules } from './status.js?v=0.12.0';
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 
 export async function connectionsView() {
-  const [c, list, everywhere, online] = await Promise.all([get('/collector'), get('/credentials'), connectionSection(''), get('/online')]);
+  const [c, list, everywhere, online, outposts] = await Promise.all([get('/collector'), get('/credentials'), connectionSection(''), get('/online'), get('/outposts')]);
   const edit = can(CHANGE);
   page(t('nav.connections'), h('p', { class: 'help' }, t('connections.help')),
-    collectorCard(c, edit), everywhere, credentialsCard(c, list, edit), onlineCard(online, edit),
+    collectorCard(c, edit), everywhere, credentialsCard(c, list, outposts, edit), onlineCard(online, edit),
     h('section', { class: 'card' }, h('h2', {}, t('modules.title')), h('p', {}, t('modules.short')), h('p', {}, h('a', { href: '#/modules' }, t('modules.link')))));
 }
 
@@ -65,20 +65,20 @@ function paceDialog(c) {
 
 const placeLink = (p) => (p.kind === 'global' ? t('connection.everywhere') : h('a', { href: `#/${p.kind}s/${p.id}` }, areaName(p)));
 
-function credentialsCard(c, list, edit) {
+function credentialsCard(c, list, outposts, edit) {
   const id = uid('cred');
   const ready = !!c.fingerprint;
   return h('section', { class: 'card' }, h('h2', { id }, t('credential.title')), h('p', { class: 'help' }, t('credential.help')),
     list.length ? table(id, [t('credential.name'), t('credential.username'), t('credential.kind'), t('credential.privilege'), t('credential.places'), t('credential.used'), edit ? t('key.action') : null].filter(Boolean), list.map(x => h('tr', {},
       h('th', { scope: 'row' }, x.name, x.enabled ? null : h('span', { class: 'block muted' }, t('credential.disabled')), x.readable ? null : h('span', { class: 'block error' }, `▲ ${t('credential.unreadable')}`),
-        x.description ? h('span', { class: 'block muted description' }, x.description) : null),
+        x.outpost_id ? h('span', { class: 'block muted' }, t('credential.for_outpost', { name: x.outpost })) : null, x.description ? h('span', { class: 'block muted description' }, x.description) : null),
       h('td', {}, x.username), h('td', {}, t(`credential.kind_${x.kind}`), x.networks.length ? h('span', { class: 'block muted' }, t('credential.only', { networks: x.networks.join(', ') })) : null), h('td', {}, t(`credential.privilege_${x.privilege}`)),
       h('td', {}, x.places.length ? h('ul', { class: 'plain' }, x.places.map(p => h('li', {}, placeLink(p)))) : t('credential.nowhere')),
       h('td', {}, x.used_at ? [fmtDate(x.used_at), h('span', { class: 'block muted' }, t('credential.hosts', { n: x.hosts }))] : t('credential.never')),
-      edit ? h('td', {}, h('div', { class: 'row-actions' }, x.kind === 'key' ? rowButton(t('credential.install'), x.name, () => installDialog(x)) : null, rowButton(t('edit'), x.name, () => credentialDialog(x)),
+      edit ? h('td', {}, h('div', { class: 'row-actions' }, x.kind === 'key' ? rowButton(t('credential.install'), x.name, () => installDialog(x)) : null, rowButton(t('edit'), x.name, () => credentialDialog(x, outposts)),
         rowButton(t('delete'), x.name, () => confirmDialog(t('credential.delete_title'), t('credential.delete_text', { name: x.name }), t('delete'),
           async () => { await del(`/credentials/${x.id}`); announce(t('credential.deleted')); app.route(); }), 'danger'))) : null))) : h('p', { class: 'muted' }, t('credential.none')),
-    edit ? (ready ? h('button', { type: 'button', class: 'btn primary', onclick: () => credentialDialog(null) }, t('credential.new')) : h('p', { class: 'notice' }, t('err.no_collector'))) : null);
+    edit ? (ready ? h('button', { type: 'button', class: 'btn primary', onclick: () => credentialDialog(null, outposts) }, t('credential.new')) : h('p', { class: 'notice' }, t('err.no_collector'))) : null);
 }
 
 /** Dialog: what has to be set up on the servers for a key. */
@@ -92,7 +92,7 @@ function installDialog(x) {
 }
 
 /** Dialog to add (x null) or change a credential. */
-function credentialDialog(x) {
+function credentialDialog(x, outposts) {
   const text = (value, attrs = {}) => h('input', { type: 'text', value: value || '', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, ...attrs });
   const secret = () => h('input', { type: 'password', autocomplete: 'new-password', maxlength: '1000' });
   const choose = (values, prefix, now) => h('select', {}, values.map(v => h('option', { value: v, selected: v === now }, t(`${prefix}${v}`))));
@@ -101,6 +101,8 @@ function credentialDialog(x) {
   const source = choose([...(x?.kind === 'key' ? ['keep'] : []), 'ed25519', 'rsa', 'own'], 'credential.source_', x?.kind === 'key' ? 'keep' : 'ed25519');
   const key = h('textarea', { rows: '6', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
   const passphrase = secret(), password = secret(), sudo = secret();
+  const able = outposts.filter(o => o.can_log_in || o.id === x?.outpost_id);
+  const who = h('select', {}, h('option', { value: '' }, t('credential.for_collector')), able.map(o => h('option', { value: String(o.id), selected: o.id === x?.outpost_id }, t('credential.for_outpost', { name: o.name }))));
   const privilege = choose(PRIVILEGES, 'credential.privilege_', x?.privilege || 'none');
   const networks = h('textarea', { rows: '3', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
   networks.value = x?.networks.join('\n') || '';
@@ -128,7 +130,7 @@ function credentialDialog(x) {
     save.disabled = true; // an RSA key takes a moment
     try {
       const c = await (x ? put : post)(x ? `/credentials/${x.id}` : '/credentials', {
-        name: name.value, username: username.value, kind: kind.value, privilege: privilege.value, description: description.value, enabled: enabled.checked,
+        name: name.value, username: username.value, kind: kind.value, privilege: privilege.value, description: description.value, enabled: enabled.checked, outpost_id: who.value ? Number(who.value) : null,
         networks: networks.value.split(/[\s,;]+/).filter(Boolean), generate: k && ['ed25519', 'rsa'].includes(source.value) ? source.value : '',
         private_key: own ? key.value : '', passphrase: own ? passphrase.value : '', password: k ? '' : password.value, sudo_password: privilege.value === 'sudo_password' ? sudo.value : '',
       });
@@ -137,7 +139,7 @@ function credentialDialog(x) {
     } catch (e) { formError(err, e); } finally { save.disabled = false; }
   } }, t('save'));
   const dlg = dialog(x ? t('credential.edit_title', { name: x.name }) : t('credential.new'), [
-    field(t('credential.name'), name, { required: true }), field(t('credential.username'), username, { required: true, help: t('credential.username_help') }), field(t('credential.kind'), kind),
+    field(t('credential.name'), name, { required: true }), field(t('credential.username'), username, { required: true, help: t('credential.username_help') }), able.length ? field(t('credential.for'), who, { help: t('credential.for_help') }) : null, field(t('credential.kind'), kind),
     parts.source, parts.key, parts.passphrase, parts.password, field(t('credential.privilege'), privilege, { help: t('credential.privilege_help') }), parts.root, parts.sudo,
     field(t('credential.networks'), networks, { help: t('credential.networks_help') }), field(t('host.description'), description), field(t('credential.enabled'), enabled), err],
   [save, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);

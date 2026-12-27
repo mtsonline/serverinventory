@@ -129,8 +129,8 @@ PR 7 ist gemergt.
 
 ## Etappe 8b: Webserver und Außenstellen (Version 0.12.0, Branch `webserver`)
 - Einzelne Webseiten von Caddy, lighttpd, HAProxy und Traefik, auch in Containern: `plan-webserver.md`. Keine Migration.
+- Schalter je Außenstelle (weiterleiten oder selbst anmelden): Migration `0014_outpost_logins.sql`, Paket `internal/hostlogin` (aus
+  `internal/collect/ssh.go` herausgelöst, damit Außenstelle und Sammler denselben Code verwenden). Entwurf und Grenzen: `plan-helfer.md`.
 
 ## Als Nächstes
-- Etappe 8b, zweiter Teil: je
-  Außenstelle wählbar, ob sie nur weiterleitet oder sich mit eigenen Zugängen selbst anmeldet.
 - Etappe 9: Quellen und Datenschutz (`plan-serverinventar.md`).

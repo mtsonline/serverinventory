@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mtsonline/serverinventory/internal/hostlogin"
 	"github.com/mtsonline/serverinventory/internal/tunnel"
 	"golang.org/x/crypto/ssh"
 )
@@ -52,16 +53,43 @@ func (c *Collector) openOutpost(ctx context.Context, id int64) (*link, error) {
 		_ = conn.Close()
 		return nil, err
 	}
-	client, _, err := handshake(ctx, conn, "collector", []ssh.AuthMethod{ssh.PublicKeys(signer)}, false, key, ssh.KeyAlgoED25519)
+	client, _, err := hostlogin.Handshake(ctx, conn, "collector", []ssh.AuthMethod{ssh.PublicKeys(signer)}, false, key, ssh.KeyAlgoED25519)
 	if err != nil {
 		_ = conn.Close()
 		slog.Warn("outpost", "id", id, "err", err)
-		if errors.Is(err, errOtherKey) || isLoginRefused(err) {
+		if errors.Is(err, hostlogin.ErrOtherKey) || hostlogin.IsRefused(err) {
 			return nil, fail("outpost", "other_key")
 		}
 		return nil, errAway
 	}
-	return &link{client: client, closeJump: func() {}}, nil
+	return &link{client: client, closeHost: func() { _ = client.Close() }, closeJump: func() {}}, nil
+}
+
+// askOutpost lets an outpost log in with a credential only it can open.
+func (c *Collector) askOutpost(ctx context.Context, id int64, r hostlogin.Request) (*link, error) {
+	j, release, err := c.jumps.get(ctx, c, via{outpost: true, id: id})
+	if err != nil {
+		return nil, err
+	}
+	h, err := hostlogin.Ask(ctx, j.client, r)
+	if err != nil {
+		release()
+		var o *ssh.OpenChannelError
+		var p *hostlogin.Problem
+		switch {
+		case errors.As(err, &p), ctx.Err() != nil:
+			return nil, err
+		case errors.As(err, &o) && o.Reason == ssh.UnknownChannelType:
+			return nil, fail("outpost", "old_program")
+		}
+		slog.Warn("outpost", "id", id, "err", err)
+		return nil, errAway
+	}
+	l := &link{on: h, closeHost: h.Close, closeJump: release}
+	if r.Credential != nil {
+		l.cred = r.Credential.ID
+	}
+	return l, nil
 }
 
 // meet asks the web part for a connection of the outpost.

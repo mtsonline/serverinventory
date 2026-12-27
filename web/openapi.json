@@ -10087,8 +10087,8 @@
   },
   "/outposts/{id}": {
    "put": {
-    "operationId": "renameOutpost",
-    "summary": "Rename it (connect.edit) (fresh login)",
+    "operationId": "changeOutpost",
+    "summary": "Rename it, or change who logs in behind it: the collector or the outpost itself (connect.edit) (fresh login)",
     "parameters": [
      {
       "name": "id",
@@ -10106,7 +10106,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/OutpostName"
+        "$ref": "#/components/schemas/OutpostChange"
        }
       }
      }
@@ -14325,9 +14325,20 @@
       "type": "boolean",
       "description": "a password for sudo is stored"
      },
+     "outpost_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "only this outpost can read it and logs in with it; null: the collector"
+     },
+     "outpost": {
+      "type": "string",
+      "description": "name of the outpost"
+     },
      "readable": {
       "type": "boolean",
-      "description": "encrypted for the current key of the collector"
+      "description": "encrypted for the current key of who logs in with it"
      },
      "enabled": {
       "type": "boolean"
@@ -14401,6 +14412,13 @@
      },
      "enabled": {
       "type": "boolean"
+     },
+     "outpost_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "encrypt it for this outpost instead of the collector; a change needs the secrets again"
      },
      "generate": {
       "enum": [
@@ -14536,6 +14554,10 @@
      "outpost": {
       "type": "string",
       "description": "its name"
+     },
+     "outpost_logs_in": {
+      "type": "boolean",
+      "description": "the outpost logs in itself; credential_names has only what it can use"
      },
      "legacy": {
       "type": "boolean"
@@ -17042,6 +17064,18 @@
       "type": "integer",
       "description": "places whose connection settings name it"
      },
+     "logs_in": {
+      "type": "boolean",
+      "description": "it logs in to the hosts itself, with credentials of its own; otherwise it only forwards"
+     },
+     "can_log_in": {
+      "type": "boolean",
+      "description": "it is set up, and its program knows how to log in itself"
+     },
+     "credentials": {
+      "type": "integer",
+      "description": "credentials that belong to it"
+     },
      "networks": {
       "type": "array",
       "items": {
@@ -17105,6 +17139,11 @@
       "items": {
        "type": "integer"
       }
+     },
+     "seal_key": {
+      "type": "string",
+      "format": "byte",
+      "description": "public key with which credentials for it are encrypted"
      }
     }
    },
@@ -18094,6 +18133,19 @@
      },
      "limit": {
       "type": "integer"
+     }
+    }
+   },
+   "OutpostChange": {
+    "type": "object",
+    "description": "what is not sent stays",
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "logs_in": {
+      "type": "boolean"
      }
     }
    }

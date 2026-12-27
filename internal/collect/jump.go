@@ -201,6 +201,10 @@ func (c *Collector) openJump(ctx context.Context, host int64) (*link, error) {
 		return nil, fail("jump", t.State)
 	}
 	l, err := c.login(ctx, t)
+	if err == nil && l.client == nil { // an outpost that logs in itself holds this connection, there is no way on from here
+		l.close()
+		return nil, fail("jump", "own_login")
+	}
 	var f *failure
 	if errors.As(err, &f) {
 		if err := c.recordJump(ctx, t, result{state: f.state, detail: f.detail, tried: f.tried}); err != nil {

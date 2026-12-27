@@ -23,7 +23,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mtsonline/serverinventory/internal/hostlogin"
 	"github.com/mtsonline/serverinventory/internal/tunnel"
+	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -44,13 +46,15 @@ type OutpostState struct {
 	CA        string         `json:"ca,omitempty"`
 	Key       string         `json:"key"`       // its own, with which it proves itself to the collector
 	Collector string         `json:"collector"` // the only key it lets in
+	Secrets   string         `json:"secrets"`   // its own key for credentials, if it logs in itself; it stays when the outpost is set up again
 	Networks  []netip.Prefix `json:"networks"`  // only here it connects to
 	Ports     []int32        `json:"ports"`
 }
 
 // Outpost lets the collector reach the network around this host. It opens the
 // connection itself, over the web part. Through it the collector logs in with
-// SSH and asks for connections, nothing else; which ones it gets is decided
+// SSH and asks for connections, or lets the outpost itself log in to a host
+// and run commands of the check modules, nothing else. Where to is decided
 // here, by the state of the outpost.
 type Outpost struct {
 	OutpostState
@@ -60,18 +64,33 @@ type Outpost struct {
 	// Dial replaces the network in tests.
 	Dial func(ctx context.Context, address string) (net.Conn, error)
 
-	full chan struct{}
+	full    chan struct{}
+	secrets *vault.PrivateKey
 }
 
 type outpostAbout struct {
 	about
 	Networks []netip.Prefix `json:"networks"`
 	Ports    []int32        `json:"ports"`
+	Seal     []byte         `json:"seal_key"` // credentials for this outpost are encrypted with it
 }
 
 func (o *Outpost) about() outpostAbout {
 	name, _ := os.Hostname()
-	return outpostAbout{about{Hostname: name, System: runtime.GOOS + "/" + runtime.GOARCH, Version: o.Version}, o.Networks, o.Ports}
+	return outpostAbout{about{Hostname: name, System: runtime.GOOS + "/" + runtime.GOARCH, Version: o.Version}, o.Networks, o.Ports, o.secrets.Public().Bytes()}
+}
+
+// unlock reads the key for credentials. made: there was none yet.
+func (o *Outpost) unlock() (made bool, err error) {
+	if o.Secrets != "" {
+		o.secrets, err = vault.Parse(o.Secrets)
+		return false, err
+	}
+	if o.secrets, err = vault.Generate(); err != nil {
+		return false, err
+	}
+	o.Secrets, err = o.secrets.Text()
+	return true, err
 }
 
 func (o *Outpost) call(ctx context.Context, path string, in, out any) error {
@@ -128,6 +147,9 @@ func (o *Outpost) Join(ctx context.Context, code string) (name string, err error
 	if err != nil {
 		return "", err
 	}
+	if _, err := o.unlock(); err != nil {
+		return "", err
+	}
 	in := struct {
 		Code string `json:"code"`
 		Key  string `json:"public_key"`
@@ -154,7 +176,15 @@ func OpenOutpost(dir, version string) (*Outpost, error) {
 	if err := load(dir, &o.OutpostState); err != nil {
 		return nil, err
 	}
-	var err error
+	made, err := o.unlock()
+	if err != nil {
+		return nil, err
+	}
+	if made { // set up by a program that did not know it yet
+		if err := save(dir, o.OutpostState); err != nil {
+			return nil, err
+		}
+	}
 	o.Client, err = NewClient(o.CA)
 	return o, err
 }
@@ -282,13 +312,52 @@ func (o *Outpost) serve(ctx context.Context, conn net.Conn, cfg *ssh.ServerConfi
 	var wg sync.WaitGroup
 	defer func() { cancel(); _ = c.Close(); wg.Wait() }()
 	for n := range channels {
-		if n.ChannelType() != "direct-tcpip" { // no shell, no files
-			_ = n.Reject(ssh.UnknownChannelType, "only connections into the network")
+		var do func(context.Context, ssh.NewChannel)
+		switch n.ChannelType() {
+		case "direct-tcpip":
+			do = o.through
+		case hostlogin.Channel:
+			do = o.login
+		default: // no shell, no files
+			_ = n.Reject(ssh.UnknownChannelType, "only connections into the network and checks")
 			continue
 		}
 		wg.Add(1)
-		go func() { defer wg.Done(); o.through(ctx, n) }()
+		go func() { defer wg.Done(); do(ctx, n) }()
 	}
+}
+
+// room waits until there may be one connection more.
+func (o *Outpost) room(ctx context.Context) (leave func(), ok bool) {
+	select {
+	case o.full <- struct{}{}:
+		return func() { <-o.full }, true
+	case <-ctx.Done():
+		return nil, false
+	}
+}
+
+// login lets this outpost itself log in to a host, with a credential that only it can open.
+func (o *Outpost) login(ctx context.Context, n ssh.NewChannel) {
+	leave, ok := o.room(ctx)
+	if !ok {
+		return
+	}
+	defer leave()
+	ch, requests, err := n.Accept()
+	if err != nil {
+		return
+	}
+	go ssh.DiscardRequests(requests)
+	stop := context.AfterFunc(ctx, func() { _ = ch.Close() })
+	defer stop()
+	_ = hostlogin.Serve(ctx, ch, o.secrets, func(ctx context.Context, address string, port int) (net.Conn, netip.Addr, error) {
+		conn, ip, err := o.reach(ctx, address, uint32(min(max(port, 0), 65536))) // #nosec G115 -- in range
+		if errors.Is(err, errNotAllowed) {
+			err = &hostlogin.Problem{Kind: hostlogin.NotAllowed}
+		}
+		return conn, ip, err
+	}) // however it ends, the collector knows it already
 }
 
 // through opens one connection into the network.
@@ -303,13 +372,12 @@ func (o *Outpost) through(ctx context.Context, n ssh.NewChannel) {
 		_ = n.Reject(ssh.ConnectionFailed, "damaged request")
 		return
 	}
-	select {
-	case o.full <- struct{}{}:
-		defer func() { <-o.full }()
-	case <-ctx.Done():
+	leave, ok := o.room(ctx)
+	if !ok {
 		return
 	}
-	conn, err := o.reach(ctx, to.Host, to.Port)
+	defer leave()
+	conn, _, err := o.reach(ctx, to.Host, to.Port)
 	if err != nil {
 		reason := ssh.ConnectionFailed
 		switch {
@@ -347,9 +415,9 @@ var errNotAllowed = errors.New("the outpost is not allowed to connect there")
 
 // reach connects to a host if its address and port are in the ranges of this
 // outpost. It connects to the very address it has looked at.
-func (o *Outpost) reach(ctx context.Context, host string, port uint32) (net.Conn, error) {
+func (o *Outpost) reach(ctx context.Context, host string, port uint32) (net.Conn, netip.Addr, error) {
 	if port > 65535 || !slices.Contains(o.Ports, int32(port)) { // #nosec G115 -- checked just before
-		return nil, errNotAllowed
+		return nil, netip.Addr{}, errNotAllowed
 	}
 	ctx, cancel := context.WithTimeout(ctx, reachTime)
 	defer cancel()
@@ -357,7 +425,7 @@ func (o *Outpost) reach(ctx context.Context, host string, port uint32) (net.Conn
 	if ip, err := netip.ParseAddr(host); err == nil {
 		ips = append(ips, ip)
 	} else if ips, err = net.DefaultResolver.LookupNetIP(ctx, "ip", host); err != nil {
-		return nil, err
+		return nil, netip.Addr{}, err
 	}
 	err := errNotAllowed
 	for _, ip := range ips {
@@ -372,10 +440,10 @@ func (o *Outpost) reach(ctx context.Context, host string, port uint32) (net.Conn
 			conn, err = (&net.Dialer{}).DialContext(ctx, "tcp", address)
 		}
 		if err == nil {
-			return conn, nil
+			return conn, ip, nil
 		}
 	}
-	return nil, err
+	return nil, netip.Addr{}, err
 }
 
 // Leave tells the server that this outpost is given up.
@@ -420,6 +488,9 @@ func InstallOutpost(ctx context.Context, in OutpostSetup, code func() (string, e
 		return err
 	}
 	o := &Outpost{OutpostState: OutpostState{Server: server, Networks: in.Networks, Ports: in.Ports}, Dir: Outposts.Dir, Version: in.Version, Client: client}
+	if before := (OutpostState{}); load(o.Dir, &before) == nil { // set up again: the credentials entered for it stay readable
+		o.Secrets = before.Secrets
+	}
 	if err := protect(o.Dir); err != nil {
 		return err
 	}

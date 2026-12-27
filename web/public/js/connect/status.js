@@ -19,11 +19,11 @@ const DETAILS = ['jump', 'outpost', 'no_access', 'conflict']; // states whose de
 /** Text for the detail of a state. */
 function detail(s) {
   if (!s.detail) return null;
-  if (s.state === 'no_access' && s.detail === 'address') return t('check.no_access_address');
+  if (s.state === 'no_access' && ['address', 'outpost'].includes(s.detail)) return t(`check.no_access_${s.detail}`);
   if (s.state === 'unreachable' && s.detail === 'helper') return t('check.helper_silent');
   if (s.state === 'conflict') return s.detail.split(', ').map(k => t(`connection.${k}`)).join(', ');
   if (s.state === 'outpost') return outpostDetail(s.detail);
-  if (s.state === 'jump') return s.detail === 'gone' || s.detail === 'loop' ? t(`check.jump_${s.detail}`) : [t('check.jump_state'), ' ', stateBadge(s.detail.split(' ')[0])];
+  if (s.state === 'jump') return ['gone', 'loop', 'own_login'].includes(s.detail) ? t(`check.jump_${s.detail}`) : [t('check.jump_state'), ' ', stateBadge(s.detail.split(' ')[0])];
   return DETAILS.includes(s.state) ? s.detail : h('code', {}, s.detail);
 }
 

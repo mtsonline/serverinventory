@@ -8,7 +8,9 @@ package probe
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -283,7 +285,12 @@ func Manifests() []Manifest {
 
 // Order is a command that may be executed: only this package can make one,
 // from a manifest and values of the strict form.
-type Order struct{ cmd Command }
+type Order struct {
+	cmd    Command
+	module string
+	values []string
+	watch  *Watch
+}
 
 // Command is what to execute, with the values in place.
 func (o Order) Command() Command { return o.cmd }
@@ -300,7 +307,53 @@ func (m *Module) order(id string, values ...string) (Order, error) {
 		}
 		cmd.Run = fill(cmd.Run, values)
 	}
-	return Order{cmd}, nil
+	return Order{cmd: cmd, module: m.ID, values: values}, nil
+}
+
+// Recipe says which command of which module an order is. Another program with
+// the same manifests can make the order from it, but nothing else.
+type Recipe struct {
+	Module  string   `json:"module"`
+	Command string   `json:"command"`
+	Values  []string `json:"values,omitempty"`
+	Watch   *Watch   `json:"watch,omitempty"`
+	Sum     string   `json:"sum"` // of the command as it is to be executed
+}
+
+// OldProgram is the reason when an outpost has other manifests than the
+// collector and so does not know a command, or knows it differently.
+const OldProgram = "old_program"
+
+func (c Command) sum() string {
+	b, _ := json.Marshal(c) // texts, numbers and lists of texts: cannot fail
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// Recipe of the order.
+func (o Order) Recipe() Recipe {
+	return Recipe{Module: o.module, Command: o.cmd.ID, Values: o.values, Watch: o.watch, Sum: o.cmd.sum()}
+}
+
+// Order makes the order again, from the manifests of this program and with all
+// their checks. false: this program does not have exactly this command.
+func (r Recipe) Order() (Order, bool) {
+	m := Find(r.Module)
+	if m == nil {
+		return Order{}, false
+	}
+	i := slices.IndexFunc(m.Commands, func(c Command) bool { return c.ID == r.Command })
+	if i < 0 {
+		return Order{}, false
+	}
+	var o Order
+	var err error
+	if r.Watch != nil && m.parse == nil {
+		o, err = m.orderFolder(m.Commands[i], *r.Watch)
+	} else {
+		o, err = m.order(r.Command, r.Values...)
+	}
+	return o, err == nil && o.cmd.sum() == r.Sum
 }
 
 // Clean makes text of a host safe to keep: valid UTF-8, no control

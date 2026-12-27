@@ -194,7 +194,7 @@ func (m *Module) orderFolder(cmd Command, w Watch) (Order, error) {
 		}
 	}
 	cmd.Run = strings.NewReplacer("{each}", w.Path, "{skip} ", skip, "{paths}", strings.Join(paths, ","), "{names}", strings.Join(names, ",")).Replace(cmd.Run)
-	return Order{cmd}, nil
+	return Order{cmd: cmd, module: m.ID, watch: &w}, nil
 }
 
 // ReadFolders reads watched folders, one after the other. Which command it is

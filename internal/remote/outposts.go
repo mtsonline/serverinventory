@@ -14,6 +14,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/db"
+	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -34,6 +35,9 @@ type Outpost struct {
 	Seen      *time.Time     `json:"seen_at"`
 	CodeUntil *time.Time     `json:"code_expires_at"` // there is a code that nobody has used yet
 	Uses      int            `json:"uses"`            // places whose connection settings name it
+	LogsIn    bool           `json:"logs_in"`         // with credentials of its own instead of only forwarding
+	CanLogIn  bool           `json:"can_log_in"`      // it has told its key for credentials
+	Logins    int            `json:"credentials"`     // that belong to it
 	Networks  []netip.Prefix `json:"networks"`
 	Ports     []int32        `json:"ports"`
 	Hostname  string         `json:"hostname"`
@@ -47,14 +51,15 @@ func (s *Service) Outposts(ctx context.Context, p *auth.Principal) ([]Outpost, e
 		return nil, apperr.Forbidden("err.forbidden")
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT o.id, o.name, CASE WHEN o.token_hash IS NOT NULL THEN 'off' WHEN o.joined_at IS NULL THEN 'new' ELSE 'blocked' END, o.address, o.joined_at, o.seen_at,
-		CASE WHEN o.code_expires_at > now() THEN o.code_expires_at END, (SELECT count(*) FROM connections WHERE outpost_id=o.id), o.networks, o.ports, o.hostname, o.system, o.version
+		CASE WHEN o.code_expires_at > now() THEN o.code_expires_at END, (SELECT count(*) FROM connections WHERE outpost_id=o.id), o.logs_in, o.seal_key IS NOT NULL,
+		(SELECT count(*) FROM credentials WHERE outpost_id=o.id), o.networks, o.ports, o.hostname, o.system, o.version
 		FROM outposts o ORDER BY lower(o.name)`)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Outpost, error) {
 		var o Outpost
-		err := r.Scan(&o.ID, &o.Name, &o.State, &o.Address, &o.Joined, &o.Seen, &o.CodeUntil, &o.Uses, &o.Networks, &o.Ports, &o.Hostname, &o.System, &o.Version)
+		err := r.Scan(&o.ID, &o.Name, &o.State, &o.Address, &o.Joined, &o.Seen, &o.CodeUntil, &o.Uses, &o.LogsIn, &o.CanLogIn, &o.Logins, &o.Networks, &o.Ports, &o.Hostname, &o.System, &o.Version)
 		if o.State == "off" && s.lines.connected(o.ID) {
 			o.State = "on"
 		}
@@ -95,15 +100,50 @@ func (s *Service) AddOutpost(ctx context.Context, p *auth.Principal, name string
 	})
 }
 
-// RenameOutpost changes the name people see.
-func (s *Service) RenameOutpost(ctx context.Context, p *auth.Principal, id int64, name string) error {
-	name, err := outpostName(name)
-	if err != nil {
+// ChangeOutpost changes its name, and who logs in to the hosts behind it: the
+// outpost itself, or the collector through it. nil stays as it is.
+func (s *Service) ChangeOutpost(ctx context.Context, p *auth.Principal, id int64, name *string, logsIn *bool) error {
+	if err := need(p, connect.PermEdit); err != nil {
 		return err
 	}
-	return s.changeOutpost(ctx, p, id, "outpost.rename", func(tx pgx.Tx, before string) (any, error) {
-		_, err := tx.Exec(ctx, `UPDATE outposts SET name=$2 WHERE id=$1`, id, name)
-		return map[string]string{"name": name}, taken(err)
+	if name != nil {
+		clean, err := outpostName(*name)
+		if err != nil {
+			return err
+		}
+		name = &clean
+	}
+	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
+		var was string
+		var did, can bool
+		err := tx.QueryRow(ctx, `SELECT name, logs_in, seal_key IS NOT NULL FROM outposts WHERE id=$1 FOR UPDATE`, id).Scan(&was, &did, &can)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound("err.not_found")
+		}
+		if err != nil {
+			return err
+		}
+		if name != nil && *name != was {
+			if _, err := tx.Exec(ctx, `UPDATE outposts SET name=$2 WHERE id=$1`, id, *name); err != nil {
+				return taken(err)
+			}
+			if err := audit.Log(ctx, tx, p.UserID, "outpost.rename", "outpost", id, map[string]string{"name": was}, map[string]string{"name": *name}); err != nil {
+				return err
+			}
+		}
+		if logsIn == nil || *logsIn == did {
+			return nil
+		}
+		if *logsIn && !can {
+			return apperr.Conflict("err.outpost_no_key")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE outposts SET logs_in=$2 WHERE id=$1`, id, *logsIn); err != nil {
+			return err
+		}
+		if err := connect.Retry(ctx, tx); err != nil {
+			return err
+		}
+		return audit.Log(ctx, tx, p.UserID, "outpost.logs_in", "outpost", id, map[string]bool{"logs_in": did}, map[string]bool{"logs_in": *logsIn})
 	})
 }
 
@@ -162,6 +202,12 @@ func (s *Service) DeleteOutpost(ctx context.Context, p *auth.Principal, id int64
 		if used {
 			return nil, apperr.Conflict("err.outpost_used")
 		}
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM credentials WHERE outpost_id=$1)`, id).Scan(&used); err != nil {
+			return nil, err
+		}
+		if used {
+			return nil, apperr.Conflict("err.outpost_credentials")
+		}
 		_, err := tx.Exec(ctx, `DELETE FROM outposts WHERE id=$1`, id)
 		return nil, err
 	})
@@ -178,6 +224,19 @@ type OutpostAbout struct {
 	About
 	Networks []netip.Prefix `json:"networks"`
 	Ports    []int32        `json:"ports"`
+	Seal     []byte         `json:"seal_key"` // credentials for it are encrypted with this key; older programs have none
+}
+
+// seal returns its key and the fingerprint of it.
+func (a *OutpostAbout) seal() ([]byte, string, error) {
+	if len(a.Seal) == 0 {
+		return nil, "", nil
+	}
+	k, err := vault.ParsePublic(a.Seal)
+	if err != nil {
+		return nil, "", apperr.BadRequest("err.outpost_ranges")
+	}
+	return a.Seal, k.Fingerprint(), nil
 }
 
 // NewOutpost is an outpost that is being set up.
@@ -214,13 +273,18 @@ func (s *Service) JoinOutpost(ctx context.Context, in NewOutpost, address string
 	if err != nil || key.Type() != ssh.KeyAlgoED25519 {
 		return nil, apperr.BadRequest("err.outpost_ranges")
 	}
+	seal, fingerprint, err := in.seal()
+	if err != nil {
+		return nil, err
+	}
 	token, hash := auth.NewToken(outpostToken)
 	out := &Access{Token: token}
 	var id int64
 	err = db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `UPDATE outposts SET token_hash=$2, host_key=$3, networks=$4, ports=$5, hostname=$6, system=$7, version=$8, address=$9, joined_at=now(), code_hash=NULL, code_expires_at=NULL
+		err := tx.QueryRow(ctx, `UPDATE outposts SET token_hash=$2, host_key=$3, networks=$4, ports=$5, hostname=$6, system=$7, version=$8, address=$9, joined_at=now(), code_hash=NULL, code_expires_at=NULL,
+			seal_key=$10, seal_fingerprint=$11
 			WHERE code_hash=$1 AND code_expires_at > now() RETURNING id, name`,
-			auth.Hash(in.Code), hash, key.Marshal(), in.Networks, in.Ports, in.Hostname, in.System, in.Version, address).Scan(&id, &out.Name)
+			auth.Hash(in.Code), hash, key.Marshal(), in.Networks, in.Ports, in.Hostname, in.System, in.Version, address, seal, fingerprint).Scan(&id, &out.Name)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.Unauthorized("err.helper_code_used")
 		}
@@ -233,7 +297,7 @@ func (s *Service) JoinOutpost(ctx context.Context, in NewOutpost, address string
 		if out.CollectorKey == "" {
 			return apperr.Conflict("err.outpost_no_collector")
 		}
-		return audit.Log(ctx, tx, 0, "outpost.join", "outpost", id, nil, map[string]any{"name": out.Name, "hostname": in.Hostname, "address": address, "networks": in.Networks, "ports": in.Ports})
+		return audit.Log(ctx, tx, 0, "outpost.join", "outpost", id, nil, map[string]any{"name": out.Name, "hostname": in.Hostname, "address": address, "networks": in.Networks, "ports": in.Ports, "fingerprint": fingerprint})
 	})
 	if err != nil {
 		return nil, err
@@ -251,6 +315,10 @@ func (s *Service) TellOutpost(ctx context.Context, token string, about OutpostAb
 	if err := about.check(); err != nil {
 		return err
 	}
+	seal, fingerprint, err := about.seal()
+	if err != nil {
+		return err
+	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
 		var name string
 		var before, after struct {
@@ -262,6 +330,15 @@ func (s *Service) TellOutpost(ctx context.Context, token string, about OutpostAb
 		}
 		if _, err := tx.Exec(ctx, `UPDATE outposts SET networks=$2, ports=$3, hostname=$4, system=$5, version=$6 WHERE id=$1`, id, about.Networks, about.Ports, about.Hostname, about.System, about.Version); err != nil {
 			return err
+		}
+		// A program from before this version gets its key now, without being set up again. A key that is there stays:
+		// only a new setup, which needs a code of an administrator, changes for whom secrets are encrypted.
+		if tag, err := tx.Exec(ctx, `UPDATE outposts SET seal_key=$2, seal_fingerprint=$3 WHERE id=$1 AND seal_key IS NULL AND $2::bytea IS NOT NULL`, id, seal, fingerprint); err != nil {
+			return err
+		} else if tag.RowsAffected() > 0 {
+			if err := audit.Log(ctx, tx, 0, "outpost.key", "outpost", id, nil, map[string]string{"name": name, "fingerprint": fingerprint}); err != nil {
+				return err
+			}
 		}
 		if after.Networks, after.Ports = about.Networks, about.Ports; slices.Equal(before.Networks, after.Networks) && slices.Equal(before.Ports, after.Ports) {
 			return nil

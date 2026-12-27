@@ -52,9 +52,22 @@ func need(p *auth.Principal, perms ...string) error {
 // alive: a collector that has not been seen for longer does not run.
 const alive = `interval '90 seconds'`
 
-// collectorKey returns the public key of the collector.
-func collectorKey(ctx context.Context, q db.Querier) (*vault.PublicKey, error) {
+// keyOf returns the public key of who will log in: the collector, or an outpost.
+func keyOf(ctx context.Context, q db.Querier, outpost *int64) (*vault.PublicKey, error) {
 	var b []byte
+	if outpost != nil {
+		err := q.QueryRow(ctx, `SELECT seal_key FROM outposts WHERE id=$1 FOR SHARE`, *outpost).Scan(&b)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperr.BadRequest("err.credential")
+		}
+		if err == nil && b == nil {
+			return nil, apperr.Conflict("err.outpost_no_key")
+		}
+		if err != nil {
+			return nil, err
+		}
+		return vault.ParsePublic(b)
+	}
 	err := q.QueryRow(ctx, `SELECT public_key FROM collector`).Scan(&b)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.Conflict("err.no_collector")
@@ -87,7 +100,7 @@ func (s *Service) Collector(ctx context.Context, p *auth.Principal) (*Collector,
 	}
 	c := &Collector{States: map[string]int{}}
 	err := s.Pool.QueryRow(ctx, `SELECT coalesce(c.seen_at > now() - `+alive+`, false), c.seen_at, coalesce(c.version, ''), coalesce(c.fingerprint, ''),
-		(SELECT count(*) FROM credentials WHERE sealed_for IS DISTINCT FROM c.fingerprint),
+		(SELECT count(*) FROM credentials WHERE outpost_id IS NULL AND sealed_for IS DISTINCT FROM c.fingerprint),
 		(SELECT count(*) FROM host_checks k JOIN hosts h ON h.id=k.host_id WHERE h.deleted_at IS NULL AND k.next_at <= now() AND (k.lease_until IS NULL OR k.lease_until < now())),
 		(SELECT count(*) FROM host_checks WHERE lease_until > now()),
 		(SELECT count(*) FROM host_keys k JOIN hosts h ON h.id=k.host_id WHERE k.state='new' AND h.deleted_at IS NULL),
@@ -136,6 +149,9 @@ func (s *Service) SavePace(ctx context.Context, p *auth.Principal, in Pace) erro
 		return audit.Log(ctx, tx, p.UserID, "collector.save", "settings", 0, before, in)
 	})
 }
+
+// Retry is retry for all hosts, for changes made elsewhere.
+func Retry(ctx context.Context, tx pgx.Tx) error { return retry(ctx, tx, `true`) }
 
 // retry checks hosts again soon whose last check failed for a reason that a
 // change of the settings can solve, and those that are being checked right

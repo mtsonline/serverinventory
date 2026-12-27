@@ -212,6 +212,8 @@ curl -sf -H "$H" $B/outposts                  # Außenstellen: Zustand, erlaubte
 ```
 
 - `DELETE /helpers/{id}` und `POST /outposts/{id}/block` sperren sofort.
+- `PUT /outposts/{id}` mit `{"logs_in":true}`: Die Außenstelle meldet sich selbst an den Servern an. Dann zählen dort nur Zugänge
+  mit ihrer `outpost_id`, sonst nur solche ohne. `409`, solange `can_log_in` falsch ist.
 - Was unter `/helper/…` und `/outpost/…` liegt, rufen nur die Programme selbst auf, mit einem eigenen Token.
 
 ## Einstellungen (Recht `core.admin`)
