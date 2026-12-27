@@ -169,6 +169,14 @@ func parseManifest(raw []byte) (Manifest, error) {
 	return m, nil
 }
 
+// The modules in the order they run and are shown. The first finds out what
+// the host is.
+func init() {
+	register(systemManifest, parseSystem)
+	register(updatesManifest, parseUpdates)
+	register(servicesManifest, parseServices)
+}
+
 // register adds a module; an invalid manifest stops the program at start.
 func register(raw []byte, parse Parse) {
 	m, err := parseManifest(raw)

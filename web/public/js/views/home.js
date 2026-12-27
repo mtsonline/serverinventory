@@ -1,13 +1,13 @@
 // Start page: figures of the inventory, each a link to what it counts.
-import { h } from '../dom.js?v=0.5.0';
-import { get } from '../api.js?v=0.5.0';
-import { t } from '../i18n.js?v=0.5.0';
-import { state, APP_VERSION } from '../state.js?v=0.5.0';
-import { page, onLogin } from '../ui.js?v=0.5.0';
-import { adminPages } from '../admin/index.js?v=0.5.0';
-import { mayTrust, mayScan } from '../connect/common.js?v=0.5.0';
-import { seesWarnings, levelBadge } from '../warn/common.js?v=0.5.0';
-import { VIEW, EDIT, canSomewhere, hostsHref } from '../inventory/common.js?v=0.5.0';
+import { h } from '../dom.js?v=0.6.0';
+import { get } from '../api.js?v=0.6.0';
+import { t } from '../i18n.js?v=0.6.0';
+import { state, APP_VERSION } from '../state.js?v=0.6.0';
+import { page, onLogin } from '../ui.js?v=0.6.0';
+import { adminPages } from '../admin/index.js?v=0.6.0';
+import { mayTrust, mayScan } from '../connect/common.js?v=0.6.0';
+import { seesWarnings, levelBadge } from '../warn/common.js?v=0.6.0';
+import { VIEW, EDIT, canSomewhere, hostsHref } from '../inventory/common.js?v=0.6.0';
 
 /** A figure; warn: it is something to take care of (sign and text, not only colour). */
 const tile = (href, label, n, warn) => h('li', { class: warn && n ? 'tile warn' : 'tile' }, h('a', { href }, label), h('p', { class: 'figure' }, warn && n ? h('span', { 'aria-hidden': 'true' }, '⚠ ') : null, String(n)),

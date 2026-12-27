@@ -21,6 +21,13 @@ var missingUpdates = map[string]string{
 	"apk":     `apk --no-network version -l '<' | grep -c ' < '`,
 }
 
+var sshVersion = map[string]string{
+	"apt-get": `dpkg-query -W -f '${Version}' openssh-server`,
+	"dnf":     `rpm -q --qf '%{VERSION}-%{RELEASE}' openssh-server`,
+	"zypper":  `rpm -q --qf '%{VERSION}-%{RELEASE}' openssh-server`,
+	"apk":     `apk --no-network info -v openssh-server 2>/dev/null | grep '^openssh-server-[0-9]' | head -n1`,
+}
+
 // TestRealServers checks the collector against real OpenSSH servers in
 // Docker, started by tests/ssh/run.sh: what it reads must be what the server
 // itself says, with every kind of rights.
@@ -127,6 +134,15 @@ func TestRealServers(t *testing.T) {
 					}
 				case fmt.Sprint(u["updates"]) != missing:
 					t.Errorf("%s: %v updates missing, the server says %s: %v", what, u["updates"], missing, u["packages"])
+				}
+				// the SSH server itself: its port, and its version from the package manager
+				d, unread = result(t, s, "services")
+				t.Logf("%s: ports %v, programs %v, not readable %v", what, d["ports"], d["programs"], unread)
+				if version := strings.TrimPrefix(says(sshVersion[manager]), "openssh-server-"); version == "" || !strings.Contains(fmt.Sprint(d["programs"]), "name:OpenSSH-Server") || !strings.Contains(fmt.Sprint(d["programs"]), "version:"+version) {
+					t.Errorf("%s: programs %v without OpenSSH %q", what, d["programs"], version)
+				}
+				if p := fmt.Sprint(d["ports"]); !strings.Contains(p, "port:22") || root && !strings.Contains(fmt.Sprint(d["owners"]), "map[ports:22 process:sshd]") || !root && unread["owners"] != reason {
+					t.Errorf("%s: ports %v, programs behind them %v %q", what, p, d["owners"], unread["owners"])
 				}
 			}
 			for i, a := range accounts {

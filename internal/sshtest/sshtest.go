@@ -243,6 +243,12 @@ func Debian(name string) map[string]Answer {
 		"find /var/lib/apt/lists -maxdepth 1 -name '*Release' -exec stat -c '%Z %n' {} +": {Out: "1700000000 /var/lib/apt/lists/deb.debian.org_debian_dists_trixie_InRelease\n1700000000 /var/lib/apt/lists/security.debian.org_debian-security_dists_trixie-security_InRelease\n"},
 		"apt-get -s -o Debug::NoLocking=true dist-upgrade":                                {Out: "Calculating upgrade...\nInst openssl [3.5.1-1] (3.5.1-1+deb13u1 Debian-Security:13/stable-security [amd64])\nInst tzdata [2025a-1] (2025b-1 Debian:13.1/stable-updates [all])\nConf tzdata (2025b-1 Debian:13.1/stable-updates [all])\n"},
 		"apt list --upgradable -a":                                                        {Out: "Listing...\nopenssl/stable-security 3.5.1-1+deb13u1 amd64 [upgradable from: 3.5.1-1]\nopenssl/stable,now 3.5.1-1 amd64 [installed,upgradable to: 3.5.1-1+deb13u1]\n\ntzdata/stable-updates 2025b-1 all [upgradable from: 2025a-1]\ntzdata/stable,now 2025a-1 all [installed,upgradable to: 2025b-1]\n"},
-		"ls -1 /lib/modules":                                                              {Out: "6.12.43+deb13-amd64\n6.12.48+deb13-amd64\n"},
+		"cat /proc/sys/net/ipv4/ip_local_port_range":                                      {Out: "32768\t60999\n"},
+		"ss -Hltun":             {Out: "udp   UNCONN 0      0      127.0.0.1:323       0.0.0.0:*\ntcp   LISTEN 0      511      0.0.0.0:80         0.0.0.0:*\ntcp   LISTEN 0      128      0.0.0.0:22         0.0.0.0:*\n"},
+		"ss -Hltunp":            {Out: "udp   UNCONN 0      0      127.0.0.1:323       0.0.0.0:*    users:((\"chronyd\",pid=600,fd=5))\ntcp   LISTEN 0      511      0.0.0.0:80         0.0.0.0:*    users:((\"nginx\",pid=701,fd=6),(\"nginx\",pid=700,fd=6))\ntcp   LISTEN 0      128      0.0.0.0:22         0.0.0.0:*    users:((\"sshd\",pid=650,fd=3))\n"},
+		"ps -eo user:64=,comm=": {Out: "root systemd\nroot nginx\nwww-data nginx\nroot sshd\n_chrony chronyd\n"},
+		"dpkg -l":               {Out: "ii  nginx          1.26.3-3+deb13u1  amd64  small, powerful, scalable web/proxy server\nii  openssh-server 1:10.0p1-7        amd64  secure shell (SSH) server\nii  redis-server   5:8.0.2-3         amd64  Persistent key-value database\n"},
+		"systemctl list-units --state=failed --no-legend --plain --no-pager": {Out: "certbot.service loaded failed failed Certbot\n"},
+		"ls -1 /lib/modules": {Out: "6.12.43+deb13-amd64\n6.12.48+deb13-amd64\n"},
 	}
 }

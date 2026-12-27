@@ -12,8 +12,6 @@ import (
 //go:embed modules/system.json
 var systemManifest []byte
 
-func init() { register(systemManifest, parseSystem) }
-
 // keyValues reads lines KEY=value with shell quotes, as in os-release.
 func keyValues(s string) map[string]string {
 	out := map[string]string{}
