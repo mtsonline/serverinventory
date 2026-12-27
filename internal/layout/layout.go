@@ -36,16 +36,16 @@ type Service struct {
 }
 
 // Kinds are the lists a view can be of.
-var Kinds = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "changes", "calendar", "folders", "history"}
+var Kinds = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "changes", "calendar", "folders", "privacy", "history"}
 
 // counted are the kinds that have a number of entries, divided those that can be divided by a property.
 var (
-	counted = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "folders"}
-	divided = []string{"hosts", "sites", "apps", "containers", "warnings", "folders"}
+	counted = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "folders", "privacy"}
+	divided = []string{"hosts", "sites", "apps", "containers", "warnings", "folders", "privacy"}
 )
 
 // Pages are the pages of the menu that can be left out of it.
-var Pages = []string{"search", "notices", "warnings", "history", "hosts", "sites", "apps", "containers", "updates", "changes", "calendar", "folders", "networks", "lists", "contacts", "found", "connections", "helpers", "outposts", "hostkeys"}
+var Pages = []string{"search", "notices", "warnings", "history", "hosts", "sites", "apps", "containers", "updates", "changes", "calendar", "folders", "privacy", "networks", "lists", "contacts", "found", "connections", "helpers", "outposts", "hostkeys"}
 
 // Supplied is a view that comes with the app; its name is the text view.std_<key>.
 type Supplied struct {
@@ -62,6 +62,7 @@ var SuppliedViews = []Supplied{
 	{"sites", "sites", ""}, {"certificates", "sites", "certificate=soon"}, {"apps", "apps", ""}, {"apps_ended", "apps", "support=ended"}, {"containers", "containers", ""},
 	{"updates", "updates", ""}, {"changes", "changes", ""}, {"calendar", "calendar", "days=90"},
 	{"folders", "folders", ""}, {"folders_changed", "folders", "state=changed"},
+	{"privacy", "privacy", ""}, {"privacy_missing", "privacy", "missing=any"},
 }
 
 // Tile is a part of the start page.

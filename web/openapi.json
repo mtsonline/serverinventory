@@ -12036,6 +12036,726 @@
      }
     }
    }
+  },
+  "/privacy": {
+   "get": {
+    "operationId": "privacy",
+    "summary": "Data protection overview: what runs where, who is responsible, what applies and what is missing, without technical details (privacy.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in name, server, container, purpose, processors, people responsible"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "sites",
+        "apps",
+        "containers",
+        "hosts"
+       ]
+      },
+      "description": "default sites"
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none",
+        "responsible",
+        "personal",
+        "data",
+        "purpose",
+        "legal",
+        "retention",
+        "processing",
+        "contract"
+       ]
+      },
+      "description": "what is not stated; none: complete"
+     },
+     {
+      "name": "personal",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no",
+        "unknown"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "data",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "special",
+        "identity",
+        "contact",
+        "account",
+        "usage",
+        "content",
+        "payment",
+        "contract",
+        "staff",
+        "applicants",
+        "location",
+        "images",
+        "children",
+        "health",
+        "origin",
+        "politics",
+        "religion",
+        "union",
+        "genetic",
+        "biometric",
+        "sexuality",
+        "offences"
+       ]
+      },
+      "description": "special: any of Art. 9 or 10 GDPR"
+     },
+     {
+      "name": "legal",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+       ]
+      },
+      "description": "letter of Art. 6 (1) GDPR"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "type": [
+        "integer",
+        "string"
+       ]
+      },
+      "description": "responsible contact, or none"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "review",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "old"
+       ]
+      },
+      "description": "not reviewed for a year, or never"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "host",
+        "missing",
+        "reviewed",
+        "-name",
+        "-host",
+        "-missing",
+        "-reviewed"
+       ]
+      },
+      "description": "default name"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "maximum": 1000
+      },
+      "description": "default 50"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivacyPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/areas": {
+   "get": {
+    "operationId": "privacyAreas",
+    "summary": "Networks and lists to filter the overview by (privacy.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivacyAreas"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/counts": {
+   "get": {
+    "operationId": "privacyCounts",
+    "summary": "How many entries of a filter have which value; one can count for several (privacy.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "missing",
+        "personal",
+        "data",
+        "legal",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in name, server, container, purpose, processors, people responsible"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "sites",
+        "apps",
+        "containers",
+        "hosts"
+       ]
+      },
+      "description": "default sites"
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none",
+        "responsible",
+        "personal",
+        "data",
+        "purpose",
+        "legal",
+        "retention",
+        "processing",
+        "contract"
+       ]
+      },
+      "description": "what is not stated; none: complete"
+     },
+     {
+      "name": "personal",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no",
+        "unknown"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "data",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "special",
+        "identity",
+        "contact",
+        "account",
+        "usage",
+        "content",
+        "payment",
+        "contract",
+        "staff",
+        "applicants",
+        "location",
+        "images",
+        "children",
+        "health",
+        "origin",
+        "politics",
+        "religion",
+        "union",
+        "genetic",
+        "biometric",
+        "sexuality",
+        "offences"
+       ]
+      },
+      "description": "special: any of Art. 9 or 10 GDPR"
+     },
+     {
+      "name": "legal",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+       ]
+      },
+      "description": "letter of Art. 6 (1) GDPR"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "type": [
+        "integer",
+        "string"
+       ]
+      },
+      "description": "responsible contact, or none"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "review",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "old"
+       ]
+      },
+      "description": "not reviewed for a year, or never"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/export.csv": {
+   "get": {
+    "operationId": "privacyExport",
+    "summary": "The overview of a filter as CSV, at most 100,000 (privacy.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in name, server, container, purpose, processors, people responsible"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "sites",
+        "apps",
+        "containers",
+        "hosts"
+       ]
+      },
+      "description": "default sites"
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none",
+        "responsible",
+        "personal",
+        "data",
+        "purpose",
+        "legal",
+        "retention",
+        "processing",
+        "contract"
+       ]
+      },
+      "description": "what is not stated; none: complete"
+     },
+     {
+      "name": "personal",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no",
+        "unknown"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "data",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "special",
+        "identity",
+        "contact",
+        "account",
+        "usage",
+        "content",
+        "payment",
+        "contract",
+        "staff",
+        "applicants",
+        "location",
+        "images",
+        "children",
+        "health",
+        "origin",
+        "politics",
+        "religion",
+        "union",
+        "genetic",
+        "biometric",
+        "sexuality",
+        "offences"
+       ]
+      },
+      "description": "special: any of Art. 9 or 10 GDPR"
+     },
+     {
+      "name": "legal",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+       ]
+      },
+      "description": "letter of Art. 6 (1) GDPR"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "type": [
+        "integer",
+        "string"
+       ]
+      },
+      "description": "responsible contact, or none"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "review",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "old"
+       ]
+      },
+      "description": "not reviewed for a year, or never"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/{kind}": {
+   "post": {
+    "operationId": "savePrivacy",
+    "summary": "Enter some fields for one or several things of a kind, all or none; the other fields stay. Without fields it only marks them as reviewed (privacy.edit)",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "sites",
+        "apps",
+        "containers",
+        "hosts",
+        "lists",
+        "networks"
+       ]
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids",
+         "fields",
+         "entry"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+           "type": "integer"
+          }
+         },
+         "fields": {
+          "type": "array",
+          "items": {
+           "enum": [
+            "personal",
+            "data",
+            "purpose",
+            "legal",
+            "retention",
+            "processing",
+            "note"
+           ]
+          },
+          "description": "data also takes data_other, processing also processors"
+         },
+         "entry": {
+          "$ref": "#/components/schemas/PrivacyEntry"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/{kind}/{id}": {
+   "get": {
+    "operationId": "privacyPlace",
+    "summary": "What is entered at one place and what applies to it (privacy.view)",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "sites",
+        "apps",
+        "containers",
+        "hosts",
+        "lists",
+        "networks"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivacyPlace"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -12617,6 +13337,12 @@
       "minimum": 1,
       "maximum": 3650,
       "description": "Deleted hosts stay in the trash"
+     },
+     "contact_days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650,
+      "description": "contacts that are responsible for nothing any more; 0: never deleted"
      }
     }
    },
@@ -17404,6 +18130,7 @@
        "changes",
        "calendar",
        "folders",
+       "privacy",
        "history"
       ]
      },
@@ -17453,6 +18180,7 @@
        "changes",
        "calendar",
        "folders",
+       "privacy",
        "history"
       ]
      },
@@ -17487,6 +18215,7 @@
        "changes",
        "calendar",
        "folders",
+       "privacy",
        "history"
       ]
      },
@@ -18146,6 +18875,412 @@
      },
      "logs_in": {
       "type": "boolean"
+     }
+    }
+   },
+   "PrivacyEntry": {
+    "type": "object",
+    "properties": {
+     "personal": {
+      "enum": [
+       "",
+       "yes",
+       "no"
+      ],
+      "description": "empty: not known"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "identity",
+        "contact",
+        "account",
+        "usage",
+        "content",
+        "payment",
+        "contract",
+        "staff",
+        "applicants",
+        "location",
+        "images",
+        "children",
+        "health",
+        "origin",
+        "politics",
+        "religion",
+        "union",
+        "genetic",
+        "biometric",
+        "sexuality",
+        "offences"
+       ]
+      }
+     },
+     "data_other": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "purpose": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "legal": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+       ]
+      }
+     },
+     "retention": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "processing": {
+      "enum": [
+       "",
+       "none",
+       "some"
+      ]
+     },
+     "processors": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "service": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "contract": {
+         "enum": [
+          "yes",
+          "no",
+          "unknown"
+         ]
+        }
+       }
+      }
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "only about this place, not passed on"
+     }
+    }
+   },
+   "PrivacyThing": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "enum": [
+       "sites",
+       "apps",
+       "containers",
+       "hosts"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "what": {
+      "type": "string",
+      "description": "kind of a website"
+     },
+     "host": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "container": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "lists": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "applies": {
+      "$ref": "#/components/schemas/PrivacyEntry"
+     },
+     "from": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts",
+          "lists",
+          "networks"
+         ]
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string",
+         "description": "empty: not visible for this person"
+        }
+       }
+      },
+      "description": "by field: the place it comes from"
+     },
+     "conflicts": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "personal",
+        "data",
+        "purpose",
+        "legal",
+        "retention",
+        "processing"
+       ]
+      },
+      "description": "two lists say different things, so neither applies"
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "responsible",
+        "personal",
+        "data",
+        "purpose",
+        "legal",
+        "retention",
+        "processing",
+        "contract"
+       ]
+      }
+     },
+     "special": {
+      "type": "boolean"
+     },
+     "responsible": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "duty": {
+         "enum": [
+          "technical",
+          "business",
+          "privacy"
+         ]
+        },
+        "name": {
+         "type": "string",
+         "description": "empty without inventory.contacts.read"
+        },
+        "email": {
+         "type": "string"
+        },
+        "phone": {
+         "type": "string"
+        },
+        "from": {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "enum": [
+            "sites",
+            "apps",
+            "containers",
+            "hosts",
+            "lists",
+            "networks"
+           ]
+          },
+          "id": {
+           "type": "integer"
+          },
+          "name": {
+           "type": "string",
+           "description": "empty: not visible for this person"
+          }
+         }
+        }
+       }
+      }
+     },
+     "reviewed_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "no longer found; only its own page still shows it"
+     }
+    }
+   },
+   "PrivacyPage": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PrivacyThing"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
+   },
+   "PrivacyAreas": {
+    "type": "object",
+    "properties": {
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts",
+          "lists",
+          "networks"
+         ]
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string",
+         "description": "empty: not visible for this person"
+        }
+       }
+      }
+     },
+     "lists": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts",
+          "lists",
+          "networks"
+         ]
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string",
+         "description": "empty: not visible for this person"
+        }
+       }
+      }
+     }
+    }
+   },
+   "PrivacyPlace": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "enum": [
+       "sites",
+       "apps",
+       "containers",
+       "hosts",
+       "lists",
+       "networks"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "own": {
+      "$ref": "#/components/schemas/PrivacyEntry"
+     },
+     "reviewed_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "reviewed_by": {
+      "type": "string"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "thing": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PrivacyThing"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null for lists and networks"
      }
     }
    }

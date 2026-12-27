@@ -491,17 +491,130 @@ test('presets for a role and a person, and what that person sees', async ({ page
   await expect(page.getByText('Es gibt noch keine Ansicht für alle.')).toBeVisible();
 });
 
+/** Does something with the app in English: the language belongs to the account. */
+async function inEnglish(page, work) {
+  sql("UPDATE users SET lang='en' WHERE email='admin@example.com'");
+  try {
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await work();
+  } finally { sql("UPDATE users SET lang='de' WHERE email='admin@example.com'"); }
+}
+
 test('all of it on a small screen, dark, in English', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark', permissions: ['notifications'] });
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('si-hosts-view', 'cards'));
   await loginByCommand(page, 'admin@example.com');
-  for (const at of ['', 'search?q=schau', 'hosts?q=schau&group=updates', 'hosts?q=schau&view=chart&group=level', 'sites?q=schau&view=chart&group=certificate', 'updates', 'changes?q=schau', 'calendar', 'calendar?view=month', 'history', 'warnings', 'view/critical', 'views', 'setup', 'reports', 'admin/presets', 'admin/presets/new']) {
-    await page.goto(`/#/${at}`);
-    await expect(page.locator('h1')).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} is wider than the screen`).toBeLessThanOrEqual(0);
-    await checkA11y(page, `${at || 'start'} on a small screen, dark`);
-  }
+  await inEnglish(page, async () => {
+    for (const at of ['', 'search?q=schau', 'hosts?q=schau&group=updates', 'hosts?q=schau&view=chart&group=level', 'sites?q=schau&view=chart&group=certificate', 'updates', 'changes?q=schau', 'calendar', 'calendar?view=month', 'history', 'warnings', 'view/critical', 'views', 'setup', 'reports', 'admin/presets', 'admin/presets/new']) {
+      await page.goto(`/#/${at}`);
+      await expect(page.locator('h1')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} is wider than the screen`).toBeLessThanOrEqual(0);
+      await checkA11y(page, `${at || 'start'} on a small screen, dark`);
+    }
+  });
   await context.close();
+});
+
+test('data protection: enter, what applies, what is missing, and the role for it', async ({ page, browser }) => {
+  sql(`DELETE FROM privacy; DELETE FROM users WHERE email='dora@example.com'; DELETE FROM roles WHERE name='Datenschutz'; INSERT INTO users (email, name) VALUES ('dora@example.com', 'Dora Schutz');
+    INSERT INTO duties (contact_id, duty, host_id) SELECT c.id, 'technical', h.id FROM contacts c, hosts h WHERE c.name='Vera Schau' AND h.name='schau1' ON CONFLICT DO NOTHING;`);
+  await loginByCommand(page, 'admin@example.com');
+
+  // the role for it, suggested and given to somebody who sees nothing else
+  await page.goto('/#/admin/roles');
+  await page.getByRole('button', { name: 'Rolle für Datenschutz anlegen' }).click();
+  await expect(dialog(page).getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await confirm(page);
+  await expect(page.getByRole('rowheader', { name: 'Datenschutz' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rolle für Datenschutz anlegen' })).toHaveCount(0);
+  sql("INSERT INTO role_members (role_id, user_id) SELECT r.id, u.id FROM roles r, users u WHERE r.name='Datenschutz' AND u.email='dora@example.com'");
+
+  // for the whole network: who processes the data
+  await page.goto('/#/networks');
+  await page.getByRole('link', { name: 'Schau', exact: true }).click();
+  await h1(page, 'Schau');
+  await expect(page.getByText('Hier ist nichts eingetragen.')).toBeVisible();
+  await page.getByRole('link', { name: 'Angaben ansehen' }).click();
+  await h1(page, 'Datenschutz: Schau');
+  await page.getByRole('button', { name: 'Angaben eintragen' }).click();
+  await expect(dialog(page).getByLabel('Name der Stelle')).toBeHidden();
+  await dialog(page).getByLabel('Auftragsverarbeiter', { exact: true }).selectOption('some');
+  await dialog(page).getByRole('button', { name: 'Auftragsverarbeiter hinzufügen' }).click();
+  await dialog(page).getByLabel('Name der Stelle').fill('Hoster Beispiel');
+  await dialog(page).getByLabel('Leistung').fill('Betrieb');
+  await checkA11y(page, 'dialog for data protection');
+  await confirm(page);
+  await expect(page.getByText('Hoster Beispiel')).toBeVisible();
+  await expect(page.getByText('Vertrag nicht bekannt')).toBeVisible();
+  await checkA11y(page, 'data protection of a network');
+
+  // the person for data protection: only this in the menu, the names of those responsible, nothing technical
+  const context = await browser.newContext({ locale: 'de-AT' });
+  track(context);
+  const dora = await context.newPage();
+  await loginByCommand(dora, 'dora@example.com');
+  await dora.getByRole('button', { name: 'Menü', exact: true }).click();
+  await expect(dora.locator('#nav > ul > li > a')).toHaveText(['Übersicht', 'Datenschutz', 'Zuständige', 'Profil', 'Anleitung', 'Über']);
+  await dora.locator('#nav').getByRole('link', { name: 'Datenschutz' }).click();
+  await h1(dora, 'Datenschutz');
+  await dora.getByRole('combobox', { name: 'Netz' }).selectOption({ label: 'Schau' });
+  await count(dora, /^12 Einträge/);
+  await dora.getByRole('combobox', { name: 'Fehlende Angaben' }).selectOption('responsible');
+  await count(dora, '5 Einträge'); // schau1 has somebody, the six with WordPress too
+  await expect(dora.getByRole('link', { name: 'www.schau1.example.com', exact: true })).toHaveCount(0);
+  const lines = await csv(dora, 'serverinventar-datenschutz.csv');
+  expect(lines).toHaveLength(6);
+  await dora.getByRole('combobox', { name: 'Fehlende Angaben' }).selectOption('');
+  await top(dora);
+  await checkA11y(dora, 'data protection overview');
+
+  // several at once, then one of them in detail
+  await dora.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
+  await dora.getByRole('button', { name: 'Angabe eintragen' }).click();
+  await dialog(dora).getByLabel(/^Personenbezogene Daten/).selectOption('yes');
+  await checkA11y(dora, 'dialog for several');
+  await confirm(dora);
+  await dora.getByRole('combobox', { name: 'Personenbezogene Daten' }).selectOption('yes');
+  await count(dora, /^12 Einträge/);
+  await dora.getByRole('link', { name: 'www.schau1.example.com', exact: true }).click();
+  await h1(dora, 'Datenschutz: www.schau1.example.com');
+  await expect(dora.getByRole('link', { name: 'Technische Angaben' })).toHaveCount(0);
+  await expect(dora.getByText('Vera Schau')).toBeVisible();
+  await expect(dora.getByRole('listitem').filter({ hasText: 'Vertrag mit Auftragsverarbeiter fehlt' })).toBeVisible();
+  await dora.getByRole('button', { name: 'Angaben eintragen' }).click();
+  await dialog(dora).getByRole('checkbox', { name: 'Kontaktdaten' }).check();
+  await dialog(dora).getByRole('checkbox', { name: 'Gesundheit' }).check();
+  await dialog(dora).getByLabel('Zweck').fill('Kurse');
+  await dialog(dora).getByRole('checkbox', { name: 'Vertrag (lit. b)' }).check();
+  await dialog(dora).getByLabel('Löschfrist').fill('6 Monate');
+  await dialog(dora).getByLabel('Auftragsverarbeiter', { exact: true }).selectOption('none');
+  await confirm(dora);
+  await expect(dora.getByText('✓ Vollständig')).toBeVisible();
+  await expect(dora.getByText('Gesundheit (besonders geschützt)')).toBeVisible();
+  await dora.getByRole('button', { name: 'Als geprüft vermerken' }).click();
+  await expect(dora.getByText(/^Zuletzt geprüft am .* von Dora Schutz$/)).toBeVisible();
+  await checkA11y(dora, 'data protection of a website');
+  await dora.goto('/#/privacy?data=special');
+  await count(dora, /^1 Eintr/);
+  for (const at of ['hosts', 'sites']) expect((await dora.request.get(`/api/v1/${at}`)).status()).toBe(403);
+  await context.close();
+
+  // on a small screen, dark, in English
+  const small = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
+  const en = await small.newPage();
+  await loginByCommand(en, 'admin@example.com');
+  await inEnglish(en, async () => {
+    const net = sql("SELECT id FROM networks WHERE name='Schau'"), site = sql("SELECT id FROM sites WHERE name='www.schau1.example.com'");
+    for (const at of ['privacy', 'privacy?kind=hosts&view=cards', 'privacy?view=chart&group=missing', `privacy/networks/${net}`, `privacy/sites/${site}`]) {
+      await en.goto(`/#/${at}`);
+      await expect(en.locator('h1')).toContainText('Data protection');
+      await en.waitForLoadState('networkidle');
+      expect(await en.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} is wider than the screen`).toBeLessThanOrEqual(0);
+      await checkA11y(en, `${at} on a small screen, dark`);
+    }
+  });
+  await small.close();
 });

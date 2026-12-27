@@ -25,7 +25,8 @@ type Shares struct {
 	Total int     `json:"total"` // of what is counted. One can count for several values, e.g. a host in two lists
 }
 
-const maxShares = 200
+// MaxShares is how many values one answer has.
+const MaxShares = 200
 
 // property is something to count by.
 type property struct {
@@ -106,7 +107,7 @@ func shares(ctx context.Context, q db.Querier, from, where string, by property, 
 	if by.label == "" {
 		by.label = `''`
 	}
-	a["shares"] = maxShares
+	a["shares"] = MaxShares
 	rows, err := q.Query(ctx, `SELECT v, l, n, count(*) OVER () FROM (SELECT `+by.value+` AS v, `+by.label+` AS l, count(*) AS n FROM `+from+by.join+` WHERE `+where+` GROUP BY 1, 2) x ORDER BY n DESC, l, v LIMIT @shares`, a)
 	if err != nil {
 		return nil, err

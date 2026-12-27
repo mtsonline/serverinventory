@@ -44,6 +44,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
 	"github.com/mtsonline/serverinventory/internal/notice"
+	"github.com/mtsonline/serverinventory/internal/privacy"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/secret"
@@ -132,6 +133,7 @@ func newEnv(t *testing.T) *env {
 	s.Helpers = os.Getenv("SI_HELPER_DIR")
 	s.Warn = &warn.Service{Pool: pool}
 	s.Folders = &folders.Service{Pool: pool}
+	s.Privacy = &privacy.Service{Pool: pool}
 	s.Versions = versions.New(pool)
 	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"
 	s.Versions.OSV, s.Versions.DockerHub = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own

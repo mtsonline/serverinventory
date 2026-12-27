@@ -61,6 +61,10 @@ func TestPace(t *testing.T) {
 		`INSERT INTO level_history (host_id, level, from_at, until_at) SELECT h.id, (h.id + n) % 5 - 1, now() - (90 - n * 6) * interval '1 day', CASE WHEN n < 15 THEN now() - (84 - n * 6) * interval '1 day' END FROM hosts h, generate_series(0, 15) n`,
 		`INSERT INTO duties (contact_id, duty, host_id) SELECT (SELECT min(id) FROM contacts) + h.id % 200, 'technical', h.id FROM hosts h WHERE h.id % 2 = 0`,
 		`INSERT INTO duties (contact_id, duty, network_id) SELECT (SELECT min(id) FROM contacts), 'privacy', n.id FROM networks n`,
+		`INSERT INTO privacy (network_id, processing, processors) SELECT id, 'some', '[{"name": "Hoster", "service": "Betrieb", "contract": "yes"}]' FROM networks`,
+		`INSERT INTO privacy (list_id, purpose, legal) SELECT id, 'Zweck ' || id % 3, '{b,f}' FROM host_lists`,
+		`INSERT INTO privacy (host_id, personal) SELECT id, 'yes' FROM hosts WHERE id % 3 = 0`,
+		`INSERT INTO privacy (site_id, personal, data, retention) SELECT id, 'yes', '{contact,account}', '3 Jahre' FROM sites WHERE id % 2 = 0`,
 		`INSERT INTO duties (contact_id, duty, list_id) SELECT (SELECT min(id) FROM contacts) + 1, 'business', l.id FROM host_lists l`,
 		`ANALYZE`,
 	} {
@@ -70,7 +74,7 @@ func TestPace(t *testing.T) {
 	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 3'`)
 	list := e.count(`SELECT id::int FROM host_lists WHERE name='Liste 7'`)
 	contact := e.count(`SELECT min(id)::int FROM contacts`)
-	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view", "folders.view"}
+	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view", "folders.view", "privacy.view"}
 	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), perms...)
 	// her area, and some from a time when she had more rights
 	e.exec(`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT u.id, e.id, e.level, true, false, 'off' FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id, users u
@@ -90,6 +94,7 @@ func TestPace(t *testing.T) {
 		"/warnings/counts?by=rule", "/warnings/counts?by=level", "/warnings/counts?by=network", "/warnings/history", "/warnings/history?days=366", "/updates", "/updates?kind=security&sort=-name", "/updates?q=paket-1", fmt.Sprintf("/updates?network=%d", net),
 		"/folders", "/folders?state=changed", "/folders?state=ok&page=200", "/folders?q=server77", "/folders?path=/etc&sort=-read", "/folders?level=3&sort=host", "/folders/counts?by=state", "/folders/counts?by=path", "/folders/counts?by=network", "/folders/counts?by=list",
 		fmt.Sprintf("/folders?network=%d", net), fmt.Sprintf("/folders?list=%d", list), fmt.Sprintf("/folders?host=%d", host), fmt.Sprintf("/hosts/%d/watches", host), fmt.Sprintf("/folders/%d/changes", e.count(`SELECT max(id)::int FROM host_folders WHERE host_id=$1`, host)),
+		"/privacy", "/privacy?missing=any&sort=-missing", "/privacy?q=kunde77&page=2", "/privacy?kind=hosts&personal=yes", "/privacy?kind=apps&missing=none", "/privacy/counts?by=missing", "/privacy/counts?by=network&kind=hosts", "/privacy/areas", fmt.Sprintf("/privacy/hosts/%d", host),
 		"/changes", "/changes?days=7", "/calendar?days=90", "/changes?q=server77", "/changes?module=system&field=kernel", "/changes?module=gibtesnicht", "/calendar?from=" + time.Now().Format(time.DateOnly) + "&to=" + time.Now().AddDate(1, 0, 0).Format(time.DateOnly), "/search?q=server77", "/search?q=kunde", "/search?q=gibtesnicht", "/search?q=er",
 		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),

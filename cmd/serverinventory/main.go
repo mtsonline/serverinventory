@@ -29,6 +29,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/manage"
 	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
+	"github.com/mtsonline/serverinventory/internal/privacy"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/secret"
@@ -230,6 +231,9 @@ func serve(ctx context.Context) error {
 			if err := a.inv.PurgeTrash(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge trash", "err", err)
 			}
+			if err := a.inv.PurgeContacts(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("purge contacts", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 				return
@@ -238,7 +242,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Versions: online, Notice: notices, Layout: layouts}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Privacy: &privacy.Service{Pool: a.manage.Pool}, Versions: online, Notice: notices, Layout: layouts}
 	handler := s.Handler() // it also tells the reports how to read the lists
 	go layouts.Run(ctx)
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second,

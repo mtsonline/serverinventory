@@ -319,6 +319,21 @@ curl -sf -H "$H" -X DELETE "$B/hosts/$HOST/watches/$WATCH"
   `"changes":null` alle. Hat sich seit `seq` wieder etwas geändert, antwortet die API mit 409 und ändert nichts.
 - `state` `partly`, `unread` und `new` heißen: Es ist nicht (ganz) bekannt, ob sich etwas geändert hat.
 
+## Datenschutz
+
+```sh
+curl -sf -H "$H" "$B/privacy?missing=any"                         # Webseiten, bei denen etwas fehlt; kind=hosts, apps, containers
+curl -sf -H "$H" "$B/privacy/counts?by=missing"                   # was wie oft fehlt
+curl -sf -H "$H" "$B/privacy/export.csv?missing=responsible"      # Webseiten ohne Zuständige
+curl -sf -H "$H" "$B/privacy/hosts/$HOST"                         # own: hier eingetragen; thing.applies: was gilt, thing.from: woher
+curl -sf -H "$H" "$B/privacy/hosts" -d "{\"ids\":[$HOST],\"fields\":[\"personal\",\"purpose\"],\"entry\":{\"personal\":\"yes\",\"purpose\":\"Kurse\"}}"
+```
+
+- `fields` sagt, welche Angaben gesetzt werden; alle anderen bleiben. Ohne `fields` wird nur vermerkt, dass jemand geprüft hat.
+- Je Angabe gilt der genaueste Ort: Eintrag, Container, Server, Liste, kleinstes Netz. Sagen zwei Listen Verschiedenes, steht das Feld
+  in `conflicts` und in `missing`.
+- Das Recht `privacy.view` reicht ohne `inventory.view`. Namen von Zuständigen gibt es nur mit `inventory.contacts.read`.
+
 ## Auswertungen
 
 ```sh
