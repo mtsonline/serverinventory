@@ -56,7 +56,12 @@ func TestRealWebsites(t *testing.T) {
 	f.everywhere(plain.ID)
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
-			address := says(name, "hostname -i | cut -d' ' -f1")
+			ip, _ := exec.CommandContext(t.Context(), "docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name).Output() // #nosec G204 -- names of web.sh
+			address := strings.TrimSpace(string(ip))
+			if address == "" {
+				log, _ := exec.CommandContext(t.Context(), "docker", "logs", name).CombinedOutput() // #nosec G204 -- names of web.sh
+				t.Fatalf("does not run: %s", log)
+			}
 			for user, key := range map[string]string{"plain": plain.PublicKey, "root": root.PublicKey} {
 				says(name, "cd ~"+user+" && mkdir -p .ssh && echo 'restrict "+key+"' >> .ssh/authorized_keys && chown -R "+user+" .ssh && chmod 700 .ssh && chmod 600 .ssh/authorized_keys")
 			}
