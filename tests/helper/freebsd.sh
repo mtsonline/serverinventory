@@ -37,9 +37,9 @@ qemu-system-x86_64 -accel $accel -m 2048 -smp 2 -display none -serial file:"$tmp
   -drive file="$tmp/$image",if=virtio,format=qcow2 -drive file="$tmp/seed.iso",media=cdrom,format=raw \
   -netdev user,id=n,hostfwd=tcp:127.0.0.1:2299-:22 -device virtio-net-pci,netdev=n &
 vm=$!
-in() { ssh -q -i "$tmp/key" -p 2299 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$tmp/known" -o ConnectTimeout=5 root@127.0.0.1 "$@"; }
+at() { ssh -q -i "$tmp/key" -p 2299 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$tmp/known" -o ConnectTimeout=5 root@127.0.0.1 "$@"; }
 tries=0
-until in true; do
+until at true; do
   tries=$((tries + 1))
   if [ $tries -ge 90 ] || ! kill -0 "$vm"; then
     tail -n 60 "$tmp/console"
@@ -47,6 +47,6 @@ until in true; do
   fi
   sleep 3
 done
-in uname -a
+at uname -a
 scp -q -i "$tmp/key" -P 2299 -o UserKnownHostsFile="$tmp/known" "$tmp/helper.test" "$tmp/helpers/serverinventory-helper-freebsd-amd64" root@127.0.0.1:/root/
-in 'cd /root && SI_REAL_SYSTEM=1 SI_REAL_SERVICE=/root/serverinventory-helper-freebsd-amd64 ./helper.test -test.v -test.run "^TestReal"'
+at 'cd /root && SI_REAL_SYSTEM=1 SI_REAL_SERVICE=/root/serverinventory-helper-freebsd-amd64 ./helper.test -test.v -test.run "^TestReal"'
