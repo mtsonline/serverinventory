@@ -238,6 +238,16 @@ func TestPrivacyRights(t *testing.T) {
 		t.Errorf("%+v %+v", s, areas)
 	}
 
+	// seeing everything and entering for one network are two things
+	role := a.add("/roles", map[string]any{"name": "Büro eintragen", "perms": []string{"privacy.edit"}})
+	a.must("PUT", fmt.Sprintf("/networks/%d/access", f.small), []map[string]any{{"role_id": role, "user_id": f.count(`SELECT id::int FROM users WHERE email='dsb@example.com'`)}}, nil, 200)
+	see.says("sites", map[string]any{"purpose": "Laden"}, 200, f.shop)
+	see.says("apps", map[string]any{"purpose": "x"}, 403, f.app)
+	see.says("lists", map[string]any{"purpose": "x"}, 403, f.list)
+	if see.thing("apps", f.app).CanEdit || !see.thing("sites", f.shop).CanEdit {
+		t.Error("the page offers what the person may not do")
+	}
+
 	none := f.client()
 	none.must("GET", "/privacy", nil, nil, 401)
 	none.login("niemand@example.com")
