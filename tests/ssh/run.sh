@@ -15,7 +15,9 @@ for base in "$@"; do
   docker build ${SI_SSH_BUILD_ARGS:-} --build-arg BASE="$base" -t "$name" tests/ssh > "$tmp/$name.log" 2>&1 &
   pids="$pids $!:$name"
 done
-for p in $pids; do wait "${p%%:*}" || { cat "$tmp/${p#*:}.log"; echo "building ${p#*:} failed"; exit 1; }; done
+failed=""
+for p in $pids; do wait "${p%%:*}" || { cat "$tmp/${p#*:}.log"; failed="$failed ${p#*:}"; }; done
+[ -z "$failed" ] || { echo "building failed:$failed"; exit 1; }
 for p in $pids; do
   name=${p#*:}
   docker rm -f "$name" >/dev/null 2>&1 || true
