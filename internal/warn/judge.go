@@ -50,6 +50,11 @@ var Rules = []Rule{
 	{"certificate", "left", 3650, Thresholds{true, at(30), at(7), at(0)}},
 	{"support", "left", 3650, Thresholds{true, at(90), at(0), nil}},
 	{"wordpress", "yes", 1, Thresholds{true, nil, nil, at(1)}},
+	{"container_restarts", "times", 100_000, Thresholds{true, at(3), at(10), nil}},
+	{"container_health", "yes", 1, Thresholds{true, nil, at(1), nil}},
+	{"container_stopped", "yes", 1, Thresholds{true, nil, at(1), nil}},
+	{"container_flaws", "days", 3650, Thresholds{true, at(7), at(30), nil}},
+	{"container_image", "days", 3650, Thresholds{true, at(7), nil, nil}},
 }
 
 func rule(id string) (Rule, bool) {
@@ -119,6 +124,22 @@ type host struct {
 	// WordPress installations, and whether their files can be compared at all.
 	WordPress facts
 	Compare   bool
+	// Containers as they were read with the module of the same name.
+	ContainersRead facts
+	Containers     []container
+	Flaws, Images  bool // the known flaws and the registries are asked
+}
+
+// container is what counts for the warnings about one.
+type container struct {
+	Label, State, Health, Policy string
+	Restarts                     int64 // in the last 24 hours
+	Exit                         *int64
+	Memory                       bool
+	Compared                     bool     // its packages with the known flaws
+	Covered                      bool     // there is a list of them for its system
+	Flaws                        []string // for which there is a correction
+	Image, ImageState            string
 }
 
 // website with encryption.
@@ -220,6 +241,7 @@ func (h *host) observe() map[string][]finding {
 	h.updates(out)
 	h.websites(out)
 	h.support(out)
+	h.containers(out)
 	return out
 }
 
@@ -262,6 +284,56 @@ func (h *host) websites(out map[string][]finding) {
 		if i.Core != "ok" {
 			out["wordpress"] = append(out["wordpress"], finding{Subject: i.Directory, Value: 1, Unsure: i.Core != "changed",
 				Detail: map[string]any{"count": len(names), "files": names[:min(len(names), 3)]}})
+		}
+	}
+}
+
+// stopped by somebody and not by a failure
+var signals = []int64{0, 130, 137, 143}
+
+func (h *host) containers(out map[string][]finding) {
+	if h.ContainersRead.Checked == nil {
+		return
+	}
+	for _, r := range []string{"container_restarts", "container_health", "container_stopped", "container_flaws", "container_image"} {
+		out[r] = nil
+	}
+	add := func(rule string, f finding) { out[rule] = append(out[rule], f) }
+	for _, c := range h.Containers {
+		if c.State == "restarting" {
+			c.Restarts = max(c.Restarts, 1)
+		}
+		if c.Restarts > 0 {
+			d := map[string]any{"state": c.State}
+			if c.Exit != nil {
+				d["exit"] = *c.Exit
+			}
+			add("container_restarts", finding{Subject: c.Label, Value: float64(c.Restarts), Detail: d})
+		}
+		switch c.Health {
+		case "unhealthy":
+			add("container_health", finding{Subject: c.Label, Value: 1})
+		case "starting": // not decided yet
+			add("container_health", finding{Subject: c.Label, Unsure: true})
+		}
+		if (c.State == "exited" || c.State == "dead") && c.Policy != "" && c.Policy != "no" && c.Exit != nil && (c.Memory || !slices.Contains(signals, *c.Exit)) {
+			add("container_stopped", finding{Subject: c.Label, Value: 1, Detail: map[string]any{"exit": *c.Exit, "memory": c.Memory}})
+		}
+		if h.Flaws && c.Covered {
+			switch {
+			case !c.Compared:
+				add("container_flaws", finding{Subject: c.Label, Unsure: true})
+			case len(c.Flaws) > 0:
+				add("container_flaws", finding{Subject: c.Label, Days: true, Names: c.Flaws, Detail: map[string]any{"count": len(c.Flaws), "flaws": c.Flaws[:min(len(c.Flaws), 3)]}})
+			}
+		}
+		if h.Images {
+			switch c.ImageState {
+			case "newer":
+				add("container_image", finding{Subject: c.Label, Days: true, Detail: map[string]any{"image": c.Image}})
+			case "unknown":
+				add("container_image", finding{Subject: c.Label, Unsure: true})
+			}
 		}
 	}
 }
@@ -373,6 +445,9 @@ func (h *host) unknown(now time.Time, stale time.Duration) []string {
 	}
 	if installs, _ := read[[]install](h.WordPress, "installs"); h.Compare && slices.ContainsFunc(installs, func(i install) bool { return i.Core == "unknown" }) {
 		why = append(why, "wordpress")
+	}
+	if h.ContainersRead.Unread["containers"] != "" {
+		why = append(why, "containers")
 	}
 	return why
 }

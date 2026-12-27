@@ -59,14 +59,16 @@ type Service struct {
 	Pool   *pgxpool.Pool
 	Client *http.Client
 	// EndOfLife and WordPress are the addresses of the sources.
-	EndOfLife, WordPress string
+	EndOfLife, WordPress, OSV string
+	// DockerHub is a mirror to ask instead; "": none.
+	DockerHub string
 	// Every is the pause between two looks for work; 0: 2 seconds.
 	Every time.Duration
 }
 
 // New returns the service with the real sources.
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org"}
+	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org", OSV: "https://osv-vulnerabilities.storage.googleapis.com"}
 }
 
 // Run keeps the lists up to date until ctx ends.
@@ -92,8 +94,8 @@ func (s *Service) Run(ctx context.Context) {
 // Work does what is due. An error is one of the database: what goes wrong
 // outside is written down and tried again later.
 func (s *Service) Work(ctx context.Context) error {
-	var versions, plugins bool
-	if err := s.Pool.QueryRow(ctx, `SELECT online_versions, online_plugins FROM settings`).Scan(&versions, &plugins); err != nil {
+	var versions, plugins, images, flaws bool
+	if err := s.Pool.QueryRow(ctx, `SELECT online_versions, online_plugins, online_images, online_flaws FROM settings`).Scan(&versions, &plugins, &images, &flaws); err != nil {
 		return err
 	}
 	if versions {
@@ -105,7 +107,22 @@ func (s *Service) Work(ctx context.Context) error {
 		}
 	}
 	if plugins {
-		return s.extensions(ctx)
+		if err := s.extensions(ctx); err != nil {
+			return err
+		}
+	}
+	if images {
+		if err := s.images(ctx); err != nil {
+			return err
+		}
+	}
+	if flaws {
+		for _, id := range []string{"flaws-alpine", "flaws-debian"} {
+			if err := s.list(ctx, id, func(ctx context.Context) error { return s.flaws(ctx, id) }); err != nil {
+				return err
+			}
+		}
+		return s.match(ctx)
 	}
 	return nil
 }

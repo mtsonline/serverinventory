@@ -64,6 +64,7 @@ type Field struct {
 	From      []string    `json:"from"`
 	Volatile  bool        `json:"volatile"`
 	Tolerance float64     `json:"tolerance"`
+	Quiet     bool        `json:"quiet,omitempty"` // only for package found, not in the results
 	Columns   []Column    `json:"columns"`
 	Options   []Option    `json:"options,omitempty"`
 }
@@ -284,6 +285,8 @@ func clean(s string, n int) string {
 const (
 	maxText = 500  // characters of one value
 	maxRows = 2000 // rows of one table
+	// packages of all containers of a server
+	maxQuiet = 200_000
 )
 
 // check keeps only what the manifest declares, in the declared type.
@@ -304,8 +307,11 @@ func (m *Module) check(v Values) Values {
 		if !ok {
 			continue
 		}
-		rows := []Row{}
-		for _, r := range in[:min(len(in), maxRows)] {
+		rows, limit := []Row{}, maxRows
+		if f.Quiet {
+			limit = maxQuiet
+		}
+		for _, r := range in[:min(len(in), limit)] {
 			row := Row{}
 			for _, c := range f.Columns {
 				if x, ok := typed(c.Type, c.Options, r[c.ID]); ok {

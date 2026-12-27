@@ -23,6 +23,9 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 		b := s == "yes"
 		return &b
 	}
+	if module == "containers" {
+		return foundContainers(ctx, tx, host, v, unread)
+	}
 	b := &pgx.Batch{}
 	app := func(name, place, version, source, account string, running *bool) {
 		b.Queue(`INSERT INTO apps (host_id, name, place, version, source, account, running, product) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -31,7 +34,7 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 	}
 	switch rows, ok := v["programs"].([]Row); {
 	case module == "services" && ok:
-		b.Queue(`UPDATE apps SET gone_at=now() WHERE host_id=$1 AND place='' AND gone_at IS NULL AND name <> ALL($2)`, host, column(rows, "name"))
+		b.Queue(`UPDATE apps SET gone_at=now() WHERE host_id=$1 AND place='' AND container_id IS NULL AND gone_at IS NULL AND name <> ALL($2)`, host, column(rows, "name"))
 		for _, r := range rows {
 			app(text(r, "name"), "", text(r, "version"), text(r, "source"), text(r, "user"), yes(r, "running"))
 		}
@@ -55,7 +58,7 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 			}
 			b.Queue(`INSERT INTO sites (host_id, server, name, aliases, kind, version, running, ports, directory, target, tls, cert_until, cert_issuer, cert_names, config)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-				ON CONFLICT (host_id, server, name) DO UPDATE SET aliases=$4, kind=CASE WHEN $5='unknown' AND NOT $16 THEN sites.kind ELSE $5 END,
+				ON CONFLICT (host_id, server, name, container_id) DO UPDATE SET aliases=$4, kind=CASE WHEN $5='unknown' AND NOT $16 THEN sites.kind ELSE $5 END,
 				version=CASE WHEN $6='' AND NOT $16 THEN sites.version ELSE $6 END, running=$7, ports=$8, directory=$9, target=$10, tls=$11,
 				cert_until=CASE WHEN $12::timestamptz IS NULL AND $11 AND NOT $16 THEN sites.cert_until ELSE $12 END, cert_issuer=CASE WHEN $12 IS NULL AND $11 AND NOT $16 THEN sites.cert_issuer ELSE $13 END,
 				cert_names=CASE WHEN $12 IS NULL AND $11 AND NOT $16 THEN sites.cert_names ELSE $14 END, config=$15, last_seen=now(), gone_at=NULL`,
@@ -76,8 +79,8 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 			places = append(places, "Apache Tomcat "+text(r, "directory"))
 		}
 		if all {
-			b.Queue(`UPDATE sites SET gone_at=now() WHERE host_id=$1 AND gone_at IS NULL AND server || ' ' || name <> ALL($2)`, host, names)
-			b.Queue(`UPDATE apps SET gone_at=now() WHERE host_id=$1 AND place <> '' AND gone_at IS NULL AND name || ' ' || place <> ALL($2)`, host, places)
+			b.Queue(`UPDATE sites SET gone_at=now() WHERE host_id=$1 AND container_id IS NULL AND gone_at IS NULL AND server || ' ' || name <> ALL($2)`, host, names)
+			b.Queue(`UPDATE apps SET gone_at=now() WHERE host_id=$1 AND place <> '' AND container_id IS NULL AND gone_at IS NULL AND name || ' ' || place <> ALL($2)`, host, places)
 		}
 	case module == "wordpress":
 		extensions, _ := v["extensions"].([]Row)

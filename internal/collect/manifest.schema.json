@@ -62,6 +62,7 @@
           "type": { "enum": ["text", "number", "bytes", "seconds", "time", "choice", "table"] },
           "from": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" }, "description": "commands it is read from" },
           "options": { "$ref": "#/$defs/options" },
+          "quiet": { "type": "boolean", "description": "only for the comparison with other lists: not shown with the server and not kept in the history" },
           "volatile": { "type": "boolean", "description": "changes all the time: not kept in the history" },
           "tolerance": { "type": "number", "minimum": 0, "description": "smaller differences are no change" },
           "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/label" } }

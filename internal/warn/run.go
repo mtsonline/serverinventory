@@ -133,9 +133,10 @@ func judgeHosts(ctx context.Context, tx pgx.Tx, ids []int64) error {
 
 func loadHosts(ctx context.Context, q db.Querier, ids []int64) ([]*host, error) {
 	rows, err := q.Query(ctx, `SELECT k.host_id, k.state, k.detail, k.failures, k.finished_at, EXISTS (SELECT 1 FROM host_keys t WHERE t.host_id=k.host_id AND t.state='trusted'),
-		s.data, s.unread, s.checked_at, u.data, u.unread, u.checked_at, w.checked_at, p.data, p.unread, p.checked_at, (SELECT online_versions FROM settings) FROM host_checks k
+		s.data, s.unread, s.checked_at, u.data, u.unread, u.checked_at, w.checked_at, p.data, p.unread, p.checked_at, (SELECT online_versions FROM settings), c.unread, c.checked_at, (SELECT online_flaws FROM settings), (SELECT online_images FROM settings) FROM host_checks k
 		LEFT JOIN host_results s ON s.host_id=k.host_id AND s.module='system' LEFT JOIN host_results u ON u.host_id=k.host_id AND u.module='updates'
 		LEFT JOIN host_results w ON w.host_id=k.host_id AND w.module='web' LEFT JOIN host_results p ON p.host_id=k.host_id AND p.module='wordpress'
+		LEFT JOIN host_results c ON c.host_id=k.host_id AND c.module='containers'
 		WHERE k.host_id = ANY($1) ORDER BY k.host_id`, ids)
 	if err != nil {
 		return nil, err
@@ -143,7 +144,8 @@ func loadHosts(ctx context.Context, q db.Querier, ids []int64) ([]*host, error) 
 	hosts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*host, error) {
 		var h host
 		err := r.Scan(&h.ID, &h.State, &h.Detail, &h.Failures, &h.Finished, &h.HasKey, &h.System.Data, &h.System.Unread, &h.System.Checked, &h.Updates.Data, &h.Updates.Unread, &h.Updates.Checked,
-			&h.Web.Checked, &h.WordPress.Data, &h.WordPress.Unread, &h.WordPress.Checked, &h.Compare)
+			&h.Web.Checked, &h.WordPress.Data, &h.WordPress.Unread, &h.WordPress.Checked, &h.Compare,
+			&h.ContainersRead.Unread, &h.ContainersRead.Checked, &h.Flaws, &h.Images)
 		return &h, err
 	})
 	if err != nil {
@@ -179,6 +181,7 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 	}
 	rows, err = q.Query(ctx, `SELECT o.host, o.name, '', o.version, coalesce(r.ended, false), r.ends_on::timestamptz FROM unnest($2::bigint[], $3::text[], $4::text[], $5::text[]) o(host, product, version, name), release_of(o.product, o.version) r
 		UNION ALL SELECT a.host_id, a.name, a.place, a.version, coalesce(r.ended, false), r.ends_on::timestamptz FROM apps a, release_of(a.product, a.version) r WHERE a.host_id = ANY($1) AND a.gone_at IS NULL AND a.source <> 'package'
+		UNION ALL SELECT c.host_id, c.os_name, c.label, c.os_version, coalesce(r.ended, false), r.ends_on::timestamptz FROM containers c, release_of(c.product, c.os_version) r WHERE c.host_id = ANY($1) AND c.gone_at IS NULL
 		ORDER BY 1, 2, 3`, ids, systems, products, numbers, names)
 	if err != nil {
 		return err
@@ -186,6 +189,20 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 	var x supported
 	_, err = pgx.ForEachRow(rows, []any{&id, &x.Name, &x.Place, &x.Version, &x.Ended, &x.Ends}, func() error {
 		at[id].Support = append(at[id].Support, x)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	rows, err = q.Query(ctx, `SELECT c.host_id, c.label, c.state, c.health, c.restart_policy, coalesce((c.restart_marks->-1->>1)::bigint - (c.restart_marks->0->>1)::bigint, 0), c.exit_code, c.memory_kill,
+		c.compared_at IS NOT NULL AND c.packages IS NOT NULL, EXISTS (SELECT 1 FROM flaws f WHERE f.system=flaw_system(c.os_id, c.os_version)), ARRAY(SELECT DISTINCT f.flaw FROM container_flaws f WHERE f.container_id=c.id AND f.fixed <> '' ORDER BY f.flaw DESC),
+		c.image, image_state(c.image, c.image_digests, i.digest) FROM containers c LEFT JOIN images i ON i.name=c.image WHERE c.host_id = ANY($1) AND c.gone_at IS NULL ORDER BY c.id`, ids)
+	if err != nil {
+		return err
+	}
+	var c container
+	_, err = pgx.ForEachRow(rows, []any{&id, &c.Label, &c.State, &c.Health, &c.Policy, &c.Restarts, &c.Exit, &c.Memory, &c.Compared, &c.Covered, &c.Flaws, &c.Image, &c.ImageState}, func() error {
+		at[id].Containers = append(at[id].Containers, c)
 		return nil
 	})
 	return err

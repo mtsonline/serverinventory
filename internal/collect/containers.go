@@ -50,6 +50,38 @@ var containerLists = Lists{
 		ids, _, _ := listed(out, "podman_root")
 		return ids
 	},
+	"docker_images": func(out map[string]string, _ Env) []string {
+		return imagesOf(out["details"] + "\n" + out["details_root"])
+	},
+	"podman_images": func(out map[string]string, _ Env) []string { return imagesOf(out["podman_details_root"]) },
+}
+
+// imagesOf are the images the containers were made from.
+func imagesOf(text string) []string {
+	list := []string{}
+	for l := range strings.Lines(text) {
+		if d, ok := readDetails(l); ok {
+			if id := strings.TrimPrefix(d.imageID, "sha256:"); containerValue.MatchString(id) && !slices.Contains(list, id) {
+				list = append(list, id)
+			}
+		}
+	}
+	return list
+}
+
+// digestsOf are the names an image has at registries, "nginx@sha256:…".
+func digestsOf(text string) map[string]string {
+	out := map[string]string{}
+	for l := range strings.Lines(text) {
+		dec := json.NewDecoder(strings.NewReader(l))
+		var id string
+		var names []string
+		if dec.Decode(&id) == nil && dec.Decode(&names) == nil {
+			slices.Sort(names)
+			out[strings.TrimPrefix(id, "sha256:")] = strings.Join(names, " ")
+		}
+	}
+	return out
 }
 
 type digest = func(out map[string]string, env Env, value, text string, complete bool) string
@@ -100,13 +132,55 @@ func stanzas(text string, each func(map[string]string)) {
 	}
 }
 
-// dpkgStatus shortens the database of dpkg to "name version" for what is installed.
+// content is one installed package. Lists of flaws name the source it was
+// built from. foreign: not made by the distribution itself, so its support
+// does not cover it.
+type content struct {
+	name, version, source, sourceVersion string
+	foreign                              bool
+}
+
+func (c content) line() string {
+	s := c.name + " " + c.version + " " + c.source + " " + c.sourceVersion
+	if c.foreign {
+		s += " foreign"
+	}
+	return s + "\n"
+}
+
+func readContents(text string) []content {
+	list := []content{}
+	for l := range strings.Lines(text) {
+		if f := strings.Fields(l); len(f) >= 4 {
+			list = append(list, content{f[0], f[1], f[2], f[3], len(f) > 4})
+		}
+	}
+	return list
+}
+
+var (
+	// "openssl" or "gcc-14 (14.2.0-19)"
+	dpkgSource = regexp.MustCompile(`^(\S+)(?: \((\S+)\))?$`)
+	// Debian and Ubuntu, but not their packages rebuilt by somebody else
+	dpkgOwn    = regexp.MustCompile(`(?i)[@.](debian\.org|ubuntu\.com|canonical\.com)>`)
+	dpkgOthers = regexp.MustCompile(`pgdg|sury|~(trixie|bookworm|bullseye|noble|jammy|resolute)`)
+)
+
+// dpkgStatus shortens the database of dpkg to what is installed.
 func dpkgStatus(archive string) string {
 	b := strings.Builder{}
 	stanzas(untar(archive), func(p map[string]string) {
-		if s, ok := p["Status"]; p["Package"] != "" && p["Version"] != "" && (!ok || strings.HasSuffix(s, " installed")) {
-			b.WriteString(p["Package"] + " " + p["Version"] + "\n")
+		if s, ok := p["Status"]; p["Package"] == "" || p["Version"] == "" || ok && !strings.HasSuffix(s, " installed") {
+			return
 		}
+		c := content{name: p["Package"], version: p["Version"], source: p["Package"], sourceVersion: p["Version"]}
+		if f := dpkgSource.FindStringSubmatch(p["Source"]); f != nil {
+			if c.source = f[1]; f[2] != "" {
+				c.sourceVersion = f[2]
+			}
+		}
+		c.foreign = p["Maintainer"] != "" && !dpkgOwn.MatchString(p["Maintainer"]) || dpkgOthers.MatchString(c.version)
+		b.WriteString(c.line())
 	})
 	return b.String()
 }
@@ -114,11 +188,31 @@ func dpkgStatus(archive string) string {
 func apkInstalled(archive string) string {
 	b := strings.Builder{}
 	stanzas(untar(archive), func(p map[string]string) {
-		if p["P"] != "" && p["V"] != "" {
-			b.WriteString(p["P"] + " " + p["V"] + "\n")
+		if p["P"] == "" || p["V"] == "" {
+			return
 		}
+		c := content{name: p["P"], version: p["V"], source: p["P"], sourceVersion: p["V"], foreign: strings.Contains(p["m"], "nginx-packaging@")}
+		if p["o"] != "" {
+			c.source = p["o"]
+		}
+		b.WriteString(c.line())
 	})
 	return b.String()
+}
+
+// officialImage: images of Docker Hub without a person or company in front
+// say in their name which program they are for, and which version.
+var officialImage = regexp.MustCompile(`^(?:docker\.io/)?(?:library/)?([a-z0-9-]+)(?::(\d+(?:\.\d+)*)?[^@]*)?(?:@.*)?$`)
+
+var officialPrograms = map[string]string{"httpd": "Apache HTTP Server", "nginx": "nginx", "tomcat": "Apache Tomcat", "caddy": "Caddy", "haproxy": "HAProxy", "varnish": "Varnish", "traefik": "Traefik",
+	"php": "PHP", "mariadb": "MariaDB", "mysql": "MySQL", "postgres": "PostgreSQL", "redis": "Redis", "valkey": "Valkey", "memcached": "Memcached", "mongo": "MongoDB",
+	"elasticsearch": "Elasticsearch", "rabbitmq": "RabbitMQ", "node": "Node.js"}
+
+func official(image string) (name, version string) {
+	if f := officialImage.FindStringSubmatch(image); f != nil {
+		return officialPrograms[f[1]], f[2]
+	}
+	return "", ""
 }
 
 // details is one line of "inspect", in the order of the format in the manifest.
@@ -253,7 +347,7 @@ func labels(text string) map[string][3]string {
 
 func parseContainers(out map[string]string, _ Env) Values {
 	v := Values{}
-	rows, programs := []Row{}, []Row{}
+	rows, programs, inside := []Row{}, []Row{}, []Row{}
 	complete := true
 	for _, e := range []struct {
 		engine, pre string
@@ -272,11 +366,12 @@ func parseContainers(out map[string]string, _ Env) Values {
 			e.engine = "podman"
 		}
 		both := func(id string) string { return out[e.pre+id] + "\n" + out[e.pre+id+"_root"] }
-		about, seen := labels(both("labels")), map[string]Row{}
+		about, digests, seen := labels(both("labels")), digestsOf(both("images")), map[string]Row{}
 		for l := range strings.Lines(both("details")) {
 			if d, ok := readDetails(l); ok && seen[d.id] == nil && status[d.id] != "" {
 				r := d.row(e.engine, status[d.id])
 				r["project"], r["service"], r["image_version"] = about[d.id][0], about[d.id][1], about[d.id][2]
+				r["image_digests"] = digests[r["image_id"].(string)]
 				seen[d.id] = r
 			}
 		}
@@ -295,26 +390,43 @@ func parseContainers(out map[string]string, _ Env) Values {
 			rows = append(rows, r)
 			os := keyValues(file["os"][id])
 			r["os_name"], r["os_id"], r["os_version"] = os["PRETTY_NAME"], os["ID"], os["VERSION_ID"]
-			packages := []installed{}
+			label := r["name"].(string)
+			if e.engine == "podman" {
+				label += " (Podman)" // like containers.label in the database
+			}
+			packages, foreign := []installed{}, map[string]bool{}
 			for _, f := range []string{"dpkg", "dpkg_parts", "apk"} {
-				for l := range strings.Lines(file[f][id]) {
-					if name, version, ok := strings.Cut(strings.TrimSpace(l), " "); ok {
-						packages = append(packages, installed{name, version})
+				for _, p := range readContents(file[f][id]) {
+					packages = append(packages, installed{p.name, p.version})
+					foreign[p.version] = foreign[p.version] || p.foreign
+					if p.foreign { // the lists of the distribution say nothing about it
+						p.source = ""
 					}
+					inside = append(inside, Row{"container": label, "name": p.name, "version": p.version, "source": p.source, "source_version": p.sourceVersion})
 				}
 			}
-			if len(packages) == 0 {
-				continue // e.g. an image with rpm or without packages: not known, not none
-			}
-			r["packages"] = int64(len(packages))
+			has := map[string]bool{}
 			for _, p := range known(packages, true, nil, false, nil) {
-				programs = append(programs, Row{"container": r["name"], "name": p["name"], "version": p["version"]})
+				from := "package"
+				for _, version := range strings.Split(p["version"].(string), ", ") {
+					if foreign[version] {
+						from = "other"
+					}
+				}
+				has[p["name"].(string)] = true
+				programs = append(programs, Row{"container": label, "name": p["name"], "version": p["version"], "source": from})
+			}
+			if name, version := official(r["image"].(string)); name != "" && !has[name] {
+				programs = append(programs, Row{"container": label, "name": name, "version": version, "source": "other"})
+			}
+			if len(packages) > 0 { // e.g. an image with rpm or without packages: not known, not none
+				r["packages"] = int64(len(packages))
 			}
 		}
 	}
 	if complete {
 		slices.SortFunc(rows, func(a, b Row) int { return strings.Compare(a["name"].(string), b["name"].(string)) })
-		v["containers"], v["programs"] = rows, programs
+		v["containers"], v["programs"], v["contents"] = rows, programs, inside
 	}
 	return v
 }

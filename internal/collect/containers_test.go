@@ -50,7 +50,7 @@ func TestRealContainers(t *testing.T) {
 	v := m.check(m.parse(out, Env{}))
 	got := lines(v["containers"], "name", "engine", "state", "health", "restart_policy", "project", "risks", "os_id", "os_version")
 	t.Log(fmt.Sprint(v["containers"]))
-	t.Log(lines(v["programs"], "container", "name", "version"))
+	t.Log(lines(v["programs"], "container", "name", "version", "source"))
 	t.Log(got)
 	for _, want := range []string{
 		"si-distroless docker created no debian 12", "si-loop docker restarting always alpine 3", "si-plain docker running no shop debian ", "si-risky docker running no privileged, host_network, host_processes, socket alpine 3",
@@ -60,7 +60,7 @@ func TestRealContainers(t *testing.T) {
 			t.Errorf("missing: %s", want)
 		}
 	}
-	if got := lines(v["programs"], "container", "name", "version"); !strings.Contains(got, "si-plain nginx 1.29") {
+	if got := lines(v["programs"], "container", "name", "version", "source"); !strings.Contains(got, "si-plain nginx 1.29") {
 		t.Errorf("programs: %s", got)
 	}
 	if strings.Contains(fmt.Sprint(v, out), "geheim") {
