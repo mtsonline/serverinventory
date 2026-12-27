@@ -6,7 +6,7 @@ import { page, onLogin } from '../ui.js?v=0.6.0';
 import { VIEW, canSomewhere, seesContacts } from './common.js?v=0.6.0';
 import { hostsView } from './hosts.js?v=0.6.0';
 import { hostView } from './host.js?v=0.6.0';
-import { sitesView, siteView, appsView, appView } from './items.js?v=0.6.0';
+import { sitesView, siteView, appsView, appView, containersView, containerView } from './items.js?v=0.6.0';
 import { areasView, areaView } from './areas.js?v=0.6.0';
 import { seesConnections, mayTrust, mayScan } from '../connect/common.js?v=0.6.0';
 import { connectionsView, modulesView } from '../connect/connections.js?v=0.6.0';
@@ -20,7 +20,7 @@ import { contactsView } from './contacts.js?v=0.6.0';
 
 const views = () => canSomewhere(VIEW);
 /** Names of the pages the logged-in person may open. */
-export const inventoryPages = () => [...(seesNotices() ? ['notices'] : []), ...(seesWarnings() ? ['warnings'] : []), ...(views() ? ['hosts', 'sites', 'apps', 'networks', 'lists'] : []), ...(seesContacts() ? ['contacts'] : []),
+export const inventoryPages = () => [...(seesNotices() ? ['notices'] : []), ...(seesWarnings() ? ['warnings'] : []), ...(views() ? ['hosts', 'sites', 'apps', 'containers', 'networks', 'lists'] : []), ...(seesContacts() ? ['contacts'] : []),
   ...(mayScan() ? ['found'] : []), ...(seesConnections() ? ['connections'] : []), ...(mayTrust() ? ['hostkeys'] : [])];
 
 const guard = (allowed, fn) => (...args) => {
@@ -36,6 +36,8 @@ export const inventoryRoutes = [
   [/^#\/sites\/(\d+)$/, guard(views, siteView)],
   [/^#\/apps(?:\?(.*))?$/, guard(views, appsView)],
   [/^#\/apps\/(\d+)$/, guard(views, appView)],
+  [/^#\/containers(?:\?(.*))?$/, guard(views, containersView)],
+  [/^#\/containers\/(\d+)$/, guard(views, containerView)],
   [/^#\/(networks|lists)$/, guard(views, areasView)],
   [/^#\/(networks|lists)\/(\d+)$/, guard(views, areaView)],
   [/^#\/connections$/, guard(seesConnections, connectionsView)],

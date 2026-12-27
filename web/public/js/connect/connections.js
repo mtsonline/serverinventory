@@ -19,20 +19,21 @@ export async function connectionsView() {
     h('section', { class: 'card' }, h('h2', {}, t('modules.title')), h('p', {}, t('modules.short')), h('p', {}, h('a', { href: '#/modules' }, t('modules.link')))));
 }
 
+const ONLINE = ['versions', 'plugins', 'images', 'flaws'];
 /** What the app gets from the internet. */
 function onlineCard(o, edit) {
   const line = (on, at, failed) => [t(on ? 'online.on' : 'online.off'), on && at ? h('span', { class: 'muted block' }, t('online.last', { time: fmtDate(at) })) : null, on && failed ? h('span', { class: 'block error' }, `▲ ${t('online.failed')}`) : null];
   return h('section', { class: 'card' }, h('h2', {}, t('online.title')), h('p', { class: 'help' }, t('online.help')),
-    h('dl', { class: 'facts' }, h('dt', {}, t('online.versions')), h('dd', {}, line(o.versions, o.versions_at, o.versions_failed)), h('dt', {}, t('online.plugins')), h('dd', {}, line(o.plugins, o.plugins_at, o.plugins_failed))),
+    h('dl', { class: 'facts' }, ONLINE.map(k => [h('dt', {}, t(`online.${k}`)), h('dd', {}, line(o[k], o[`${k}_at`], o[`${k}_failed`]))])),
     edit ? h('button', { type: 'button', class: 'btn', onclick: () => onlineDialog(o) }, t('online.edit')) : null);
 }
 
 function onlineDialog(o) {
-  const versions = h('input', { type: 'checkbox', checked: o.versions }), plugins = h('input', { type: 'checkbox', checked: o.plugins });
+  const boxes = Object.fromEntries(ONLINE.map(k => [k, h('input', { type: 'checkbox', checked: o[k] })]));
   const err = errBox();
-  const dlg = dialog(t('online.edit'), [field(t('online.versions'), versions, { help: t('online.versions_help') }), field(t('online.plugins'), plugins, { help: t('online.plugins_help') }), err], [
+  const dlg = dialog(t('online.edit'), [ONLINE.map(k => field(t(`online.${k}`), boxes[k], { help: t(`online.${k}_help`) })), err], [
     h('button', { class: 'btn primary', onclick: async () => {
-      try { await put('/online', { versions: versions.checked, plugins: plugins.checked }); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
+      try { await put('/online', Object.fromEntries(ONLINE.map(k => [k, boxes[k].checked]))); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
     } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
 }
 

@@ -88,15 +88,27 @@ export function statusSections(x, path, first, mods, comments, onDone) {
 }
 
 /** The data of one module. Fields without a value and without a reason are left out. */
+const TABLES = { 'containers.containers': 'containers', 'containers.programs': 'apps' }; // have pages of their own
+
 function result(r, m, x, path, comments) {
   if (!m) return null;
   const rows = m.fields.filter(f => f.id in r.data || r.unread[f.id] || comments.some(c => c.field === `${m.id}.${f.id}`)).map(f => {
     const why = r.unread[f.id];
-    const v = value(f, r.data[f.id]);
+    const list = TABLES[`${m.id}.${f.id}`], n = r.data[f.id]?.length;
+    const v = list ? (n ? h('a', { href: `#/${list}?host=${x.id}` }, t('apps.all', { n })) : null) : value(f, r.data[f.id]);
     return [`${m.id}.${f.id}`, tx(f.label), [v, why ? h('span', { class: 'unread block' }, h('span', { 'aria-hidden': 'true' }, '○ '), t(`unread.${why}`), v === null ? null : ` ${t(['incomplete', 'part_root'].includes(why) ? 'unread.partly' : 'unread.last')}`) : null, v === null && !why ? h('span', { class: 'muted' }, t('empty')) : null]];
   });
   return h('section', { class: 'card' }, h('h2', {}, tx(m.name)), facts(path, rows, comments, x.can_comment, null),
     h('p', { class: 'muted' }, t('check.data_times', { checked: fmtDate(r.checked_at), changed: fmtDate(r.changed_at) })));
+}
+
+/** Of a wide table only the rows and columns in which it differs from the other one. */
+function changed(f, v, other) {
+  if (!(f?.id === 'containers' && Array.isArray(v) && Array.isArray(other))) return [f, v];
+  const columns = f.columns.filter(c => !c.volatile && c.id !== 'name');
+  const pairs = v.map(r => [r, other.find(o => o.name === r.name && o.engine === r.engine)]).filter(([r, o]) => !o || columns.some(c => r[c.id] !== o[c.id]));
+  const shown = columns.filter(c => pairs.some(([r, o]) => o && r[c.id] !== o[c.id]));
+  return [{ ...f, columns: [f.columns.find(c => c.id === 'name'), ...(shown.length ? shown : columns.filter(c => ['image', 'state'].includes(c.id)))] }, pairs.map(p => p[0])];
 }
 
 /** What changed on a server, newest first. */
@@ -112,7 +124,7 @@ export async function historySection(path, mods) {
     const l = await get(`${path}/changes${last ? `?before=${last}` : ''}`);
     const rows = l.map(c => {
       const f = mods.find(m => m.id === c.module)?.fields.find(y => y.id === c.field);
-      return h('tr', {}, h('td', {}, fmtDate(c.at)), h('th', { scope: 'row' }, tx(f?.label) || c.field), h('td', {}, value(f, c.old) ?? t('empty')), h('td', {}, value(f, c.new) ?? t('empty')));
+      return h('tr', {}, h('td', {}, fmtDate(c.at)), h('th', { scope: 'row' }, tx(f?.label) || c.field), h('td', {}, value(...changed(f, c.old, c.new)) ?? t('empty')), h('td', {}, value(...changed(f, c.new, c.old)) ?? t('empty')));
     });
     body.append(...rows);
     if (last && rows[0]) { rows[0].tabIndex = -1; rows[0].focus(); }

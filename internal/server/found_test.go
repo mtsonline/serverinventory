@@ -303,7 +303,8 @@ func TestOnline(t *testing.T) {
 		a.must("GET", "/online", nil, &o, 200)
 		return o
 	}
-	a.must("PUT", "/online", versions.Choice{}, nil, 200)
+	off := false
+	a.must("PUT", "/online", versions.Choice{Images: &off, Flaws: &off}, nil, 200)
 	if e.fetch(); len(asked) != 0 || state().Versions || state().VersionsAt != nil {
 		t.Fatalf("switched off, but asked %v", asked)
 	}
