@@ -63,7 +63,7 @@ func (f *field) dial(_ context.Context, address, port string) (net.Conn, netip.A
 func (f *field) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", Dial: f.dial, Every: 20 * time.Millisecond}
+	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup}
 	if f.real {
 		c.Dial = nil
 	}
@@ -105,6 +105,16 @@ func (c *client) status(id int64) connect.Status {
 	var s connect.Status
 	c.must("GET", fmt.Sprintf("/hosts/%d/status", id), nil, &s, 200)
 	return s
+}
+
+// lookup is the reverse DNS of the tests.
+func (f *field) lookup(_ context.Context, ip string) ([]string, error) {
+	for name, a := range testNames {
+		if a == ip {
+			return []string{name + "."}, nil
+		}
+	}
+	return nil, errors.New("no such host")
 }
 
 // state waits until the last check of a host has ended in this state.

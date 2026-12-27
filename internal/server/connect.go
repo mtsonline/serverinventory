@@ -32,6 +32,13 @@ func (s *Server) connectRoutes(h func(pattern string, fn func(w http.ResponseWri
 	h("POST /api/v1/hosts/check", s.user(s.checkHosts))
 	h("GET /api/v1/host-keys", s.user(s.waitingKeys))
 	h("POST /api/v1/host-keys/decide", s.fresh(s.decideKeys))
+	h("GET /api/v1/networks/{id}/scan", s.user(s.scan))
+	h("PUT /api/v1/networks/{id}/scan", s.user(s.saveScan))
+	h("POST /api/v1/networks/{id}/scan/start", s.user(s.startScan))
+	h("POST /api/v1/networks/{id}/scan/stop", s.user(s.stopScan))
+	h("GET /api/v1/found", s.user(s.found))
+	h("POST /api/v1/found/ignore", s.user(s.ignoreFound))
+	h("POST /api/v1/found/adopt", s.user(s.adoptFound))
 }
 
 func (s *Server) collector(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
@@ -172,4 +179,77 @@ func (s *Server) decideKeys(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		return err
 	}
 	return ok(w, s.Connect.DecideKeys(r.Context(), p, in.IDs, in.Trust))
+}
+
+func (s *Server) scan(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	return forHost(w, r, func(id int64) (*connect.Scan, error) { return s.Connect.Scan(r.Context(), p, id) })
+}
+
+func (s *Server) saveScan(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in connect.ScanSettings
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Connect.SaveScan(r.Context(), p, id, in))
+}
+
+func (s *Server) startScan(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	return ok(w, s.Connect.StartScan(r.Context(), p, id))
+}
+
+func (s *Server) stopScan(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	return ok(w, s.Connect.StopScan(r.Context(), p, id))
+}
+
+func (s *Server) found(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	var network int64
+	if v := r.URL.Query().Get("network"); v != "" {
+		var err error
+		if network, err = strconv.ParseInt(v, 10, 64); err != nil || network < 1 {
+			return apperr.BadRequest("err.filter")
+		}
+	}
+	v, err := s.Connect.Found(r.Context(), p, network, r.URL.Query().Get("ignored") == "true")
+	return answer(w, v, err)
+}
+
+func (s *Server) ignoreFound(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	var in struct {
+		idList
+		Ignored bool `json:"ignored"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Connect.IgnoreFound(r.Context(), p, in.IDs, in.Ignored))
+}
+
+// adoptFound makes hosts of what was found, the same way as the import of a list.
+func (s *Server) adoptFound(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	var in struct {
+		idList
+		Tags  []string `json:"tags"`
+		Lists []int64  `json:"lists"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	text, err := s.Connect.AdoptFound(r.Context(), p, in.IDs)
+	if err != nil {
+		return err
+	}
+	v, err := s.Inventory.ImportHosts(r.Context(), p, inventory.Import{Text: text, Tags: in.Tags, Lists: in.Lists})
+	return answer(w, v, err)
 }
