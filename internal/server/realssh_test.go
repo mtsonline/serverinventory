@@ -25,7 +25,7 @@ var sshVersion = map[string]string{
 	"apt-get": `dpkg-query -W -f '${Version}' openssh-server`,
 	"dnf":     `rpm -q --qf '%{VERSION}-%{RELEASE}' openssh-server`,
 	"zypper":  `rpm -q --qf '%{VERSION}-%{RELEASE}' openssh-server`,
-	"apk":     `apk --no-network info -v openssh-server 2>/dev/null | grep '^openssh-server-[0-9]' | head -n1`,
+	"apk":     `apk --no-network list -I openssh-server 2>/dev/null | cut -d' ' -f1`,
 }
 
 // TestRealServers checks the collector against real OpenSSH servers in

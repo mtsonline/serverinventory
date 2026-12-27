@@ -334,13 +334,18 @@ func (m *Module) ask(ctx context.Context, l *link, env Env) (map[string]answer, 
 	out := map[string]answer{}
 	env.Now, env.At = time.Now(), map[string]time.Time{}
 	end := env.Now.Add(askTime)
-	system := ""
+	system, skipped := "", map[string]bool{}
 	for _, cmd := range m.Commands {
 		if cmd.System != "" && cmd.System != system {
 			continue
 		}
 		if a, ran := out[cmd.After]; ran && (a.reason == "" || a.reason == "missing" && cmd.Each != "") {
+			skipped[cmd.ID] = true
 			continue // for root there is nothing either
+		}
+		if skipped[cmd.After] { // the first way worked, no need for a third one
+			skipped[cmd.ID] = true
+			continue
 		}
 		if a, ran := out[cmd.With]; cmd.With != "" && (!ran || a.reason != "" && !a.some()) {
 			continue

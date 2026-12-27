@@ -53,6 +53,13 @@
    "after": "processes"
   },
   {
+   "id": "processes_proc",
+   "run": "grep -H . /proc/[0-9]*/comm",
+   "system": "Linux",
+   "after": "processes_old",
+   "optional": true
+  },
+  {
    "id": "own_nginx",
    "run": "nginx -v",
    "system": "Linux",
@@ -133,7 +140,8 @@
    "type": "table",
    "from": [
     "processes",
-    "processes_old"
+    "processes_old",
+    "processes_proc"
    ],
    "label": {
     "de": "Bekannte Programme",

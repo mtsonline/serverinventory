@@ -256,16 +256,23 @@ func parseServices(out map[string]string, _ Env) Values {
 
 	packages, managed := packagesOf(out)
 	accounts, seen := map[string][]string{}, false // by process name
+	all := false                                   // not only the own processes, as with hidepid
 	for _, id := range []string{"processes", "processes_old"} {
 		for line := range strings.Lines(out[id]) {
 			if user, name, ok := strings.Cut(strings.TrimSpace(line), " "); ok && user != "USER" {
 				name = strings.TrimSpace(name)
 				accounts[name], seen = append(accounts[name], user), true
+				all = all || user == "root"
 			}
 		}
 	}
+	for line := range strings.Lines(out["processes_proc"]) { // a server without ps
+		if pid, name, ok := strings.Cut(strings.TrimSpace(line), "/comm:"); ok {
+			accounts[name], seen, all = append(accounts[name], ""), true, all || pid == "/proc/1"
+		}
+	}
 	if seen {
-		v["programs"] = known(packages, managed, accounts, out)
+		v["programs"] = known(packages, managed, accounts, all, out)
 	}
 	if s, ok := out["failed"]; ok {
 		rows := []Row{}
@@ -281,7 +288,7 @@ func parseServices(out map[string]string, _ Env) Values {
 }
 
 // known lists the programs that are installed or running.
-func known(packages []installed, managed bool, accounts map[string][]string, out map[string]string) []Row {
+func known(packages []installed, managed bool, accounts map[string][]string, all bool, out map[string]string) []Row {
 	rows := []Row{}
 	for _, p := range programs {
 		versions := []string{}
@@ -318,7 +325,7 @@ func known(packages []installed, managed bool, accounts map[string][]string, out
 		} else if managed {
 			row["source"] = "other"
 		}
-		if len(p.processes) > 0 {
+		if len(p.processes) > 0 && all {
 			row["running"] = "no"
 		}
 		if len(users) > 0 {

@@ -83,6 +83,7 @@ jobs:
         with: { go-version-file: go.mod }
       - run: tests/ssh/run.sh
       - run: tests/ssh/web.sh
+        if: ${{ !cancelled() }} # both results at once
         env: { SI_ONLINE: "1" }
 
   e2e:

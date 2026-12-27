@@ -66,3 +66,27 @@ func TestServices(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Without ps the names come from /proc; who sees only the own processes does
+// not know what else runs.
+func TestProcesses(t *testing.T) {
+	dpkg := "ii  nginx 1.26.3-3 amd64 x\nii  redis-server 5:8.0.2-3 amd64 x\n"
+	for what, x := range map[string]struct {
+		out        map[string]string
+		site, want string
+	}{
+		"no ps":     {map[string]string{"processes_proc": "/proc/1/comm:systemd\n/proc/20/comm:nginx\n"}, "yes", "nginx yes\nRedis no"},
+		"hidden":    {map[string]string{"processes": "inventar sshd\n"}, "<nil>", "nginx\nRedis\nOpenSSH-Server yes"},
+		"no ps too": {map[string]string{"processes_proc": "/proc/20/comm:sh\n"}, "<nil>", "nginx\nRedis"},
+	} {
+		x.out["dpkg"] = dpkg
+		v := services(t, x.out)
+		expect(t, what, lines(v["programs"], "name", "running"), x.want)
+		x.out["nginx"] = named("/etc/nginx/nginx.conf", "server { listen 80; server_name a.example.com; }\n")
+		if x.out["processes"] != "" {
+			x.out["processes"] = "300 sshd\n"
+		}
+		w, _ := web(t, x.out)
+		expect(t, what+", website", fmt.Sprint(w["sites"].([]Row)[0]["running"]), x.site)
+	}
+}

@@ -54,7 +54,7 @@ func expect(t *testing.T, what, got, want string) {
 
 func TestNginx(t *testing.T) {
 	out := map[string]string{
-		"processes": "nginx\nsshd\n",
+		"processes": "  1 init\n 20 nginx\n",
 		"nginx": named("/etc/nginx/nginx.conf", `events {
 http {
     upstream app { server 127.0.0.1:3000; }
@@ -179,7 +179,7 @@ apache hidden.example.com unknown 80 /srv/www/hidden no`)
 
 func TestTomcat(t *testing.T) {
 	out := map[string]string{
-		"processes": "java\n",
+		"processes": "    1 systemd\n  300 java\n",
 		"java":      "catalina.base=/opt/base\ncatalina.home=/opt/apache-tomcat-11\n",
 		"tomcats":   "/var/lib/tomcat10/conf\n",
 		"tomcat": named("/opt/base/conf/server.xml", `!--

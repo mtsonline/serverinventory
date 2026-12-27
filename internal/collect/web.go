@@ -986,14 +986,21 @@ var webLists = Lists{
 
 func parseWeb(out map[string]string, _ Env) Values {
 	v := Values{}
-	running := map[string]bool{}
-	processes, known := out["processes"], false
-	if processes == "" {
-		processes = out["processes_old"]
+	running, known := map[string]bool{}, false // known: all processes are visible, not only the own ones as with hidepid
+	for _, id := range []string{"processes", "processes_old", "processes_proc"} {
+		for l := range strings.Lines(out[id]) {
+			pid, name, ok := strings.Cut(strings.TrimSpace(l), " ")
+			if id == "processes_proc" {
+				pid, name, ok = strings.Cut(strings.TrimSpace(l), "/comm:")
+			}
+			if ok {
+				running[strings.TrimSpace(name)] = true
+				known = known || pid == "1" || pid == "/proc/1"
+			}
+		}
 	}
-	for l := range strings.Lines(processes) {
-		running[strings.TrimSpace(l)], known = true, true
-	}
+	// without ps nobody knows which Tomcat a java belongs to
+	java := known && (!running["java"] || out["processes_proc"] == "")
 	up := map[string]bool{"nginx": running["nginx"], "apache": running["apache2"] || running["httpd"] || running["httpd-prefork"], "tomcat": strings.Contains(out["java"], "catalina.")}
 	content, inside, certs := contents(out), nested(out), certificates(out)
 	_, versions := files(out["versions_root"], out["versions"])
@@ -1003,11 +1010,11 @@ func parseWeb(out map[string]string, _ Env) Values {
 		if len(s.names) > 1 && s.nested == "" {
 			row["aliases"] = strings.Join(s.names[1:], ", ")
 		}
-		if known {
+		switch {
+		case up[s.server] && !s.stopped:
+			row["running"] = "yes"
+		case known && (s.server != "tomcat" || java):
 			row["running"] = "no"
-			if up[s.server] && !s.stopped {
-				row["running"] = "yes"
-			}
 		}
 		ports := []int{}
 		for _, l := range s.listens {
@@ -1075,8 +1082,10 @@ func parseWeb(out map[string]string, _ Env) Values {
 		}
 		if t.hosts != nil || t.version != "" {
 			row := Row{"directory": t.base, "version": t.version, "ports": strings.Join(ports, ", ")}
-			if known {
-				row["running"] = map[bool]string{true: "yes", false: "no"}[t.up]
+			if t.up {
+				row["running"] = "yes"
+			} else if java {
+				row["running"] = "no"
 			}
 			list = append(list, row)
 		}

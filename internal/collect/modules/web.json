@@ -12,15 +12,23 @@
   },
   {
    "id": "processes",
-   "run": "ps -eo comm=",
+   "run": "ps -eo pid=,comm=",
    "system": "Linux",
    "optional": true
   },
   {
    "id": "processes_old",
-   "run": "ps -o comm",
+   "run": "ps -o pid,comm",
    "system": "Linux",
-   "after": "processes"
+   "after": "processes",
+   "optional": true
+  },
+  {
+   "id": "processes_proc",
+   "run": "grep -H . /proc/[0-9]*/comm",
+   "system": "Linux",
+   "after": "processes_old",
+   "optional": true
   },
   {
    "id": "nginx",

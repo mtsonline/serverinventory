@@ -44,8 +44,8 @@ func (s *Shop) Answer(line string) (Answer, bool) {
 		return !slices.ContainsFunc(l, func(x string) bool { return !strings.Contains(line, x) })
 	}
 	switch {
-	case line == "ps -eo comm=":
-		return Answer{Out: "systemd\nnginx\nsshd\n"}, true
+	case line == "ps -eo pid=,comm=":
+		return Answer{Out: "  1 systemd\n 20 nginx\n 21 sshd\n"}, true
 	case has("grep -RHE", "/etc/nginx"):
 		out := ""
 		conf := "server {\n  listen 80;\n  server_name shop.example.com;\n  return 301 https://$host$request_uri;\n}\nserver {\n  listen 443 ssl;\n  server_name shop.example.com www.shop.example.com;\n" +
