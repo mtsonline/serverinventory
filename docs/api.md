@@ -297,6 +297,28 @@ curl -sf -H "$H" $B/me/notice-settings
 - Eine Meldung nennt die Warnung mit dem Stand von jetzt (`warning`). Verliert jemand das Recht für den Server,
   verschwinden auch die Meldungen dazu.
 
+## Auswertungen
+
+```sh
+curl -sf -H "$H" "$B/hosts/counts?by=os"                          # Verteilung, mit allen Filtern der Liste
+curl -sf -H "$H" "$B/sites/counts?by=certificate&network=$NET"
+curl -sf -H "$H" "$B/warnings/counts?by=rule"
+curl -sf -H "$H" "$B/warnings/history?days=30"                    # Server je Stufe und Tag
+curl -sf -H "$H" "$B/updates?kind=security"                       # fehlende Updates nach Paket
+curl -sf -H "$H" "$B/hosts?update=openssl"                        # Server, denen dieses Paket fehlt
+curl -sf -H "$H" "$B/changes?module=system&from=2026-01-01"       # Änderungen aller Server, die neuesten zuerst
+curl -sf -H "$H" "$B/calendar?from=2026-01-01&to=2027-12-31"      # was wann abläuft
+curl -sf -H "$H" "$B/search?q=web"                                # ein Feld über alles
+curl -sf -H "$H" "$B/updates/export.csv?sep=semicolon"
+```
+
+- `value` in einer Verteilung ist der Wert für den gleichnamigen Filter der Liste und führt zu genau so vielen Einträgen.
+  Was mehrere Werte hat (zwei Listen, zwei Netze), zählt bei jedem; `total` zählt jeden Eintrag einmal.
+- `/changes` blättert mit `before=<id des letzten Eintrags>`.
+- Der Verlauf beginnt mit dem Tag, an dem diese Version installiert wurde, und zählt nur Server, die es jetzt gibt.
+- `POST /sites/duties` (auch `/apps`, `/containers`) trägt für mehrere zugleich eine Zuständigkeit ein oder, mit `remove`, aus:
+  `{"ids":[…],"duty":"technical","contact_id":…,"remove":false}`. Es gilt für alle genannten oder für keine.
+
 ## Protokoll (Recht `core.audit.read`, Admins immer)
 
 ```sh

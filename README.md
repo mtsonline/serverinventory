@@ -4,7 +4,7 @@ Barrierefreie Web-App, die Server im eigenen Netz erfasst: Betriebssystem, fehle
 laufende Anwendungen, Webseiten und Container, mit Warnungen und einstellbaren Ansichten.
 Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 
-**Stand: im Aufbau.** Fertig ist, was unten steht. Es fehlen noch Dashboards und einstellbare Ansichten,
+**Stand: im Aufbau.** Fertig ist, was unten steht. Es fehlen noch eigene Dashboards und gespeicherte Ansichten,
 die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
 [claude/plan-serverinventar.md](claude/plan-serverinventar.md).
 
@@ -50,6 +50,10 @@ die Überwachung von Verzeichnissen und die Datenschutz-Ansicht. Plan:
 - **Außenstellen** für Netze, die der Server nicht erreicht: dasselbe Programm baut von dort eine Verbindung auf, und der Sammler
   meldet sich durch sie hindurch per SSH an. Zugänge bekommt sie nicht, und sie verbindet nur in die Netze, die am Ort
   selbst eingestellt sind.
+- **Auswertungen:** jede Liste als Tabelle, Karten oder Diagramm, mit Gruppen, wählbaren Spalten, CSV und Druck; fehlende
+  Updates nach Paket, Änderungen aller Server, Ablaufkalender für Zertifikate und Support, Verlauf der Stufen je Tag und ein
+  Suchfeld über alles. Jede Zahl entsteht mit denselben Bedingungen wie die Liste, zu der sie führt, und zeigt nie mehr, als
+  die Person sehen darf.
 - **Kommentare** zu Servern, Webseiten, Anwendungen, Containern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
   frühere Fassungen bleiben lesbar.
 - **Zuständige** für Technik, Fachliches und Datenschutz, an Webseite, Anwendung, Container, Server, an einer Liste oder an einem Netz. Es gilt der

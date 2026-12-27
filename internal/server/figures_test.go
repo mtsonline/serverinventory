@@ -417,4 +417,11 @@ func TestChangeDuties(t *testing.T) {
 	if n := e.count(`SELECT count(*)::int FROM duties WHERE site_id IS NOT NULL AND duty='privacy'`); n != 1 || e.count(`SELECT count(*)::int FROM audit_log WHERE action='duty.save' AND entity='site'`) != 7 {
 		t.Errorf("the other one: %d, %d entries in the log", n, e.count(`SELECT count(*)::int FROM audit_log WHERE action='duty.save' AND entity='site'`))
 	}
+	// sees everything, may change only one network: a mixed selection changes nothing
+	see := a.add("/roles", map[string]any{"name": "alles sehen", "perms": []string{"inventory.view", "inventory.contacts.read"}})
+	a.must("PUT", fmt.Sprintf("/users/%d", e.count(`SELECT id::int FROM users WHERE email='bea@example.com'`)), map[string]any{"name": "bea", "roles": []int64{see}}, nil, 200)
+	b.must("POST", "/sites/duties", change(append(slices.Clone(ids), hidden), who, false), nil, 403)
+	if n := e.count(`SELECT count(*)::int FROM duties WHERE site_id IS NOT NULL`); n != 1 {
+		t.Errorf("%d entries after a selection with something that may not be changed", n)
+	}
 }

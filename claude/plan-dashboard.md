@@ -26,15 +26,15 @@ Stand: 27.12.2026. Grundlage: `plan-serverinventar.md`, Abschnitt „Ansichten�
 
 | Route | Liefert |
 | --- | --- |
-| `/counts/{hosts,sites,apps,containers,warnings}?by=…` | Verteilung nach einer Eigenschaft, mit allen Filtern der Liste |
-| `/history/levels?days=…` | Server je Stufe und Tag |
+| `/{hosts,sites,apps,containers,warnings}/counts?by=…` | Verteilung nach einer Eigenschaft, mit allen Filtern der Liste |
+| `/warnings/history?days=…` | Server je Stufe und Tag |
 | `/updates` | Pakete mit Zahl der Server; `/hosts?update=paket` zeigt, wo es fehlt |
 | `/changes` | Änderungen aller sichtbaren Server, mit Filter |
 | `/calendar` | Ablauf von Zertifikaten und Support nach Datum |
 | `/search?q=…` | ein Feld über Server, Adressen, Domains, Anwendungen, Container, Pakete, Netze, Listen |
 | `/{sites,apps,containers,warnings,updates,changes}/export.csv` | die gefilterte Liste |
 
-- **Gruppen:** Die Liste zeigt je Gruppe eine aufklappbare Überschrift mit Zahl aus `/counts`; der Inhalt lädt beim Aufklappen.
+- **Gruppen:** Die Liste zeigt je Gruppe eine aufklappbare Überschrift mit Zahl aus `…/counts`; der Inhalt lädt beim Aufklappen.
 - **Mehrere zugleich:** Zuständige für mehrere Webseiten, Anwendungen und Container auf einmal eintragen oder wegnehmen.
 - **Netze:** Bei der Verteilung nach Netz zählt ein Server in jedem Netz, in dem er liegt, genau wie beim Filter „Netz“.
 
