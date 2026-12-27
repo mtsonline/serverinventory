@@ -615,6 +615,31 @@ func TestSessionDays(t *testing.T) {
 	bert.must("GET", "/me/passkeys", nil, nil, 401)
 }
 
+// A login that cannot be checked is an error: nobody may look logged out, and
+// no key wrong, only because the database did not answer.
+func TestLoginNotChecked(t *testing.T) {
+	e := newEnv(t)
+	anna := e.client()
+	anna.login("anna@example.com")
+	var key struct {
+		Token string `json:"token"`
+	}
+	anna.must("POST", "/me/apikeys", map[string]string{"name": "x"}, &key, 201)
+	app := e.client()
+	app.bearer = key.Token
+	for _, table := range []string{"sessions", "api_keys"} {
+		if _, err := e.pool.Exec(context.Background(), `ALTER TABLE `+table+` RENAME TO away`); err != nil {
+			t.Fatal(err)
+		}
+		c := map[string]*client{"sessions": anna, "api_keys": app}[table]
+		c.must("GET", "/me", nil, nil, 500)
+		if _, err := e.pool.Exec(context.Background(), `ALTER TABLE away RENAME TO `+table); err != nil {
+			t.Fatal(err)
+		}
+		c.must("GET", "/me/passkeys", nil, nil, 200)
+	}
+}
+
 func TestPushNotifications(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
