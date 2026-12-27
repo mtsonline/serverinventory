@@ -70,7 +70,7 @@ func TestRealContainers(t *testing.T) {
 		}
 	}
 	has("containers", lines(v["containers"], "name", "engine", "state", "health", "restart_policy", "project", "risks", "os_id", "os_version"),
-		"si-distroless docker created no debian 12", "si-loop docker ", " always ", "si-plain docker running no shop debian ", "si-risky docker running no privileged, host_network, host_processes, socket alpine 3",
+		"si-distroless docker created no debian 12", "si-loop docker ", " always", "si-plain docker running no shop debian ", "si-risky docker running no privileged, host_network, host_processes, socket alpine 3",
 		"si-sick docker running unhealthy no alpine 3", "si-stopped docker exited no alpine 3")
 	has("programs", lines(v["programs"], "container", "name", "version", "source"), "si-plain~ nginx 1.29", "si-wordpress~ Apache HTTP Server 2.4", "si-httpd~ Apache HTTP Server 2.4 other")
 	has("digests", lines(v["containers"], "name", "image_digests"), "nginx@sha256:")

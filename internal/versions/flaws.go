@@ -314,7 +314,8 @@ func (s *Service) match(ctx context.Context) error {
 			if _, err := tx.CopyFrom(ctx, pgx.Identifier{"container_flaws"}, []string{"container_id", "flaw", "package", "version", "fixed"}, pgx.CopyFromRows(found)); err != nil {
 				return err
 			}
-			_, err = tx.Exec(ctx, `UPDATE containers SET compared_at=clock_timestamp() WHERE id=$1`, id)
+			_, err = tx.Exec(ctx, `UPDATE containers SET compared_at=clock_timestamp(), flaws_fixed=(SELECT count(DISTINCT flaw) FROM container_flaws WHERE container_id=$1 AND fixed <> ''),
+				flaws_open=(SELECT count(DISTINCT flaw) FROM container_flaws WHERE container_id=$1 AND fixed = '') WHERE id=$1`, id)
 			return err
 		})
 		if err != nil || !again {

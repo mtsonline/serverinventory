@@ -43,6 +43,12 @@ func TestPace(t *testing.T) {
 		`INSERT INTO sites (host_id, server, name, kind, version, running, directory, tls, cert_until) SELECT h.id, 'nginx', 'www' || n || '.kunde' || h.id || '.example.com', (ARRAY['wordpress','html','php','proxy'])[n], CASE WHEN n = 1 THEN h.id % 30 || '.1' ELSE '' END, true, '/srv/' || n, true, now() + h.id % 100 * interval '1 day' FROM hosts h, generate_series(1, 4) n`,
 		`INSERT INTO apps (host_id, name, version, source, running, product) SELECT h.id, (ARRAY['MariaDB','Node.js','nginx','PHP','OpenSSH-Server','Postfix'])[n], h.id % 30 || '.' || n, CASE WHEN n > 2 THEN 'package' ELSE 'other' END, true, (ARRAY['mariadb','nodejs','','php','',''])[n] FROM hosts h, generate_series(1, 6) n`,
 		`INSERT INTO host_results (host_id, module, data) SELECT id, 'wordpress', jsonb_build_object('installs', jsonb_build_array(jsonb_build_object('directory', '/srv/1', 'core', CASE WHEN id % 9 = 0 THEN 'changed' ELSE 'ok' END))) FROM hosts`,
+		`INSERT INTO images (name, digest) SELECT 'firma/dienst' || n || ':1', 'sha256:' || n FROM generate_series(1, 300) n`,
+		`INSERT INTO containers (host_id, engine, name, number, state, health, image, image_digests, project, restart_marks, risks, os_name, os_id, os_version, product, packages, compared_at)
+			SELECT h.id, 'docker', 'dienst-' || n, h.id || '-' || n, (ARRAY['running','running','exited','restarting'])[(h.id + n) % 4 + 1], CASE WHEN n = 1 THEN 'unhealthy' ELSE '' END, 'firma/dienst' || h.id % 300 + 1 || ':1',
+			ARRAY['firma/dienst@sha256:' || h.id % 200 + 1], 'projekt' || h.id % 50, '[[1,0],[2,5]]', CASE WHEN n = 2 THEN 'privileged' ELSE '' END, 'Debian GNU/Linux 13', 'debian', '13', 'debian', 150, CASE WHEN n < 4 THEN now() END FROM hosts h, generate_series(1, 4) n`,
+		`INSERT INTO container_flaws (container_id, flaw, package, version, fixed) SELECT c.id, 'CVE-2099-' || n, 'paket' || n % 7, '1', CASE WHEN n % 2 = 0 THEN '2' ELSE '' END FROM containers c, generate_series(1, 20) n WHERE c.id % 3 > 0`,
+		`UPDATE containers SET flaws_fixed=10, flaws_open=10 WHERE id % 3 > 0`,
 		`ANALYZE`,
 	} {
 		e.exec(q)
@@ -63,6 +69,8 @@ func TestPace(t *testing.T) {
 		"/hosts?level=critical", "/hosts?level=warning&sort=-level", "/warnings", "/warnings?state=resolved&page=20", "/warnings?level=3&rule=disk", "/warnings/summary", "/me/notices", "/me/notices?page=40", "/me/notices/count",
 		"/sites", "/sites?q=kunde77&sort=-host", "/sites?kind=wordpress&version=12", "/sites?support=ended", "/sites?core=changed", "/sites?certificate=soon&sort=certificate", "/sites?contact=none&page=400", "/site-kinds",
 		"/apps", "/apps?q=maria", "/apps?name=PHP&version=12", "/apps?support=ended&sort=support", "/apps?contact=none&sort=host&page=900", "/app-versions", "/hosts?app=PHP&app_version=12", "/hosts?site=wordpress",
+		"/containers", "/containers?q=dienst-3+server77", "/containers?state=restarting&sort=-host", "/containers?flaws=fixed&sort=-flaws", "/containers?flaws=unknown", "/containers?image_state=newer&page=100", "/containers?support=unknown", "/containers?risk=any", "/containers?project=projekt7",
+		fmt.Sprintf("/containers/%d", e.count(`SELECT max(id)::int FROM containers WHERE host_id=$1`, host)), fmt.Sprintf("/containers?network=%d", net),
 		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),
 	}

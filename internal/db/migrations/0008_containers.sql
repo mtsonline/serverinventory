@@ -33,6 +33,8 @@ CREATE TABLE containers (
   packages       bigint,                    -- leer: nicht lesbar
   packages_hash  text NOT NULL DEFAULT '',
   compared_at    timestamptz,               -- wann die Pakete mit den bekannten Lücken verglichen wurden
+  flaws_fixed    bigint NOT NULL DEFAULT 0, -- Zahl der Lücken in container_flaws mit Korrektur, für Listen gleich mitgezählt
+  flaws_open     bigint NOT NULL DEFAULT 0, -- und ohne
   first_seen     timestamptz NOT NULL DEFAULT now(),
   last_seen      timestamptz NOT NULL DEFAULT now(),
   gone_at        timestamptz,
@@ -107,9 +109,9 @@ CREATE FUNCTION flaw_system(id text, version text) RETURNS text LANGUAGE sql IMM
 $$;
 
 -- current, newer (die Registry liefert inzwischen etwas anderes), pinned (fest auf eine Kennung gesetzt), unknown
-CREATE FUNCTION image_state(image text, digests text[], latest text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+CREATE FUNCTION image_state(image text, digests text[], latest text) RETURNS text LANGUAGE sql STABLE AS $$ -- ohne Unterabfrage, damit PostgreSQL sie in Listen einsetzen kann
   SELECT CASE WHEN image LIKE '%@sha256:%' THEN 'pinned' WHEN coalesce(latest, '') = '' OR cardinality(digests) = 0 THEN 'unknown'
-    WHEN EXISTS (SELECT 1 FROM unnest(digests) d WHERE split_part(d, '@', 2) = latest) THEN 'current' ELSE 'newer' END
+    WHEN position('@' || latest || ',' IN array_to_string(digests, ',') || ',') > 0 THEN 'current' ELSE 'newer' END
 $$;
 
 -- neue Angaben aus dem Internet: die betroffenen Server neu bewerten

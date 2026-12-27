@@ -41,14 +41,14 @@ type Container struct {
 const compared = `(ct.packages IS NOT NULL AND ct.compared_at IS NOT NULL)`
 
 const (
-	flawsFixed = `CASE WHEN ` + compared + ` THEN (SELECT count(DISTINCT x.flaw) FROM container_flaws x WHERE x.container_id=ct.id AND x.fixed <> '') END`
-	flawsOpen  = `CASE WHEN ` + compared + ` THEN (SELECT count(DISTINCT x.flaw) FROM container_flaws x WHERE x.container_id=ct.id AND x.fixed = '') END`
-	imageState = `image_state(ct.image, ct.image_digests, (SELECT i.digest FROM images i WHERE i.name=ct.image))`
+	flawsFixed = `CASE WHEN ` + compared + ` THEN ct.flaws_fixed END`
+	flawsOpen  = `CASE WHEN ` + compared + ` THEN ct.flaws_open END`
+	imageState = `image_state(ct.image, ct.image_digests, i.digest)`
 )
 
 var containerQuery = itemQuery{
 	kind:    "containers",
-	from:    `containers ct JOIN hosts h ON h.id=ct.host_id`,
+	from:    `containers ct JOIN hosts h ON h.id=ct.host_id LEFT JOIN images i ON i.name=ct.image`,
 	release: ` LEFT JOIN LATERAL release_of(ct.product, ct.os_version) r ON true`,
 	version: "ct.image_version",
 	cols: `ct.name, ct.image_version, ` + support(`''`) + `, r.ends_on::text, coalesce(r.latest, ''), ct.state IN ('running', 'paused'), ct.first_seen, ct.last_seen, ct.gone_at,
@@ -128,8 +128,8 @@ func containerWhere(f ItemFilter, a pgx.NamedArgs) (c []string, ok bool) {
 	pick(f.State, map[string]string{"running": `ct.state='running'`, "restarting": `ct.state='restarting'`, "paused": `ct.state='paused'`, "exited": `ct.state='exited'`, "created": `ct.state='created'`, "unhealthy": `ct.health='unhealthy'`,
 		"other": `ct.state NOT IN ('running', 'restarting', 'paused', 'exited', 'created')`})
 	pick(f.ImageState, map[string]string{"current": imageState + `='current'`, "newer": imageState + `='newer'`, "pinned": imageState + `='pinned'`, "unknown": imageState + `='unknown'`})
-	pick(f.Flaws, map[string]string{"fixed": `EXISTS (SELECT 1 FROM container_flaws x WHERE x.container_id=ct.id AND x.fixed <> '')`,
-		"none": compared + ` AND NOT EXISTS (SELECT 1 FROM container_flaws x WHERE x.container_id=ct.id AND x.fixed <> '')`, "unknown": `NOT ` + compared})
+	pick(f.Flaws, map[string]string{"fixed": compared + ` AND ct.flaws_fixed > 0`,
+		"none": compared + ` AND ct.flaws_fixed = 0`, "unknown": `NOT ` + compared})
 	pick(f.Risk, map[string]string{"any": `ct.risks <> ''`, "none": `ct.risks = ''`})
 	if f.Project != "" {
 		a["project"] = f.Project
