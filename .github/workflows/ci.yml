@@ -154,8 +154,8 @@ jobs:
           Import-Module WebAdministration
           New-Item -ItemType Directory -Force C:\shop | Out-Null
           Set-Content C:\shop\index.html '<title>Shop</title>'
-          New-Website -Name shop.example.com -Port 8081 -PhysicalPath C:\shop -Force
-          Start-Website -Name shop.example.com
+          New-Website -Name shop -HostHeader shop.example.com -Port 8081 -PhysicalPath C:\shop -Force
+          Start-Website -Name shop
       - name: read this system, run as a service
         if: runner.os == 'Windows'
         env: { SI_REAL_SYSTEM: "1", SI_REAL_IIS: "1" }

@@ -193,7 +193,7 @@ var windowsRoles = []struct {
 	{"Hyper-V", one("vmms")},
 	{"WSUS", one("WsusService")},
 	{"Microsoft Defender", one("WinDefend")},
-	{"Remotedesktopdienste", one("TermService")},
+	{"Remote Desktop Services", one("TermService")},
 }
 
 type windowsService struct {

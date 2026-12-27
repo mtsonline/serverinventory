@@ -258,6 +258,19 @@ func TestRealOutpost(t *testing.T) {
 		}
 	}
 	defer func() { _ = exec.Command(program, "outpost", "remove", "--force").Run() }() // #nosec G204 -- a test
+	defer func() {
+		if !t.Failed() {
+			return
+		}
+		script := "journalctl -u " + Outposts.Name + " --no-pager 2>/dev/null; tail -n 20 /var/log/" + Outposts.Name + ".log; ls -la " + Outposts.Dir
+		c := exec.Command("/bin/sh", "-c", script) // #nosec G204 -- a test
+		if runtime.GOOS == "windows" {
+			c = exec.Command("powershell.exe", "-NoProfile", "-Command", "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='"+Outposts.Name+"'} | Format-List TimeCreated,Message; "+
+				"Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Service Control Manager'} -MaxEvents 8 | Format-List TimeCreated,Message; sc.exe query "+Outposts.Name+"; icacls '"+Outposts.Dir+"\\*'") // #nosec G204 -- a test
+		}
+		b, _ := c.CombinedOutput()
+		t.Logf("%s", b)
+	}()
 	run("soc_test\n", "outpost", "setup", "--server", srv.URL, "--networks", "127.0.0.0/8", "--ports", port)
 	key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(<-own))
 	if err != nil {
