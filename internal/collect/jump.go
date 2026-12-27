@@ -160,13 +160,13 @@ func (c *Collector) openJump(ctx context.Context, host int64) (*link, error) {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	if !slices.Contains([]string{"new", "ok", "partial", "unreachable", "jump", "error", "unsupported"}, t.State) && t.Next.After(time.Now()) {
+	if !slices.Contains([]string{"new", "ok", "partial", "unreachable", "jump", "error", "unsupported", "no_helper"}, t.State) && t.Next.After(time.Now()) {
 		return nil, fail("jump", t.State)
 	}
 	l, err := c.login(ctx, t)
 	var f *failure
 	if errors.As(err, &f) {
-		if err := c.record(ctx, t, result{state: f.state, detail: f.detail, tried: f.tried}); err != nil {
+		if err := c.recordJump(ctx, t, result{state: f.state, detail: f.detail, tried: f.tried}); err != nil {
 			return nil, err
 		}
 		switch f.state {

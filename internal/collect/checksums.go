@@ -3,11 +3,10 @@ package collect
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/probe"
 )
 
@@ -31,28 +30,21 @@ func (c *Collector) checksums(ctx context.Context, version, locale string) map[s
 	}
 	end := time.Now().Add(sumsTime)
 	for {
-		var raw []byte
-		var failed, on bool
-		err := c.Pool.QueryRow(ctx, `WITH new AS (INSERT INTO wordpress_checksums (version, locale) SELECT $1, $2 WHERE (SELECT online_versions FROM settings) ON CONFLICT DO NOTHING)
-			SELECT w.files, coalesce(w.failed, false), s.online_versions FROM settings s LEFT JOIN wordpress_checksums w ON w.version=$1 AND w.locale=$2`, version, locale).Scan(&raw, &failed, &on)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		sums, wait, err := Checksums(ctx, c.Pool, version, locale)
+		if err != nil {
 			if ctx.Err() == nil {
 				slog.Error("read WordPress checksums", "err", err)
 			}
 			return nil
 		}
-		if raw != nil {
-			sums := map[string]string{}
-			if err := json.Unmarshal(raw, &sums); err != nil {
-				return nil
-			}
+		if sums != nil {
 			if len(c.sums) >= 20 || c.sums == nil {
 				c.sums = map[string]map[string]string{}
 			}
 			c.sums[key] = sums
 			return sums
 		}
-		if failed || !on || time.Now().After(end) {
+		if !wait || time.Now().After(end) {
 			if c.noSums == nil {
 				c.noSums = map[string]time.Time{}
 			}
@@ -65,4 +57,20 @@ func (c *Collector) checksums(ctx context.Context, version, locale string) map[s
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
+}
+
+// Checksums reads them from the database, or asks the part that gets them
+// from the internet. wait: they may come soon.
+func Checksums(ctx context.Context, pool *pgxpool.Pool, version, locale string) (sums map[string]string, wait bool, err error) {
+	var raw []byte
+	var failed, on bool
+	err = pool.QueryRow(ctx, `WITH new AS (INSERT INTO wordpress_checksums (version, locale) SELECT $1, $2 WHERE (SELECT online_versions FROM settings) ON CONFLICT DO NOTHING)
+		SELECT w.files, coalesce(w.failed, false), s.online_versions FROM settings s LEFT JOIN wordpress_checksums w ON w.version=$1 AND w.locale=$2`, version, locale).Scan(&raw, &failed, &on)
+	if err != nil {
+		return nil, false, err
+	}
+	if raw != nil {
+		return sums, false, json.Unmarshal(raw, &sums)
+	}
+	return nil, !failed && on, nil
 }

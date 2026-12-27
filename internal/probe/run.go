@@ -40,15 +40,30 @@ type Unsupported struct{ Reason string }
 
 func (e *Unsupported) Error() string { return "the system is not known" }
 
-// Examine lets all modules read, one after the other. rests: this one read
-// not long ago and has a break. keep gets every result as soon as it is there.
-func Examine(ctx context.Context, r Runner, sums func(version, locale string) map[string]string, rests func(*Module) bool, keep func(Result) error) error {
+// Check is one check of a host.
+type Check struct {
+	Runner Runner
+	// Clock is the time that counts, to see how far that of the host is off (nil: time.Now).
+	Clock func() time.Time
+	// Sums returns the official checksums of a WordPress version, nil if they are not known.
+	Sums func(version, locale string) map[string]string
+	// Rests: this module read not long ago and has a break.
+	Rests func(*Module) bool
+	// Keep gets every result as soon as it is there.
+	Keep func(Result) error
+}
+
+// Do lets all modules read, one after the other.
+func (c Check) Do(ctx context.Context) error {
+	if c.Clock == nil {
+		c.Clock = time.Now
+	}
 	found := map[string]Values{}
 	for _, m := range modules {
-		if m.Hours > 0 && rests(m) {
+		if m.Hours > 0 && c.Rests(m) {
 			continue
 		}
-		answers, env, err := m.ask(ctx, r, Env{Found: found, Sums: sums})
+		answers, env, err := m.ask(ctx, c.Runner, c.Clock, Env{Found: found, Sums: c.Sums})
 		if err != nil {
 			return err
 		}
@@ -57,7 +72,7 @@ func Examine(ctx context.Context, r Runner, sums func(version, locale string) ma
 		if os, _ := v["os_name"].(string); m.ID == "system" && os == "" {
 			return &Unsupported{answers["uname"].Reason}
 		}
-		if err := keep(Result{Module: m.ID, Values: v, Unread: m.unread(v, answers)}); err != nil {
+		if err := c.Keep(Result{Module: m.ID, Values: v, Unread: m.unread(v, answers)}); err != nil {
 			return err
 		}
 	}
@@ -107,10 +122,10 @@ type Answer struct {
 }
 
 // ask runs the commands of a module.
-func (m *Module) ask(ctx context.Context, r Runner, env Env) (map[string]Answer, Env, error) {
+func (m *Module) ask(ctx context.Context, r Runner, clock func() time.Time, env Env) (map[string]Answer, Env, error) {
 	out := map[string]Answer{}
-	env.Now, env.At = time.Now(), map[string]time.Time{}
-	end := env.Now.Add(askTime)
+	env.Now, env.At = clock(), map[string]time.Time{}
+	end := time.Now().Add(askTime)
 	system, skipped := "", map[string]bool{}
 	for _, cmd := range m.Commands {
 		if cmd.System != "" && cmd.System != system {
@@ -157,7 +172,7 @@ func (m *Module) ask(ctx context.Context, r Runner, env Env) (map[string]Answer,
 				out[cmd.After] = before
 			}
 		}
-		out[cmd.ID], env.At[cmd.ID] = a, time.Now()
+		out[cmd.ID], env.At[cmd.ID] = a, clock()
 	}
 	return out, env, nil
 }

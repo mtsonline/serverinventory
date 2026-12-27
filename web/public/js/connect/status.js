@@ -20,6 +20,7 @@ const DETAILS = ['jump', 'no_access', 'conflict']; // states whose detail is a w
 function detail(s) {
   if (!s.detail) return null;
   if (s.state === 'no_access' && s.detail === 'address') return t('check.no_access_address');
+  if (s.state === 'unreachable' && s.detail === 'helper') return t('check.helper_silent');
   if (s.state === 'conflict') return s.detail.split(', ').map(k => t(`connection.${k}`)).join(', ');
   if (s.state === 'jump') return s.detail === 'gone' || s.detail === 'loop' ? t(`check.jump_${s.detail}`) : [t('check.jump_state'), ' ', stateBadge(s.detail.split(' ')[0])];
   return DETAILS.includes(s.state) ? s.detail : h('code', {}, s.detail);

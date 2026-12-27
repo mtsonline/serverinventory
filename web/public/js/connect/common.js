@@ -12,7 +12,7 @@ export const mayScan = () => canSomewhere(SCAN);
 /** All states a check can end in, with how much they matter. The sign tells the same as the colour. */
 export const STATES = {
   ok: 'good', partial: 'soft', key_changed: 'critical', key_rejected: 'hard', login_failed: 'hard', unreachable: 'hard', jump: 'hard', conflict: 'hard',
-  refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', key_new: 'none', new: 'none', off: 'none',
+  refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', no_helper: 'none', key_new: 'none', new: 'none', off: 'none',
 };
 const SIGNS = { good: '✓', soft: '◆', hard: '▲', critical: '✕', none: '○' };
 

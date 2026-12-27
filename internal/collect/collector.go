@@ -175,6 +175,7 @@ func scanTarget(r pgx.CollectableRow) (*target, error) {
 func (c *Collector) claim(ctx context.Context, running int) ([]*target, error) {
 	rows, err := c.Pool.Query(ctx, `UPDATE host_checks k SET lease_until = now() + $2::interval, started_at = now() FROM hosts h WHERE h.id = k.host_id AND k.host_id IN (
 		SELECT q.host_id FROM host_checks q JOIN hosts x ON x.id=q.host_id WHERE x.deleted_at IS NULL AND q.next_at <= now() AND (q.lease_until IS NULL OR q.lease_until < now())
+		AND NOT EXISTS (SELECT 1 FROM helpers f WHERE f.host_id=q.host_id AND f.used AND f.seen_at > now() - `+helperSilent+`)
 		ORDER BY q.asked_at IS NULL, q.next_at LIMIT greatest(0, (SELECT check_parallel FROM settings) - $1) FOR UPDATE OF q SKIP LOCKED) RETURNING `+targetCols, running, leaseTime)
 	if err != nil {
 		return nil, err
@@ -190,7 +191,7 @@ func (c *Collector) check(ctx context.Context, t *target) {
 	// a stop of the program must not lose the result, nor leave the host marked as running
 	save, done := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer done()
-	if ctx.Err() != nil && err != nil {
+	if ctx.Err() != nil && err != nil || errors.Is(err, errByHelper) {
 		if _, err := c.Pool.Exec(save, `UPDATE host_checks SET lease_until=NULL WHERE host_id=$1 AND lease_until=$2`, t.ID, t.Lease); err != nil {
 			slog.Error("give back a check", "host", t.ID, "err", err)
 		}
@@ -212,7 +213,7 @@ func (c *Collector) check(ctx context.Context, t *target) {
 			r = result{state: "error", detail: "internal error, see the log of the collector"}
 		}
 	}
-	if err := c.record(save, t, r); err != nil {
+	if err := record(save, c.Pool, t, r); err != nil {
 		slog.Error("record a check", "host", t.ID, "err", err)
 	}
 }
@@ -247,7 +248,7 @@ func wait(state string, failures, minutes int) time.Duration {
 }
 
 // record writes the end of a check and plans the next one.
-func (c *Collector) record(ctx context.Context, t *target, r result) error {
+func record(ctx context.Context, pool *pgxpool.Pool, t *target, r result) error {
 	failures, skip := 0, 0
 	if !r.good() {
 		failures, skip = t.Failures+1, t.Skip
@@ -256,7 +257,7 @@ func (c *Collector) record(ctx context.Context, t *target, r result) error {
 		}
 	}
 	var minutes int
-	if err := c.Pool.QueryRow(ctx, `SELECT check_minutes FROM settings`).Scan(&minutes); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT check_minutes FROM settings`).Scan(&minutes); err != nil {
 		return err
 	}
 	var cred *int64
@@ -265,7 +266,7 @@ func (c *Collector) record(ctx context.Context, t *target, r result) error {
 	}
 	// Asked for or settings changed while it was running: again at once. Without a lease it was
 	// only used as a jump host: a check somebody asked for is still to come.
-	_, err := c.Pool.Exec(ctx, `UPDATE host_checks SET state=$3, detail=$4, state_at=CASE WHEN state=$3 THEN state_at ELSE now() END, finished_at=now(),
+	_, err := pool.Exec(ctx, `UPDATE host_checks SET state=$3, detail=$4, state_at=CASE WHEN state=$3 THEN state_at ELSE now() END, finished_at=now(),
 		ok_at=CASE WHEN $5 THEN now() ELSE ok_at END, failures=$6, skip=$7, credential_id=coalesce((SELECT id FROM credentials WHERE id=$8), credential_id), os=CASE WHEN $9='' THEN os ELSE $9 END,
 		next_at=CASE WHEN $2::timestamptz IS NULL AND asked_at IS NOT NULL THEN next_at WHEN $2 IS NOT NULL AND (asked_at > started_at OR next_at > started_at) THEN now() ELSE now() + $10::interval END,
 		asked_at=CASE WHEN $2 IS NULL OR asked_at > started_at THEN asked_at END, lease_until=NULL
@@ -276,6 +277,9 @@ func (c *Collector) record(ctx context.Context, t *target, r result) error {
 
 // examine logs in to a host and lets all modules read.
 func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int64, partial bool, err error) {
+	if err := c.byHelper(ctx, t.ID); err != nil {
+		return "", 0, false, err
+	}
 	if err := c.chain(ctx, t.ID); err != nil {
 		return "", 0, false, err
 	}
@@ -287,19 +291,20 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 	if _, err := c.Pool.Exec(ctx, `UPDATE credentials SET used_at=now() WHERE id=$1`, l.cred.ID); err != nil {
 		return "", 0, false, err
 	}
-	rested, err := c.rested(ctx, t.ID)
+	rested, err := rested(ctx, c.Pool, t.ID)
 	if err != nil {
 		return "", 0, false, err
 	}
-	err = probe.Examine(ctx, l, func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
-		func(m *probe.Module) bool { return time.Since(rested[m.ID]) < time.Duration(m.Hours)*time.Hour },
-		func(r probe.Result) error {
+	err = probe.Check{Runner: l,
+		Sums:  func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
+		Rests: func(m *probe.Module) bool { return rests(m.Manifest, rested) },
+		Keep: func(r probe.Result) error {
 			if r.Module == "system" {
 				os, _ = r.Values["os_name"].(string)
 			}
 			partial = partial || r.Partial()
 			return Store(ctx, c.Pool, t.ID, r)
-		})
+		}}.Do(ctx)
 	var broken *lost
 	var unknown *probe.Unsupported
 	switch {
@@ -317,8 +322,8 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 
 // rested says when the modules last read a host, without those that have to
 // run again: somebody asked for a check, or it is due.
-func (c *Collector) rested(ctx context.Context, host int64) (map[string]time.Time, error) {
-	rows, err := c.Pool.Query(ctx, `SELECT r.module, r.checked_at FROM host_results r JOIN host_checks k ON k.host_id=r.host_id WHERE r.host_id=$1 AND k.asked_at IS NULL`, host)
+func rested(ctx context.Context, pool *pgxpool.Pool, host int64) (map[string]time.Time, error) {
+	rows, err := pool.Query(ctx, `SELECT r.module, r.checked_at FROM host_results r JOIN host_checks k ON k.host_id=r.host_id WHERE r.host_id=$1 AND k.asked_at IS NULL`, host)
 	if err != nil {
 		return nil, err
 	}

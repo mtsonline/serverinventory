@@ -43,6 +43,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/manage"
 	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/push"
+	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
 	"github.com/mtsonline/serverinventory/internal/versions"
@@ -124,6 +125,7 @@ func newEnv(t *testing.T) *env {
 	s := &server.Server{Auth: e.auth, Manage: e.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: "test", Wake: func() {}, Push: e.push, Inventory: e.inv,
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	s.Connect = &connect.Service{Pool: pool}
+	s.Remote = &remote.Service{Pool: pool}
 	s.Warn = &warn.Service{Pool: pool}
 	s.Versions = versions.New(pool)
 	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"

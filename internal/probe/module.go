@@ -310,6 +310,79 @@ func Clean(s string, n int) string {
 	return s
 }
 
+// Report is a result as a helper sends it.
+type Report struct {
+	Module string                     `json:"module"`
+	Values map[string]json.RawMessage `json:"values"`
+	Unread map[string]string          `json:"unread"`
+}
+
+var reasons = []string{"needs_root", "part_root", "denied", "failed", "timeout", "too_large", "incomplete"}
+
+// Result checks a report like the answers of a host: only fields of the
+// manifest, in their type, and reasons that exist.
+func (r Report) Result() (Result, bool) {
+	m := Find(r.Module)
+	if m == nil {
+		return Result{}, false
+	}
+	v := Values{}
+	for _, f := range m.Fields {
+		raw, there := r.Values[f.ID]
+		if !there {
+			continue
+		}
+		if f.Type != "table" {
+			x, ok := plain(raw)
+			if !ok {
+				return Result{}, false
+			}
+			v[f.ID] = x
+			continue
+		}
+		var in []map[string]json.RawMessage
+		if json.Unmarshal(raw, &in) != nil || in == nil {
+			return Result{}, false
+		}
+		rows := make([]Row, 0, len(in))
+		for _, r := range in {
+			row := Row{}
+			for _, c := range f.Columns {
+				if raw, there := r[c.ID]; there {
+					x, ok := plain(raw)
+					if !ok {
+						return Result{}, false
+					}
+					row[c.ID] = x
+				}
+			}
+			rows = append(rows, row)
+		}
+		v[f.ID] = rows
+	}
+	unread := map[string]string{}
+	for _, f := range m.Fields {
+		if reason, there := r.Unread[f.ID]; there {
+			if !slices.Contains(reasons, reason) {
+				return Result{}, false
+			}
+			unread[f.ID] = reason
+		}
+	}
+	return Result{Module: m.ID, Values: m.check(v), Unread: unread}, true
+}
+
+// plain is a text or a whole number.
+func plain(raw json.RawMessage) (any, bool) {
+	var s string
+	if json.Unmarshal(raw, &s) == nil && len(raw) > 0 && raw[0] == '"' {
+		return s, true
+	}
+	var n int64
+	err := json.Unmarshal(raw, &n)
+	return n, err == nil && string(raw) != "null"
+}
+
 const (
 	maxText = 500  // characters of one value
 	maxRows = 2000 // rows of one table

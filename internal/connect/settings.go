@@ -16,7 +16,7 @@ import (
 // Settings of a connection at one place. nil: nothing set here, the next
 // wider place decides (host, list, smallest network, larger networks, everywhere).
 type Settings struct {
-	Method      *string  `json:"method"` // ssh, off
+	Method      *string  `json:"method"` // ssh, helper, off
 	Port        *int     `json:"port"`
 	Route       *string  `json:"route"` // direct, jump
 	JumpHost    *int64   `json:"jump_host_id"`
@@ -70,7 +70,7 @@ func (s *Service) Settings(ctx context.Context, p *auth.Principal, kind string, 
 }
 
 func (in *Settings) clean(everywhere bool) error {
-	bad := in.Method != nil && *in.Method != "ssh" && *in.Method != "off" ||
+	bad := in.Method != nil && !slices.Contains([]string{"ssh", "helper", "off"}, *in.Method) ||
 		in.Port != nil && (*in.Port < 1 || *in.Port > 65535) ||
 		in.Route != nil && *in.Route != "direct" && *in.Route != "jump" ||
 		(in.Route != nil && *in.Route == "jump") != (in.JumpHost != nil) ||
@@ -145,6 +145,24 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 		}
 		return audit.Log(ctx, tx, p.UserID, "connection.save", entity, id, before, in)
 	})
+}
+
+// UseHelper sets at the host itself that its helper checks it, or takes that
+// back: then the settings of its lists and networks count again.
+func UseHelper(ctx context.Context, tx pgx.Tx, host int64, on bool) error {
+	var err error
+	if on {
+		_, err = tx.Exec(ctx, `INSERT INTO connections (host_id, method) VALUES ($1, 'helper') ON CONFLICT (host_id, list_id, network_id) DO UPDATE SET method='helper', updated_at=now()`, host)
+	} else {
+		if _, err = tx.Exec(ctx, `UPDATE connections SET method=NULL, updated_at=now() WHERE host_id=$1 AND method='helper'`, host); err == nil {
+			_, err = tx.Exec(ctx, `DELETE FROM connections WHERE host_id=$1 AND num_nonnulls(method, port, route, legacy) = 0 AND NOT own_credentials`, host)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE host_checks SET next_at=clock_timestamp(), failures=0, skip=0 WHERE host_id=$1`, host)
+	return err
 }
 
 // Source says where a setting comes from.

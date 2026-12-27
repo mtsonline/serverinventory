@@ -27,6 +27,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
 	"github.com/mtsonline/serverinventory/internal/push"
+	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
 )
@@ -49,6 +50,7 @@ type Server struct {
 	Push       *push.Service
 	Inventory  *inventory.Service
 	Connect    *connect.Service
+	Remote     *remote.Service
 	Warn       *warn.Service
 	Notice     *notice.Service
 	Versions   *versions.Service
@@ -56,6 +58,8 @@ type Server struct {
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
 	devices    *limiter           // adding devices for notifications, per account
+
+	reports chan struct{} // reports of helpers read at the same time
 
 	routes []string // patterns of the API
 }
@@ -77,6 +81,7 @@ func (s *Server) Handler() http.Handler {
 	// the tokens themselves are far too long to guess.
 	s.tokens = newLimiter(300, time.Minute)
 	s.devices = newLimiter(20, time.Minute)
+	s.reports = make(chan struct{}, 8)
 	m := http.NewServeMux()
 	s.routes = nil
 	h := func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error) {
@@ -150,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/v1/groups/{gid}", s.fresh(s.deleteGroup))
 	s.inventoryRoutes(h)
 	s.connectRoutes(h)
+	s.helperRoutes(h)
 	s.warnRoutes(h)
 	s.noticeRoutes(h)
 	s.routes = append(s.routes, "GET /api/v1/openapi.json")
@@ -178,7 +184,11 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		if s.Auth.BaseURL.Scheme == "https" {
 			hd.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		limit := int64(maxBody)
+		if r.URL.Path == reportPath {
+			limit = maxReport
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		safe := r.Method == http.MethodGet || r.Method == http.MethodHead
 		var p *auth.Principal
 		if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {

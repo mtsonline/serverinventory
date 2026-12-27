@@ -1981,6 +1981,7 @@
         "off",
         "conflict",
         "no_access",
+        "no_helper",
         "key_new",
         "key_changed",
         "key_rejected",
@@ -2393,6 +2394,7 @@
         "off",
         "conflict",
         "no_access",
+        "no_helper",
         "key_new",
         "key_changed",
         "key_rejected",
@@ -6868,6 +6870,462 @@
      }
     }
    }
+  },
+  "/helpers": {
+   "get": {
+    "operationId": "helpers",
+    "summary": "Codes for many hosts and helpers that wait for a decision (connect.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HelperOverview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper-codes": {
+   "post": {
+    "operationId": "makeHelperCode",
+    "summary": "Make a code with which helpers join; shown only once (connect.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HelperCodeNew"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HelperCodeMade"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper-codes/{id}": {
+   "delete": {
+    "operationId": "deleteHelperCode",
+    "summary": "End a code for many hosts; helpers that joined stay (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helpers/{id}/confirm": {
+   "post": {
+    "operationId": "confirmHelper",
+    "summary": "Give a waiting helper its host (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "host_id"
+        ],
+        "properties": {
+         "host_id": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helpers/{id}": {
+   "delete": {
+    "operationId": "removeHelper",
+    "summary": "Throw a helper out; its token does not work any more (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/helper": {
+   "get": {
+    "operationId": "hostHelper",
+    "summary": "The helper of a host, null if there is none (connect.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "helper": {
+           "oneOf": [
+            {
+             "$ref": "#/components/schemas/Helper"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/join": {
+   "post": {
+    "operationId": "helperJoin",
+    "summary": "For the helper program: trade a code for a token",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "type": "object",
+          "required": [
+           "code"
+          ],
+          "properties": {
+           "code": {
+            "type": "string"
+           }
+          }
+         },
+         {
+          "$ref": "#/components/schemas/HelperAbout"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "token": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/next": {
+   "post": {
+    "operationId": "helperNext",
+    "summary": "For the helper program: is a check due?",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HelperAbout"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "waiting": {
+           "type": "boolean"
+          },
+          "check": {
+           "type": "boolean"
+          },
+          "rest": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/report": {
+   "post": {
+    "operationId": "helperReport",
+    "summary": "For the helper program: the result of one check module (at most 32 MiB)",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "module",
+         "values",
+         "unread"
+        ],
+        "properties": {
+         "module": {
+          "type": "string"
+         },
+         "values": {
+          "type": "object"
+         },
+         "unread": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/done": {
+   "post": {
+    "operationId": "helperDone",
+    "summary": "For the helper program: the check has ended",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "problem": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/checksums": {
+   "get": {
+    "operationId": "helperChecksums",
+    "summary": "For the helper program: official checksums of a WordPress version",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "version",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "locale",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "files": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "additionalProperties": {
+            "type": "string"
+           }
+          },
+          "wait": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/leave": {
+   "post": {
+    "operationId": "helperLeave",
+    "summary": "For the helper program: it is being uninstalled",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -8168,6 +8626,7 @@
        "off",
        "conflict",
        "no_access",
+       "no_helper",
        "key_new",
        "key_changed",
        "key_rejected",
@@ -9213,6 +9672,7 @@
        {
         "enum": [
          "ssh",
+         "helper",
          "off"
         ]
        },
@@ -9274,6 +9734,7 @@
      "method": {
       "enum": [
        "ssh",
+       "helper",
        "off"
       ]
      },
@@ -9463,6 +9924,7 @@
        "off",
        "conflict",
        "no_access",
+       "no_helper",
        "key_new",
        "key_changed",
        "key_rejected",
@@ -11553,6 +12015,156 @@
      "flaw_list",
      "flaws_more"
     ]
+   },
+   "HelperAbout": {
+    "type": "object",
+    "properties": {
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "root": {
+      "type": "boolean"
+     }
+    }
+   },
+   "HelperCodeNew": {
+    "type": "object",
+    "properties": {
+     "host_id": {
+      "type": "integer",
+      "description": "0: for many hosts; what joins has to be confirmed"
+     },
+     "name": {
+      "type": "string"
+     },
+     "uses": {
+      "type": "integer"
+     },
+     "hours": {
+      "type": "integer"
+     }
+    }
+   },
+   "HelperCodeMade": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "HelperCode": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "uses_left": {
+      "type": "integer"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     }
+    }
+   },
+   "Helper": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host_id": {
+      "type": "integer"
+     },
+     "host_name": {
+      "type": "string"
+     },
+     "code_name": {
+      "type": "string"
+     },
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "root": {
+      "type": "boolean"
+     },
+     "address": {
+      "type": "string"
+     },
+     "used": {
+      "type": "boolean"
+     },
+     "joined_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "seen_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "silent": {
+      "type": "boolean"
+     },
+     "known_host_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "HelperOverview": {
+    "type": "object",
+    "properties": {
+     "codes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/HelperCode"
+      }
+     },
+     "waiting": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Helper"
+      }
+     },
+     "waiting_total": {
+      "type": "integer"
+     },
+     "active": {
+      "type": "integer"
+     },
+     "silent": {
+      "type": "integer"
+     }
+    }
    }
   },
   "responses": {
@@ -11587,6 +12199,12 @@
     "type": "http",
     "scheme": "bearer",
     "description": "API key from the profile (si_…)"
+   },
+   "helper": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "Authorization",
+    "description": "“Helper sih_…”: token of the helper of one host"
    }
   }
  }
