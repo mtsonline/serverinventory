@@ -1,12 +1,12 @@
 // The data protection overview: what runs where, who is responsible, with which data, and what is missing.
-import { h, uid } from '../dom.js?v=0.13.0';
-import { get } from '../api.js?v=0.13.0';
-import { t, fmtDate } from '../i18n.js?v=0.13.0';
-import { formError, errBox } from '../ui.js?v=0.13.0';
-import { seesContacts } from '../inventory/common.js?v=0.13.0';
-import { createList, listHref } from '../lists/list.js?v=0.13.0';
-import { num } from '../lists/shares.js?v=0.13.0';
-import { DATA, GAPS, KINDS, LEGAL, SPECIAL, gaps, manyDialog, names, privacyHref, reviewed, said } from './common.js?v=0.13.0';
+import { h, uid } from '../dom.js?v=0.14.0';
+import { get } from '../api.js?v=0.14.0';
+import { t, fmtDate } from '../i18n.js?v=0.14.0';
+import { formError, errBox } from '../ui.js?v=0.14.0';
+import { seesContacts } from '../inventory/common.js?v=0.14.0';
+import { createList, listHref } from '../lists/list.js?v=0.14.0';
+import { num } from '../lists/shares.js?v=0.14.0';
+import { DATA, GAPS, KINDS, LEGAL, SPECIAL, gaps, manyDialog, names, privacyHref, reviewed, said } from './common.js?v=0.14.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 

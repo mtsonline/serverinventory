@@ -49,6 +49,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
 	"github.com/mtsonline/serverinventory/web"
@@ -134,6 +135,7 @@ func newEnv(t *testing.T) *env {
 	s.Warn = &warn.Service{Pool: pool}
 	s.Folders = &folders.Service{Pool: pool}
 	s.Privacy = &privacy.Service{Pool: pool}
+	s.Sources = &sources.Service{Pool: pool, Inventory: e.inv, Privacy: s.Privacy}
 	s.Versions = versions.New(pool)
 	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"
 	s.Versions.OSV, s.Versions.DockerHub = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own

@@ -20,6 +20,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/probe"
+	"github.com/mtsonline/serverinventory/internal/sources"
 )
 
 const (
@@ -373,6 +374,8 @@ type Task struct {
 	Rest    []string `json:"rest"` // modules that read not long ago
 	// Watches are the folders to read. The helper takes nothing but their names, and only in the strict form.
 	Watches []probe.Watch `json:"watches"`
+	// Texts are the folders that are a source for suggestions, in the strict form, too.
+	Texts []string `json:"texts"`
 }
 
 // caller is the helper behind a token.
@@ -424,7 +427,7 @@ func (s *Service) Next(ctx context.Context, token string, about About, address s
 	if err != nil {
 		return nil, err
 	}
-	out := &Task{Waiting: host == nil, Rest: []string{}, Watches: []probe.Watch{}}
+	out := &Task{Waiting: host == nil, Rest: []string{}, Watches: []probe.Watch{}, Texts: []string{}}
 	if !due {
 		return out, nil
 	}
@@ -442,7 +445,10 @@ func (s *Service) Next(ctx context.Context, token string, about About, address s
 	if out.Rest, err = collect.Resting(ctx, s.Pool, *host); err != nil {
 		return out, err
 	}
-	out.Watches, err = folders.Due(ctx, s.Pool, *host)
+	if out.Watches, err = folders.Due(ctx, s.Pool, *host); err != nil {
+		return out, err
+	}
+	out.Texts, err = sources.DueFolders(ctx, s.Pool, *host)
 	return out, err
 }
 
@@ -457,6 +463,23 @@ func (s *Service) Folder(ctx context.Context, token string, in probe.Folder) err
 		return apperr.BadRequest("err.helper_report")
 	}
 	ok, err = collect.KeepLeased(ctx, s.Pool, host, f)
+	if err == nil && !ok {
+		return apperr.Conflict("err.helper_not_asked")
+	}
+	return err
+}
+
+// Texts takes what a helper read in a folder that is a source.
+func (s *Service) Texts(ctx context.Context, token string, in probe.Texts) error {
+	host, err := s.active(ctx, token)
+	if err != nil {
+		return err
+	}
+	t, ok := in.Checked()
+	if !ok {
+		return apperr.BadRequest("err.helper_report")
+	}
+	ok, err = collect.KeepTextsLeased(ctx, s.Pool, host, t)
 	if err == nil && !ok {
 		return apperr.Conflict("err.helper_not_asked")
 	}

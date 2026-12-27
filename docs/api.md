@@ -334,6 +334,22 @@ curl -sf -H "$H" "$B/privacy/hosts" -d "{\"ids\":[$HOST],\"fields\":[\"personal\
   in `conflicts` und in `missing`.
 - Das Recht `privacy.view` reicht ohne `inventory.view`. Namen von Zuständigen gibt es nur mit `inventory.contacts.read`.
 
+## Quellen und Vorschläge
+
+```sh
+curl -sf -H "$H" "$B/sources"                                     # Quellen mit Zustand (Recht sources.edit)
+curl -sf -H "$H" "$B/suggestions?what=contact&network=$NET"       # offene Vorschläge; state=accepted, dismissed
+curl -sf -H "$H" "$B/suggestions?host=$HOST"                      # für einen Server und seine Webseiten; site=…: nur eine
+```
+
+- Anlegen und Ändern einer Quelle (`POST /sources`, `PUT /sources/{id}`) und das Bestätigen eines Git-Servers brauchen eine frische
+  Anmeldung, gehen also nicht mit einem API-Schlüssel. `POST /sources/{id}/read` liest sie, sobald der Sammler Zeit hat.
+- `POST /suggestions` mit `{"ids":[…],"action":"accept"}` übernimmt, `dismiss` verwirft, `reopen` holt Verworfenes zurück. Übernehmen
+  braucht dieselben Rechte wie das Eintragen von Hand. Die Antwort nennt `done` und `left`: Dort ist schon etwas anderes eingetragen,
+  oder mehrere Kontakte passen. Mit `"replace":true` wird es ersetzt, mit `contact_id` gewählt, wer gemeint ist (0: neu anlegen).
+- Vorschläge zu Zuständigen und alle Ausschnitte gibt es nur mit `inventory.contacts.read`.
+- `POST /sites/{id}/visit` liest Impressum und Kontaktseite einer Webseite neu; `GET` zeigt, wie der letzte Besuch ausging.
+
 ## Auswertungen
 
 ```sh

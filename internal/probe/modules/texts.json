@@ -1,0 +1,78 @@
+{
+ "id": "texts",
+ "name": {
+  "de": "Ordner mit Texten (Quelle für Vorschläge)",
+  "en": "Folders with texts (source for suggestions)"
+ },
+ "version": "1.0.0",
+ "commands": [
+  {
+   "id": "uname",
+   "run": "uname -sr"
+  },
+  {
+   "id": "linux",
+   "run": "nice -n 19 find -H {each} -xdev -type f '(' -name '*.md' -o -name '*.markdown' -o -name '*.txt' -o -name '*.rst' -o -name '*.adoc' -o -name '*.org' -o -name '*.html' -o -name '*.htm' -o -name '*.conf' -o -name '*.cfg' -o -name '*.ini' -o -name '*.toml' -o -name '*.yml' -o -name '*.yaml' -o -name '*.vhost' -o -name '*.caddy' -o -name '*.tf' -o -name '*.zone' -o -name '*.com' -o -name '*.at' -o -name '*.de' -o -name '*.net' -o -name '*.eu' -o -name 'README*' -o -name 'Caddyfile' -o -name 'CODEOWNERS' ')' '(' -size -262145c -exec grep -Hn '' '{}' + -o -print ')'",
+   "system": "Linux",
+   "optional": true,
+   "each": "texts",
+   "single": true,
+   "large": true,
+   "minutes": 3,
+   "strict": true,
+   "nothing": 1
+  },
+  {
+   "id": "freebsd",
+   "run": "nice -n 19 find -H {each} -xdev -type f '(' -name '*.md' -o -name '*.markdown' -o -name '*.txt' -o -name '*.rst' -o -name '*.adoc' -o -name '*.org' -o -name '*.html' -o -name '*.htm' -o -name '*.conf' -o -name '*.cfg' -o -name '*.ini' -o -name '*.toml' -o -name '*.yml' -o -name '*.yaml' -o -name '*.vhost' -o -name '*.caddy' -o -name '*.tf' -o -name '*.zone' -o -name '*.com' -o -name '*.at' -o -name '*.de' -o -name '*.net' -o -name '*.eu' -o -name 'README*' -o -name 'Caddyfile' -o -name 'CODEOWNERS' ')' '(' -size -262145c -exec grep -Hn '' '{}' + -o -print ')'",
+   "system": "FreeBSD",
+   "optional": true,
+   "each": "texts",
+   "single": true,
+   "large": true,
+   "minutes": 3,
+   "strict": true,
+   "nothing": 1
+  },
+  {
+   "id": "mac",
+   "run": "nice -n 19 find -H {each} -xdev -type f '(' -name '*.md' -o -name '*.markdown' -o -name '*.txt' -o -name '*.rst' -o -name '*.adoc' -o -name '*.org' -o -name '*.html' -o -name '*.htm' -o -name '*.conf' -o -name '*.cfg' -o -name '*.ini' -o -name '*.toml' -o -name '*.yml' -o -name '*.yaml' -o -name '*.vhost' -o -name '*.caddy' -o -name '*.tf' -o -name '*.zone' -o -name '*.com' -o -name '*.at' -o -name '*.de' -o -name '*.net' -o -name '*.eu' -o -name 'README*' -o -name 'Caddyfile' -o -name 'CODEOWNERS' ')' '(' -size -262145c -exec grep -Hn '' '{}' + -o -print ')'",
+   "system": "Darwin",
+   "optional": true,
+   "each": "texts",
+   "single": true,
+   "large": true,
+   "minutes": 3,
+   "strict": true,
+   "nothing": 1
+  },
+  {
+   "id": "windows",
+   "run": "$r='{each}'; if (-not (Test-Path -LiteralPath $r)) { exit 3 }; $e=@('*.md','*.markdown','*.txt','*.rst','*.adoc','*.org','*.html','*.htm','*.conf','*.cfg','*.ini','*.toml','*.yml','*.yaml','*.vhost','*.caddy','*.tf','*.zone','*.com','*.at','*.de','*.net','*.eu','README*','Caddyfile','CODEOWNERS'); Get-ChildItem -LiteralPath $r -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $m=$_.Name; -not $_.PSIsContainer -and -not ($_.Attributes -band 1024) -and @($e | Where-Object { $m -like $_ }).Count } | ForEach-Object { $p=$_.FullName; if ($_.Length -gt 262144) { $p } else { try { $n=0; foreach ($l in [IO.File]::ReadAllLines($p)) { $n++; $p + ':' + $n + ':' + $l } } catch { $p } } }",
+   "system": "Windows",
+   "optional": true,
+   "each": "texts",
+   "single": true,
+   "large": true,
+   "minutes": 3,
+   "strict": true,
+   "nothing": 3
+  }
+ ],
+ "fields": [
+  {
+   "id": "texts",
+   "label": {
+    "de": "Texte mit Angaben zu Servern und Webseiten, ohne Zeilen mit Zugangsdaten",
+    "en": "Texts about servers and websites, without lines with login data"
+   },
+   "type": "text",
+   "from": [
+    "linux",
+    "freebsd",
+    "mac",
+    "windows"
+   ]
+  }
+ ]
+}

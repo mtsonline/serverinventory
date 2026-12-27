@@ -34,6 +34,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/remote"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/vault"
 	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
@@ -120,7 +121,7 @@ func runCollector(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return (&collect.Collector{Pool: pool, Key: key, Version: version, App: cfg.App}).Run(ctx)
+	return (&collect.Collector{Pool: pool, Key: key, Version: version, App: cfg.App, Sources: cfg.Sources}).Run(ctx)
 }
 
 func collectorKey() error {
@@ -241,8 +242,9 @@ func serve(ctx context.Context) error {
 			}
 		}
 	}()
+	protection := &privacy.Service{Pool: a.manage.Pool}
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Privacy: &privacy.Service{Pool: a.manage.Pool}, Versions: online, Notice: notices, Layout: layouts}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Privacy: protection, Sources: &sources.Service{Pool: a.manage.Pool, Inventory: a.inv, Privacy: protection}, Versions: online, Notice: notices, Layout: layouts}
 	handler := s.Handler() // it also tells the reports how to read the lists
 	go layouts.Run(ctx)
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second,

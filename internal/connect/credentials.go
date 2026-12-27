@@ -163,6 +163,17 @@ func (in *CredentialInput) newKey() (private string, public ssh.PublicKey, err e
 	return string(pem.EncodeToMemory(block)), signer.PublicKey(), nil
 }
 
+// NewKey makes a key pair for a login: the private key in the OpenSSH format
+// and the line for the other side.
+func NewKey() (private, public string, err error) {
+	in := CredentialInput{Generate: "ed25519"}
+	private, key, err := in.newKey()
+	if err != nil {
+		return "", "", err
+	}
+	return private, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))), nil
+}
+
 func parseKey(text, passphrase string) (any, error) {
 	if len(text) > 32<<10 {
 		return nil, apperr.BadRequest("err.credential_key")

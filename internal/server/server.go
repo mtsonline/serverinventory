@@ -31,6 +31,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/privacy"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/remote"
+	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
 )
@@ -57,6 +58,7 @@ type Server struct {
 	Warn       *warn.Service
 	Folders    *folders.Service
 	Privacy    *privacy.Service
+	Sources    *sources.Service
 	Notice     *notice.Service
 	Layout     *layout.Service
 	Versions   *versions.Service
@@ -174,6 +176,7 @@ func (s *Server) Handler() http.Handler {
 	s.warnRoutes(h)
 	s.folderRoutes(h)
 	s.privacyRoutes(h)
+	s.sourcesRoutes(h)
 	s.figuresRoutes(h)
 	s.noticeRoutes(h)
 	s.layoutRoutes(h)
@@ -204,7 +207,7 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			hd.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
 		limit := int64(maxBody)
-		if r.URL.Path == reportPath || r.URL.Path == folderPath {
+		if r.URL.Path == reportPath || r.URL.Path == folderPath || r.URL.Path == textsPath {
 			limit = maxReport
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)

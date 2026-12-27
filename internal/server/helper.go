@@ -17,6 +17,7 @@ const (
 
 	reportPath = "/api/v1/helper/report"
 	folderPath = "/api/v1/helper/folder"
+	textsPath  = "/api/v1/helper/texts"
 	maxReport  = 32 << 20 // e.g. the packages of all containers of a server
 )
 
@@ -36,6 +37,7 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("POST /api/v1/helper/next", s.token(helperScheme, s.helperNext))
 	h("POST "+reportPath, s.token(helperScheme, s.helperReport))
 	h("POST "+folderPath, s.token(helperScheme, s.helperFolder))
+	h("POST "+textsPath, s.token(helperScheme, s.helperTexts))
 	h("POST /api/v1/helper/done", s.token(helperScheme, s.helperDone))
 	h("GET /api/v1/helper/checksums", s.token(helperScheme, s.helperChecksums))
 	h("POST /api/v1/helper/leave", s.token(helperScheme, s.helperLeave))
@@ -123,6 +125,11 @@ func (s *Server) helperReport(w http.ResponseWriter, r *http.Request, token stri
 func (s *Server) helperFolder(w http.ResponseWriter, r *http.Request, token string) error {
 	var in probe.Folder
 	return s.large(w, r, token, &in, func() error { return s.Remote.Folder(r.Context(), token, in) })
+}
+
+func (s *Server) helperTexts(w http.ResponseWriter, r *http.Request, token string) error {
+	var in probe.Texts
+	return s.large(w, r, token, &in, func() error { return s.Remote.Texts(r.Context(), token, in) })
 }
 
 // large reads what a helper found out into in, and lets keep store it. It

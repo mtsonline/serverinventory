@@ -56,9 +56,21 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 }
 
+type txKey struct{}
+
+// Within returns a context whose calls of Tx become part of tx: several
+// changes that ask for a transaction of their own then succeed or fail together.
+func Within(ctx context.Context, tx pgx.Tx) context.Context {
+	return context.WithValue(ctx, txKey{}, tx)
+}
+
 // Tx runs fn in a transaction; commit on nil error, rollback otherwise.
 func Tx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
-	tx, err := pool.Begin(ctx)
+	begin := pool.Begin
+	if outer, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		begin = outer.Begin // a savepoint
+	}
+	tx, err := begin(ctx)
 	if err != nil {
 		return err
 	}

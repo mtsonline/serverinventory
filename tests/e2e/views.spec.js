@@ -507,7 +507,7 @@ test('all of it on a small screen, dark, in English', async ({ browser }) => {
   await page.addInitScript(() => localStorage.setItem('si-hosts-view', 'cards'));
   await loginByCommand(page, 'admin@example.com');
   await inEnglish(page, async () => {
-    for (const at of ['', 'search?q=schau', 'hosts?q=schau&group=updates', 'hosts?q=schau&view=chart&group=level', 'sites?q=schau&view=chart&group=certificate', 'updates', 'changes?q=schau', 'calendar', 'calendar?view=month', 'history', 'warnings', 'view/critical', 'views', 'setup', 'reports', 'admin/presets', 'admin/presets/new']) {
+    for (const at of ['', 'search?q=schau', 'hosts?q=schau&group=updates', 'hosts?q=schau&view=chart&group=level', 'sites?q=schau&view=chart&group=certificate', 'updates', 'changes?q=schau', 'calendar', 'calendar?view=month', 'history', 'warnings', 'view/critical', 'views', 'suggestions', 'sources', 'setup', 'reports', 'admin/presets', 'admin/presets/new']) {
       await page.goto(`/#/${at}`);
       await expect(page.locator('h1')).toBeVisible();
       await page.waitForLoadState('networkidle');

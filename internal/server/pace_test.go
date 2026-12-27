@@ -66,6 +66,10 @@ func TestPace(t *testing.T) {
 		`INSERT INTO privacy (host_id, personal) SELECT id, 'yes' FROM hosts WHERE id % 3 = 0`,
 		`INSERT INTO privacy (site_id, personal, data, retention) SELECT id, 'yes', '{contact,account}', '3 Jahre' FROM sites WHERE id % 2 = 0`,
 		`INSERT INTO duties (contact_id, duty, list_id) SELECT (SELECT min(id) FROM contacts) + 1, 'business', l.id FROM host_lists l`,
+		`INSERT INTO sources (name, kind, path) VALUES ('Doku', 'folder', 'doku')`,
+		`INSERT INTO suggestions (site_id, what, value, key) SELECT s.id, w, json_build_object('text', 'Zweck ' || s.id % 50, 'name', 'Person ' || s.id % 50, 'duty', 'technical'), sha256((w || s.id)::bytea) FROM sites s, unnest('{contact,purpose}'::text[]) w WHERE s.id % 2 = 0`,
+		`INSERT INTO suggestions (host_id, what, value, key, state) SELECT h.id, 'comment', json_build_object('text', 'Notiz ' || h.id), sha256(h.id::text::bytea), (ARRAY['open','accepted','dismissed'])[h.id % 3 + 1] FROM hosts h`,
+		`INSERT INTO suggestion_places (suggestion_id, source_id, file, line, excerpt) SELECT g.id, q.id, 'server/web' || n || '.md', 12, 'Ausschnitt' FROM suggestions g, sources q, generate_series(1, 2) n`,
 		`ANALYZE`,
 	} {
 		e.exec(q)
@@ -94,7 +98,7 @@ func TestPace(t *testing.T) {
 		"/warnings/counts?by=rule", "/warnings/counts?by=level", "/warnings/counts?by=network", "/warnings/history", "/warnings/history?days=366", "/updates", "/updates?kind=security&sort=-name", "/updates?q=paket-1", fmt.Sprintf("/updates?network=%d", net),
 		"/folders", "/folders?state=changed", "/folders?state=ok&page=200", "/folders?q=server77", "/folders?path=/etc&sort=-read", "/folders?level=3&sort=host", "/folders/counts?by=state", "/folders/counts?by=path", "/folders/counts?by=network", "/folders/counts?by=list",
 		fmt.Sprintf("/folders?network=%d", net), fmt.Sprintf("/folders?list=%d", list), fmt.Sprintf("/folders?host=%d", host), fmt.Sprintf("/hosts/%d/watches", host), fmt.Sprintf("/folders/%d/changes", e.count(`SELECT max(id)::int FROM host_folders WHERE host_id=$1`, host)),
-		"/privacy", "/privacy?missing=any&sort=-missing", "/privacy?q=kunde77&page=2", "/privacy?kind=hosts&personal=yes", "/privacy?kind=apps&missing=none", "/privacy/counts?by=missing", "/privacy/counts?by=network&kind=hosts", "/privacy/areas", fmt.Sprintf("/privacy/hosts/%d", host),
+		"/privacy", "/privacy?missing=any&sort=-missing", "/privacy?q=kunde77&page=2", "/privacy?kind=hosts&personal=yes", "/privacy?kind=apps&missing=none", "/privacy/counts?by=missing", "/privacy/counts?by=network&kind=hosts", "/privacy/areas", "/suggestions", "/suggestions?what=contact&page=80", "/suggestions?q=person+7", "/suggestions?state=dismissed", "/suggestions?source=1", fmt.Sprintf("/suggestions?network=%d", net), fmt.Sprintf("/suggestions?list=%d", list), fmt.Sprintf("/suggestions?host=%d&limit=5", host), fmt.Sprintf("/privacy/hosts/%d", host),
 		"/changes", "/changes?days=7", "/calendar?days=90", "/changes?q=server77", "/changes?module=system&field=kernel", "/changes?module=gibtesnicht", "/calendar?from=" + time.Now().Format(time.DateOnly) + "&to=" + time.Now().AddDate(1, 0, 0).Format(time.DateOnly), "/search?q=server77", "/search?q=kunde", "/search?q=gibtesnicht", "/search?q=er",
 		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),
@@ -102,7 +106,7 @@ func TestPace(t *testing.T) {
 	for who, c := range map[string]*client{"all rights": a, "one network": b} {
 		all := append(slices.Clone(paths), "/me")
 		if who == "all rights" {
-			all = append(all, "/collector", "/credentials", "/contacts", "/audit")
+			all = append(all, "/sources", "/collector", "/credentials", "/contacts", "/audit")
 		}
 		for _, p := range all {
 			times := []time.Duration{}

@@ -15,3 +15,4 @@ POST /api/v1/outpost/about -- called by the outpost program, never by the interf
 POST /api/v1/outpost/leave -- called by the outpost program, never by the interface
 GET /api/v1/outpost/line -- called by the outpost program, never by the interface
 GET /api/v1/outpost/meet -- called by the collector, never by the interface
+POST /api/v1/helper/texts -- called by the helper program, never by the interface

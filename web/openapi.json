@@ -12756,6 +12756,484 @@
      }
     }
    }
+  },
+  "/sources": {
+   "get": {
+    "operationId": "sources",
+    "summary": "Sources with texts about servers and websites, without their secrets (sources.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Source"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createSource",
+    "summary": "Add a source. A folder on a server needs inventory.edit for this server (sources.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SourceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sources/{id}": {
+   "put": {
+    "operationId": "saveSource",
+    "summary": "Change a source (sources.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SourceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteSource",
+    "summary": "Delete a source with the open suggestions that stand only there; what was accepted stays (sources.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sources/{id}/read": {
+   "post": {
+    "operationId": "readSource",
+    "summary": "Read it as soon as possible; a folder on a server is read with a check of this server (sources.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sources/{id}/trust": {
+   "post": {
+    "operationId": "trustSourceKey",
+    "summary": "Confirm the key a Git server showed; nobody logs in there before (sources.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "fingerprint"
+        ],
+        "properties": {
+         "fingerprint": {
+          "type": "string",
+          "description": "the one that was looked at"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/suggestions": {
+   "get": {
+    "operationId": "suggestions",
+    "summary": "What was found in sources and on visited websites, those for one thing together (inventory.view; contacts only with inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "accepted",
+        "dismissed"
+       ]
+      },
+      "description": "default open"
+     },
+     {
+      "name": "what",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "contact",
+        "purpose",
+        "legal",
+        "retention",
+        "processor",
+        "comment"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in the name of the thing, its server or the suggestion"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "this server and its websites"
+     },
+     {
+      "name": "site",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this website"
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "found in this source"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "maximum": 200
+      },
+      "description": "default 50"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SuggestionPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "decideSuggestions",
+    "summary": "Accept, dismiss or reopen suggestions. Accepting enters them, with the same rights as entering them by hand: contact inventory.edit (a new contact also inventory.contacts.edit), comment inventory.comment, the others privacy.edit",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SuggestionDecision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "done": {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           }
+          },
+          "left": {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           },
+           "description": "still open: something else is entered there, or several contacts fit"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/visit": {
+   "get": {
+    "operationId": "siteVisit",
+    "summary": "How the last visit of the website went (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SiteVisit"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "visitSite",
+    "summary": "Read its legal notice and contact pages as soon as possible (connect.check)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/helper/texts": {
+   "post": {
+    "operationId": "helperTexts",
+    "summary": "For the helper program: texts in a folder it was asked to read, without passwords and keys",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "path",
+         "reason",
+         "files",
+         "skipped"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string",
+          "description": "'' for complete, incomplete, or why nothing could be read"
+         },
+         "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+           "type": "object",
+           "required": [
+            "name",
+            "text"
+           ],
+           "properties": {
+            "name": {
+             "type": "string",
+             "description": "path inside of the folder"
+            },
+            "text": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "skipped": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "too large or not readable"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -15233,6 +15711,13 @@
       ],
       "description": "also allow outdated algorithms"
      },
+     "visit": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "read legal notice and contact pages of websites nobody is responsible for"
+     },
      "credentials": {
       "type": [
        "array",
@@ -15288,6 +15773,10 @@
      "legacy": {
       "type": "boolean"
      },
+     "visit": {
+      "type": "boolean",
+      "description": "read legal notice and contact pages of websites nobody is responsible for"
+     },
      "credentials": {
       "type": "array",
       "items": {
@@ -15319,7 +15808,7 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/ConnectionSource"
       },
-      "description": "by setting: method, port, route, legacy, credentials"
+      "description": "by setting: method, port, route, legacy, visit, credentials"
      },
      "conflicts": {
       "type": "array",
@@ -19281,6 +19770,512 @@
        }
       ],
       "description": "null for lists and networks"
+     }
+    }
+   },
+   "SourcePlace": {
+    "type": "object",
+    "required": [
+     "kind",
+     "id"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "hosts",
+       "lists",
+       "networks",
+       "sites"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string",
+      "description": "only in answers"
+     }
+    }
+   },
+   "SourceInput": {
+    "type": "object",
+    "required": [
+     "name",
+     "kind",
+     "login",
+     "every_hours",
+     "enabled"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "git",
+       "folder",
+       "server"
+      ],
+      "description": "git: a repository, folder: a folder of the collector (below SI_SOURCES_DIR), server: a folder on a server, read with its check and never as root"
+     },
+     "url": {
+      "type": "string",
+      "description": "git only: https://… or ssh://… (git@host:path works too), without a password"
+     },
+     "branch": {
+      "type": "string",
+      "description": "'': the usual one"
+     },
+     "path": {
+      "type": "string",
+      "description": "only this folder; git: '' for all, server: absolute"
+     },
+     "on_host_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "kind server: the server with the folder"
+     },
+     "about": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SourcePlace"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "what the texts are about; null: everything, then only what a text names itself is found"
+     },
+     "login": {
+      "enum": [
+       "none",
+       "password",
+       "key"
+      ]
+     },
+     "username": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string",
+      "description": "a password or token for https; stays as it is when empty and address and user name are the same. It never comes back"
+     },
+     "new_key": {
+      "type": "boolean",
+      "description": "login key: replace the key pair"
+     },
+     "every_hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 720
+     },
+     "enabled": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Source": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "git",
+       "folder",
+       "server"
+      ]
+     },
+     "url": {
+      "type": "string"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "on": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SourcePlace"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "about": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SourcePlace"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "login": {
+      "enum": [
+       "none",
+       "password",
+       "key"
+      ]
+     },
+     "username": {
+      "type": "string"
+     },
+     "public_key": {
+      "type": "string",
+      "description": "line to enter at the Git server, for reading only"
+     },
+     "readable": {
+      "type": "boolean",
+      "description": "the secret was encrypted for the current key of the collector"
+     },
+     "host_key": {
+      "type": "string",
+      "description": "fingerprint of the confirmed key of the Git server"
+     },
+     "offered_key": {
+      "type": "string",
+      "description": "fingerprint of the key it showed and nobody has confirmed"
+     },
+     "every_hours": {
+      "type": "integer"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "state": {
+      "enum": [
+       "new",
+       "ok",
+       "partly",
+       "login",
+       "not_found",
+       "no_branch",
+       "no_folder",
+       "unreachable",
+       "elsewhere",
+       "certificate",
+       "host_key",
+       "too_large",
+       "key_lost",
+       "denied",
+       "unsupported",
+       "error"
+      ],
+      "description": "partly: files were too large, too many or not readable; their suggestions stay"
+     },
+     "reading": {
+      "type": "boolean"
+     },
+     "revision": {
+      "type": "string",
+      "description": "commit"
+     },
+     "files": {
+      "type": "integer"
+     },
+     "skipped": {
+      "type": "integer"
+     },
+     "open": {
+      "type": "integer",
+      "description": "suggestions nobody has decided about"
+     },
+     "tried_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "read_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "the last time it worked"
+     },
+     "next_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "SuggestionValue": {
+    "type": "object",
+    "properties": {
+     "duty": {
+      "enum": [
+       "technical",
+       "business",
+       "privacy"
+      ],
+      "description": "contact"
+     },
+     "unit": {
+      "type": "boolean",
+      "description": "contact: a team or company"
+     },
+     "name": {
+      "type": "string",
+      "description": "contact and processor"
+     },
+     "email": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string",
+      "description": "purpose, retention and comment"
+     },
+     "legal": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+       ]
+      },
+      "description": "letters of Art. 6 (1) GDPR"
+     }
+    }
+   },
+   "SuggestionPlace": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string",
+      "description": "its name; '': a visit of the website"
+     },
+     "file": {
+      "type": "string",
+      "description": "path, or the address of the page"
+     },
+     "line": {
+      "type": "integer"
+     },
+     "excerpt": {
+      "type": "string",
+      "description": "without passwords and keys; '' without inventory.contacts.read"
+     },
+     "verified": {
+      "type": "boolean",
+      "description": "false: read without a valid certificate"
+     },
+     "seen_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Suggestion": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "hosts",
+       "sites"
+      ]
+     },
+     "thing_id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "host_id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "string"
+     },
+     "what": {
+      "enum": [
+       "contact",
+       "purpose",
+       "legal",
+       "retention",
+       "processor",
+       "comment"
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/SuggestionValue"
+     },
+     "now": {
+      "type": "string",
+      "description": "what is entered so far and would be replaced; '' without privacy.view"
+     },
+     "state": {
+      "enum": [
+       "open",
+       "accepted",
+       "dismissed"
+      ]
+     },
+     "decided_by": {
+      "type": "string"
+     },
+     "decided_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "places": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SuggestionPlace"
+      }
+     },
+     "can_decide": {
+      "type": "boolean"
+     }
+    }
+   },
+   "SuggestionPage": {
+    "type": "object",
+    "properties": {
+     "suggestions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Suggestion"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
+   },
+   "SuggestionDecision": {
+    "type": "object",
+    "required": [
+     "ids",
+     "action"
+    ],
+    "properties": {
+     "ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+       "type": "integer"
+      }
+     },
+     "action": {
+      "enum": [
+       "accept",
+       "dismiss",
+       "reopen"
+      ]
+     },
+     "value": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SuggestionValue"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "accept, for a single one: with these changes"
+     },
+     "contact_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "accept, for a single one: this contact is meant; 0: a new one"
+     },
+     "replace": {
+      "type": "boolean",
+      "description": "accept: also where something else is entered"
+     }
+    }
+   },
+   "SiteVisit": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "enum": [
+       "new",
+       "ok",
+       "off",
+       "unreachable",
+       "elsewhere",
+       "refused",
+       "no_page",
+       "error"
+      ]
+     },
+     "possible": {
+      "type": "boolean",
+      "description": "it is still there, not in a container and its name leads to a page"
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "its server was checked and the website runs"
+     },
+     "wanted": {
+      "type": "boolean",
+      "description": "visits are switched on for its server"
+     },
+     "pages": {
+      "type": "integer",
+      "description": "read the last time"
+     },
+     "tried_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "read_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "the last time it worked"
+     },
+     "waiting": {
+      "type": "boolean",
+      "description": "asked for or running"
+     },
+     "can_ask": {
+      "type": "boolean"
      }
     }
    }

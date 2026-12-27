@@ -228,6 +228,15 @@ func read(ctx context.Context, q db.Querier, kind string, id int64) (*own, error
 	return o, err
 }
 
+// Own returns what is entered at a place itself. It checks no rights.
+func Own(ctx context.Context, q db.Querier, kind string, id int64) (Entry, error) {
+	o, err := read(ctx, q, kind, id)
+	if err != nil {
+		return Entry{}, err
+	}
+	return o.Entry, nil
+}
+
 // Change enters some fields for one or several things of a kind; the others
 // stay. Without fields it only says that somebody has looked at it.
 type Change struct {

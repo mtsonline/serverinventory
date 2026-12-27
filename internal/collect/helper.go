@@ -10,6 +10,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/probe"
+	"github.com/mtsonline/serverinventory/internal/sources"
 )
 
 // Checks by the helper on a host itself. They use the same queue as those of
@@ -95,6 +96,15 @@ func KeepLeased(ctx context.Context, pool *pgxpool.Pool, host int64, f probe.Fol
 	}
 	_, err = folders.Keep(ctx, pool, host, f)
 	return true, err
+}
+
+// KeepTextsLeased is sources.KeepFolder for a helper: only while it does a check.
+func KeepTextsLeased(ctx context.Context, pool *pgxpool.Pool, host int64, x probe.Texts) (bool, error) {
+	t, err := leased(ctx, pool, host)
+	if t == nil || err != nil {
+		return false, err
+	}
+	return true, sources.KeepFolder(ctx, pool, host, x)
 }
 
 // Finish ends the check of a helper. How it went follows from what it has

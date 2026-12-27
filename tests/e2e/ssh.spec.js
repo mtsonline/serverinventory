@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { loginByCommand, checkA11y, menu, track, writeRequests } from './helpers.js';
+import { loginByCommand, checkA11y, menu, sql, track, writeRequests } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(({ context }) => { track(context); });
@@ -683,6 +683,135 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(page.locator('#live')).toHaveText('Gespeichert.');
 });
 
+test('sources: add, confirm the Git server, suggestions, visit of a website', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Quellen');
+  await h1(page, 'Quellen');
+  await expect(page.getByText('Es gibt noch keine Quellen.')).toBeVisible();
+  const add = page.getByRole('button', { name: 'Quelle anlegen' }), row = (name) => page.getByRole('row', { name });
+
+  // a repository over SSH: the app makes a key, and waits until somebody knows the server
+  await add.click();
+  await dialog(page).getByLabel('Name', { exact: false }).first().fill('Betrieb');
+  await expect(dialog(page).getByLabel('Anmeldung').getByRole('option')).toHaveText(['Keine, das Repository ist öffentlich', 'Mit Passwort oder Token']);
+  await dialog(page).getByLabel('Adresse').fill('ssh://git@127.0.0.1:8093/betrieb.git');
+  await expect(dialog(page).getByLabel('Anmeldung').getByRole('option')).toHaveText(['Mit einem Schlüssel', 'Mit Passwort oder Token']);
+  await expect(dialog(page).getByRole('textbox', { name: /^Ordner/ })).toHaveCount(0);
+  await checkA11y(page, 'new source');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('heading', { name: 'Schlüssel für Betrieb' })).toBeVisible();
+  await expect(dialog(page).locator('code')).toHaveText(/^ssh-ed25519 /);
+  await checkA11y(page, 'key of a source');
+  await confirm(page, 'Schließen');
+  await expect(row(/^Betrieb/)).toContainText('Wartet auf Bestätigung des Git-Servers', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Schlüssel prüfen' }).click();
+  await expect(dialog(page).locator('code')).toHaveText(/^SHA256:/);
+  await checkA11y(page, 'key of a Git server');
+  await confirm(page, 'Bestätigen');
+  await expect(row(/^Betrieb/)).toContainText('Anmeldung abgelehnt', { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Schlüssel prüfen' })).toHaveCount(0);
+
+  // a folder of the collector
+  await add.click();
+  await dialog(page).getByLabel('Name', { exact: false }).first().fill('Doku');
+  await dialog(page).getByLabel('Art', { exact: true }).selectOption('folder');
+  await expect(dialog(page).getByLabel('Adresse')).toBeHidden();
+  await dialog(page).getByRole('textbox', { name: /^Ordner/ }).fill('gibt-es-nicht');
+  await confirm(page);
+  await expect(row(/^Doku/)).toContainText('Diesen Ordner gibt es nicht', { timeout: 30_000 });
+  await row(/^Doku/).getByRole('button', { name: 'Bearbeiten' }).click();
+  await dialog(page).getByRole('textbox', { name: /^Ordner/ }).fill('doku');
+  await dialog(page).getByLabel('Worum es darin geht').selectOption('sites');
+  await dialog(page).getByLabel('Webseite suchen').fill('shop.example');
+  await expect(dialog(page).getByText('Gefundene Webseiten: 1')).toBeVisible();
+  await checkA11y(page, 'source about a website');
+  await dialog(page).getByLabel('Worum es darin geht').selectOption('');
+  await confirm(page);
+  await expect(row(/^Doku/)).toContainText('In Ordnung', { timeout: 30_000 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'sources');
+
+  // what was found there
+  await row(/^Doku/).getByRole('link', { name: /Vorschläge aus Doku/ }).click();
+  await h1(page, 'Vorschläge');
+  const total = page.locator('main > .count'), item = (what) => page.locator('.suggestion').filter({ has: page.locator('p.muted').getByText(what, { exact: true }) });
+  await expect(total).toHaveText('4 Vorschläge');
+  await item('Zuständig: Fachlich').locator('summary').click();
+  await expect(item('Zuständig: Fachlich')).toContainText('doku/web.md');
+  await checkA11y(page, 'suggestions');
+  await item('Zweck').getByRole('button', { name: /^Übernehmen/ }).click();
+  await expect(total).toHaveText('3 Vorschläge');
+  await expect(total).toBeFocused();
+  await item('Zuständig: Fachlich').getByRole('button', { name: /^Ändern und übernehmen/ }).click();
+  await dialog(page).getByLabel('Aufgabe').selectOption('privacy');
+  await expect(dialog(page).getByLabel('E-Mail')).toHaveValue('sina@example.com');
+  await checkA11y(page, 'accept a suggestion');
+  await confirm(page, 'Übernehmen');
+  await expect(total).toHaveText('2 Vorschläge');
+  await item('Auftragsverarbeiter').getByRole('button', { name: /^Verwerfen/ }).click();
+  await expect(total).toHaveText('1 Vorschlag');
+  await page.getByLabel('Zustand').selectOption('dismissed');
+  await expect(item('Auftragsverarbeiter')).toContainText('Verworfen von Ada Admin');
+  await item('Auftragsverarbeiter').getByRole('button', { name: /^Zurückholen/ }).click();
+  await expect(page.getByText('Kein Vorschlag passt zu diesem Filter.')).toBeVisible();
+  await page.getByLabel('Zustand').selectOption('');
+  await expect(total).toHaveText('2 Vorschläge');
+
+  // several at once; what would replace something else stays for a look
+  const shop = sql("SELECT id FROM sites WHERE name='shop.example.com' AND container_id IS NULL");
+  sql(`UPDATE privacy SET legal='{a}' WHERE site_id=${shop}`);
+  await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
+  await page.locator('.bulk').getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.locator('main .notice')).toContainText('Übernommen: 1. Noch offen: 1.');
+  await item('Rechtsgrundlage').getByRole('button', { name: /^Übernehmen/ }).click();
+  await expect(dialog(page)).toContainText('Es wird ersetzt.');
+  await expect(dialog(page)).toContainText('Einwilligung (lit. a)');
+  await checkA11y(page, 'replace what is entered');
+  await confirm(page, 'Ersetzen');
+  await expect(total).toHaveText('0 Vorschläge');
+
+  // the website has it now, and nothing of the password came along
+  await page.goto(`/#/sites/${shop}`);
+  await expect(card(page, 'Zuständig')).toContainText('Sina Shop');
+  await expect(card(page, 'Vorschläge')).toContainText('Keine offenen Vorschläge.');
+  expect(sql("SELECT count(*) FROM suggestion_places WHERE excerpt LIKE '%Kakadu%'") + sql("SELECT count(*) FROM audit_log a WHERE a::text LIKE '%Kakadu%'")).toBe('00');
+
+  // the visit of a website: asked for, because somebody is responsible already
+  const visited = sql(`WITH s AS (INSERT INTO sites (host_id, server, name, ports, running) SELECT id, 'nginx', 'besuch.example.com', '8094', true FROM hosts WHERE name='ssh3' RETURNING id),
+    d AS (INSERT INTO duties (contact_id, duty, site_id) SELECT c.id, 'technical', s.id FROM s, contacts c WHERE c.name='Webteam') SELECT id FROM s`);
+  await page.goto(`/#/sites/${visited}`);
+  const found = card(page, 'Vorschläge');
+  await expect(found).toContainText('Noch nicht besucht');
+  await found.getByRole('button', { name: 'Jetzt besuchen' }).click();
+  await expect(found).toContainText('Verein Beispiel', { timeout: 30_000 });
+  await expect(found).toContainText('✓ Besucht');
+  await found.locator('summary').click();
+  await expect(found.getByRole('link', { name: /besuch\.example\.com:8094\/impressum/ })).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'website with suggestions');
+  await page.goto('/#/hosts');
+  await page.goto(`/#/hosts/${sql("SELECT id FROM hosts WHERE name='ssh3'")}`);
+  await card(page, 'Vorschläge').getByRole('button', { name: /^Verwerfen/ }).first().click();
+  await expect(card(page, 'Vorschläge')).toHaveCount(0);
+
+  // visits can be switched off
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Webseiten besuchen').selectOption('no');
+  await confirm(page);
+  await page.goto(`/#/sites/${visited}`);
+  await expect(found).toContainText('Besuche sind ausgeschaltet');
+  await expect(found.getByRole('button', { name: 'Jetzt besuchen' })).toHaveCount(0);
+
+  // read again, delete
+  await menu(page, 'Quellen');
+  await row(/^Doku/).getByRole('button', { name: 'Jetzt lesen' }).click();
+  await expect(page.locator('#live')).toHaveText('Die Quelle wird gelesen.');
+  await row(/^Betrieb/).getByRole('button', { name: 'Löschen' }).click();
+  await checkA11y(page, 'delete a source');
+  await confirm(page, 'Löschen');
+  await expect(row(/^Betrieb/)).toHaveCount(0);
+});
+
 test('connections on a small screen', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   await page.setViewportSize({ width: 320, height: 640 });
@@ -691,7 +820,7 @@ test('connections on a small screen', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
   };
-  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen', 'Webseiten', 'Anwendungen', 'Überwachte Verzeichnisse']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen', 'Webseiten', 'Anwendungen', 'Überwachte Verzeichnisse', 'Vorschläge', 'Quellen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
   await page.goto('/#/hosts?q=ssh1');

@@ -41,6 +41,10 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Datenschutz:** je Webseite, Anwendung, Container und Server Zuständige, Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
   Auftragsverarbeiter, eingetragen von Menschen und auch für ganze Netze und Listen. Die Übersicht zeigt, was fehlt, mit Filtern,
   CSV und Druck, auf Wunsch über eine eigene Rolle ohne technische Einzelheiten. „Nicht bekannt“ zählt nie als „nein“.
+- **Quellen und Vorschläge:** Git-Repositorys (https oder SSH), Ordner beim Sammler und Ordner auf Servern, in denen Notizen stehen.
+  Daraus liest die App mit festen Regeln, deutsch und englisch, wer zuständig ist, Zweck, Rechtsgrundlage, Löschfrist, Auftragsverarbeiter
+  und Kommentare. Bei Webseiten ohne Zuständige liest sie Impressum und Kontaktseite (abschaltbar). Alles bleibt ein Vorschlag mit
+  Fundstelle, bis ihn jemand übernimmt. Zeilen mit Passwörtern und Schlüsseln fallen weg, bevor etwas gespeichert wird.
 - **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
   auf Geräten (Web Push), per Mail sofort oder als Tagesübersicht, je Person und Stufe. Vieles auf einmal kommt gesammelt.
   Steht der Sammler still, meldet das die Webanwendung.
@@ -232,8 +236,10 @@ Beides steht im Protokoll.
 | `SI_ENDOFLIFE_URL`, `SI_WORDPRESS_URL` | optional: eigene Spiegel von `https://endoflife.date` (Supportzeiträume) und `https://api.wordpress.org` (Prüfsummen, Versionen der Plugins und Themes) |
 | `SI_OSV_URL`, `SI_DOCKERHUB_URL` | optional: eigene Spiegel für die Listen bekannter Sicherheitslücken von OSV und für Docker Hub (z. B. ein Pull-Through-Cache) |
 | `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
+| `SI_SOURCES_DIR` | nur Sammler: Verzeichnis mit den Ordnern für „Quellen“, Standard `/sources` |
 | `SI_APP_URL` | nur Sammler: Adresse der App, über die er die Außenstellen erreicht, Standard `http://app:8080` |
 | `SI_HELPER_DIR` | Ordner mit den Helfer-Programmen zum Herunterladen, Standard `/helpers` (im Image vorhanden) |
+| `SI_SOURCES` | nur in `.env` für Compose: dieser Ordner des Rechners wird zu `/sources`, Standard `./sources` |
 | `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
 
 ## Entwicklung und Tests
@@ -289,6 +295,8 @@ internal/hostlogin/   SSH-Anmeldung an einem Server und Ausführen der Prüfbefe
 internal/helper/      Helfer und Außenstelle: Einrichten, Dienst, Melden, Weiterleiten
 internal/remote/      Gegenstelle der Helfer und Außenstellen im Webteil
 internal/tunnel/      Verbindung zwischen Sammler und Außenstelle über WebSocket
+internal/plaintext/   Texte bereinigen: Zeilen mit Passwörtern und Schlüsseln fallen weg
+internal/sources/     Quellen, feste Regeln, Vorschläge, Besuch von Webseiten
 internal/versions/    Supportzeiträume, Prüfsummen und Versionen aus dem Internet
 internal/vault/       Verschlüsselung der Zugänge für den Sammler oder eine Außenstelle
 internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)

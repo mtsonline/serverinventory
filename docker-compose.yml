@@ -70,6 +70,7 @@ services:
       SI_APP_URL: http://app:8080 # dort trifft er die Außenstellen
     volumes:
       - collector-key:/keys
+      - ${SI_SOURCES:-./sources}:/sources:ro # Ordner mit Texten für „Quellen“; er liest sie nur
     networks: [internal, web]
     read_only: true
     security_opt:

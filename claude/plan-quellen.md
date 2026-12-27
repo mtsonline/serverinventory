@@ -38,13 +38,35 @@ Versionen, Pfade, Warnungen. Namen von Zuständigen nur mit `inventory.contacts.
 **Kontakte:** Wer nirgends mehr als zuständig eingetragen ist, kann nach einer einstellbaren Zahl von Tagen gelöscht werden. Vorgabe: aus,
 damit nichts ungefragt verschwindet. Das Protokoll nennt die Löschung.
 
-## 9b: Quellen (Entwurf)
+## 9b: Quellen und Vorschläge
 
-- Quelle: Git-Repository (HTTPS oder SSH, mit eigenem Zugang) oder Ordner auf einem Server oder dem Sammler; Dateitypen, Ordner und Größe begrenzt.
-- Zugeordnet zu Netz, Liste, Server oder überall. Gelesen vom Sammler, gespeichert wird nur die Fundstelle mit dem bereinigten Ausschnitt.
-- Zugangsdaten werden vor dem Speichern und vor dem Modell entfernt; im Zweifel fällt die ganze Zeile weg.
-- Webseitenbesuch: nur bekannte Webseiten, wenige Seiten, nur GET, keine Weiterleitung auf fremde Adressen, je Netz abschaltbar.
-- Funde sind Vorschläge mit Fundstelle und Datum. Übernehmen oder verwerfen kann sie nur ein Mensch; Verworfenes kommt nicht wieder.
+**Quellen** (`internal/sources`, Recht `sources.edit`), gelesen vom Sammler, alle 1 bis 720 Stunden:
+
+- Git-Repository über https (öffentlich, Passwort oder Token) oder SSH (Schlüssel, den die App erzeugt, oder Passwort). Nur der letzte Stand, nur im
+  Arbeitsspeicher, mit Grenzen für Paket, Inhalt und Dateien. Bei SSH muss ein Mensch den Schlüssel des Git-Servers bestätigen. Das Passwort ist an
+  Adresse und Benutzer gebunden. Umleitungen auf andere Adressen werden abgelehnt.
+- Ordner beim Sammler unter `SI_SOURCES_DIR`; Links nach außen werden nicht verfolgt.
+- Ordner auf einem Server: gelesen mit der nächsten Prüfung über SSH oder Helfer (Modul `texts.json`), nie mit root-Rechten.
+
+Je Datei 256 KB, je Quelle 5000 Dateien und 64 MB; nur bekannte Endungen. Zugeordnet wird eine Quelle überall, einem Server, einer Liste, einem
+Netz oder einer Webseite. „Überall“ zählt nur, was der Text selbst nennt.
+
+**Bereinigen** (`internal/plaintext`): Zeilen mit Passwörtern, Schlüsseln, Tokens und Adressen mit Zugangsdaten fallen ganz weg, auch was darunter als Wert
+steht. Das geschieht beim Lesen (beim Helfer schon auf dem Server), also vor Speichern und Modell. Grenze: Ein Passwort mitten in einem gewöhnlichen
+Satz ist nicht sicher erkennbar; das steht auch in der Anleitung.
+
+**Regeln** (`rules.go`): Bezeichnung und Wert in einer Zeile, darunter, in Tabellen und in Konfigurationen, deutsch und englisch. Wozu etwas gehört,
+sagen Zeile, Einrückung, Absatz, Überschrift, Datei, in dieser Reihenfolge. Nennt ein Absatz Verschiedenes, gibt es keinen Vorschlag.
+
+**Vorschläge:** Gespeichert sind nur Aussage, Fundstelle und kurzer Ausschnitt. Offene ohne Fundstelle verschwinden, Verworfenes kommt nicht wieder.
+Vorschläge mit Personen verschwinden auch entschieden, sobald sie nirgends mehr stehen. Was nicht lesbar war, behält seine Fundstellen. Übernehmen
+läuft über dieselben Wege, Rechte und Prüfungen wie das Eintragen von Hand; steht dort schon etwas anderes, bleibt der Vorschlag offen, bis jemand
+ausdrücklich ersetzt.
+
+**Besuch von Webseiten** (`visit.go`): nur Webseiten ohne Zuständige oder auf Wunsch, nur nach erfolgreicher Prüfung des Servers. Verbunden wird immer
+mit dem bekannten Server, nie mit dem, was DNS sagt; höchstens fünf Seiten, nur GET, keine fremden Adressen. Ohne gültiges Zertifikat steht das am
+Vorschlag. Übernommen werden nur Zuständige. Schalter `visit` je Server, Liste, Netz oder überall. Webseiten in Containern werden nicht besucht:
+Sie sind meist über einen Proxy erreichbar, der selbst als Webseite erscheint.
 
 ## 9c: Modell (Entwurf)
 
