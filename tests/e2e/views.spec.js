@@ -398,6 +398,7 @@ test('presets for a role and a person, and what that person sees', async ({ page
   sql(`DELETE FROM presets; DELETE FROM users WHERE email='lea@example.com'; DELETE FROM roles WHERE name='Lesen';
     INSERT INTO users (email, name) VALUES ('lea@example.com', 'Lea Leser'); INSERT INTO roles (name, perms) VALUES ('Lesen', '{inventory.view}');
     INSERT INTO role_members (role_id, user_id) SELECT r.id, u.id FROM roles r, users u WHERE r.name='Lesen' AND u.email='lea@example.com';`);
+  const shared = sql("INSERT INTO views (owner_id, name, kind, query, shared) SELECT id, 'Schau geteilt', 'hosts', 'q=schau', true FROM users WHERE email='admin@example.com' RETURNING id");
   await loginByCommand(page, 'admin@example.com');
   await menu(page, 'Vorgaben für Menü und Startseite');
   await page.getByRole('link', { name: 'Neue Vorgabe' }).click();
@@ -456,6 +457,16 @@ test('presets for a role and a person, and what that person sees', async ({ page
   await lea.getByText('Darstellung und Spalten').click();
   await expect(lea.getByText('Einen Teil der Darstellung hat die Verwaltung festgelegt.')).toBeVisible();
   await expect(lea.getByRole('group', { name: 'Spalten' })).toBeHidden();
+  // the view of somebody else: only with the link, and without changing it
+  await lea.goto(`/#/view/${shared}`);
+  await h1(lea, 'Schau geteilt');
+  await count(lea, '12 Server');
+  await lea.getByLabel('Suche', { exact: true }).last().fill('schau1');
+  await count(lea, '4 Server');
+  await expect(lea.getByRole('button', { name: 'Als neue Ansicht speichern' })).toBeVisible();
+  await expect(lea.getByRole('button', { name: 'Änderungen speichern' })).toBeHidden();
+  await lea.goto('/#/view/999999');
+  await h1(lea, 'Ansicht nicht gefunden');
   await lea.goto('/#/setup');
   await expect(lea.getByText('Das hat die Verwaltung festgelegt.')).toHaveCount(1);
   await expect(lea.getByLabel('Startansicht: selbst festlegen')).toBeEnabled();
