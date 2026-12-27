@@ -6,6 +6,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -74,6 +75,14 @@ func main() {
 		defer hosts[2].Unlock()
 		docker.Boxes = docker.Boxes[1:]
 	})
+	// a website of the third one, which somebody visits; on its own address
+	http.HandleFunc("GET besuch.example.com/{$}", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<title>Besuch</title><h1>Willkommen</h1><a href="/impressum">Impressum</a>`)
+	})
+	http.HandleFunc("GET besuch.example.com/impressum", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<h1>Impressum</h1><p>Medieninhaber: Verein Beispiel</p><p>E-Mail: verein@example.com</p>`)
+	})
 	http.Handle("/", sshtest.Internet())
+	go func() { log.Fatal(http.ListenAndServe("127.0.0.9:8094", nil)) }() // #nosec G114 -- only for the browser tests
 	log.Fatal(http.ListenAndServe("127.0.0.1:8094", nil)) // #nosec G114 -- only for the browser tests
 }

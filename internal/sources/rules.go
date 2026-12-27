@@ -259,10 +259,42 @@ func (t *text) says(i int) []said {
 		}
 		what, duty := which(l[m[0]:m[1]])
 		if value := strings.TrimSpace(l[m[1]:end]); what != "" && value != "" && !strings.HasPrefix(value, "//") {
-			out = append(out, said{what, duty, value, i})
+			to := i
+			if what == "contact" && n == len(at)-1 {
+				value, to = t.reach(i, value)
+			}
+			out = append(out, said{what, duty, value, to})
 		}
 	}
 	return out
+}
+
+var (
+	reachLine = regexp.MustCompile(`(?i)^[\s*_+#/>-]*(?:tel(?:efon)?|phone|mobil(?:e|telefon)?|handy|e-?mail|mail)\b`)
+	otherLine = regexp.MustCompile(`^[\s*_+#/>-]*\pL[\pL\pN ()./&-]{1,40}:`)
+	register  = regexp.MustCompile(`(?i)^\W*(?:fax|uid|ust|umsatzsteuer|steuernummer|firmenbuch|fn\b|zvr|hrb|handelsregister|register|vat|company|sitz|adresse|anschrift|address|rechtsform|gerichtsstand|behörde|aufsicht|kammer|web(?:site|seite)?\b|internet|www)`)
+)
+
+const maxReach = 10 // lines below a name
+
+// reach adds the mail address and the telephone number that stand below a
+// name on lines of their own, as in a legal notice. On a web page lines with
+// an address may stand between; whatever names something else ends it.
+func (t *text) reach(i int, value string) (string, int) {
+	to := i
+	for j := i + 1; j < len(t.lines) && j <= i+maxReach && t.level[j] == 0; j++ {
+		l := strings.TrimSpace(t.lines[j])
+		if reachLine.MatchString(l) && plaintext.Indent(t.lines[j]) >= plaintext.Indent(t.lines[i]) {
+			if email.MatchString(l) && !email.MatchString(value) || phone.MatchString(l) && !phone.MatchString(value) {
+				value, to = value+", "+l, j
+			}
+			continue
+		}
+		if t.kind != "html" || l == plaintext.Gap || labelLine.MatchString(l) || otherLine.MatchString(l) && !register.MatchString(l) {
+			break
+		}
+	}
+	return value, to
 }
 
 // about says which things a statement in line i is about: those of the same

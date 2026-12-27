@@ -353,6 +353,7 @@ func (s *Service) contact(ctx context.Context, tx pgx.Tx, p *auth.Principal, g *
 type VisitState struct {
 	State    string     `json:"state"`    // see VisitStates
 	Possible bool       `json:"possible"` // it is still there, not in a container and its name leads to a page
+	Ready    bool       `json:"ready"`    // its server was checked and the website runs: it is certain who answers
 	Wanted   bool       `json:"wanted"`   // visits are switched on for its server
 	Pages    int        `json:"pages"`    // read the last time
 	Tried    *time.Time `json:"tried_at"`
@@ -372,8 +373,8 @@ func (s *Service) SiteVisit(ctx context.Context, p *auth.Principal, site int64) 
 	var v VisitState
 	var host int64
 	err := s.Pool.QueryRow(ctx, `SELECT s.host_id, coalesce(x.state, 'new'), coalesce(x.pages, 0), x.tried_at, x.read_at, coalesce(x.asked OR x.lease_until > now(), false),
-		s.gone_at IS NULL AND s.container_id IS NULL AND s.name ~ `+Visitable+`, `+inventory.HostsWith(p, connect.PermCheck)+`
-		FROM sites s JOIN hosts h ON h.id=s.host_id LEFT JOIN site_visits x ON x.site_id=s.id WHERE s.id=@id`, inventory.Args(p, pgx.NamedArgs{"id": site})).Scan(&host, &v.State, &v.Pages, &v.Tried, &v.Read, &v.Waiting, &v.Possible, &v.Can)
+		s.gone_at IS NULL AND s.container_id IS NULL AND s.name ~ `+Visitable+`, s.running IS DISTINCT FROM false AND coalesce(k.state IN ('ok', 'partial'), false), `+inventory.HostsWith(p, connect.PermCheck)+`
+		FROM sites s JOIN hosts h ON h.id=s.host_id LEFT JOIN host_checks k ON k.host_id=h.id LEFT JOIN site_visits x ON x.site_id=s.id WHERE s.id=@id`, inventory.Args(p, pgx.NamedArgs{"id": site})).Scan(&host, &v.State, &v.Pages, &v.Tried, &v.Read, &v.Waiting, &v.Possible, &v.Ready, &v.Can)
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +383,7 @@ func (s *Service) SiteVisit(ctx context.Context, p *auth.Principal, site int64) 
 		return nil, err
 	}
 	v.Wanted = e.Visit
-	v.Can = v.Can && v.Possible && e.Visit
+	v.Can = v.Can && v.Possible && v.Ready && e.Visit
 	return &v, nil
 }
 
@@ -398,6 +399,9 @@ func (s *Service) AskVisit(ctx context.Context, p *auth.Principal, site int64) e
 	}
 	if !v.Wanted {
 		return apperr.Conflict("err.visit_off")
+	}
+	if v.Possible && !v.Ready {
+		return apperr.Conflict("err.visit_not_ready")
 	}
 	if !v.Can {
 		return apperr.Forbidden("err.forbidden")

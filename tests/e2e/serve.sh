@@ -15,6 +15,21 @@ export SI_ENDOFLIFE_URL="http://127.0.0.1:8094" SI_WORDPRESS_URL="http://127.0.0
 go build -o /tmp/serverinventory-e2e ./cmd/serverinventory
 scripts/build-helpers.sh /tmp/si-helpers e2e linux/amd64 windows/amd64
 export SI_HELPER_DIR=/tmp/si-helpers
+# texts about the servers of fakessh, for the sources
+rm -rf /tmp/si-e2e-sources && mkdir -p /tmp/si-e2e-sources/doku
+cat > /tmp/si-e2e-sources/doku/web.md <<'EOF'
+# Webseiten
+
+## shop.example.com
+
+- Ansprechpartner: Sina Shop (sina@example.com)
+- Zweck: Bestellungen annehmen
+- Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO
+- Auftragsverarbeiter: Hoster Beispiel GmbH
+
+Admin-Passwort: Kakadu-4711-Sofa
+EOF
+export SI_SOURCES_DIR=/tmp/si-e2e-sources
 # OpenID provider for the login test, on 127.0.0.1:8092 (another site than localhost)
 go build -o /tmp/si-fakeidp ./tests/e2e/fakeidp
 /tmp/si-fakeidp &

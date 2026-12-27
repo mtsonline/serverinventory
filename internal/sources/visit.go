@@ -38,7 +38,7 @@ const (
 )
 
 // VisitStates besides new, ok and off say why nothing was read.
-var VisitStates = []string{"new", "ok", "off", "unreachable", "elsewhere", "refused", "no_page"}
+var VisitStates = []string{"new", "ok", "off", "unreachable", "elsewhere", "refused", "no_page", "error"}
 
 var (
 	errElsewhere = errors.New("leads to another address")

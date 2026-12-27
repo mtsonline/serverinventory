@@ -20235,12 +20235,17 @@
        "unreachable",
        "elsewhere",
        "refused",
-       "no_page"
+       "no_page",
+       "error"
       ]
      },
      "possible": {
       "type": "boolean",
       "description": "it is still there, not in a container and its name leads to a page"
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "its server was checked and the website runs"
      },
      "wanted": {
       "type": "boolean",

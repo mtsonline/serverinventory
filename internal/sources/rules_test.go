@@ -54,6 +54,11 @@ func TestRead(t *testing.T) {
 		{"file", "doc", "Rechtsgrundlage: Einwilligung\nAuftragsverarbeiter: Hoster GmbH\nKontakt: siehe Wiki\nZweck: tbd", "1 s9 legal  a\n2 s9 processor  Hoster GmbH"},
 		{"comment", "doc", "Der Server web01 steht im Keller und wird jeden Montag um drei Uhr neu gestartet.\n\nNur ein Satz ohne Bezug, der hier einfach so steht und nichts sagt.", "1 h1 comment  Der Server web01 steht im Keller und wird jeden Montag um drei Uhr neu gestartet."},
 		{"comment in a configuration", "config", "# shop.example.com wird im Sommer durch das neue System abgelöst\nserver_name shop.example.com;\n# listen 80;", "1 s1 comment  shop.example.com wird im Sommer durch das neue System abgelöst"},
+		{"mail and telephone below the name", "html", "Impressum\n\nMedieninhaber: Verein Beispiel\n\nHauptstraße 1\n\nUID: ATU12345678\n\nFax: +43 1 999999\n\nTel.: +43 1 234567\n\nE-Mail: verein@example.com\n\nE-Mail: presse@example.com",
+			"3 s9 contact business Verein Beispiel verein@example.com +43 1 234567"},
+		{"of somebody else", "html", "Medieninhaber: Verein Beispiel\n\nWebdesign: Agentur Muster\n\nE-Mail: agentur@example.com", "1 s9 contact business Verein Beispiel"},
+		{"not over other lines in a text", "doc", "Kontakt: Max Muster\nTel. 01 234567\nSiehe auch\nE-Mail: eva@example.com", "1 s9 contact business Max Muster 01 234567"},
+		{"yaml, the next entry", "config", "- site: wiki.example.com\n  owner: Eva Beispiel\n- mail: max@example.com\n", "2 s2 contact business Eva Beispiel"},
 		{"several in one line", "doc", "shop.example.com – Technik: Max Muster, Fachlich zuständig: Eva Beispiel und Team Verkauf", "1 s1 contact technical Max Muster\n1 s1 contact business Eva Beispiel\n1 s1 contact business Team Verkauf"},
 	} {
 		if got := say(Read(x, c.kind, plaintext.Clean(c.text, c.kind), at)); got != c.want {

@@ -26,7 +26,7 @@ const (
 	visitsAtOnce   = 4
 	visitAgain     = 30 * 24 * time.Hour // a website that was read
 	visitRetry     = 7 * 24 * time.Hour  // one that was not
-	visitPause     = 30 * time.Second    // between two looks for websites, when there are none
+	visitPause     = 10 * time.Second    // between two looks for websites, when there are none
 	sourceRetryMin = time.Hour
 )
 

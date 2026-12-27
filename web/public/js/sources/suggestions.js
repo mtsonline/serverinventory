@@ -217,9 +217,9 @@ const VISITED = { ok: 'good', off: 'none', new: 'none', no_page: 'soft' };
 
 /** The visit of a website: how it went and when. */
 function visitPart(v, ask) {
-  return h('div', {}, h('h3', {}, t('visit.title')), h('p', {}, v.waiting ? mark('none', t('visit.waiting')) : v.wanted ? mark(VISITED[v.state] || 'hard', t(`visit.state_${v.state}`)) : mark('none', t('visit.state_off')),
+  return h('div', {}, h('h3', {}, t('visit.title')), h('p', {}, v.waiting && v.ready && v.wanted ? mark('none', t('visit.waiting')) : v.wanted ? mark(VISITED[v.state] || 'hard', t(`visit.state_${v.state}`)) : mark('none', t('visit.state_off')),
     v.tried_at ? h('span', { class: 'muted block' }, t('visit.tried', { time: fmtDate(v.tried_at) })) : null, v.read_at ? h('span', { class: 'muted block' }, t('visit.read', { time: fmtDate(v.read_at), n: v.pages })) : null),
-  h('p', { class: 'help' }, t('visit.help')), v.can_ask && !v.waiting ? h('button', { type: 'button', class: 'btn', onclick: ask }, t('visit.ask')) : null);
+  v.wanted && !v.ready ? h('p', { class: 'notice' }, t('visit.not_ready')) : null, h('p', { class: 'help' }, t('visit.help')), v.can_ask && !v.waiting ? h('button', { type: 'button', class: 'btn', onclick: ask }, t('visit.ask')) : null);
 }
 
 /** For the page of a server or website: the newest suggestions for it, and the visit of a website; null when there is nothing. */
@@ -235,7 +235,7 @@ export async function suggestionsSection(kind, id) {
   function draw(d, v) {
     body.replaceChildren(...[d.total ? h('ul', { class: 'plain suggestions' }, d.suggestions.map(g => item(g, () => app.route(), null, g.kind !== kind))) : h('p', { class: 'muted' }, t('suggestion.none_here')),
       d.total > d.suggestions.length ? h('p', {}, h('a', { href: listHref('suggestions', filter) }, t('suggestion.show_all', { n: num(d.total) }))) : null, v?.possible ? visitPart(v, ask) : null].filter(Boolean));
-    if (v?.waiting) follow(body, async () => {
+    if (v?.waiting && v.ready && v.wanted) follow(body, async () => {
       const now = await get(`/sites/${id}/visit`);
       if (now.waiting || document.querySelector('dialog[open]')) return false;
       await redraw(); announce(t('visit.done'));
