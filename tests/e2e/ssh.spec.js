@@ -737,6 +737,7 @@ test('helpers: set up, report, confirm, block', async ({ page, request }) => {
   await expect(page.getByRole('row', { name: /^innen/ })).toHaveCount(0);
   await report(tokens[0], 'innen');
   await page.getByRole('button', { name: 'Bestätigen neu1' }).click();
+  await dialog(page).getByLabel('Zu welchem Server gehört er?').selectOption('new');
   await dialog(page).getByLabel('Adresse').fill('10.99.0.2');
   await confirm(page, 'Bestätigen');
   await report(tokens[1], 'neu1');
