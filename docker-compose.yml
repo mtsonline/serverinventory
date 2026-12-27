@@ -37,6 +37,8 @@ services:
       SI_SECRET_KEY_OLD: ${SI_SECRET_KEY_OLD:-}
       SI_OIDC_CLIENT_SECRET: ${SI_OIDC_CLIENT_SECRET:-}
       SI_LDAP_BIND_PASSWORD: ${SI_LDAP_BIND_PASSWORD:-}
+      SI_ENDOFLIFE_URL: ${SI_ENDOFLIFE_URL:-}
+      SI_WORDPRESS_URL: ${SI_WORDPRESS_URL:-}
       SI_TRUST_PROXY: "true"
     # Läuft der Mailserver auf demselben Server, zeigt sein Name (SI_SMTP_ON_HOST) im Container auf den
     # Server selbst; so passt das Zertifikat. localhost wäre im Container der Container selbst.

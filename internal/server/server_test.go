@@ -384,9 +384,16 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 	if err := json.Unmarshal(web.OpenAPI, &doc); err != nil {
 		t.Fatal(err)
 	}
-	described := map[string]bool{}
+	described, ids := map[string]bool{}, map[string]bool{}
 	for p, ops := range doc.Paths {
-		for m := range ops {
+		for m, op := range ops {
+			if o, ok := op.(map[string]any); ok && o["operationId"] != nil { // tools name their functions after it
+				id := o["operationId"].(string)
+				if ids[id] {
+					t.Errorf("two routes are called %s", id)
+				}
+				ids[id] = true
+			}
 			described[strings.ToUpper(m)+" "+p] = true
 		}
 	}

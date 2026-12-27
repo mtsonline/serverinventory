@@ -181,7 +181,7 @@ const itemView = (kind) => async (id) => {
   const rows = kind === 'sites' ? [
     ['kind', t('web.kind'), [kindName(x.kind), x.version ? ` ${x.version}` : null]], ...(x.support ? [['support', t('apps.support'), support(x)], ['latest', t('apps.latest'), x.latest || null]] : []),
     ...(x.core ? [['core', t('web.core'), [core(x), x.compared_at ? h('span', { class: 'muted block' }, t('web.compared', { time: fmtDate(x.compared_at) })) : null]]] : []), ...common,
-    ['aliases', t('web.aliases'), x.aliases || null], ['directory', t('web.directory'), code(x.directory)], ['target', t('web.target'), code(x.target)], ['server', t('web.server'), t(`web.server_${x.server}`)], ['ports', t('web.ports'), x.ports || null],
+    ['aliases', t('web.aliases'), x.aliases || null], ['directory', t('web.folder'), code(x.directory)], ['target', t('web.target'), code(x.target)], ['server', t('web.server'), t(`web.server_${x.server}`)], ['ports', t('web.ports'), x.ports || null],
     ['certificate', t('web.certificate'), certificate(x)], ...(x.cert_until ? [['issuer', t('web.issuer'), x.cert_issuer || null], ['cert_names', t('web.cert_names'), x.cert_names || null]] : []), ['config', t('web.config'), code(x.config)],
   ] : [['version', t('apps.version'), x.version || t('apps.version_unknown')], ['source', t('apps.source'), x.source ? t(`apps.source_${x.source}`) : t('apps.version_unknown')], ['support', t('apps.support'), support(x)],
     ['latest', t('apps.latest'), x.latest || null], ...common, ['account', t('apps.account'), x.account || null], ['place', t('apps.place'), code(x.place)]];
@@ -201,7 +201,7 @@ function wordpress(x) {
   const files = uid('files'), list = uid('extensions');
   return [x.files.length ? h('section', { class: 'card' }, h('h2', { id: files }, t('web.files')), h('p', {}, t('web.files_help')), table(files, [t('web.file'), t('web.change')], x.files.map(f => h('tr', {},
     h('th', { scope: 'row' }, h('code', {}, f.file)), h('td', {}, t(`web.change_${f.change}`)))))) : null,
-  h('section', { class: 'card' }, h('h2', { id: list }, t('web.extensions')), x.extensions.length ? table(list, [t('apps.name'), t('web.kind'), t('apps.version'), t('web.latest')], x.extensions.map(e => h('tr', {},
+  h('section', { class: 'card' }, h('h2', { id: list }, t('web.extensions')), x.extensions.length ? table(list, [t('web.extension'), t('web.extension_kind'), t('apps.version'), t('web.latest')], x.extensions.map(e => h('tr', {},
     h('th', { scope: 'row' }, e.name, h('span', { class: 'muted block' }, e.slug)), h('td', {}, t(`web.${e.kind}`)), h('td', {}, e.version || t('apps.version_unknown')),
     h('td', {}, e.latest ? (e.latest === e.version ? badge('ok', e.latest) : badge('soon', e.latest)) : t(e.known === false ? 'web.not_listed' : 'web.not_asked'))))) : h('p', { class: 'muted' }, t('web.no_extensions')))];
 }

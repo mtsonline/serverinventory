@@ -10,11 +10,13 @@ if [ -n "${SI_E2E_UI_REQUESTS:-}" ]; then rm -f "$SI_E2E_UI_REQUESTS"; fi
 export SI_SECRET_KEY="${SI_SECRET_KEY:-$(head -c 32 /dev/urandom | base64)}"
 export SI_DATABASE_URL="$DB_URL" SI_BASE_URL="http://localhost:8091" SI_LISTEN="localhost:8091" \
   SI_SMTP_URL="file://${SI_E2E_MAILDIR:-/tmp/si-e2e-mail}" SI_MAIL_FROM="Serverinventar <noreply@example.com>"
+# what is fetched from the internet comes from fakessh, too
+export SI_ENDOFLIFE_URL="http://127.0.0.1:8094" SI_WORDPRESS_URL="http://127.0.0.1:8094"
 go build -o /tmp/serverinventory-e2e ./cmd/serverinventory
 # OpenID provider for the login test, on 127.0.0.1:8092 (another site than localhost)
 go build -o /tmp/si-fakeidp ./tests/e2e/fakeidp
 /tmp/si-fakeidp &
-# two servers for the collector, on 127.0.0.1:8093 and 127.0.0.2:8093
+# servers for the collector, on 127.0.0.1:8093, 127.0.0.2:8093 and 127.0.0.9:8093
 go build -o /tmp/si-fakessh ./tests/e2e/fakessh
 /tmp/si-fakessh &
 /tmp/serverinventory-e2e admin admin@example.com "Ada Admin"

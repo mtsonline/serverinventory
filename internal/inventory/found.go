@@ -97,13 +97,14 @@ const core = `CASE WHEN w.kind='wordpress' THEN coalesce((SELECT i->>'core' FROM
 	WHERE x.host_id=w.host_id AND x.module='wordpress' AND i->>'directory'=w.directory LIMIT 1), 'unknown') ELSE '' END`
 
 type itemQuery struct {
-	kind, from, cols, search string
-	sorts                    map[string]string
+	kind, from, release, cols, search string // release joins r, how long the version is supported
+	sorts                             map[string]string
 }
 
 var siteQuery = itemQuery{
-	kind: "sites",
-	from: `sites w JOIN hosts h ON h.id=w.host_id LEFT JOIN LATERAL release_of(` + siteProduct + `, w.version) r ON true`,
+	kind:    "sites",
+	from:    `sites w JOIN hosts h ON h.id=w.host_id`,
+	release: ` LEFT JOIN LATERAL release_of(` + siteProduct + `, w.version) r ON true`,
 	cols: `w.name, w.version, ` + `CASE WHEN ` + siteProduct + `='' THEN '' ELSE ` + support(`''`) + ` END, r.ends_on::text, coalesce(r.latest, ''), w.running, w.first_seen, w.last_seen, w.gone_at,
 		w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core,
 	search: `concat_ws(' ', w.name, w.aliases, w.kind, w.version, w.directory, w.target, h.name::text, h.address)`,
@@ -111,8 +112,9 @@ var siteQuery = itemQuery{
 }
 
 var appQuery = itemQuery{
-	kind: "apps",
-	from: `apps a JOIN hosts h ON h.id=a.host_id LEFT JOIN LATERAL release_of(a.product, a.version) r ON a.source <> 'package'`,
+	kind:    "apps",
+	from:    `apps a JOIN hosts h ON h.id=a.host_id`,
+	release: ` LEFT JOIN LATERAL release_of(a.product, a.version) r ON a.source <> 'package'`,
 	cols: `a.name, a.version, ` + support("a.source") + `, r.ends_on::text, coalesce(r.latest, ''), a.running, a.first_seen, a.last_seen, a.gone_at,
 		a.place, a.source, a.account`,
 	search: `concat_ws(' ', a.name, a.version, a.place, a.account, h.name::text, h.address)`,
@@ -193,7 +195,9 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 		a["contact"] = f.Contact
 		c = append(c, hostsWith(p, PermContactsRead), q.duty(` AND d.contact_id=@contact`))
 	case f.Contact < 0:
-		c = append(c, `NOT `+q.duty(""))
+		// once for each server, not for each of its websites
+		c = append(c, `h.id IN (SELECT h.id FROM hosts h WHERE h.deleted_at IS NULL AND NOT `+anyDuty("")+`)`,
+			`NOT EXISTS (SELECT 1 FROM duties d WHERE d.`+Kinds[q.kind].column+`=`+al+`.id)`)
 	}
 	return strings.Join(c, "\n\t\tAND "), args(p, a), nil
 }
@@ -259,14 +263,18 @@ func items[T any](ctx context.Context, s *Service, p *auth.Principal, q itemQuer
 	if err != nil {
 		return nil, err
 	}
+	from := q.from // without the support where nothing depends on it, that is much faster
+	if f.Support != "" || strings.TrimPrefix(f.Sort, "-") == "support" {
+		from += q.release
+	}
 	out := &ItemPage[T]{Page: f.Page, Limit: f.Limit}
-	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM `+q.from+` WHERE `+where, a).Scan(&out.Total); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM `+from+` WHERE `+where, a).Scan(&out.Total); err != nil {
 		return nil, err
 	}
 	a["limit"], a["offset"] = f.Limit, (f.Page-1)*f.Limit
 	al := q.alias()
-	rows, err := s.Pool.Query(ctx, `SELECT `+q.columns(p)+` FROM `+q.from+` WHERE `+al+`.id IN (
-		SELECT `+al+`.id FROM `+q.from+` WHERE `+where+` ORDER BY `+order+` LIMIT @limit OFFSET @offset) ORDER BY `+order, a)
+	rows, err := s.Pool.Query(ctx, `SELECT `+q.columns(p)+` FROM `+q.from+q.release+` WHERE `+al+`.id IN (
+		SELECT `+al+`.id FROM `+from+` WHERE `+where+` ORDER BY `+order+` LIMIT @limit OFFSET @offset) ORDER BY `+order, a)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +288,7 @@ func item[T any](ctx context.Context, q db.Querier, p *auth.Principal, iq itemQu
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, `SELECT `+iq.columns(p)+` FROM `+iq.from+` WHERE `+iq.alias()+`.id=@id AND h.deleted_at IS NULL AND `+hostsWith(p, PermView), args(p, pgx.NamedArgs{"id": id}))
+	rows, err := q.Query(ctx, `SELECT `+iq.columns(p)+` FROM `+iq.from+iq.release+` WHERE `+iq.alias()+`.id=@id AND h.deleted_at IS NULL AND `+hostsWith(p, PermView), args(p, pgx.NamedArgs{"id": id}))
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +377,7 @@ func (s *Service) counts(ctx context.Context, p *auth.Principal, q itemQuery, na
 		return nil, err
 	}
 	al := q.alias()
-	rows, err := s.Pool.Query(ctx, `SELECT `+name+`, `+al+`.version, count(*), count(DISTINCT h.id), `+support+`, r.ends_on::text FROM `+q.from+`
+	rows, err := s.Pool.Query(ctx, `SELECT `+name+`, `+al+`.version, count(*), count(DISTINCT h.id), `+support+`, r.ends_on::text FROM `+q.from+q.release+`
 		WHERE h.deleted_at IS NULL AND `+al+`.gone_at IS NULL AND `+hostsWith(p, PermView)+` GROUP BY 1, 2, 5, 6 ORDER BY lower(`+name+`), 1, `+al+`.version`, args(p, nil))
 	if err != nil {
 		return nil, err

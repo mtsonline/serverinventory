@@ -5664,7 +5664,7 @@
   },
   "/sites/{id}": {
    "get": {
-    "operationId": "site",
+    "operationId": "website",
     "summary": "One website (inventory.view)",
     "parameters": [
      {

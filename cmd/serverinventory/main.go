@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -188,6 +189,7 @@ func serve(ctx context.Context) error {
 	warnings := &warn.Service{Pool: a.manage.Pool}
 	go warnings.Run(ctx)
 	online := versions.New(a.manage.Pool)
+	online.EndOfLife, online.WordPress = cmp.Or(cfg.EndOfLife, online.EndOfLife), cmp.Or(cfg.WordPress, online.WordPress)
 	go online.Run(ctx)
 	wake := func() { a.sender.Wake(); a.push.Wake() }
 	notices := &notice.Service{Pool: a.manage.Pool, Auth: a.auth, BaseURL: strings.TrimRight(cfg.BaseURL.String(), "/"), Wake: wake}

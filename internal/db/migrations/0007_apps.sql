@@ -60,7 +60,7 @@ ALTER TABLE settings
   ADD COLUMN online_plugins  boolean NOT NULL DEFAULT true; -- Versionen der WordPress-Plugins und -Themes (verrät, welche es gibt)
 
 CREATE TABLE version_lists (
-  id         text PRIMARY KEY,             -- endoflife, wordpress
+  id         text PRIMARY KEY,             -- endoflife, extensions
   tried_at   timestamptz,
   fetched_at timestamptz,
   error      text NOT NULL DEFAULT ''

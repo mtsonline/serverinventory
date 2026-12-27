@@ -29,8 +29,9 @@ type Host struct {
 	Keys      map[string][]string // user -> accepted public keys (authorized_keys lines)
 	AnyKey    string              // this user gets in with every key
 	Passwords map[string]string
-	Commands  map[string]Answer // by the command of the manifest; unknown ones do not exist there
-	Sudo      string            // password sudo asks for; "": sudo works without one, "no": it is refused
+	Commands  map[string]Answer                // by the command of the manifest; unknown ones do not exist there
+	More      func(line string) (Answer, bool) // asked first
+	Sudo      string                           // password sudo asks for; "": sudo works without one, "no": it is refused
 	Forward   func(address string) (net.Conn, error)
 	Key       ssh.Signer // host key
 	Ran       []string   // what was executed, as it came in
@@ -214,6 +215,11 @@ func (h *Host) answer(line string, in io.Reader) Answer {
 		line = cmd
 	} else if cmd, ok := strings.CutPrefix(line, "doas -n "); ok {
 		line = cmd
+	}
+	if h.More != nil {
+		if a, ok := h.More(line); ok {
+			return a
+		}
 	}
 	a, ok := h.Commands[line]
 	if !ok {

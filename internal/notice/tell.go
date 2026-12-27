@@ -105,7 +105,7 @@ func (s *Service) Tell(ctx context.Context) error {
 			}
 			own := ""
 			if set.OnlyMine {
-				own = ` AND ` + inventory.Responsible
+				own = ` AND (` + inventory.Responsible + ` OR ` + inventory.ResponsibleItem + `)`
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO notices (user_id, event_id, level, app, push, mail)
 				SELECT @person, e.id, x.level, c.app, c.push, c.mail FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id
