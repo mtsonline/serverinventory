@@ -15,6 +15,10 @@ const (
 	sudoPath      = `/[A-Za-z0-9._/@+-]+`
 )
 
+// sudoText marks the characters that have a meaning of their own in sudoers.
+// sudo overlooks some of them, sudo-rs refuses the whole file.
+var sudoText = strings.NewReplacer(`\`, `\\`, ",", `\,`, ":", `\:`, "=", `\=`)
+
 // sudoRules are the rules that allow exactly this command and no other, for
 // "sudoers". Commands with values need a regular expression, which sudo
 // knows since version 1.9.10.
@@ -23,7 +27,7 @@ func sudoRules(c Command) []string {
 		return nil
 	}
 	words := shellWords(c.Run)
-	args := strings.Join(words[1:], " ")
+	args := sudoText.Replace(strings.Join(words[1:], " "))
 	if c.Each != "" {
 		value := sudoPath
 		if slices.Contains([]string{"docker", "podman"}, words[0]) {

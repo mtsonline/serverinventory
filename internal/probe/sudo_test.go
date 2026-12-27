@@ -15,6 +15,7 @@ func TestSudoRules(t *testing.T) {
 	}{
 		{Command{Run: "id"}, ""},
 		{Command{Root: true, Run: "docker ps -a"}, "/usr/bin/docker ps -a; /bin/docker ps -a"},
+		{Command{Root: true, Run: `lsof -iTCP -sTCP:LISTEN a=b,c\d`}, `/usr/bin/lsof -iTCP -sTCP\:LISTEN a\=b\,c\\d; /bin/lsof -iTCP -sTCP\:LISTEN a\=b\,c\\d`},
 		{Command{Root: true, Each: "docker", Single: true, Run: "docker cp -L {each}:/etc/os-release -"},
 			`/usr/bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$; /bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$`},
 		{Command{Root: true, Each: "x", Single: true, Run: "cat {each}/a.b"}, `/usr/bin/cat ^/[A-Za-z0-9._/@+-]+/a\.b$; /bin/cat ^/[A-Za-z0-9._/@+-]+/a\.b$`},
