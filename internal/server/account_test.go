@@ -130,6 +130,8 @@ func TestFreshLogin(t *testing.T) {
 		{"POST", "/users"}, {"PUT", "/users/1"}, {"POST", "/users/1/welcome"}, {"POST", "/roles"}, {"PUT", rp}, {"DELETE", rp},
 		{"POST", "/groups"}, {"PUT", gp}, {"DELETE", gp}, {"PUT", "/login-settings"}, {"PUT", "/directory"}, {"PUT", "/session-days"},
 		{"POST", "/me/apikeys"}, {"POST", "/me/passkeys/begin"}, {"POST", "/me/passkeys/finish"}, {"DELETE", "/me/passkeys/00"}, {"DELETE", "/me"},
+		{"POST", "/credentials"}, {"PUT", "/credentials/1"}, {"DELETE", "/credentials/1"}, {"POST", "/host-keys/decide"},
+		{"PUT", "/connection"}, {"PUT", "/hosts/1/connection"}, {"PUT", "/lists/1/connection"}, {"PUT", "/networks/1/connection"},
 	} {
 		var fail struct{ Error struct{ Code string } }
 		a.must(c[0], c[1], map[string]any{}, &fail, 403)

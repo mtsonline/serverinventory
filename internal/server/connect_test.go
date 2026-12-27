@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"path/filepath"
@@ -382,6 +383,12 @@ func TestBoundPassword(t *testing.T) {
 	f.a.must("PUT", path, in, nil, 200)
 	in["username"] = "other"
 	f.a.must("PUT", path, in, nil, 400)
+	plain := f.credential("Nur Passwort", "inventar", "none", map[string]any{"kind": "password", "password": "GEHEIM-pw", "networks": []string{"10.1.0.0/16"}})
+	for _, change := range []map[string]any{{"username": "other"}, {"networks": []string{}}} {
+		in := map[string]any{"name": "Nur Passwort", "kind": "password", "username": "inventar", "privilege": "none", "enabled": true, "networks": []string{"10.1.0.0/16"}}
+		maps.Copy(in, change)
+		f.a.must("PUT", fmt.Sprintf("/credentials/%d", plain.ID), in, nil, 400)
+	}
 	f.check(id)
 	f.state(id, "ok")
 	// past the API, in the database
@@ -393,7 +400,7 @@ func TestBoundPassword(t *testing.T) {
 		t.Fatal(logins(evil))
 	}
 	// the secret of another credential under this one
-	f.e.exec(`UPDATE credentials SET networks='{10.1.0.0/16}', sealed_login=sealed_sudo`)
+	f.e.exec(`UPDATE credentials SET networks='{10.1.0.0/16}', sealed_login=sealed_sudo WHERE sealed_sudo IS NOT NULL`)
 	f.check(id)
 	f.state(id, "refused")
 	// nothing secret in the clear, anywhere
@@ -585,6 +592,11 @@ func TestSettings(t *testing.T) {
 	a.must("DELETE", fmt.Sprintf("/credentials/%d", two.ID), nil, nil, 404)
 
 	// who may do what
+	vera := f.e.member(a, "vera@example.com", "", "inventory.view", "connect.view")
+	vera.must("GET", "/credentials", nil, nil, 200)
+	vera.must("POST", "/credentials", map[string]any{"name": "x", "kind": "key", "username": "x", "privilege": "none", "generate": "ed25519"}, nil, 403)
+	vera.must("DELETE", fmt.Sprintf("/credentials/%d", one.ID), nil, nil, 403)
+	vera.must("PUT", "/collector", map[string]any{"check_minutes": 60, "check_parallel": 5}, nil, 403)
 	olga := f.e.member(a, "olga@example.com", fmt.Sprintf("/lists/%d", l1), "inventory.view", "connect.view", "connect.check")
 	var e2 connect.HostEffective
 	olga.must("GET", fmt.Sprintf("/hosts/%d/effective", id), nil, &e2, 200)

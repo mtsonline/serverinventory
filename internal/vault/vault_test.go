@@ -40,8 +40,10 @@ func TestSealOpen(t *testing.T) {
 	if got, err := again.Open(LoginID(1), sealed); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if _, err := again.Open(SudoID(1), sealed); !errors.Is(err, ErrValue) {
-		t.Fatalf("opens for another credential: %v", err)
+	for _, id := range []string{SudoID(1), LoginID(2)} {
+		if _, err := again.Open(id, sealed); !errors.Is(err, ErrValue) {
+			t.Fatalf("opens as %s: %v", id, err)
+		}
 	}
 	other, _ := Generate()
 	if _, err := other.Open(LoginID(1), sealed); !errors.Is(err, ErrValue) {
