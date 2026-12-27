@@ -9,73 +9,95 @@ import (
 	"testing"
 )
 
+func moduleOf(id string) *Module {
+	return modules[slices.IndexFunc(modules, func(m *Module) bool { return m.ID == id })]
+}
+
 // TestRealContainers reads the containers tests/containers/run.sh has started,
-// with exactly the commands of the manifest.
+// with exactly the commands of the manifests. SI_REAL_CONTAINERS is the engine.
 func TestRealContainers(t *testing.T) {
-	if os.Getenv("SI_REAL_CONTAINERS") == "" {
+	engine := os.Getenv("SI_REAL_CONTAINERS")
+	if engine == "" {
 		t.Skip("needs the containers of tests/containers/run.sh")
 	}
-	m := modules[slices.IndexFunc(modules, func(m *Module) bool { return m.ID == "containers" })]
-	out := map[string]string{}
-	run := func(line string) (string, bool) {
-		b, err := exec.CommandContext(t.Context(), "sh", "-c", line).Output() // #nosec G204 -- commands of the manifest
-		return string(b), err == nil
-	}
-	for _, c := range m.Commands {
-		if _, there := out[c.With]; c.Root && !strings.HasPrefix(c.ID, "podman") || c.With != "" && !there {
-			continue
+	env := Env{Found: map[string]Values{}}
+	answers := []string{}
+	for _, m := range []*Module{moduleOf("containers"), moduleOf("container_web")} {
+		out := map[string]string{}
+		run := func(line string) (string, bool) {
+			b, err := exec.CommandContext(t.Context(), "sh", "-c", line).Output() // #nosec G204 -- commands of the manifest
+			return string(b), err == nil
 		}
-		if c.Each == "" {
-			if s, ok := run(c.Run); ok {
-				out[c.ID] = s
+		for _, c := range m.Commands {
+			if _, there := out[c.With]; c.Root && !strings.HasPrefix(c.ID, "podman") || c.With != "" && !there || strings.HasPrefix(c.Run, "docker") && engine != "docker" || strings.HasPrefix(c.Run, "podman") && engine != "podman" {
+				continue
 			}
-			continue
-		}
-		values := m.lists[c.Each](out, Env{})
-		if !c.Single {
-			if len(values) > 0 {
-				out[c.ID], _ = run(fill(c.Run, values))
-			}
-			continue
-		}
-		for _, v := range values {
-			if s, ok := run(fill(c.Run, []string{v})); ok {
-				if m.digest[c.ID] != nil {
-					s = m.digest[c.ID](out, Env{}, v, s, true)
+			if c.Each == "" {
+				if s, ok := run(c.Run); ok {
+					out[c.ID] = s
 				}
-				out[c.ID] += mark + v + "\n" + s + "\n"
+				continue
+			}
+			values := m.lists[c.Each](out, env)
+			if !c.Single {
+				if len(values) > 0 {
+					out[c.ID], _ = run(fill(c.Run, values))
+				}
+				continue
+			}
+			for _, v := range values {
+				if s, ok := run(fill(c.Run, []string{v})); ok {
+					if m.digest[c.ID] != nil {
+						s = m.digest[c.ID](out, env, v, s, true)
+					}
+					out[c.ID] += mark + v + "\n" + s + "\n"
+				}
+			}
+		}
+		env.Found[m.ID] = m.check(m.parse(out, env))
+		answers = append(answers, fmt.Sprint(out))
+	}
+	v := env.Found["containers"]
+	has := func(what, got string, want ...string) {
+		t.Log(what + ":\n" + got)
+		for _, w := range want {
+			if engine == "podman" {
+				w = strings.ReplaceAll(strings.ReplaceAll(w, " docker ", " podman "), "~", " (Podman)")
+			}
+			if !strings.Contains(got, strings.ReplaceAll(w, "~", "")) {
+				t.Errorf("%s, missing: %s", what, w)
 			}
 		}
 	}
-	v := m.check(m.parse(out, Env{}))
-	got := lines(v["containers"], "name", "engine", "state", "health", "restart_policy", "project", "risks", "os_id", "os_version")
-	t.Log(fmt.Sprint(v["containers"]))
-	t.Log(lines(v["programs"], "container", "name", "version", "source"))
-	t.Log(got)
-	for _, want := range []string{
-		"si-distroless docker created no debian 12", "si-loop docker restarting always alpine 3", "si-plain docker running no shop debian ", "si-risky docker running no privileged, host_network, host_processes, socket alpine 3",
-		"si-sick docker running unhealthy no alpine 3", "si-stopped docker exited no alpine 3",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing: %s", want)
+	has("containers", lines(v["containers"], "name", "engine", "state", "health", "restart_policy", "project", "risks", "os_id", "os_version"),
+		"si-distroless docker created no debian 12", "si-loop docker ", " always ", "si-plain docker running no shop debian ", "si-risky docker running no privileged, host_network, host_processes, socket alpine 3",
+		"si-sick docker running unhealthy no alpine 3", "si-stopped docker exited no alpine 3")
+	has("programs", lines(v["programs"], "container", "name", "version", "source"), "si-plain~ nginx 1.29", "si-wordpress~ Apache HTTP Server 2.4", "si-httpd~ Apache HTTP Server 2.4 other")
+	has("digests", lines(v["containers"], "name", "image_digests"), "nginx@sha256:")
+	has("websites", lines(env.Found["container_web"]["sites"], "container", "server", "name", "kind", "version", "ports", "directory", "target"),
+		"si-plain~ nginx localhost ", "si-wordpress~ apache *:80 wordpress 6.", "si-httpd~ apache *:80 ", "/usr/local/apache2/htdocs", "si-proxy~ nginx shop.example.com proxy 8080 http://127.0.0.1:9000")
+	restarts := int64(0)
+	for _, r := range v["containers"].([]Row) {
+		if r["name"] == "si-loop" {
+			restarts = r["restarts"].(int64)
+		}
+		if r["name"] == "si-built" && r["image_digests"] != nil && !strings.HasPrefix(r["image_digests"].(string), "localhost/") {
+			t.Errorf("an own image has the name of one from a registry: %v", r["image_digests"])
 		}
 	}
-	if got := lines(v["programs"], "container", "name", "version", "source"); !strings.Contains(got, "si-plain nginx 1.29") {
-		t.Errorf("programs: %s", got)
+	if restarts < 3 {
+		t.Errorf("si-loop: %d restarts", restarts)
 	}
-	if got := lines(v["containers"], "name", "image_digests"); !strings.Contains(got, "si-plain nginx@sha256:") || strings.Contains(got, "si-own-image") {
-		t.Errorf("digests: %s", got)
-	}
-	if strings.Contains(fmt.Sprint(v, out), "geheim") {
-		t.Error("a password was read")
+	if strings.Contains(fmt.Sprint(env.Found, answers), "geheim") {
+		t.Error("read something that may be secret")
 	}
 }
 
 // Nothing a container answers gets into a command but its number, and nothing
 // is executed inside one or read that often has passwords in it.
 func TestContainerCommands(t *testing.T) {
-	m := modules[slices.IndexFunc(modules, func(m *Module) bool { return m.ID == "containers" })]
-	for _, c := range m.Commands {
+	m := moduleOf("containers")
+	for _, c := range append(slices.Clone(m.Commands), moduleOf("container_web").Commands...) {
 		for _, bad := range []string{" exec", " start", " run", ".Env", ".Cmd", ".Args", ".Entrypoint", "json .Config.Labels}", "json .State}", ".Command"} {
 			if strings.Contains(c.Run, bad) {
 				t.Errorf("%s contains %q", c.ID, bad)

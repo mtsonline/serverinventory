@@ -167,7 +167,7 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 			systems, products, numbers, names = append(systems, h.ID), append(products, versions.System(id, name)), append(numbers, v), append(names, name)
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT host_id, name, cert_until, cert_issuer FROM sites WHERE host_id = ANY($1) AND gone_at IS NULL AND tls AND running IS DISTINCT FROM false AND kind <> 'java' ORDER BY id`, ids)
+	rows, err := q.Query(ctx, `SELECT host_id, name, cert_until, cert_issuer FROM sites WHERE host_id = ANY($1) AND container_id IS NULL AND gone_at IS NULL AND tls AND running IS DISTINCT FROM false AND kind <> 'java' ORDER BY id`, ids)
 	if err != nil {
 		return err
 	}

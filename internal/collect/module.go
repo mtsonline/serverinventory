@@ -231,6 +231,8 @@ func init() {
 	modules[len(modules)-1].digest = wordpressDigest
 	register(containersManifest, parseContainers, containerLists)
 	modules[len(modules)-1].digest = containerDigests()
+	register(containerWebManifest, parseContainerWeb, containerWebLists)
+	modules[len(modules)-1].digest = containerWebDigests()
 }
 
 // register adds a module; an invalid manifest stops the program at start.

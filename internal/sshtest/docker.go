@@ -42,7 +42,7 @@ const (
 func NewDocker() *Docker {
 	return &Docker{Boxes: []Box{
 		{Number: strings.Repeat("a1", 32), Name: "web", Image: "shop/web:2", State: "running", Health: "healthy", Policy: "unless-stopped", Project: "shop", Pinned: "sha256:" + strings.Repeat("cd", 32),
-			Files: map[string]string{"/etc/os-release": debian, "/var/lib/dpkg/status": dpkg}},
+			Files: map[string]string{"/etc/os-release": debian, "/var/lib/dpkg/status": dpkg, "/etc/nginx/nginx.conf": "http {\n  include /etc/nginx/conf.d/*.conf;\n  # secret\n  server {\n    listen 8080;\n    server_name inside.example.com;\n    root /srv;\n  }\n}\n"}},
 		{Number: strings.Repeat("b2", 32), Name: "worker", Image: "shop/worker:1", State: "restarting", Policy: "always", Restarts: 12, Exit: 1, Project: "shop",
 			Files: map[string]string{"/etc/os-release": "ID=alpine\nPRETTY_NAME=\"Alpine Linux v3.25\"\nVERSION_ID=3.25.1\n", "/lib/apk/db/installed": "P:openssl\nV:3.5.6-r0\no:openssl\n\n"}},
 		{Number: strings.Repeat("c3", 32), Name: "tool", Image: "registry.example.com/tool:7", State: "running", Policy: "no", Privileged: true},

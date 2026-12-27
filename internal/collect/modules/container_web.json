@@ -1,0 +1,584 @@
+{
+ "id": "container_web",
+ "name": {
+  "de": "Webseiten in Containern",
+  "en": "Websites in containers"
+ },
+ "version": "1.0.0",
+ "hours": 12,
+ "commands": [
+  {
+   "id": "uname",
+   "run": "uname -sr"
+  },
+  {
+   "id": "nginx_main",
+   "run": "docker cp -L {each}:/etc/nginx/nginx.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true
+  },
+  {
+   "id": "nginx_main_root",
+   "run": "docker cp -L {each}:/etc/nginx/nginx.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true,
+   "root": true,
+   "after": "nginx_main"
+  },
+  {
+   "id": "nginx_parts",
+   "run": "docker cp -L {each}:/etc/nginx/conf.d -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true
+  },
+  {
+   "id": "nginx_parts_root",
+   "run": "docker cp -L {each}:/etc/nginx/conf.d -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true,
+   "root": true,
+   "after": "nginx_parts"
+  },
+  {
+   "id": "nginx_enabled",
+   "run": "docker cp -L {each}:/etc/nginx/sites-enabled -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true
+  },
+  {
+   "id": "nginx_enabled_root",
+   "run": "docker cp -L {each}:/etc/nginx/sites-enabled -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true,
+   "root": true,
+   "after": "nginx_enabled"
+  },
+  {
+   "id": "nginx_available",
+   "run": "docker cp -L {each}:/etc/nginx/sites-available -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true
+  },
+  {
+   "id": "nginx_available_root",
+   "run": "docker cp -L {each}:/etc/nginx/sites-available -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_nginx",
+   "single": true,
+   "root": true,
+   "after": "nginx_available"
+  },
+  {
+   "id": "apache_own",
+   "run": "docker cp -L {each}:/usr/local/apache2/conf/httpd.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true
+  },
+  {
+   "id": "apache_own_root",
+   "run": "docker cp -L {each}:/usr/local/apache2/conf/httpd.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true,
+   "root": true,
+   "after": "apache_own"
+  },
+  {
+   "id": "apache_main",
+   "run": "docker cp -L {each}:/etc/apache2/apache2.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true
+  },
+  {
+   "id": "apache_main_root",
+   "run": "docker cp -L {each}:/etc/apache2/apache2.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true,
+   "root": true,
+   "after": "apache_main"
+  },
+  {
+   "id": "apache_ports",
+   "run": "docker cp -L {each}:/etc/apache2/ports.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true
+  },
+  {
+   "id": "apache_ports_root",
+   "run": "docker cp -L {each}:/etc/apache2/ports.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true,
+   "root": true,
+   "after": "apache_ports"
+  },
+  {
+   "id": "apache_enabled",
+   "run": "docker cp -L {each}:/etc/apache2/sites-enabled -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true
+  },
+  {
+   "id": "apache_enabled_root",
+   "run": "docker cp -L {each}:/etc/apache2/sites-enabled -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true,
+   "root": true,
+   "after": "apache_enabled"
+  },
+  {
+   "id": "apache_available",
+   "run": "docker cp -L {each}:/etc/apache2/sites-available -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true
+  },
+  {
+   "id": "apache_available_root",
+   "run": "docker cp -L {each}:/etc/apache2/sites-available -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_apache",
+   "single": true,
+   "root": true,
+   "after": "apache_available"
+  },
+  {
+   "id": "wordpress",
+   "run": "docker cp -L {each}:/var/www/html/wp-includes/version.php -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_php",
+   "single": true
+  },
+  {
+   "id": "wordpress_root",
+   "run": "docker cp -L {each}:/var/www/html/wp-includes/version.php -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker_php",
+   "single": true,
+   "root": true,
+   "after": "wordpress"
+  },
+  {
+   "id": "podman_nginx_main_root",
+   "run": "podman cp {each}:/etc/nginx/nginx.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_nginx",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_nginx_parts_root",
+   "run": "podman cp {each}:/etc/nginx/conf.d -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_nginx",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_nginx_enabled_root",
+   "run": "podman cp {each}:/etc/nginx/sites-enabled -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_nginx",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_nginx_available_root",
+   "run": "podman cp {each}:/etc/nginx/sites-available -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_nginx",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_apache_own_root",
+   "run": "podman cp {each}:/usr/local/apache2/conf/httpd.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_apache",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_apache_main_root",
+   "run": "podman cp {each}:/etc/apache2/apache2.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_apache",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_apache_ports_root",
+   "run": "podman cp {each}:/etc/apache2/ports.conf -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_apache",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_apache_enabled_root",
+   "run": "podman cp {each}:/etc/apache2/sites-enabled -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_apache",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_apache_available_root",
+   "run": "podman cp {each}:/etc/apache2/sites-available -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_apache",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_wordpress_root",
+   "run": "podman cp {each}:/var/www/html/wp-includes/version.php -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman_php",
+   "single": true,
+   "root": true
+  }
+ ],
+ "fields": [
+  {
+   "id": "sites",
+   "label": {
+    "de": "Webseiten in Containern",
+    "en": "Websites in containers"
+   },
+   "type": "table",
+   "from": [
+    "nginx_main",
+    "nginx_main_root",
+    "nginx_parts",
+    "nginx_parts_root",
+    "nginx_enabled",
+    "nginx_enabled_root",
+    "nginx_available",
+    "nginx_available_root",
+    "apache_own",
+    "apache_own_root",
+    "apache_main",
+    "apache_main_root",
+    "apache_ports",
+    "apache_ports_root",
+    "apache_enabled",
+    "apache_enabled_root",
+    "apache_available",
+    "apache_available_root",
+    "wordpress",
+    "wordpress_root",
+    "podman_nginx_main_root",
+    "podman_nginx_parts_root",
+    "podman_nginx_enabled_root",
+    "podman_nginx_available_root",
+    "podman_apache_own_root",
+    "podman_apache_main_root",
+    "podman_apache_ports_root",
+    "podman_apache_enabled_root",
+    "podman_apache_available_root",
+    "podman_wordpress_root"
+   ],
+   "columns": [
+    {
+     "id": "container",
+     "label": {
+      "de": "Container",
+      "en": "Container"
+     },
+     "type": "text"
+    },
+    {
+     "id": "name",
+     "type": "text",
+     "label": {
+      "de": "Domain",
+      "en": "Domain"
+     }
+    },
+    {
+     "id": "aliases",
+     "type": "text",
+     "label": {
+      "de": "Weitere Namen",
+      "en": "Other names"
+     }
+    },
+    {
+     "id": "kind",
+     "type": "choice",
+     "label": {
+      "de": "Art",
+      "en": "Kind"
+     },
+     "options": [
+      {
+       "id": "wordpress",
+       "label": {
+        "de": "WordPress",
+        "en": "WordPress"
+       }
+      },
+      {
+       "id": "joomla",
+       "label": {
+        "de": "Joomla",
+        "en": "Joomla"
+       }
+      },
+      {
+       "id": "drupal",
+       "label": {
+        "de": "Drupal",
+        "en": "Drupal"
+       }
+      },
+      {
+       "id": "typo3",
+       "label": {
+        "de": "TYPO3",
+        "en": "TYPO3"
+       }
+      },
+      {
+       "id": "nextcloud",
+       "label": {
+        "de": "Nextcloud",
+        "en": "Nextcloud"
+       }
+      },
+      {
+       "id": "owncloud",
+       "label": {
+        "de": "ownCloud",
+        "en": "ownCloud"
+       }
+      },
+      {
+       "id": "mediawiki",
+       "label": {
+        "de": "MediaWiki",
+        "en": "MediaWiki"
+       }
+      },
+      {
+       "id": "moodle",
+       "label": {
+        "de": "Moodle",
+        "en": "Moodle"
+       }
+      },
+      {
+       "id": "php",
+       "label": {
+        "de": "PHP",
+        "en": "PHP"
+       }
+      },
+      {
+       "id": "cgi",
+       "label": {
+        "de": "CGI-Programm",
+        "en": "CGI program"
+       }
+      },
+      {
+       "id": "java",
+       "label": {
+        "de": "Java-Anwendung",
+        "en": "Java application"
+       }
+      },
+      {
+       "id": "proxy",
+       "label": {
+        "de": "Anwendung hinter dem Webserver",
+        "en": "Application behind the web server"
+       }
+      },
+      {
+       "id": "redirect",
+       "label": {
+        "de": "Weiterleitung",
+        "en": "Redirect"
+       }
+      },
+      {
+       "id": "html",
+       "label": {
+        "de": "HTML-Dateien",
+        "en": "HTML files"
+       }
+      },
+      {
+       "id": "other",
+       "label": {
+        "de": "andere Dateien",
+        "en": "other files"
+       }
+      },
+      {
+       "id": "empty",
+       "label": {
+        "de": "leer",
+        "en": "empty"
+       }
+      },
+      {
+       "id": "unknown",
+       "label": {
+        "de": "nicht erkannt",
+        "en": "not recognized"
+       }
+      }
+     ]
+    },
+    {
+     "id": "version",
+     "type": "text",
+     "label": {
+      "de": "Version",
+      "en": "Version"
+     }
+    },
+    {
+     "id": "server",
+     "type": "choice",
+     "label": {
+      "de": "Webserver",
+      "en": "Web server"
+     },
+     "options": [
+      {
+       "id": "nginx",
+       "label": {
+        "de": "nginx",
+        "en": "nginx"
+       }
+      },
+      {
+       "id": "apache",
+       "label": {
+        "de": "Apache",
+        "en": "Apache"
+       }
+      },
+      {
+       "id": "tomcat",
+       "label": {
+        "de": "Tomcat",
+        "en": "Tomcat"
+       }
+      },
+      {
+       "id": "php",
+       "label": {
+        "de": "PHP-FPM, Webserver in einem anderen Container",
+        "en": "PHP-FPM, web server in another container"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ports",
+     "type": "text",
+     "label": {
+      "de": "Ports",
+      "en": "Ports"
+     }
+    },
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "target",
+     "type": "text",
+     "label": {
+      "de": "Ziel",
+      "en": "Target"
+     }
+    },
+    {
+     "id": "tls",
+     "type": "choice",
+     "label": {
+      "de": "Verschlüsselt",
+      "en": "Encrypted"
+     },
+     "options": [
+      {
+       "id": "yes",
+       "label": {
+        "de": "ja",
+        "en": "yes"
+       }
+      },
+      {
+       "id": "no",
+       "label": {
+        "de": "nein",
+        "en": "no"
+       }
+      }
+     ]
+    },
+    {
+     "id": "config",
+     "type": "text",
+     "label": {
+      "de": "Konfiguration",
+      "en": "Configuration"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -41,8 +41,14 @@ func listed(out map[string]string, commands ...string) (ids []string, status map
 	return nil, status, false
 }
 
+// notDocker: the command only passes on to Podman, which is asked itself.
+func notDocker(version string) bool { return strings.Contains(strings.ToLower(version), "podman") }
+
 var containerLists = Lists{
 	"docker": func(out map[string]string, _ Env) []string {
+		if notDocker(out["docker_there"]) {
+			return nil
+		}
 		ids, _, _ := listed(out, "docker", "docker_root")
 		return ids
 	},
@@ -293,6 +299,9 @@ func socket(source string) bool {
 func (d details) row(engine, status string) Row {
 	r := Row{"id": d.id, "engine": engine, "name": strings.TrimPrefix(d.name, "/"), "image": d.image, "image_id": strings.TrimPrefix(d.imageID, "sha256:"), "state": d.state, "restarts": d.restarts,
 		"restart_policy": d.policy, "network": d.network, "ports": d.portList()}
+	if d.policy == "" { // Podman
+		r["restart_policy"] = "no"
+	}
 	switch d.state {
 	case "running", "restarting", "paused", "exited", "created", "removing", "dead":
 	case "stopped": // Podman
@@ -370,16 +379,13 @@ func parseContainers(out map[string]string, _ Env) Values {
 		lists       []string
 	}{{"docker", "", []string{"docker", "docker_root"}}, {"podman", "podman_", []string{"podman_root"}}} {
 		there, exists := out[e.engine+"_there"]
-		if !exists {
+		if !exists || e.engine == "docker" && notDocker(there) {
 			continue
 		}
 		ids, status, ok := listed(out, e.lists...)
 		if !ok {
 			complete = false
 			continue
-		}
-		if e.engine == "docker" && strings.Contains(strings.ToLower(there), "podman") {
-			e.engine = "podman"
 		}
 		both := func(id string) string { return out[e.pre+id] + "\n" + out[e.pre+id+"_root"] }
 		about, digests, seen := labels(both("labels")), digestsOf(both("images"), both("pulled")), map[string]Row{}
@@ -400,16 +406,10 @@ func parseContainers(out map[string]string, _ Env) Values {
 			if r == nil { // removed in the meantime
 				continue
 			}
-			if slices.ContainsFunc(rows, func(o Row) bool { return o["id"] == id }) {
-				continue // "docker" is Podman there
-			}
 			rows = append(rows, r)
 			os := keyValues(file["os"][id])
 			r["os_name"], r["os_id"], r["os_version"] = os["PRETTY_NAME"], os["ID"], os["VERSION_ID"]
-			label := r["name"].(string)
-			if e.engine == "podman" {
-				label += " (Podman)" // like containers.label in the database
-			}
+			label := boxLabel(r)
 			packages, foreign := []installed{}, map[string]bool{}
 			for _, f := range []string{"dpkg", "dpkg_parts", "apk"} {
 				for _, p := range readContents(file[f][id]) {

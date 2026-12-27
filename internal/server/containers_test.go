@@ -88,6 +88,8 @@ func TestContainers(t *testing.T) {
 		t.Fatalf("%+v", apps.Items)
 	}
 
+	expect("website inside", a.itemNames("sites", fmt.Sprintf("?container=%d", web)), "inside.example.com")
+
 	// the warnings
 	e.judge()
 	got := a.warnings("")
@@ -146,11 +148,11 @@ func TestContainers(t *testing.T) {
 	h.Unlock()
 	f.check(id)
 	f.settled(id)
-	expect("gone", a.itemNames("containers", "?gone=true")+" | "+a.itemNames("containers", "")+" | "+a.itemNames("apps", "?gone=true"), "web | tool worker | nginx")
+	expect("gone", a.itemNames("containers", "?gone=true")+" | "+a.itemNames("containers", "")+" | "+a.itemNames("apps", "?gone=true")+" | "+a.itemNames("sites", "?gone=true"), "web | tool worker | nginx | inside.example.com")
 	app := e.count(`SELECT id::int FROM apps WHERE name='nginx' AND container_id IS NOT NULL`)
 	a.add(fmt.Sprintf("/apps/%d/comments", app), map[string]string{"body": "eigene Module"})
 	a.must("DELETE", path, nil, nil, 200)
-	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='container.delete' AND before->'comments'->0->>'body'='Shop, siehe Wiki' AND before->'inside'->0->'comments'->0->>'body'='eigene Module'`); n != 1 {
+	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='container.delete' AND before->'comments'->0->>'body'='Shop, siehe Wiki' AND before->'inside' @> '[{"comments":[{"body":"eigene Module"}]}]'`); n != 1 {
 		t.Error("the change log has lost comments")
 	}
 }

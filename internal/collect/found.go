@@ -23,8 +23,11 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 		b := s == "yes"
 		return &b
 	}
-	if module == "containers" {
+	switch module {
+	case "containers":
 		return foundContainers(ctx, tx, host, v, unread)
+	case "container_web":
+		return foundContainerSites(ctx, tx, host, v, unread)
 	}
 	b := &pgx.Batch{}
 	app := func(name, place, version, source, account string, running *bool) {

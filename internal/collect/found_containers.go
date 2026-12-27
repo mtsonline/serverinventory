@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -116,7 +117,7 @@ func foundContainers(ctx context.Context, tx pgx.Tx, host int64, v Values, unrea
 		if number(r, "packages") != nil || !same {
 			keepPackages(b, id, before.hash, inside[label])
 			names := column(apps[label], "name")
-			b.Queue(`UPDATE apps SET gone_at=now() WHERE container_id=$1 AND gone_at IS NULL AND name <> ALL($2)`, id, names)
+			b.Queue(`UPDATE apps SET gone_at=now() WHERE container_id=$1 AND gone_at IS NULL AND name <> ALL($2) AND name <> ALL($3)`, id, names, slices.Collect(maps.Values(systems)))
 		}
 		running := text(r, "state") == "running" || text(r, "state") == "paused"
 		for _, p := range apps[label] {
@@ -142,6 +143,7 @@ func foundContainers(ctx context.Context, tx pgx.Tx, host int64, v Values, unrea
 	for _, table := range []string{"apps", "sites"} {
 		b.Queue(`UPDATE `+table+` SET gone_at=now() WHERE host_id=$1 AND container_id IS NOT NULL AND gone_at IS NULL AND container_id <> ALL($2)`, host, ids)
 	}
+	b.Queue(`UPDATE sites s SET running=c.state='running' FROM containers c WHERE c.id=s.container_id AND s.host_id=$1`, host) // their module runs less often
 	b.Queue(`UPDATE containers SET gone_at=now() WHERE host_id=$1 AND gone_at IS NULL AND id <> ALL($2)`, host, ids)
 	return tx.SendBatch(ctx, b).Close()
 }
@@ -165,4 +167,52 @@ func keepPackages(b *pgx.Batch, id int64, was string, rows []Row) {
 	b.Queue(`DELETE FROM container_packages WHERE container_id=$1`, id)
 	b.Queue(`INSERT INTO container_packages (container_id, name, version, source, source_version) SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) ON CONFLICT DO NOTHING`, id, columns[0], columns[1], columns[2], columns[3])
 	b.Queue(`UPDATE containers SET packages_hash=$2, compared_at=NULL WHERE id=$1`, id, hash)
+}
+
+// foundContainerSites keeps the websites inside of containers, and those
+// that are applications with a version, like WordPress.
+func foundContainerSites(ctx context.Context, tx pgx.Tx, host int64, v Values, unread map[string]string) error {
+	rows, ok := v["sites"].([]Row)
+	if !ok {
+		return nil
+	}
+	list, err := tx.Query(ctx, `SELECT label, id FROM containers WHERE host_id=$1 AND gone_at IS NULL`, host)
+	if err != nil {
+		return err
+	}
+	ids := map[string]int64{}
+	var label string
+	var id int64
+	if _, err := pgx.ForEachRow(list, []any{&label, &id}, func() error { ids[label] = id; return nil }); err != nil {
+		return err
+	}
+	b := &pgx.Batch{}
+	sites, apps := []string{}, []string{}
+	for _, r := range rows {
+		text := func(id string) string { s, _ := r[id].(string); return s }
+		box, there := ids[text("container")]
+		if !there {
+			continue
+		}
+		kind := text("kind")
+		sites = append(sites, text("container")+" "+text("server")+" "+text("name"))
+		b.Queue(`INSERT INTO sites (host_id, container_id, server, name, aliases, kind, version, running, ports, directory, target, tls, config)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,(SELECT state='running' FROM containers WHERE id=$2),$8,$9,$10,$11,$12)
+			ON CONFLICT (host_id, server, name, container_id) DO UPDATE SET aliases=$5, kind=$6, version=$7, running=excluded.running, ports=$8, directory=$9, target=$10, tls=$11, config=$12, last_seen=now(), gone_at=NULL`,
+			host, box, text("server"), text("name"), text("aliases"), kind, text("version"), text("ports"), text("directory"), text("target"), text("tls") == "yes", text("config"))
+		if name := systems[kind]; name != "" {
+			apps = append(apps, text("container")+" "+name)
+			b.Queue(`INSERT INTO apps (host_id, container_id, name, place, version, source, running, product) VALUES ($1,$2,$3,$4,$5,'other',(SELECT state='running' FROM containers WHERE id=$2),$6)
+				ON CONFLICT (host_id, name, place) DO UPDATE SET container_id=$2, version=$5, source='other', running=excluded.running, product=$6, last_seen=now(), gone_at=NULL`,
+				host, box, name, text("container"), text("version"), versions.Products[name])
+		}
+	}
+	if unread["sites"] == "" { // of a stopped one Podman cannot show everything
+		b.Queue(`UPDATE sites s SET gone_at=now() FROM containers c WHERE c.id=s.container_id AND s.host_id=$1 AND s.gone_at IS NULL AND (c.engine='docker' OR c.state='running') AND c.label || ' ' || s.server || ' ' || s.name <> ALL($2)`, host, sites)
+		b.Queue(`UPDATE apps a SET gone_at=now() FROM containers c WHERE c.id=a.container_id AND a.host_id=$1 AND a.gone_at IS NULL AND a.name = ANY($3) AND c.label || ' ' || a.name <> ALL($2)`, host, apps, slices.Collect(maps.Values(systems)))
+	}
+	if b.Len() == 0 {
+		return nil
+	}
+	return tx.SendBatch(ctx, b).Close()
 }

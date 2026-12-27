@@ -1605,6 +1605,7 @@
  "web.server": "Webserver",
  "web.server_apache": "Apache",
  "web.server_nginx": "nginx",
+ "web.server_php": "PHP-FPM, Webserver in einem anderen Container",
  "web.server_tomcat": "Tomcat",
  "web.target": "Ziel",
  "web.theme": "Theme",
