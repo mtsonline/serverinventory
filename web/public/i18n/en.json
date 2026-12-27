@@ -1147,7 +1147,7 @@
  "modules.rights": "Rights",
  "modules.root": "root",
  "modules.short": "The collector only executes a fixed list of commands that read.",
- "modules.sudo_each_help": "These commands contain paths and numbers that are only found on the server. sudo understands the rules for them from version 1.9.10. Without them, what the user may not read stays unread and is shown as “not readable”.",
+ "modules.sudo_each_help": "These commands contain paths and numbers that are only found on the server. Put the rules for them into a file of their own, /etc/sudoers.d/serverinventar-mehr. sudo understands them from version 1.9.10. The new sudo-rs, which Ubuntu uses since 25.10, does not; there “update-alternatives --set sudo /usr/bin/sudo.ws” switches to the sudo used so far. Without them, what the user may not read stays unread and is shown as “not readable”.",
  "modules.sudo_each_rule": "Additional sudo rules",
  "modules.sudo_each_title": "In addition for websites and containers",
  "modules.sudo_help": "For logins with sudo this rule goes into /etc/sudoers.d/serverinventar (create it with visudo, adjust the user name). It allows exactly the reading commands from above and nothing else.",

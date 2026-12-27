@@ -1147,7 +1147,7 @@
  "modules.rights": "Rechte",
  "modules.root": "root",
  "modules.short": "Der Sammler führt nur fest eingetragene Lesebefehle aus.",
- "modules.sudo_each_help": "Diese Befehle enthalten Pfade und Nummern, die erst am Server gefunden werden. Die Regeln dafür versteht sudo ab Version 1.9.10. Ohne sie bleibt unlesbar, was der Benutzer nicht selbst lesen darf, und es steht als „nicht lesbar“ da.",
+ "modules.sudo_each_help": "Diese Befehle enthalten Pfade und Nummern, die erst am Server gefunden werden. Lege die Regeln dafür in eine eigene Datei, /etc/sudoers.d/serverinventar-mehr. sudo versteht sie ab Version 1.9.10. Das neue sudo-rs, das Ubuntu ab 25.10 verwendet, versteht sie nicht; dort wechselt „update-alternatives --set sudo /usr/bin/sudo.ws“ zum bisherigen sudo. Ohne sie bleibt unlesbar, was der Benutzer nicht selbst lesen darf, und es steht als „nicht lesbar“ da.",
  "modules.sudo_each_rule": "Zusätzliche sudo-Regeln",
  "modules.sudo_each_title": "Zusätzlich für Webseiten und Container",
  "modules.sudo_help": "Für Zugänge mit sudo kommt diese Regel in /etc/sudoers.d/serverinventar (mit visudo anlegen, Benutzernamen anpassen). Sie erlaubt genau die Lesebefehle von oben und sonst nichts.",

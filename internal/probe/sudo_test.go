@@ -28,29 +28,55 @@ func TestSudoRules(t *testing.T) {
 
 // TestRealSudo asks a real sudo whether the rules allow every command of the
 // modules and nothing near it. SI_REAL_SUDO is a user without other rights.
+// Where sudo-rs is there as well (Ubuntu since 25.10), it must understand the
+// rules without values; it knows no regular expressions.
 func TestRealSudo(t *testing.T) {
 	user := os.Getenv("SI_REAL_SUDO")
 	if user == "" {
 		t.Skip("needs root, sudo from version 1.9.10 and a user in SI_REAL_SUDO")
 	}
-	rules, commands := []string{}, []Command{}
+	rules, simple, commands := []string{}, []string{}, []Command{}
 	for _, m := range modules {
 		for _, c := range m.Commands {
 			if c.Root {
 				rules, commands = append(rules, sudoRules(c)...), append(commands, c)
+				if c.Each == "" {
+					simple = append(simple, sudoRules(c)...)
+				}
 			}
 		}
 	}
 	const file = "/etc/sudoers.d/serverinventory-test"
-	if err := os.WriteFile(file, []byte(user+" ALL=(root) NOPASSWD: \\\n  "+strings.Join(rules, ", \\\n  ")+"\n"), 0o440); err != nil { // #nosec G306 -- as sudo wants it
-		t.Fatal(err)
-	}
 	t.Cleanup(func() { _ = os.Remove(file) })
-	if out, err := exec.CommandContext(t.Context(), "visudo", "-cf", file).CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
+	use := func(check string, rules []string) {
+		if err := os.WriteFile(file, []byte(user+" ALL=(root) NOPASSWD: \\\n  "+strings.Join(rules, ", \\\n  ")+"\n"), 0o440); err != nil { // #nosec G306 -- as sudo wants it
+			t.Fatal(err)
+		}
+		if out, err := exec.CommandContext(t.Context(), check, "-cf", file).CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", check, err, out)
+		}
 	}
+	program := "sudo"
 	allowed := func(args []string) bool {
-		return exec.CommandContext(t.Context(), "sudo", append([]string{"-n", "-l", "-U", user, "--"}, args...)...).Run() == nil // #nosec G204 -- commands of the manifests
+		return exec.CommandContext(t.Context(), program, append([]string{"-n", "-l", "-U", user, "--"}, args...)...).Run() == nil // #nosec G204 -- commands of the manifests
+	}
+	if _, err := exec.LookPath("sudo-rs"); err == nil {
+		program = "sudo-rs"
+		use("visudo-rs", simple)
+		for _, c := range commands {
+			args := shellWords(c.Run)
+			if _, err := exec.LookPath(args[0]); err != nil || c.Each != "" {
+				continue
+			}
+			if !allowed(args) || allowed(append(slices.Clone(args), "--more")) {
+				t.Errorf("sudo-rs: %s", c.Run)
+			}
+		}
+		t.Log("sudo-rs understands the rules without values")
+		program = "sudo.ws"
+		use("visudo.ws", rules)
+	} else {
+		use("visudo", rules)
 	}
 	for _, c := range commands {
 		if _, err := exec.LookPath(shellWords(c.Run)[0]); err != nil {
