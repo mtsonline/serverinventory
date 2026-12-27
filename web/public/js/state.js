@@ -1,10 +1,10 @@
 // What the whole interface shares: who is logged in, the site, and the parts app.js provides.
-import { get } from './api.js?v=0.1.0';
-import { loadLang, lang, setZone } from './i18n.js?v=0.1.0';
+import { get } from './api.js?v=0.2.0';
+import { loadLang, lang, setZone } from './i18n.js?v=0.2.0';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
-export const state = { me: null, perms: [], admin: false, site: null, title: '' };
+export const state = { me: null, perms: [], scoped: [], admin: false, site: null, title: '' };
 export const main = () => document.getElementById('main');
 
 /** Set by app.js at the start: route() draws the current page again, chrome() the menu and the bars. */
@@ -41,6 +41,7 @@ export async function refreshMe() {
   state.me = r.user;
   setZone(state.me?.time_zone);
   state.perms = r.perms || [];
+  state.scoped = r.scoped || [];
   state.admin = !!r.admin;
   if (state.me && state.me.lang !== lang) {
     localStorage.setItem('si-lang', state.me.lang);

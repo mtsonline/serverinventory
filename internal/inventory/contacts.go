@@ -232,9 +232,15 @@ type Assigned struct {
 	ContactID int64  `json:"contact_id"`
 }
 
+// Entry is Assigned with the contact itself.
+type Entry struct {
+	Assigned
+	Contact Contact `json:"contact"`
+}
+
 // ObjectDuties lists what is entered at the object itself. A list or
 // network does not take entries from elsewhere.
-func (s *Service) ObjectDuties(ctx context.Context, p *auth.Principal, kind string, id int64) ([]Assigned, error) {
+func (s *Service) ObjectDuties(ctx context.Context, p *auth.Principal, kind string, id int64) ([]Entry, error) {
 	if err := needSomewhere(p, PermContactsRead); err != nil {
 		return nil, err
 	}
@@ -242,7 +248,21 @@ func (s *Service) ObjectDuties(ctx context.Context, p *auth.Principal, kind stri
 	if err := k.may(ctx, s.Pool, p, id, PermContactsRead); err != nil {
 		return nil, err
 	}
-	return objectDuties(ctx, s.Pool, k, id)
+	rows, err := s.Pool.Query(ctx, `SELECT o.duty, o.contact_id, `+contactCols+` FROM duties o JOIN contacts c ON c.id=o.contact_id
+		WHERE o.`+k.column+`=$1 ORDER BY o.duty, lower(c.name), c.id`, id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Entry, error) {
+		var e Entry
+		c := &e.Contact
+		err := r.Scan(&e.Duty, &e.ContactID, &c.ID, &c.Kind, &c.Name, &c.Email, &c.Phone, &c.Note, &c.Created, &c.Updated, &c.Used)
+		return e, err
+	})
+	if out == nil {
+		out = []Entry{}
+	}
+	return out, err
 }
 
 func objectDuties(ctx context.Context, q db.Querier, k Kind, id int64) ([]Assigned, error) {

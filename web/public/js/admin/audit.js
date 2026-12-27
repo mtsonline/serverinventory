@@ -1,11 +1,11 @@
 // The change log and the list of sent mails.
-import { h, field, announce, uid } from '../dom.js?v=0.1.0';
-import { get } from '../api.js?v=0.1.0';
-import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.1.0';
-import { page, errBox, formError, download } from '../ui.js?v=0.1.0';
+import { h, field, announce, uid } from '../dom.js?v=0.2.0';
+import { get } from '../api.js?v=0.2.0';
+import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.2.0';
+import { page, errBox, formError, download } from '../ui.js?v=0.2.0';
 
 /** Areas of the filter: the first part of the action keys (texts audit.area.*). */
-const AUDIT_AREAS = ['apikey', 'audit', 'branding', 'directory', 'group', 'login_settings', 'mail_log', 'mailtpl', 'passkey', 'push_urgency', 'retention', 'role', 'session_days', 'user'];
+const AUDIT_AREAS = ['access', 'apikey', 'audit', 'branding', 'comment', 'contact', 'directory', 'duty', 'group', 'host', 'host_list', 'login_settings', 'mail_log', 'mailtpl', 'network', 'passkey', 'push_urgency', 'retention', 'role', 'session_days', 'user'];
 
 /** The day of an <input type=date> as the start of that day in the chosen zone (ISO), next = the day after. */
 function dayStart(v, next) {
@@ -66,6 +66,7 @@ function auditPanel() {
   };
   const object = (x) => {
     const parts = [];
+    if (x.entity !== 'user' && x.target_name) parts.push(x.target_name);
     if (x.entity === 'user' && (x.target_name || x.target_email)) parts.push(x.target_email ? `${x.target_name} <${x.target_email}>`.trim() : x.target_name);
     if (!parts.length) parts.push(t('audit.area.' + x.action.split('.')[0]));
     return parts.join(', ');

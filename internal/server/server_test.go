@@ -360,13 +360,12 @@ func TestSecurityHeadersAndStatic(t *testing.T) {
 // TestOpenAPICoversRoutes: every route is described in openapi.json and
 // every described operation exists (the description is the contract).
 func TestOpenAPICoversRoutes(t *testing.T) {
-	src, err := os.ReadFile("server.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+	srv := &server.Server{}
+	srv.Handler()
 	routes := map[string]bool{}
-	for _, m := range regexp.MustCompile(`"(GET|POST|PUT|DELETE) /api/v1(/[^"]*)"`).FindAllStringSubmatch(string(src), -1) {
-		routes[m[1]+" "+m[2]] = true
+	for _, p := range srv.Routes() {
+		method, path, _ := strings.Cut(p, " ")
+		routes[method+" "+strings.TrimPrefix(path, "/api/v1")] = true
 	}
 	var doc struct {
 		Paths map[string]map[string]any `json:"paths"`

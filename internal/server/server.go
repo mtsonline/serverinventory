@@ -48,6 +48,8 @@ type Server struct {
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
 	devices    *limiter           // adding devices for notifications, per account
+
+	routes []string // patterns of the API
 }
 
 type ctxKey struct{}
@@ -57,6 +59,9 @@ func principal(r *http.Request) *auth.Principal {
 	return p
 }
 
+// Routes lists the patterns of the API that Handler registered.
+func (s *Server) Routes() []string { return s.routes }
+
 // Handler builds the routes.
 func (s *Server) Handler() http.Handler {
 	s.limiter = newLimiter(30, time.Minute)
@@ -65,7 +70,9 @@ func (s *Server) Handler() http.Handler {
 	s.tokens = newLimiter(300, time.Minute)
 	s.devices = newLimiter(20, time.Minute)
 	m := http.NewServeMux()
+	s.routes = nil
 	h := func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error) {
+		s.routes = append(s.routes, pattern)
 		m.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if err := fn(w, r); err != nil {
 				writeErr(w, r, err)
@@ -134,6 +141,7 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/v1/groups/{gid}", s.fresh(s.saveGroup))
 	h("DELETE /api/v1/groups/{gid}", s.fresh(s.deleteGroup))
 	s.inventoryRoutes(h)
+	s.routes = append(s.routes, "GET /api/v1/openapi.json")
 	m.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(s.OpenAPI)
