@@ -27,6 +27,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/layout"
 	"github.com/mtsonline/serverinventory/internal/mail"
 	"github.com/mtsonline/serverinventory/internal/manage"
+	"github.com/mtsonline/serverinventory/internal/model"
 	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
 	"github.com/mtsonline/serverinventory/internal/privacy"
@@ -121,7 +122,11 @@ func runCollector(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return (&collect.Collector{Pool: pool, Key: key, Version: version, App: cfg.App, Sources: cfg.Sources}).Run(ctx)
+	c := &collect.Collector{Pool: pool, Key: key, Version: version, App: cfg.App, Sources: cfg.Sources}
+	if cfg.Model != "" {
+		c.Model = model.New(cfg.Model)
+	}
+	return c.Run(ctx)
 }
 
 func collectorKey() error {

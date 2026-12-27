@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/model"
 	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/vault"
 )
@@ -21,13 +22,14 @@ import (
 const (
 	sourceTime     = 10 * time.Minute
 	sourceLease    = 15 * time.Minute
-	visitTime      = 2 * time.Minute
+	visitTime      = 4 * time.Minute // the model may take half of it
 	visitLease     = 5 * time.Minute
 	visitsAtOnce   = 4
 	visitAgain     = 30 * 24 * time.Hour // a website that was read
 	visitRetry     = 7 * 24 * time.Hour  // one that was not
 	visitPause     = 10 * time.Second    // between two looks for websites, when there are none
 	sourceRetryMin = time.Hour
+	modelPause     = 30 * time.Second // when the model does not answer, or to see that it does
 )
 
 // source is a source to read.
@@ -69,6 +71,54 @@ func (c *Collector) each(ctx context.Context, every time.Duration, work func() (
 		case <-t.C:
 		}
 	}
+}
+
+// asker is the model, nil without one.
+func (c *Collector) asker() sources.Asker {
+	if c.Model == nil {
+		return nil
+	}
+	return c.Model
+}
+
+// model gives the model one passage after the other and writes down how it is.
+func (c *Collector) model(ctx context.Context, every time.Duration) {
+	if c.Model == nil {
+		if err := sources.SetModel(ctx, c.Pool, "off", ""); err != nil && ctx.Err() == nil {
+			slog.Error("model", "err", err)
+		}
+		return
+	}
+	var looked time.Time
+	ready := false
+	c.each(ctx, every, func() (bool, error) {
+		if time.Since(looked) > modelPause {
+			name, err := c.Model.Name(ctx)
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			state := "ok"
+			if err != nil {
+				state = "unreachable"
+			}
+			if ready != (err == nil) || looked.IsZero() {
+				slog.Info("model", "state", state, "name", name, "err", err)
+			}
+			ready, looked = err == nil, time.Now()
+			if err := sources.SetModel(ctx, c.Pool, state, name); err != nil {
+				return false, err
+			}
+		}
+		if !ready {
+			return false, nil
+		}
+		did, err := sources.AskNext(ctx, c.Pool, c.Model)
+		if errors.Is(err, model.ErrNotReady) {
+			looked = time.Time{} // look at once, and then after a pause
+			return false, nil
+		}
+		return did, err
+	})
 }
 
 // claimSource takes the next source; folders on servers are read with the check of the server.
@@ -201,7 +251,7 @@ func (c *Collector) visit(ctx context.Context, v *visit) {
 		if !e.Visit {
 			return sources.NewProblem("off", errors.New("not wanted here"))
 		}
-		items, n, failed, err := sources.Visit(run, v.Site, func(ctx context.Context, port int) (net.Conn, error) {
+		items, n, failed, err := sources.Visit(run, v.Site, c.asker(), func(ctx context.Context, port int) (net.Conn, error) {
 			to := *e
 			to.Port = port
 			conn, _, release, err := c.dial(ctx, &v.host, &to, true)

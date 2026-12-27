@@ -85,8 +85,8 @@ func (s Site) start() string {
 // behind it: a few, one after the other, only with GET. dial connects to the
 // server the website was found on, whatever DNS or a page says: a website
 // cannot send the collector anywhere else. failed are pages that gave nothing
-// this time.
-func Visit(ctx context.Context, s Site, dial func(ctx context.Context, port int) (net.Conn, error)) (items []Item, pages int, failed []string, err error) {
+// this time. m (nil: none) is asked only where the rules found nobody.
+func Visit(ctx context.Context, s Site, m Asker, dial func(ctx context.Context, port int) (net.Conn, error)) (items []Item, pages int, failed []string, err error) {
 	hosts := s.hosts()
 	if len(hosts) == 0 {
 		return nil, 0, nil, &Problem{"no_page", errors.New("no name")}
@@ -170,8 +170,14 @@ func Visit(ctx context.Context, s Site, dial func(ctx context.Context, port int)
 		p := ParsePage(string(b))
 		return &p, a.Request.URL, nil
 	}
+	type said struct {
+		clean, address string
+		verified       bool
+	}
+	var texts []said
 	note := func(p *WebPage, at *url.URL, isImprint bool) {
 		clean := plaintext.Clean(p.Text, "html")
+		texts = append(texts, said{clean, at.String(), verified && at.Scheme == "https"})
 		found := slices.DeleteFunc(Read(index, "html", clean, thing), func(f Found) bool { return f.What != "contact" })
 		if len(found) == 0 && isImprint { // no label, but only one address: that is the one
 			if m := slices.Compact(slices.Sorted(slices.Values(email.FindAllString(strings.ToLower(clean), -1)))); len(m) == 1 {
@@ -199,7 +205,7 @@ func Visit(ctx context.Context, s Site, dial func(ctx context.Context, port int)
 		imprint bool
 	}
 	var queue []next
-	seen := []string{at.String()}
+	visited := []string{at.String()}
 	for _, form := range []*regexp.Regexp{imprint, contactPage, privacyPage, aboutPage} {
 		for _, l := range first.Links {
 			u, err := at.Parse(l.Href)
@@ -207,8 +213,8 @@ func Visit(ctx context.Context, s Site, dial func(ctx context.Context, port int)
 				continue
 			}
 			u.Fragment = ""
-			if a := u.String(); !slices.Contains(seen, a) {
-				seen = append(seen, a)
+			if a := u.String(); !slices.Contains(visited, a) {
+				visited = append(visited, a)
 				queue = append(queue, next{a, form == imprint})
 				break // one page of each kind
 			}
@@ -231,5 +237,48 @@ func Visit(ctx context.Context, s Site, dial func(ctx context.Context, port int)
 		pages++
 		note(p, at, n.imprint)
 	}
+	if m == nil || len(items) > 0 {
+		return items, pages, failed, nil
+	}
+	ask, cancel := context.WithTimeout(ctx, modelTime)
+	defer cancel()
+	left := maxAsked
+	for _, t := range append(texts[1:len(texts):len(texts)], texts[0]) { // the start page last
+		for _, p := range pagePassages(s.Name, thing[0], t.clean) {
+			if left--; left < 0 {
+				return items, pages, failed, nil
+			}
+			answers, err := m.Ask(ask, p.Passage)
+			if err != nil { // then it stays with what the rules say
+				return items, pages, failed, nil
+			}
+			found := slices.DeleteFunc(p.Items(t.address, answers), func(i Item) bool { return i.What != "contact" })
+			for i := range found {
+				found[i].Verified = t.verified
+			}
+			items = more(items, found)
+		}
+	}
 	return items, pages, failed, nil
+}
+
+const (
+	maxAsked  = 4 // passages of one website for the model
+	modelTime = 2 * time.Minute
+)
+
+// pagePassages are the pieces of a page that may say who is behind it. The
+// lines of a page hang together, whatever stands between them.
+func pagePassages(site string, about *Thing, clean string) []Passage {
+	t := newText(Index{}, "html", clean)
+	var g group
+	g.put(site, []*Thing{about})
+	var body []string
+	var lines []int
+	for i, l := range t.lines {
+		if l = strings.TrimSpace(l); l != "" && l != plaintext.Gap {
+			body, lines = append(body, l), append(lines, i+1)
+		}
+	}
+	return t.parts(g, body, lines)
 }

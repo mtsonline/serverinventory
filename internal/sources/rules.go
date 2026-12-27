@@ -82,6 +82,18 @@ var folder = regexp.MustCompile(`^(?::\d+)?((?:/[\w.~-]+)+)`)
 // in returns the things a line names, each once.
 func (x Index) in(line string) []*Thing {
 	var out []*Thing
+	x.each(line, func(_ string, things []*Thing) {
+		for _, t := range things {
+			if !slices.Contains(out, t) {
+				out = append(out, t)
+			}
+		}
+	})
+	return out
+}
+
+// each goes through the names in a line that mean something.
+func (x Index) each(line string, do func(word string, things []*Thing)) {
 	low := strings.ToLower(email.ReplaceAllString(line, " ")) // the domain of an address is no website
 	for _, m := range name.FindAllStringIndex(low, -1) {
 		w := strings.Trim(low[m[0]:m[1]], "[]-")
@@ -100,13 +112,10 @@ func (x Index) in(line string) []*Thing {
 		if hit == nil {
 			hit = x[strings.TrimPrefix(w, "www.")]
 		}
-		for _, t := range hit {
-			if !slices.Contains(out, t) {
-				out = append(out, t)
-			}
+		if len(hit) > 0 {
+			do(w, hit)
 		}
 	}
-	return out
 }
 
 // labels before a value, German and English. The longest one counts.
@@ -168,9 +177,7 @@ type text struct {
 	level []int // of headings
 }
 
-// Read finds what a cleaned text says about the things of an index. at is
-// where the text itself belongs to: things its file name or source names.
-func Read(x Index, kind, cleaned string, at []*Thing) []Found {
+func newText(x Index, kind, cleaned string) *text {
 	t := &text{kind: kind, lines: plaintext.Split(cleaned)}
 	t.names, t.level = make([][]*Thing, len(t.lines)), make([]int, len(t.lines))
 	fenced := false
@@ -185,6 +192,13 @@ func Read(x Index, kind, cleaned string, at []*Thing) []Found {
 			t.level[i] = plaintext.Heading(t.lines, i)
 		}
 	}
+	return t
+}
+
+// Read finds what a cleaned text says about the things of an index. at is
+// where the text itself belongs to: things its file name or source names.
+func Read(x Index, kind, cleaned string, at []*Thing) []Found {
+	t := newText(x, kind, cleaned)
 	var out []Found
 	add := func(line, to int, what string, v Value, things []*Thing) {
 		for _, th := range things {
@@ -509,6 +523,10 @@ func (t *text) excerpt(from, to int) string {
 
 // plain takes away the marks of Markdown and configuration around a value.
 func plain(s string) string {
+	return strings.TrimSpace(strings.Trim(unmarked(s), `|"',;`))
+}
+
+func unmarked(s string) string {
 	s = link.ReplaceAllStringFunc(s, func(m string) string {
 		p := link.FindStringSubmatch(m)
 		if email.MatchString(p[2]) && !strings.Contains(p[1], p[2]) {
@@ -516,8 +534,7 @@ func plain(s string) string {
 		}
 		return p[1]
 	})
-	s = strings.TrimSuffix(strings.TrimSpace(markup.ReplaceAllString(s, "")), "-->")
-	return strings.TrimSpace(strings.Trim(strings.TrimSpace(s), `|"',;`))
+	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(markup.ReplaceAllString(s, "")), "-->"))
 }
 
 var nothing = regexp.MustCompile(`(?i)^(\W*|n/?a|tbd|todo|unbekannt|unknown|offen|\?+|siehe .*|see .*|null|~|true|false)$`)

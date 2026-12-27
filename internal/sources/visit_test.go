@@ -54,7 +54,7 @@ func TestVisit(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(p)))
 	}
 	for _, site := range []Site{{ID: 7, Name: "shop.example.com", Ports: []int{port(open)}}, {ID: 7, Name: "shop.example.com", Ports: []int{port(safe)}, TLS: true}} {
-		items, n, failed, err := Visit(t.Context(), site, dial)
+		items, n, failed, err := Visit(t.Context(), site, nil, dial)
 		if err != nil || n != 3 || len(failed) != 0 {
 			t.Fatalf("%v, %d pages, failed %v", err, n, failed)
 		}
@@ -75,11 +75,11 @@ func TestVisit(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{"shop.example.com/away": "elsewhere", "shop.example.com/file": "no_page", "shop.example.com/loop": "elsewhere", "shop.example.com/none": "refused", "*.example.com": "no_page"} {
-		if _, _, _, err := Visit(t.Context(), Site{Name: name, Ports: []int{port(open)}}, dial); state(err) != want {
+		if _, _, _, err := Visit(t.Context(), Site{Name: name, Ports: []int{port(open)}}, nil, dial); state(err) != want {
 			t.Errorf("%s: %v, want %s", name, err, want)
 		}
 	}
-	if _, _, _, err := Visit(t.Context(), Site{Name: "shop.example.com", Ports: []int{1}}, dial); state(err) != "unreachable" {
+	if _, _, _, err := Visit(t.Context(), Site{Name: "shop.example.com", Ports: []int{1}}, nil, dial); state(err) != "unreachable" {
 		t.Errorf("nobody there: %v", err)
 	}
 }
