@@ -131,7 +131,7 @@ type Folder struct {
 // Partly: some of it could be read.
 func (f Folder) Partly() bool { return f.Reason == "incomplete" || f.Reason == "part_root" }
 
-var folderReasons = []string{"", "missing", "incomplete", "part_root", "needs_root", "denied", "failed", "timeout", "too_large", "unsupported"}
+var folderReasons = []string{"", "missing", "incomplete", "part_root", "needs_root", "denied", "failed", "timeout", "too_large", "unsupported", "no_tool"}
 
 var (
 	sumForm  = regexp.MustCompile(`^[0-9a-f]{64}$`)

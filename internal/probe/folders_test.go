@@ -123,10 +123,20 @@ func TestReadFolders(t *testing.T) {
 		}
 	}
 	// what is missing must not look like a folder that is gone
-	for errs, want := range map[string]string{"sh: nice: not found": "failed", "find: /srv: No such file or directory": "missing", "find: '/srv': Permission denied": "denied"} {
+	for errs, want := range map[string]string{
+		"nice: 'find': No such file or directory": "no_tool", "nice: can't execute 'find': No such file or directory": "no_tool", "sh: nice: not found": "no_tool", "sh: sudo: not found": "denied",
+	} {
+		if got := Judge(m.Commands[2], "", errs, 127).Reason; got != want {
+			t.Errorf("%s: %s", errs, got)
+		}
+	}
+	for errs, want := range map[string]string{"find: /srv: No such file or directory": "missing", "find: '/srv': Permission denied": "denied", "something else": "failed"} {
 		if got := Judge(m.Commands[1], "", errs, 1).Reason; got != want {
 			t.Errorf("%s: %s", errs, got)
 		}
+	}
+	if got := Judge(m.Commands[1], "81a4 0:0 2 1 root:root /srv/a", "find: 'sha256sum': No such file or directory", 1).Reason; got != "incomplete" {
+		t.Errorf("no checksums: %s", got)
 	}
 }
 

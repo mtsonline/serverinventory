@@ -315,7 +315,8 @@ func Judge(cmd Command, out, errs string, code int) Answer {
 	if cmd.Optional { // what is not there is no problem, what cannot be read is
 		left := ""
 		for l := range strings.Lines(errs) {
-			if !strings.Contains(l, "no such file or directory") {
+			// "nice: 'find': no such file or directory" is a program that is missing, not a file
+			if !strings.Contains(l, "no such file or directory") || cmd.Strict && !strings.Contains(l, "/") {
 				left += l
 			}
 		}
@@ -332,6 +333,8 @@ func Judge(cmd Command, out, errs string, code int) Answer {
 		return Answer{Out: out} // e.g. grep and systemd-detect-virt answer with an exit code, too
 	case strings.TrimSpace(out) != "":
 		return Answer{Out: out, Reason: "incomplete"}
+	case cmd.Strict && code == 127 && strings.Contains(errs, "nice:"): // it runs already, so the rights are not the problem
+		return Answer{Reason: "no_tool"}
 	case denied, cmd.Root && (code == 127 || strings.Contains(errs, "sudo:") || strings.Contains(errs, "doas:") || strings.Contains(errs, "sorry, ")):
 		return Answer{Reason: "denied"}
 	case cmd.Optional && !cmd.Strict:

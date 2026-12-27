@@ -1909,6 +1909,7 @@
  "unread.incomplete": "Not everything was readable.",
  "unread.last": "The last known value is shown.",
  "unread.needs_root": "Not readable: needs the rights of root.",
+ "unread.no_tool": "Not readable: a program needed for this is missing on the server (nice, find or stat).",
  "unread.part_root": "Not everything was readable: the rest needs root.",
  "unread.partly": "What could be read is shown.",
  "unread.timeout": "Not readable: no answer in the time allowed.",
