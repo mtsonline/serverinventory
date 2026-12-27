@@ -6549,6 +6549,14 @@
         },
         "optional": {
          "type": "boolean"
+        },
+        "with": {
+         "type": "string",
+         "description": "only when this command worked"
+        },
+        "nothing": {
+         "type": "integer",
+         "description": "exit code that means: nothing found"
         }
        }
       }
@@ -6579,6 +6587,7 @@
           "bytes",
           "seconds",
           "time",
+          "choice",
           "table"
          ],
          "description": "time: seconds since 1970"
@@ -6625,15 +6634,62 @@
              "bytes",
              "seconds",
              "time",
+             "choice",
              "table"
             ]
            },
            "volatile": {
             "type": "boolean"
+           },
+           "options": {
+            "type": "array",
+            "description": "the values of a choice",
+            "items": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string"
+              },
+              "label": {
+               "type": "object",
+               "properties": {
+                "de": {
+                 "type": "string"
+                },
+                "en": {
+                 "type": "string"
+                }
+               }
+              }
+             }
+            }
            }
           }
          },
          "description": "of a table"
+        },
+        "options": {
+         "type": "array",
+         "description": "the values of a choice",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "label": {
+            "type": "object",
+            "properties": {
+             "de": {
+              "type": "string"
+             },
+             "en": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
         }
        }
       }

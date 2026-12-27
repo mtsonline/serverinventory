@@ -33,6 +33,7 @@ export function value(f, v) {
     case 'bytes': return bytes(v);
     case 'time': return fmtDate(new Date(v * 1000).toISOString());
     case 'seconds': return v === 0 ? t('value.exact') : t('value.seconds', { n: new Intl.NumberFormat(lang).format(v) });
+    case 'choice': return tx(f.options.find(o => o.id === v)?.label) || v;
     case 'number': return new Intl.NumberFormat(lang).format(v);
     case 'table': return v.length ? h('div', { class: 'table-wrap inner', tabindex: '0', role: 'region', 'aria-label': tx(f.label) }, h('table', { 'aria-label': tx(f.label) },
       h('thead', {}, h('tr', {}, f.columns.map(c => h('th', { scope: 'col' }, tx(c.label))))),

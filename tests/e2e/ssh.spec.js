@@ -98,6 +98,9 @@ test('from a login for the servers to the data of a server', async ({ page, requ
   await state(page, '✓ Vollständig gelesen');
   const data = card(page, 'System');
   await expect(data).toContainText('Debian GNU/Linux 13 (trixie)');
+  const missing = page.getByRole('region', { name: 'Updates im Einzelnen' });
+  await expect(missing.getByRole('row', { name: /^openssl Sicherheit/ })).toContainText('3.5.1-1+deb13u1');
+  await expect(missing.getByRole('row', { name: /^tzdata normal/ })).toContainText('2025b-1');
   await expect(data).toContainText('7,8 GiB');
   await expect(data.getByRole('row', { name: /\/srv\/data store/ })).toContainText('100 GiB');
   await expect(card(page, 'Verlauf')).toContainText('nichts geändert');

@@ -239,5 +239,10 @@ func Debian(name string) map[string]Answer {
 		"systemd-detect-virt": {Out: "kvm\n"},
 		"grep -s '' /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name": {Out: "/sys/class/dmi/id/sys_vendor:Example Inc.\n/sys/class/dmi/id/product_name:Virtual Machine\n"},
 		"cat /sys/class/dmi/id/product_serial":                                   {Out: "SN-0001\n"},
+		"uname -sr":                                                              {Out: "Linux 6.12.48+deb13-amd64\n"},
+		"find /var/lib/apt/lists -maxdepth 1 -name '*Release' -exec stat -c '%Z %n' {} +": {Out: "1700000000 /var/lib/apt/lists/deb.debian.org_debian_dists_trixie_InRelease\n1700000000 /var/lib/apt/lists/security.debian.org_debian-security_dists_trixie-security_InRelease\n"},
+		"apt-get -s -o Debug::NoLocking=true dist-upgrade":                                {Out: "Calculating upgrade...\nInst openssl [3.5.1-1] (3.5.1-1+deb13u1 Debian-Security:13/stable-security [amd64])\nInst tzdata [2025a-1] (2025b-1 Debian:13.1/stable-updates [all])\nConf tzdata (2025b-1 Debian:13.1/stable-updates [all])\n"},
+		"apt list --upgradable -a":                                                        {Out: "Listing...\nopenssl/stable-security 3.5.1-1+deb13u1 amd64 [upgradable from: 3.5.1-1]\nopenssl/stable,now 3.5.1-1 amd64 [installed,upgradable to: 3.5.1-1+deb13u1]\n\ntzdata/stable-updates 2025b-1 all [upgradable from: 2025a-1]\ntzdata/stable,now 2025a-1 all [installed,upgradable to: 2025b-1]\n"},
+		"ls -1 /lib/modules":                                                              {Out: "6.12.43+deb13-amd64\n6.12.48+deb13-amd64\n"},
 	}
 }
