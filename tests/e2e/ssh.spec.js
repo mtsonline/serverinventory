@@ -76,10 +76,10 @@ test('from a login for the servers to the data of a server', async ({ page, requ
 
   // interval and number at once
   await page.getByRole('button', { name: 'Abstand und Gleichzeitigkeit ändern' }).click();
-  await dialog(page).getByLabel('Server gleichzeitig').fill('10');
+  await dialog(page).getByLabel('Server gleichzeitig').fill('200'); // the made-up servers of the other tests may take until the time limit
   await checkA11y(page, 'pace dialog');
   await confirm(page);
-  await expect(page.getByText('höchstens 10 gleichzeitig')).toBeVisible();
+  await expect(page.getByText('höchstens 200 gleichzeitig')).toBeVisible();
 
   // what is executed
   await page.getByRole('link', { name: 'Alle Befehle ansehen' }).click();
