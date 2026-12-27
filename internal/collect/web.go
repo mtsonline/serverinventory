@@ -668,7 +668,9 @@ func (t *tomcat) apps(host string) string {
 
 // ---- what is in the folders ----
 
-// listings reads "ls -1p" of several folders.
+// listings reads "ls -1pa" of several folders. Every folder that is readable
+// has an entry "./"; some systems name the others as well, as if they were
+// empty. Hidden files do not count.
 func listings(asked []string, answers ...string) map[string][]string {
 	known := map[string]bool{}
 	for _, a := range asked {
@@ -682,10 +684,10 @@ func listings(asked []string, answers ...string) map[string][]string {
 			if d, ok := strings.CutSuffix(l, ":"); ok && blank && known[d] {
 				at = d
 				_, have := out[at]
-				if take = !have; take {
-					out[at] = []string{}
-				}
-			} else if l != "" && at != "" && take {
+				take = !have
+			} else if l == "./" && at != "" && take {
+				out[at] = []string{}
+			} else if l != "" && out[at] != nil && take && l[0] != '.' {
 				out[at] = append(out[at], l)
 			}
 			blank = l == ""

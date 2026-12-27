@@ -95,7 +95,7 @@ server {
 }
 `),
 		"nginx_more":   named("/srv/extra/a.conf", "server { listen 192.0.2.7:80; server_name files.example.com; root /srv/files; }\n"),
-		"files":        "/dev/null\n\n/srv/files:\nindex.html\nstyle.css\n\n/var/www/shop:\nindex.php\nwp-admin/\nwp-content/\nwp-includes/\n",
+		"files":        "/dev/null\n\n/srv/files:\n./\n../\nindex.html\nstyle.css\n\n/var/www/shop:\n./\n../\nindex.php\nwp-admin/\nwp-content/\nwp-includes/\n",
 		"versions":     named("/var/www/shop/wp-includes/version.php", "wp_version = '6.8.1';\nwp_local_package = 'de_DE';\n"),
 		"nested":       "/srv/files/blog/wp-includes\n/elsewhere/x/wp-includes\n",
 		"certificates": mark + "/etc/ssl/shop.pem\n" + certificate(t, "shop.example.com", "www.shop.example.com"),
@@ -153,7 +153,7 @@ func TestApache(t *testing.T) {
 	DocumentRoot /srv/www/hidden
 </VirtualHost>
 `),
-		"files":    "/dev/null\n\n/srv/www/cgi:\nrun.cgi\n",
+		"files":    "/dev/null\n\n/srv/www/cgi:\n./\n../\nrun.cgi\n",
 		"versions": "",
 	}
 	_, got := web(t, out)
@@ -161,7 +161,11 @@ func TestApache(t *testing.T) {
 apache cgi.example.com cgi 80, 443 /srv/www/cgi no
 apache cloud.example.com unknown 80, 443 /srv/www/cloud yes
 apache hidden.example.com unknown 80 /srv/www/hidden no`)
-	out["files_root"] = "/dev/null\n\n/srv/www/cloud:\nindex.php\nocc\nversion.php\n\n/srv/www/hidden:\n"
+	out["files_root"] = "/dev/null\n\n/srv/www/cloud:\n./\n../\nindex.php\nocc\nversion.php\n\n/srv/www/hidden:\n./\n../\n"
+	out["files"] += "\n/srv/www/locked:\n" // BusyBox names a locked folder, too
+	if l := contents(map[string]string{"apache": named("/etc/apache2/sites-enabled/x", "<VirtualHost *:80>\nDocumentRoot /srv/www/locked\n</VirtualHost>\n"), "files": out["files"]}); l["/srv/www/locked"] != nil {
+		t.Errorf("a locked folder looks empty: %v", l)
+	}
 	out["versions_root"] = named("/srv/www/cloud/version.php", "OC_VersionString = '32.0.1';\nvendor = 'nextcloud\n")
 	_, got = web(t, out)
 	if !strings.Contains(got, "cloud.example.com nextcloud 32.0.1 ") || !strings.Contains(got, "hidden.example.com empty ") {
@@ -172,7 +176,7 @@ apache hidden.example.com unknown 80 /srv/www/hidden no`)
 	_, got = web(t, map[string]string{
 		"apache": named("/etc/httpd/conf/httpd.conf", "ServerRoot \"/etc/httpd\"\nListen 80\nInclude conf.modules.d/*.conf\nDocumentRoot \"/var/www/html\"\nScriptAlias /cgi-bin/ \"/var/www/cgi-bin/\"\nIncludeOptional conf.d/*.conf\n") +
 			named("/etc/httpd/conf.d/ssl.conf", "Listen 443 https\n<VirtualHost _default_:443>\nSSLEngine on\nSSLCertificateFile /etc/pki/tls/certs/localhost.crt\n</VirtualHost>\n"),
-		"files": "/dev/null\n\n/var/www/html:\nindex.html\n",
+		"files": "/dev/null\n\n/var/www/html:\n./\n../\nindex.html\n",
 	})
 	expect(t, "Red Hat", got, "apache *:443 html 443 /var/www/html yes\napache *:80 html 80 /var/www/html no")
 }

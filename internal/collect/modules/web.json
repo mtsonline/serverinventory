@@ -119,13 +119,13 @@
   },
   {
    "id": "files",
-   "run": "ls -1p /dev/null {each}",
+   "run": "ls -1pa /dev/null {each}",
    "optional": true,
    "each": "directories"
   },
   {
    "id": "files_root",
-   "run": "ls -1p /dev/null {each}",
+   "run": "ls -1pa /dev/null {each}",
    "optional": true,
    "each": "directories",
    "root": true,
