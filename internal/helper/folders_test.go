@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,6 +10,18 @@ import (
 
 	"github.com/mtsonline/serverinventory/internal/probe"
 )
+
+// recorder keeps the answers, to show them when something is wrong.
+type recorder struct {
+	probe.Runner
+	answers []probe.Answer
+}
+
+func (r *recorder) Run(ctx context.Context, o probe.Order) (probe.Answer, error) {
+	a, err := r.Runner.Run(ctx, o)
+	r.answers = append(r.answers, a)
+	return a, err
+}
 
 // TestRealFolders reads a folder of this machine with the commands of its system.
 func TestRealFolders(t *testing.T) {
@@ -29,7 +42,13 @@ func TestRealFolders(t *testing.T) {
 	read := func(w probe.Watch) (probe.Folder, map[string]probe.Entry) {
 		t.Helper()
 		var got probe.Folder
-		if err := probe.ReadFolders(t.Context(), &local{}, []probe.Watch{w}, func(f probe.Folder) error { got = f; return nil }); err != nil {
+		seen := &recorder{Runner: &local{}}
+		t.Cleanup(func() {
+			if t.Failed() {
+				t.Logf("%s: %+v", w.Path, seen.answers)
+			}
+		})
+		if err := probe.ReadFolders(t.Context(), seen, []probe.Watch{w}, func(f probe.Folder) error { got = f; return nil }); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := got.Checked(); !ok {
