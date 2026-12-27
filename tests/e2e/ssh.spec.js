@@ -545,6 +545,22 @@ test('watched folders: set up, changes, accept, history', async ({ page, request
   await page.getByRole('button', { name: 'Nicht mehr überwachen /srv/alle' }).click();
   await confirm(page, 'Nicht mehr überwachen');
   await expect(page.getByText('Hier ist nichts festgelegt.')).toBeVisible();
+
+  // the same at every place: add, change, take away
+  const first = async (kind) => { const d = await (await page.request.get(`/api/v1/${kind}`)).json(); return `/#/${kind}/${(d.hosts || d)[0].id}`; };
+  for (const place of ['/#/watches', await first('hosts'), await first('lists'), await first('networks')]) {
+    await page.goto(place);
+    await page.getByRole('button', { name: 'Verzeichnis hinzufügen' }).click();
+    await dialog(page).getByLabel('Verzeichnis', { exact: false }).first().fill('/srv/ort');
+    await confirm(page);
+    await page.getByRole('button', { name: 'Bearbeiten /srv/ort' }).click();
+    await dialog(page).getByLabel('Abstand in Stunden').fill('12');
+    await confirm(page);
+    await expect(page.getByRole('row', { name: /^\/srv\/ort/ }).filter({ hasText: 'alle 12 Stunden' })).toBeVisible();
+    await page.getByRole('button', { name: 'Nicht mehr überwachen /srv/ort' }).click();
+    await confirm(page, 'Nicht mehr überwachen');
+    await expect(page.getByRole('button', { name: 'Nicht mehr überwachen /srv/ort' })).toHaveCount(0);
+  }
 });
 
 test('websites and applications: find, comment, forget', async ({ page, request }) => {

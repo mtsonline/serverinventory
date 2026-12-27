@@ -4,6 +4,7 @@ GET /api/v1/openapi.json -- machine-readable API description for other programs
 POST /api/v1/auth/oidc/backchannel-logout -- called by the OpenID provider from its server (back-channel logout), never by the interface
 POST /api/v1/helper/join -- called by the helper program on a server, never by the interface
 POST /api/v1/helper/next -- called by the helper program on a server, never by the interface
+POST /api/v1/helper/folder -- called by the helper program on a server, never by the interface
 POST /api/v1/helper/report -- called by the helper program on a server, never by the interface
 POST /api/v1/helper/done -- called by the helper program on a server, never by the interface
 GET /api/v1/helper/checksums -- called by the helper program on a server, never by the interface
