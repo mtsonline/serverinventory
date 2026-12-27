@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 96 352 320">
+ <title>Serverinventar</title>
+ <g>
+  <rect x="96" y="112" width="320" height="80" rx="20" fill="#2f2a8f" stroke="#fff" stroke-width="8"/>
+  <circle cx="148" cy="152" r="17" fill="#2fb56a"/>
+  <path d="M212 152H372" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
+  <rect x="96" y="216" width="320" height="80" rx="20" fill="#2f2a8f" stroke="#fff" stroke-width="8"/>
+  <path d="M148 237l19 33h-38z" fill="#ffc845" stroke="#ffc845" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M212 256H340" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
+  <rect x="96" y="320" width="320" height="80" rx="20" fill="#2f2a8f" stroke="#fff" stroke-width="8"/>
+  <rect x="132" y="344" width="32" height="32" rx="5" fill="#ff7a59"/>
+  <path d="M212 360H356" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
+ </g>
+</svg>

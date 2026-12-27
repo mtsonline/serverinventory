@@ -1,0 +1,50 @@
+// What the whole interface shares: who is logged in, the site, and the parts app.js provides.
+import { get } from './api.js?v=0.1.0';
+import { loadLang, lang, setZone } from './i18n.js?v=0.1.0';
+
+export const APP_VERSION = '0.1.0';
+
+export const state = { me: null, perms: [], admin: false, site: null, title: '' };
+export const main = () => document.getElementById('main');
+
+/** Set by app.js at the start: route() draws the current page again, chrome() the menu and the bars. */
+export const app = { route: async () => {}, chrome: () => {} };
+
+/** Goes to a page; when it is already open, it is drawn again. */
+export function goto(hash) {
+  if ((location.hash || '#/') === hash) return app.route();
+  location.hash = hash;
+}
+
+export const setTitle = () => { document.title = state.title ? `${state.title} – ${state.site.brand_name}` : state.site.brand_name; };
+
+/** Shows the name, logo and browser colour set by admins. */
+export function applyBrand() {
+  setTitle();
+  const b = state.site.brand || {};
+  for (const el of document.querySelectorAll('.brand-name')) el.textContent = state.site.brand_name;
+  for (const el of document.querySelectorAll('.brand-logo')) el.src = b.logo ? `logo.png?v=${b.logo}` : `icons/icon.svg?v=${APP_VERSION}`;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.site.theme_color);
+}
+
+/** Loads the look again after an admin changed it. */
+export async function reloadBrand() {
+  state.site = await get('/site');
+  applyBrand();
+  const css = document.getElementById('theme-css');
+  css.href = `theme.css?t=${Date.now()}`;
+}
+
+/** Asks the server who is logged in. */
+export async function refreshMe() {
+  const r = await get('/me');
+  state.me = r.user;
+  setZone(state.me?.time_zone);
+  state.perms = r.perms || [];
+  state.admin = !!r.admin;
+  if (state.me && state.me.lang !== lang) {
+    localStorage.setItem('si-lang', state.me.lang);
+    await loadLang(state.me.lang);
+  }
+  app.chrome();
+}

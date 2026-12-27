@@ -1,0 +1,105 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (vet, tests with PostgreSQL, vulnerabilities)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env: { POSTGRES_USER: si, POSTGRES_PASSWORD: si, POSTGRES_DB: si }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U si" --health-interval 5s --health-retries 20
+    env:
+      SI_TEST_DATABASE_URL: postgres://si:si@localhost:5432/si?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - name: OpenLDAP for the directory sync tests
+        # the Ubuntu AppArmor profile of slapd forbids the test's temporary
+        # configuration; the packaged service is not needed
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends slapd
+          sudo systemctl disable --now slapd || true
+          if [ -e /etc/apparmor.d/usr.sbin.slapd ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.slapd || true
+          fi
+      - name: tests (race detector, real PostgreSQL)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # tools/releaseage asks the GitHub Advisory Database (rate limit without token)
+        run: go test -race -count=1 ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: static security analysis (gosec)
+        run: go run github.com/securego/gosec/v2/cmd/gosec@latest -quiet -exclude-generated ./...
+      - name: deliberate bugs make the tests fail (tools/traps)
+        run: go run ./tools/traps
+      # Renovate and npm (.npmrc) wait 3 days before a new version comes in;
+      # this checks every lock file change again. Security fixes named in the
+      # GitHub Advisory Database pass at once.
+      - name: new npm package versions are at least 3 days old
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git fetch -q --depth=1 origin "$BASE"
+          if git cat-file -e FETCH_HEAD:package-lock.json; then
+            git show FETCH_HEAD:package-lock.json > /tmp/old-lock.json
+          else # the first pull request that brings packages: all of them are new
+            echo '{"lockfileVersion":3,"packages":{}}' > /tmp/old-lock.json
+          fi
+          go run ./tools/releaseage -old /tmp/old-lock.json -new package-lock.json
+
+  e2e:
+    name: Browser tests (Playwright, axe WCAG 2.2 AA)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env: { POSTGRES_USER: si, POSTGRES_PASSWORD: si, POSTGRES_DB: si }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U si" --health-interval 5s --health-retries 20
+    env:
+      SI_E2E_ADMIN_URL: postgres://si:si@localhost:5432/si?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: lts/*, cache: npm }
+      - run: npm ci
+      - name: one version number everywhere (VERSION, index.html, app.js, sw.js)
+        run: node tools/release.mjs --check
+      - name: known vulnerabilities in npm packages (npm audit)
+        run: npm audit --audit-level=low
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          SI_E2E_UI_REQUESTS: /tmp/ui-requests.json
+      - name: the interface uses every API route (tools/uicoverage)
+        run: go run ./tools/uicoverage -requests /tmp/ui-requests.json
+      - if: failure()
+        run: cat test-results/*/error-context.md || true
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: playwright-results, path: test-results, retention-days: 7 }
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: docker build --build-arg VERSION="$(cat VERSION)+${GITHUB_SHA::7}" -t serverinventory:ci .
+      - run: docker run --rm serverinventory:ci version

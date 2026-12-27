@@ -1,0 +1,172 @@
+// Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
+import { h, announce, clearAnnouncement } from './dom.js?v=0.1.0';
+import { get, post } from './api.js?v=0.1.0';
+import { t, loadLang } from './i18n.js?v=0.1.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.1.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.1.0';
+import { applyView } from './appview.js?v=0.1.0';
+import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.1.0';
+import * as notify from './notify.js?v=0.1.0';
+import './fresh.js?v=0.1.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.1.0';
+import { homeView } from './views/home.js?v=0.1.0';
+import { profile } from './views/profile.js?v=0.1.0';
+import { helpView, aboutView } from './views/help.js?v=0.1.0';
+import { adminPages, adminView } from './admin/index.js?v=0.1.0';
+
+// ------------------------------------------------------------ start
+
+async function start() {
+  const pref = (navigator.language || 'de').startsWith('de') ? 'de' : 'en';
+  await loadLang(localStorage.getItem('si-lang') || pref);
+  state.site = await get('/site');
+  applyBrand();
+  await refreshMe();
+  setupMenu();
+  // window width without the scroll bar, for tables wider than the content (app.css --vw)
+  const root = document.documentElement;
+  new ResizeObserver(() => root.style.setProperty('--vw', `${root.clientWidth}px`)).observe(root);
+  // the skip link jumps to the content without changing the address (the address is the page)
+  document.querySelector('.skip-link')?.addEventListener('click', (ev) => { ev.preventDefault(); main().focus(); main().scrollIntoView(); });
+  window.addEventListener('hashchange', onHashChange);
+  window.addEventListener('beforeunload', (ev) => { if (leave.dirty && leave.form?.isConnected) ev.preventDefault(); });
+  document.addEventListener('input', (ev) => { if (leave.form && ev.target.closest?.('form') === leave.form) markDirty(); });
+  registerSW();
+  await route();
+  offerPush(); // people who were already logged in get the one offer too
+  // notifications switched on here are renewed by themselves (also when the app comes back)
+  const heal = () => { if (state.me) notify.heal(state.me.email).catch(() => {}); };
+  heal();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) heal(); });
+}
+
+// ------------------------------------------------------------ menu
+
+/** The main areas; in the app view they are in the bar at the bottom. */
+const TAB_ICONS = { '#/': '⌂', '#/profile': '👤', '#/admin': '⚙' };
+
+function renderChrome() {
+  document.querySelector('.skip-link').textContent = t('skip');
+  const nav = document.getElementById('nav');
+  const links = [['#/', t(state.me ? 'nav.overview' : 'login.title')]];
+  const pages = state.me ? adminPages() : [];
+  if (state.me) {
+    links.push(['#/profile', t('nav.profile')]);
+    if (pages.length) links.push(['#/admin', t('nav.admin')]);
+  }
+  links.push(['#/help', t('nav.help')], ['#/about', t('nav.about')]);
+  const tabs = state.me ? links.filter(([href]) => TAB_ICONS[href]) : [];
+  const inBar = (href) => tabs.some(([x]) => x === href);
+  // in the app view the main areas are in the bar at the bottom; the menu keeps the rest
+  const ul = h('ul', {}, links.map(([href, text]) => (href === '#/admin' ? adminMenu(text, pages)
+    : h('li', { class: inBar(href) ? 'tab-dup' : null }, h('a', { href }, text)))));
+  if (install.prompt) ul.append(h('li', {}, h('button', { class: 'linklike', onclick: installApp }, t('install.button'))));
+  else if (install.ios) ul.append(h('li', {}, h('p', { class: 'help install-hint' }, t('install.ios'))));
+  if (state.me) ul.append(h('li', {}, h('button', { class: 'linklike', onclick: logout }, t('nav.logout'))));
+  nav.setAttribute('aria-label', t('nav.label'));
+  nav.replaceChildren(ul);
+  const bar = document.getElementById('tabbar');
+  bar.setAttribute('aria-label', t('tabbar.label'));
+  bar.replaceChildren(h('ul', {}, tabs.map(([href, text]) => h('li', {}, h('a', { href }, h('span', { class: 'tab-icon', 'aria-hidden': 'true' }, TAB_ICONS[href]), h('span', {}, text))))));
+  applyView();
+  document.getElementById('menu-label').textContent = t('nav.menu');
+  document.getElementById('menu-close').setAttribute('aria-label', t('nav.close'));
+  markCurrent();
+}
+
+/** The administration in the menu: a button that opens its pages. */
+function adminMenu(text, pages) {
+  const sub = h('ul', { class: 'subnav', id: 'nav-admin', hidden: true }, [['#/admin', t('admin.all')], ...pages.map(p => [`#/admin/${p.id}`, t(p.title)])]
+    .map(([href, label]) => h('li', {}, h('a', { href }, label))));
+  const btn = h('button', { type: 'button', class: 'linklike disclosure', 'aria-expanded': 'false', 'aria-controls': sub.id, onclick: () => openAdminMenu(sub.hidden) }, text);
+  return h('li', {}, btn, sub);
+}
+
+function openAdminMenu(open) {
+  const sub = document.getElementById('nav-admin');
+  if (!sub) return;
+  sub.hidden = !open;
+  document.querySelector('[aria-controls="nav-admin"]').setAttribute('aria-expanded', String(open));
+}
+
+// Menu: a modal side drawer (focus stays inside, Escape closes, focus returns to the button).
+function setupMenu() {
+  const dlg = document.getElementById('menu');
+  const btn = document.getElementById('menu-btn');
+  const open = () => {
+    if (dlg.open) return;
+    dlg.showModal(); btn.setAttribute('aria-expanded', 'true');
+    (dlg.querySelector('#nav [aria-current="page"]') || dlg.querySelector('#nav a, #nav button'))?.focus();
+  };
+  const close = () => { if (dlg.open) dlg.close(); };
+  dlg.addEventListener('close', () => { btn.setAttribute('aria-expanded', 'false'); if (!dlg.dataset.nav) btn.focus(); delete dlg.dataset.nav; });
+  btn.addEventListener('click', open);
+  document.getElementById('menu-close').addEventListener('click', close);
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); }); // click on the backdrop
+  dlg.addEventListener('click', (ev) => {
+    const el = ev.target.closest('#nav a, #nav button:not([aria-controls])'); // a button with a sub-menu only opens it
+    if (!el) return;
+    // a new page gets the focus itself; for the current page the focus goes back to the menu button
+    if (!(el.tagName === 'A' && el.getAttribute('href') === (location.hash || '#/'))) dlg.dataset.nav = '1';
+    close();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'm') { ev.preventDefault(); dlg.open ? close() : open(); }
+  });
+}
+
+function markCurrent() {
+  const cur = location.hash || '#/';
+  for (const a of document.querySelectorAll('#nav a')) {
+    if (a.getAttribute('href') === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  // the bar shows the area: a page of the administration belongs to "Administration"
+  for (const a of document.querySelectorAll('#tabbar a')) {
+    const href = a.getAttribute('href');
+    if (href === cur) a.setAttribute('aria-current', 'page');
+    else if (href !== '#/' && cur.startsWith(`${href}/`)) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+  if (document.querySelector('#nav-admin [aria-current]')) openAdminMenu(true); // the current page stays visible
+}
+
+async function logout() {
+  const r = await post('/auth/logout');
+  // single logout: on to the provider, which sends the browser back to the start page
+  if (r?.redirect && /^https?:\/\//.test(r.redirect)) { location.assign(r.redirect); return; }
+  await refreshMe();
+  announce(t('logged_out'));
+  goto('#/');
+}
+
+// ------------------------------------------------------------ router
+
+const routes = [
+  [/^#?\/?$/, homeView],
+  [/^#\/login\/([\w-]+)$/, loginLink],
+  [/^#\/confirmed$/, confirmedView],
+  [/^#\/profile$/, profile],
+  [/^#\/admin(?:\/([a-z]+))?$/, adminView],
+  [/^#\/help$/, helpView],
+  [/^#\/about$/, aboutView],
+];
+
+async function route() {
+  if (location.hash === '#main') { history.replaceState(null, '', '#/'); } // old skip-link address
+  if (update.pending && !document.querySelector('dialog[open]:not(#menu)')) return applyUpdate(); // a new version waits: load it with the new page
+  clearAnnouncement(1500); // old messages go with the page; one from the action that led here stays
+  markCurrent();
+  const hash = location.hash || '#/';
+  for (const [re, fn] of routes) {
+    const m = hash.match(re);
+    if (m) {
+      try { await fn(...m.slice(1)); } catch (e) { showError(e); }
+      return;
+    }
+  }
+  page(t('notfound.title'), h('p', {}, t('notfound.text')));
+}
+
+app.route = route;
+app.chrome = renderChrome;
+start().catch(showError);

@@ -1,0 +1,3121 @@
+{
+ "openapi": "3.1.1",
+ "info": {
+  "title": "Serverinventar API",
+  "version": "1",
+  "description": "General API for the frontend and other tools. Changes within v1 only add; removed routes would be listed in docs/api.md (section Änderungen). Writes with the session cookie need the header X-Requested-With: serverinventory; with an API key (Authorization: Bearer si_…) they do not. Routes marked with 'fresh login' answer 403 with the code fresh_login unless the person logged in within the last 15 minutes; API keys never can. Error messages are translation keys."
+ },
+ "servers": [
+  {
+   "url": "/api/v1"
+  }
+ ],
+ "security": [
+  {
+   "session": []
+  },
+  {
+   "apiKey": []
+  }
+ ],
+ "paths": {
+  "/site": {
+   "get": {
+    "operationId": "site",
+    "summary": "Version, appearance, ways to log in and permissions",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Site"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me": {
+   "get": {
+    "operationId": "me",
+    "summary": "The logged-in person (user is null without login)",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateMe",
+    "summary": "Change own name, language, time zone and how notifications come",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Profile"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteMe",
+    "summary": "Delete the own account (GDPR Art. 17). Changes in the log stay without a name. Refused for the last administrator. Ends the session. – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "confirm"
+        ],
+        "properties": {
+         "confirm": {
+          "type": "string",
+          "description": "The own e-mail address, as confirmation"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Deleted"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/link": {
+   "post": {
+    "operationId": "requestLink",
+    "summary": "Send a login link by e-mail (same answer for every address; 5 per address and hour)",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/link/consume": {
+   "post": {
+    "operationId": "consumeLink",
+    "summary": "Redeem a login link once; sets the session cookie",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Token"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Next"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/logout-all": {
+   "post": {
+    "operationId": "logoutAll",
+    "summary": "End all sessions of the caller on every device (API keys stay)",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/session-days": {
+   "get": {
+    "operationId": "getSessionDays",
+    "summary": "How long logins last, per way of login (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionDays"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveSessionDays",
+    "summary": "Change how long new logins last (core.admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionDays"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/push-urgency": {
+   "get": {
+    "operationId": "getPushUrgency",
+    "summary": "Default urgency of notifications for all devices (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PushUrgency"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "savePushUrgency",
+    "summary": "Change the default urgency of notifications (core.admin)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PushUrgency"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/logout": {
+   "post": {
+    "operationId": "logout",
+    "summary": "End the session",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean"
+          },
+          "redirect": {
+           "type": "string",
+           "description": "single logout: send the browser here (the provider), it comes back to the start page"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/passkey/begin": {
+   "post": {
+    "operationId": "passkeyLoginBegin",
+    "summary": "WebAuthn options for a login with a passkey",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PasskeyChallenge"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/passkey/finish": {
+   "post": {
+    "operationId": "passkeyLoginFinish",
+    "summary": "Check the assertion (body: PublicKeyCredential JSON, header X-Challenge); sets the session cookie",
+    "security": [],
+    "parameters": [
+     {
+      "name": "X-Challenge",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/passkeys": {
+   "get": {
+    "operationId": "passkeys",
+    "summary": "Own passkeys",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Passkey"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/passkeys/begin": {
+   "post": {
+    "operationId": "passkeyRegisterBegin",
+    "summary": "WebAuthn options to add a passkey – fresh login",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PasskeyChallenge"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/passkeys/finish": {
+   "post": {
+    "operationId": "passkeyRegisterFinish",
+    "summary": "Store the new passkey (body: PublicKeyCredential JSON; headers X-Challenge, X-Passkey-Name URL-encoded) – fresh login",
+    "parameters": [
+     {
+      "name": "X-Challenge",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Passkey-Name",
+      "in": "header",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/passkeys/{id}": {
+   "delete": {
+    "operationId": "deletePasskey",
+    "summary": "Delete an own passkey – fresh login",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/apikeys": {
+   "get": {
+    "operationId": "apiKeys",
+    "summary": "Own API keys",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/APIKey"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createAPIKey",
+    "summary": "Create an API key; the token is returned only here – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Name"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewAPIKey"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/apikeys/{id}": {
+   "delete": {
+    "operationId": "deleteAPIKey",
+    "summary": "Delete an own API key",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/users": {
+   "get": {
+    "operationId": "users",
+    "summary": "All accounts (admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/User"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createUser",
+    "summary": "Create an account (admin); the person gets a welcome mail with a login link valid for 7 days – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/users/{uid}": {
+   "put": {
+    "operationId": "updateUser",
+    "summary": "Change an account (admin); disabling ends its sessions – fresh login",
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/groups": {
+   "get": {
+    "operationId": "groups",
+    "summary": "Groups (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Group"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createGroup",
+    "summary": "Create a group (admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/groups/{gid}": {
+   "put": {
+    "operationId": "updateGroup",
+    "summary": "Rename a group and set its roles (core.admin) – fresh login",
+    "parameters": [
+     {
+      "name": "gid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteGroup",
+    "summary": "Delete a group (admin) – fresh login",
+    "parameters": [
+     {
+      "name": "gid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/openapi.json": {
+   "get": {
+    "operationId": "openapi",
+    "summary": "This description",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OpenAPI document"
+     }
+    }
+   }
+  },
+  "/roles": {
+   "get": {
+    "operationId": "listRoles",
+    "summary": "Roles (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Role"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createRole",
+    "summary": "Create a role (core.admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/roles/{rid}": {
+   "put": {
+    "operationId": "updateRole",
+    "summary": "Change a role (admin); the admin role keeps core.admin – fresh login",
+    "parameters": [
+     {
+      "name": "rid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteRole",
+    "summary": "Delete a role and its assignments (admin); built-in roles stay – fresh login",
+    "parameters": [
+     {
+      "name": "rid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/export": {
+   "get": {
+    "operationId": "exportMine",
+    "summary": "Download all own data as JSON (GDPR)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyData"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/retention": {
+   "get": {
+    "operationId": "getRetention",
+    "summary": "Retention periods in days (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Retention"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveRetention",
+    "summary": "Change the retention periods (core.admin). Older data is deleted for good by the hourly clean-up.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Retention"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/branding": {
+   "put": {
+    "operationId": "saveBranding",
+    "summary": "Change name and accent colours (core.admin). The theme is served at /theme.css.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Branding"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/branding/logo": {
+   "put": {
+    "operationId": "saveLogo",
+    "summary": "Upload the logo as base64 PNG or JPEG, at most 512 KB and 1024 px (core.admin). Stored again as PNG and served at /logo.png.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "data"
+        ],
+        "properties": {
+         "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteLogo",
+    "summary": "Remove the logo (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mail-templates": {
+   "get": {
+    "operationId": "mailTemplates",
+    "summary": "All mail texts with placeholders, built-in text and whether an admin changed them (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MailTemplate"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mail-templates/{key}/{lang}": {
+   "put": {
+    "operationId": "saveMailTemplate",
+    "summary": "Replace a mail text (core.admin). Only the placeholders of the mail are allowed; the body must contain {{link}}.",
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "login",
+        "welcome"
+       ]
+      }
+     },
+     {
+      "name": "lang",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "de",
+        "en"
+       ]
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MailText"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "resetMailTemplate",
+    "summary": "Bring back the built-in mail text (core.admin)",
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "login",
+        "welcome"
+       ]
+      }
+     },
+     {
+      "name": "lang",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "de",
+        "en"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/push/key": {
+   "get": {
+    "operationId": "pushKey",
+    "summary": "Public VAPID key of the server (applicationServerKey)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/push": {
+   "post": {
+    "operationId": "pushSubscribe",
+    "summary": "Get notifications on this device (Web Push); at most 20 devices per person",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PushSubscription"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/push/status": {
+   "post": {
+    "operationId": "pushStatus",
+    "summary": "Number of own devices with notifications and whether the given one is among them",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "endpoint": {
+          "type": "string",
+          "maxLength": 2000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "integer"
+          },
+          "this": {
+           "type": "boolean"
+          },
+          "urgency": {
+           "type": "string",
+           "enum": [
+            "",
+            "high",
+            "normal"
+           ],
+           "description": "Urgency chosen for this device; empty: the default"
+          },
+          "default_urgency": {
+           "type": "string",
+           "enum": [
+            "high",
+            "normal"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/push/remove": {
+   "post": {
+    "operationId": "pushUnsubscribe",
+    "summary": "No more notifications on this device",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "endpoint": {
+          "type": "string",
+          "maxLength": 2000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/push/urgency": {
+   "post": {
+    "operationId": "pushSetUrgency",
+    "summary": "How urgent notifications to this device are (high: at once, also in power saving; empty: the default)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "endpoint": {
+          "type": "string",
+          "maxLength": 2000
+         },
+         "urgency": {
+          "type": "string",
+          "enum": [
+           "",
+           "high",
+           "normal"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/me/push-asked": {
+   "post": {
+    "operationId": "pushAsked",
+    "summary": "Note that the one offer to allow notifications was shown",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/users/{uid}/welcome": {
+   "post": {
+    "operationId": "sendWelcome",
+    "summary": "Send the welcome mail again (admin): a new login link valid for 7 days; the earlier one stops working. Only for accounts that have not logged in yet – fresh login",
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/login-settings": {
+   "get": {
+    "operationId": "getLoginSettings",
+    "summary": "Login page: button labels, OpenID Connect, proxy login (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoginSettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveLoginSettings",
+    "summary": "Change the login settings (core.admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/oidc/start": {
+   "get": {
+    "operationId": "oidcStart",
+    "summary": "Start a login with OpenID Connect (browser navigation); redirects to the provider",
+    "security": [],
+    "parameters": [
+     {
+      "name": "next",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "local page after login"
+     },
+     {
+      "name": "fresh",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "1: the provider must ask for the login again (prompt=login)"
+     }
+    ],
+    "responses": {
+     "303": {
+      "description": "to the provider, or back to /?login_error=<key> on errors"
+     }
+    }
+   }
+  },
+  "/auth/oidc/callback": {
+   "get": {
+    "operationId": "oidcCallback",
+    "summary": "Return from the provider; checks state (bound to the browser), PKCE, ID token and nonce, sets the session cookie",
+    "security": [],
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "code",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "error",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "303": {
+      "description": "to /#<next>, or to /?login_error=<key>"
+     }
+    }
+   }
+  },
+  "/auth/proxy": {
+   "post": {
+    "operationId": "proxyLogin",
+    "summary": "Log in as the person the trusted reverse proxy names in its header; sets the session cookie",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/directory": {
+   "get": {
+    "operationId": "getDirectory",
+    "summary": "LDAP directory sync settings (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DirectorySettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveDirectory",
+    "summary": "Change the LDAP directory sync settings (core.admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DirectorySettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/directory/runs": {
+   "get": {
+    "operationId": "directoryRuns",
+    "summary": "Recent sync runs (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DirectoryRun"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/directory/run": {
+   "post": {
+    "operationId": "directoryRun",
+    "summary": "Run the sync now, or preview it without changes (core.admin)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "preview": {
+          "type": "boolean"
+         },
+         "force": {
+          "type": "boolean",
+          "description": "ignore max_disable_percent once"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DirectoryReport"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/auth/oidc/backchannel-logout": {
+   "post": {
+    "operationId": "oidcBackchannelLogout",
+    "summary": "OpenID Connect Back-Channel Logout 1.0: the provider ends sessions (form field logout_token, a JWT signed by the provider for this client with the logout event, sub and/or sid, fresh iat, unused jti, no nonce). No login, no CSRF header.",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "logout_token"
+        ],
+        "properties": {
+         "logout_token": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "sessions ended"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/audit": {
+   "get": {
+    "operationId": "auditLog",
+    "summary": "Change log, newest first (core.audit.read; admins always)",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "only from this time (RFC 3339)"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "only before this time (RFC 3339)"
+     },
+     {
+      "name": "person",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "account that acted or whose account was changed"
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z_]{1,40}$"
+      },
+      "description": "first part of the action, e.g. user, role, audit"
+     },
+     {
+      "name": "email",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 320
+      },
+      "description": "like person, by e-mail address"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      },
+      "description": "page of 50 rows; looking at page 1 is logged itself"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/audit/export.csv": {
+   "get": {
+    "operationId": "auditExport",
+    "summary": "Change log as CSV, at most 100,000 rows (core.audit.read; formulas neutralised; the export is logged)",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "only from this time (RFC 3339)"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "only before this time (RFC 3339)"
+     },
+     {
+      "name": "person",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "account that acted or whose account was changed"
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z_]{1,40}$"
+      },
+      "description": "first part of the action, e.g. user, role, audit"
+     },
+     {
+      "name": "email",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 320
+      },
+      "description": "like person, by e-mail address"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator of the columns"
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "de",
+        "en"
+       ]
+      },
+      "description": "language of the headings and actions"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/mail-log": {
+   "get": {
+    "operationId": "mailLog",
+    "summary": "Sent and waiting mails: recipient and subject only, never the text (core.audit.read)",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "only from this time (RFC 3339)"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "only before this time (RFC 3339)"
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "part of the recipient or the subject"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      },
+      "description": "page of 50 rows; looking at page 1 is logged itself"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MailLogPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "enum": [
+         "bad_request",
+         "unauthorized",
+         "forbidden",
+         "not_found",
+         "conflict",
+         "rate_limited",
+         "internal",
+         "fresh_login"
+        ]
+       },
+       "message": {
+        "type": "string",
+        "description": "translation key, e.g. err.email"
+       }
+      }
+     }
+    }
+   },
+   "Site": {
+    "type": "object",
+    "properties": {
+     "version": {
+      "type": "string"
+     },
+     "permissions": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "brand": {
+      "$ref": "#/components/schemas/Branding"
+     },
+     "brand_name": {
+      "type": "string",
+      "description": "Name to show (default Serverinventar)"
+     },
+     "theme_color": {
+      "type": "string"
+     },
+     "login": {
+      "$ref": "#/components/schemas/PublicLogin"
+     }
+    }
+   },
+   "Me": {
+    "type": "object",
+    "properties": {
+     "user": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "email": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "lang": {
+        "enum": [
+         "de",
+         "en"
+        ]
+       },
+       "groups": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "time_zone": {
+        "type": "string",
+        "description": "IANA time zone; empty = automatic"
+       },
+       "username": {
+        "type": "string",
+        "description": "optional user name ('' = none); set by an admin, the directory or an external login"
+       },
+       "notify_mail": {
+        "type": "boolean"
+       },
+       "notify_push": {
+        "type": "boolean"
+       },
+       "push_asked": {
+        "type": "boolean",
+        "description": "the one offer to allow notifications was shown"
+       }
+      }
+     },
+     "perms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "admin": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Profile": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "lang": {
+      "enum": [
+       "de",
+       "en"
+      ]
+     },
+     "notify_mail": {
+      "type": "boolean",
+      "description": "notifications by mail; missing = unchanged"
+     },
+     "notify_push": {
+      "type": "boolean",
+      "description": "notifications on devices; without a device the mail always goes; missing = unchanged"
+     },
+     "time_zone": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "IANA time zone such as Europe/Vienna; empty = automatic (device in the app, server default in mails); missing = unchanged"
+     }
+    }
+   },
+   "LinkRequest": {
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email"
+     },
+     "next": {
+      "type": "string",
+      "description": "local path to return to"
+     }
+    }
+   },
+   "Token": {
+    "type": "object",
+    "required": [
+     "token"
+    ],
+    "properties": {
+     "token": {
+      "type": "string"
+     }
+    }
+   },
+   "Next": {
+    "type": "object",
+    "properties": {
+     "next": {
+      "type": "string"
+     }
+    }
+   },
+   "PasskeyChallenge": {
+    "type": "object",
+    "properties": {
+     "options": {
+      "type": "object"
+     },
+     "challenge": {
+      "type": "string"
+     }
+    }
+   },
+   "Passkey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_used": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "Name": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 100
+     }
+    }
+   },
+   "APIKey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_used": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "NewAPIKey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "token": {
+      "type": "string"
+     }
+    }
+   },
+   "CreatedID": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     }
+    }
+   },
+   "User": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "email": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string"
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "roles given directly"
+     },
+     "confirmed": {
+      "type": "boolean",
+      "description": "has logged in at least once"
+     },
+     "username": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "optional user name (letters, digits and . _ - @ \\); unique without regard to case; empty = none"
+     }
+    }
+   },
+   "UserInput": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string",
+      "description": "only when creating"
+     },
+     "name": {
+      "type": "string"
+     },
+     "lang": {
+      "enum": [
+       "de",
+       "en"
+      ]
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "roles given directly"
+     },
+     "username": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "optional user name; missing keeps it, empty removes it; 409 err.username_taken if another account has it"
+     }
+    }
+   },
+   "Group": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "members": {
+      "type": "integer"
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "roles of all members"
+     },
+     "source": {
+      "enum": [
+       "ldap",
+       "oidc"
+      ],
+      "description": "only while synced: where name and members come from"
+     },
+     "synced": {
+      "type": "boolean",
+      "description": "name and members come from the directory or OpenID Connect"
+     }
+    }
+   },
+   "GroupInput": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "roles of all members"
+     }
+    }
+   },
+   "Role": {
+    "type": "object",
+    "description": "Rights exist only through roles. Built-in: admin (all rights) and everyone (every account).",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "builtin": {
+      "enum": [
+       "admin",
+       "everyone"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "description": "empty for built-in roles"
+     },
+     "perms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "members": {
+      "type": "integer"
+     }
+    }
+   },
+   "RoleInput": {
+    "type": "object",
+    "required": [
+     "perms"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "perms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "MyData": {
+    "type": "object",
+    "description": "Everything stored about the caller (GDPR Art. 15/20); secrets are left out.",
+    "properties": {
+     "exported_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "account": {
+      "type": "object"
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "passkeys": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "api_keys": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "sessions": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "activity": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "own changes from the change log, newest 10,000"
+     },
+     "identities": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "links to logins through OpenID Connect or a proxy"
+     },
+     "devices": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "devices that get notifications (push service, not the full address)"
+     }
+    }
+   },
+   "Retention": {
+    "type": "object",
+    "required": [
+     "audit_days",
+     "mail_days"
+    ],
+    "properties": {
+     "audit_days": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 3650,
+      "description": "Change log"
+     },
+     "mail_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650,
+      "description": "Recipient and subject of sent or given up mails"
+     }
+    }
+   },
+   "MailText": {
+    "type": "object",
+    "required": [
+     "subject",
+     "body"
+    ],
+    "properties": {
+     "subject": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 5000
+     }
+    }
+   },
+   "MailTemplate": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "de",
+       "en"
+      ]
+     },
+     "vars": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "custom": {
+      "type": "boolean"
+     },
+     "text": {
+      "$ref": "#/components/schemas/MailText"
+     },
+     "default": {
+      "$ref": "#/components/schemas/MailText"
+     }
+    }
+   },
+   "Branding": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "empty = Serverinventar"
+     },
+     "accent": {
+      "type": "string",
+      "description": "#rrggbb or empty; needs 4.5:1 contrast to white and the light backgrounds"
+     },
+     "accent_dark": {
+      "type": "string",
+      "description": "#rrggbb or empty; needs 4.5:1 contrast to the dark backgrounds"
+     },
+     "logo": {
+      "type": "integer",
+      "readOnly": true,
+      "description": "logo version for /logo.png?v=, 0 = no logo"
+     }
+    }
+   },
+   "SessionDays": {
+    "type": "object",
+    "properties": {
+     "passkey_days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650,
+      "description": "0 = until logout"
+     },
+     "link_days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650,
+      "description": "0 = until logout"
+     }
+    }
+   },
+   "PushSubscription": {
+    "type": "object",
+    "description": "PushSubscription.toJSON() of the browser; the endpoint must belong to a known push service (Google, Mozilla, Apple, Microsoft)",
+    "properties": {
+     "endpoint": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2000
+     },
+     "keys": {
+      "type": "object",
+      "properties": {
+       "p256dh": {
+        "type": "string"
+       },
+       "auth": {
+        "type": "string"
+       }
+      }
+     },
+     "expirationTime": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "sent by browsers, not used"
+     }
+    }
+   },
+   "PushUrgency": {
+    "type": "object",
+    "properties": {
+     "urgency": {
+      "type": "string",
+      "enum": [
+       "high",
+       "normal"
+      ]
+     }
+    }
+   },
+   "LoginSettings": {
+    "type": "object",
+    "properties": {
+     "passkey_label_de": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "empty = default text"
+     },
+     "passkey_label_en": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "empty = default text"
+     },
+     "oidc_enabled": {
+      "type": "boolean",
+      "description": "the OpenID Connect button shows only while on"
+     },
+     "oidc_label_de": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "empty = default text"
+     },
+     "oidc_label_en": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "empty = default text"
+     },
+     "oidc_issuer": {
+      "type": "string",
+      "description": "https URL of the provider (discovery)"
+     },
+     "oidc_client_id": {
+      "type": "string"
+     },
+     "oidc_client_secret": {
+      "type": "string",
+      "writeOnly": true,
+      "description": "never returned; empty on save keeps the stored one, but not when the issuer changes; SI_OIDC_CLIENT_SECRET wins"
+     },
+     "oidc_secret_set": {
+      "type": "boolean",
+      "readOnly": true
+     },
+     "oidc_secret_env": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "SI_OIDC_CLIENT_SECRET is set"
+     },
+     "oidc_scopes": {
+      "type": "string",
+      "description": "space separated, must contain openid"
+     },
+     "oidc_claim_email": {
+      "type": "string"
+     },
+     "oidc_claim_name": {
+      "type": "string"
+     },
+     "oidc_trust_email": {
+      "type": "boolean",
+      "description": "treat the address as confirmed without email_verified"
+     },
+     "oidc_domains": {
+      "type": "string",
+      "description": "allowed mail domains, comma separated; empty = all"
+     },
+     "oidc_new_accounts": {
+      "type": "string",
+      "enum": [
+       "none",
+       "user"
+      ],
+      "description": "none: only existing accounts; user: a new account, without any right until it gets a role"
+     },
+     "oidc_redirect_uri": {
+      "type": "string",
+      "readOnly": true,
+      "description": "to register at the provider"
+     },
+     "proxy_enabled": {
+      "type": "boolean"
+     },
+     "proxy_header": {
+      "type": "string",
+      "description": "header with the user name or address, default Remote-User"
+     },
+     "proxy_name_header": {
+      "type": "string",
+      "description": "optional header with the display name"
+     },
+     "proxy_email_domain": {
+      "type": "string",
+      "description": "appended to user names without @"
+     },
+     "proxy_trusted": {
+      "type": "string",
+      "description": "addresses or networks (CIDR) of the proxy; only direct connections from them count"
+     },
+     "proxy_new_accounts": {
+      "type": "string",
+      "enum": [
+       "none",
+       "user"
+      ],
+      "description": "none: only existing accounts; user: a new account, without any right until it gets a role"
+     },
+     "oidc_claim_groups": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "claim with the group names (ID token or userinfo); empty: groups are not taken over. At every login the person becomes a member of exactly these groups; missing ones are created, a group of the same name made in Serverinventar is not taken over"
+     },
+     "oidc_groups_allowed": {
+      "type": "string",
+      "maxLength": 5000,
+      "description": "only these group names (comma or line separated, case-insensitive); empty: all"
+     },
+     "oidc_single_logout": {
+      "type": "boolean",
+      "description": "logging out of a session from an OIDC login also logs out at the provider (end_session_endpoint)"
+     },
+     "oidc_logout_uri": {
+      "type": "string",
+      "readOnly": true,
+      "description": "post_logout_redirect_uri to register at the provider"
+     },
+     "oidc_backchannel_uri": {
+      "type": "string",
+      "readOnly": true,
+      "description": "back-channel logout URI to register at the provider"
+     },
+     "oidc_match": {
+      "enum": [
+       "email",
+       "username"
+      ],
+      "description": "how an account is found at the first OIDC login (then the link counts); username falls back to the e-mail address"
+     },
+     "oidc_claim_username": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "claim with the user name (default preferred_username)"
+     },
+     "proxy_match": {
+      "enum": [
+       "email",
+       "username"
+      ],
+      "description": "the proxy header holds an e-mail address (a name without @ gets proxy_email_domain) or a user name"
+     },
+     "proxy_email_header": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "optional header with the e-mail address (for new accounts with proxy_match username)"
+     }
+    }
+   },
+   "PublicLogin": {
+    "type": "object",
+    "properties": {
+     "passkey_label": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "per language, empty = default"
+     },
+     "oidc": {
+      "type": "boolean"
+     },
+     "oidc_label": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "proxy": {
+      "type": "boolean"
+     }
+    }
+   },
+   "DirectorySettings": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "description": "scheduled sync runs only while on"
+     },
+     "url": {
+      "type": "string",
+      "description": "ldaps://host:636, or ldap:// with start_tls; plain ldap only to loopback"
+     },
+     "start_tls": {
+      "type": "boolean"
+     },
+     "ca_cert": {
+      "type": "string",
+      "description": "PEM certificate(s) of the CA; empty = system roots"
+     },
+     "bind_dn": {
+      "type": "string"
+     },
+     "bind_password": {
+      "type": "string",
+      "writeOnly": true,
+      "description": "never returned; empty on save keeps the stored one, but not when url or start_tls changes; SI_LDAP_BIND_PASSWORD wins"
+     },
+     "password_set": {
+      "type": "boolean",
+      "readOnly": true
+     },
+     "password_env": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "SI_LDAP_BIND_PASSWORD is set"
+     },
+     "base_dn": {
+      "type": "string"
+     },
+     "user_filter": {
+      "type": "string",
+      "description": "LDAP filter for the people to sync"
+     },
+     "disabled_filter": {
+      "type": "string",
+      "description": "LDAP filter for disabled people; empty = none"
+     },
+     "attr_subject": {
+      "type": "string",
+      "description": "stable id, e.g. entryUUID or objectGUID"
+     },
+     "attr_email": {
+      "type": "string"
+     },
+     "attr_name": {
+      "type": "string"
+     },
+     "group_mode": {
+      "type": "string",
+      "enum": [
+       "none",
+       "memberof",
+       "search"
+      ]
+     },
+     "attr_groups": {
+      "type": "string",
+      "description": "memberOf attribute (group_mode memberof)"
+     },
+     "group_base_dn": {
+      "type": "string"
+     },
+     "group_filter": {
+      "type": "string"
+     },
+     "group_member_attr": {
+      "type": "string"
+     },
+     "group_name_attr": {
+      "type": "string"
+     },
+     "interval_minutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 10080
+     },
+     "create_users": {
+      "type": "boolean",
+      "description": "create accounts for unknown people"
+     },
+     "disable_missing": {
+      "type": "boolean",
+      "description": "disable synced accounts that are gone from the directory"
+     },
+     "max_disable_percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "refuse a run that would disable more"
+     },
+     "last_run_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "readOnly": true
+     },
+     "attr_username": {
+      "type": "string",
+      "description": "optional attribute for the user name, e.g. uid or sAMAccountName"
+     }
+    }
+   },
+   "DirectoryReport": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "preview",
+       "refused",
+       "failed"
+      ]
+     },
+     "counts": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "message": {
+      "type": "string",
+      "description": "translation key"
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "DirectoryRun": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "ok",
+       "preview",
+       "refused",
+       "failed"
+      ]
+     },
+     "triggered_by": {
+      "type": "string",
+      "description": "name or address; empty with manual: the account was deleted since"
+     },
+     "counts": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "message": {
+      "type": "string"
+     },
+     "manual": {
+      "type": "boolean",
+      "description": "false: started by the schedule"
+     }
+    }
+   },
+   "AuditEntry": {
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "action",
+     "entity"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "actor_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "actor_name": {
+      "type": "string"
+     },
+     "actor_email": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string",
+      "description": "e.g. user.save, role.save, audit.view"
+     },
+     "entity": {
+      "type": "string"
+     },
+     "entity_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "target_name": {
+      "type": "string",
+      "description": "the account concerned, when the entity is an account"
+     },
+     "target_email": {
+      "type": "string"
+     },
+     "before": {
+      "description": "state before (JSON) or null; secrets are never stored"
+     },
+     "after": {
+      "description": "state after (JSON) or null"
+     }
+    }
+   },
+   "AuditPage": {
+    "type": "object",
+    "required": [
+     "entries",
+     "more"
+    ],
+    "properties": {
+     "entries": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/AuditEntry"
+      }
+     },
+     "more": {
+      "type": "boolean",
+      "description": "there is a next page"
+     }
+    }
+   },
+   "MailLogEntry": {
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "to",
+     "subject",
+     "status"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "sent_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "to": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "attempts": {
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "sent",
+       "pending",
+       "failed"
+      ]
+     },
+     "error": {
+      "type": "string",
+      "description": "last error while sending"
+     }
+    }
+   },
+   "MailLogPage": {
+    "type": "object",
+    "required": [
+     "mails",
+     "more"
+    ],
+    "properties": {
+     "mails": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/MailLogEntry"
+      }
+     },
+     "more": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "responses": {
+   "Error": {
+    "description": "Error",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "FreshLogin": {
+    "description": "No right, or the login is older than 15 minutes (code fresh_login)",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "securitySchemes": {
+   "session": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "si_session"
+   },
+   "apiKey": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "API key from the profile (si_…)"
+   }
+  }
+ }
+}

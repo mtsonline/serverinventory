@@ -1,0 +1,219 @@
+// Command serverinventory runs the server and a few administration commands.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/config"
+	_ "github.com/mtsonline/serverinventory/internal/core"
+	"github.com/mtsonline/serverinventory/internal/db"
+	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/mail"
+	"github.com/mtsonline/serverinventory/internal/manage"
+	"github.com/mtsonline/serverinventory/internal/plugin"
+	"github.com/mtsonline/serverinventory/internal/push"
+	"github.com/mtsonline/serverinventory/internal/secret"
+	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/web"
+)
+
+// version is set when building (-ldflags "-X main.version=…").
+var version = "dev"
+
+const usage = `serverinventory serve              start the server (runs pending migrations first)
+serverinventory admin EMAIL [NAME] create or promote an administrator
+serverinventory login-link EMAIL  print a login link (when no mail can be sent)
+serverinventory version            print the version
+Settings come from environment variables, see README.`
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	if len(os.Args) < 2 {
+		fmt.Println(usage)
+		os.Exit(2)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	var err error
+	switch os.Args[1] {
+	case "serve":
+		err = serve(ctx)
+	case "admin":
+		err = admin(ctx, os.Args[2:])
+	case "login-link":
+		err = loginLink(ctx, os.Args[2:])
+	case "version":
+		fmt.Println(version)
+	default:
+		fmt.Println(usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		slog.Error("failed", "err", err)
+		os.Exit(1)
+	}
+}
+
+type app struct {
+	auth   *auth.Service
+	manage *manage.Service
+	sender *mail.Sender
+	push   *push.Service
+	dir    *directory.Service
+}
+
+func setup(ctx context.Context) (*config.Config, *app, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, nil, err
+	}
+	var old [][]byte
+	if cfg.SecretKeyOld != nil {
+		old = append(old, cfg.SecretKeyOld)
+	}
+	if err := secret.Use(cfg.SecretKey, old...); err != nil {
+		return nil, nil, err
+	}
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	sources := []db.Source{db.CoreSource()}
+	for _, p := range plugin.All() {
+		if p.Migrations != nil {
+			sources = append(sources, db.Source{Name: "plugin:" + p.Manifest.ID, Files: p.Migrations})
+		}
+	}
+	if err := db.Migrate(ctx, pool, sources); err != nil {
+		return nil, nil, err
+	}
+	// a wrong key must stop the start, not show up later as lost settings
+	if n, err := secret.Renew(ctx, pool); err != nil {
+		return nil, nil, err
+	} else if n > 0 {
+		slog.Info("secrets encrypted with the new key; SI_SECRET_KEY_OLD can be removed", "count", n)
+	}
+	sender, err := mail.NewSender(pool, cfg.SMTP, cfg.MailFrom, cfg.BaseURL.Hostname())
+	if err != nil {
+		return nil, nil, err
+	}
+	as, err := auth.New(pool, sender, cfg.BaseURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	as.OIDCSecret = cfg.OIDCSecret
+	if err := as.EnsureRoles(ctx); err != nil {
+		return nil, nil, err
+	}
+	ps := push.New(pool, cfg.BaseURL.Scheme+"://"+cfg.BaseURL.Host)
+	return cfg, &app{auth: as, manage: &manage.Service{Pool: pool}, sender: sender, push: ps,
+		dir: &directory.Service{Pool: pool, Password: cfg.LDAPPassword}}, nil
+}
+
+func serve(ctx context.Context) error {
+	cfg, a, err := setup(ctx)
+	if err != nil {
+		return err
+	}
+	if cfg.AdminEmail != "" {
+		if made, err := a.auth.BootstrapFirst(ctx, cfg.AdminEmail); err != nil {
+			return fmt.Errorf("SI_ADMIN_EMAIL: %w", err)
+		} else if made {
+			slog.Info("administrator created from SI_ADMIN_EMAIL; log in with the e-mail link")
+		}
+	}
+	go a.sender.Run(ctx)
+	go a.push.Run(ctx)
+	wake := func() { a.sender.Wake(); a.push.Wake() }
+	go func() { // directory sync on its schedule (off until an admin switches it on)
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			if err := a.dir.RunDue(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("directory sync", "err", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	go func() {
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			if err := a.auth.Cleanup(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("cleanup", "err", err)
+			}
+			if err := a.manage.Purge(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("purge", "err", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir}
+	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
+	go func() { // #nosec G118 -- shutdown after the signal: the request contexts are already gone
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(sctx)
+	}()
+	slog.Info("listening", "addr", cfg.Listen, "url", cfg.BaseURL.String(), "version", version)
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func admin(ctx context.Context, args []string) error {
+	if len(args) < 1 {
+		return errors.New("usage: serverinventory admin EMAIL [NAME]")
+	}
+	name := ""
+	if len(args) > 1 {
+		name = args[1]
+	}
+	_, a, err := setup(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := a.auth.Bootstrap(ctx, args[0], name); err != nil {
+		return err
+	}
+	fmt.Println("Administrator ready. Log in with the e-mail link on the start page.")
+	return nil
+}
+
+func loginLink(ctx context.Context, args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: serverinventory login-link EMAIL")
+	}
+	_, a, err := setup(ctx)
+	if err != nil {
+		return err
+	}
+	link, err := a.auth.EmergencyLink(ctx, args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Println(link)
+	fmt.Println("The link works once and for 15 minutes. Do not pass it on.")
+	return nil
+}

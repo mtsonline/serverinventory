@@ -1,0 +1,10 @@
+{
+  "id": "core",
+  "name": { "de": "Kern", "en": "Core" },
+  "version": "0.1.0",
+  "kinds": ["core"],
+  "permissions": [
+    { "key": "core.admin", "label": { "de": "Administration: Benutzer, Gruppen, Rollen und alle Einstellungen", "en": "Administration: users, groups, roles and all settings" } },
+    { "key": "core.audit.read", "label": { "de": "Änderungsprotokoll und gesendete Mails einsehen und exportieren", "en": "Read and export the change log and the sent mails" } }
+  ]
+}

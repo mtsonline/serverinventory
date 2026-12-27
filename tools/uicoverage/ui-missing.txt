@@ -1,0 +1,2 @@
+# API routes with a way in the interface that the browser test does not use
+# successfully yet. Checked by tools/uicoverage; this list may only shrink.
