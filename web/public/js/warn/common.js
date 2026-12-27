@@ -36,7 +36,7 @@ export function describe(w) {
 /** A threshold with its unit: "7 days", "90 %". */
 export function threshold(unit, n) {
   switch (unit) {
-    case 'days': return days(n);
+    case 'days': return n ? days(n) : t('warn.at_once');
     case 'percent': return `${num(n)} %`;
     case 'seconds': return t('value.seconds', { n: num(n) });
     case 'times': return times(n);

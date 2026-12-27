@@ -239,6 +239,7 @@ type HostHealth struct {
 	Level   int        `json:"level"`
 	Unknown []string   `json:"unknown"` // why it does not count as in order: new, off, check, old, updates, disk
 	Judged  *time.Time `json:"judged_at"`
+	Pending bool       `json:"pending"` // something changed, it is judged again within seconds
 }
 
 // Health returns the state of a host.
@@ -247,7 +248,7 @@ func (s *Service) Health(ctx context.Context, p *auth.Principal, id int64) (*Hos
 		return nil, err
 	}
 	var o HostHealth
-	err := s.Pool.QueryRow(ctx, `SELECT level, unknown, judged_at FROM host_health WHERE host_id=$1`, id).Scan(&o.Level, &o.Unknown, &o.Judged)
+	err := s.Pool.QueryRow(ctx, `SELECT level, unknown, judged_at, due_at <= now() FROM host_health WHERE host_id=$1`, id).Scan(&o.Level, &o.Unknown, &o.Judged, &o.Pending)
 	return &o, err
 }
 

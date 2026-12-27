@@ -8262,6 +8262,10 @@
        "null"
       ],
       "format": "date-time"
+     },
+     "pending": {
+      "type": "boolean",
+      "description": "something changed, it is judged again within seconds"
      }
     }
    },

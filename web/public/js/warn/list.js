@@ -120,12 +120,13 @@ export async function warningsSection(x) {
   // the judgement follows the check within a few seconds
   let judged = first[0].judged_at;
   const again = (left) => setTimeout(async () => {
-    if (!box.isConnected || !left) return;
+    if (!box.isConnected && left < 8 || !left) return;
     try {
       const now = await load();
       if (now[0].judged_at !== judged && !document.querySelector('dialog[open]') && !box.contains(document.activeElement)) { judged = now[0].judged_at; draw(now); return; }
     } catch (e) { formError(err, e); return; }
     again(left - 1);
   }, 1500);
+  if (first[0].pending) again(8); // a changed threshold or a handled warning
   return Object.assign(box, { refresh: () => again(8) });
 }

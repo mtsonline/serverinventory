@@ -284,6 +284,101 @@ test('search for servers in a network', async ({ page }) => {
   await expect(search).toContainText('Suche gestoppt');
 });
 
+test('warnings: see, acknowledge, mute, change the thresholds', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await expect(page.getByRole('heading', { name: 'Zustand der Server' })).toBeVisible();
+  await checkA11y(page, 'start page with levels');
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  const box = card(page, 'Warnungen');
+  const row = (name) => box.getByRole('row', { name });
+  await expect(row(/Sicherheitsupdates fehlen/)).toContainText('Pakete: 1. Ältestes fehlendes Update seit: heute.');
+  await expect(row(/Paketliste veraltet/)).toContainText('Hard');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'server with warnings');
+  await page.screenshot({ path: '/tmp/w1.png' });
+  await row(/Sicherheitsupdates/).getByRole('button', { name: /^Bestätigen/ }).click();
+  await dialog(page).getByLabel('Grund oder Hinweis').fill('am Montag');
+  await checkA11y(page, 'acknowledge a warning');
+  await confirm(page, 'Bestätigen');
+  await expect(row(/Sicherheitsupdates/)).toContainText('am Montag');
+  await row(/Sicherheitsupdates/).getByRole('button', { name: /^Bestätigung zurücknehmen/ }).click();
+  await expect(row(/Sicherheitsupdates/)).toContainText('noch niemand');
+  await row(/Paketliste/).getByRole('button', { name: /^Verlauf/ }).click();
+  await expect(dialog(page)).toContainText('aufgetreten');
+  await dialog(page).getByRole('button', { name: 'Schließen' }).click();
+
+  // the list of all warnings: choose, mute, bring back
+  await menu(page, 'Warnungen');
+  await h1(page, 'Warnungen');
+  await page.getByLabel('Was', { exact: true }).selectOption('list_age');
+  await expect(page.getByRole('row', { name: /Paketliste veraltet/ }).first()).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'warnings');
+  await page.screenshot({ path: '/tmp/w2.png', fullPage: true });
+  await page.getByRole('button', { name: 'Alle auswählen' }).click();
+  await page.getByRole('button', { name: 'Ausgewählte stummschalten' }).click();
+  await dialog(page).getByRole('button', { name: 'Stummschalten' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Grund');
+  await dialog(page).getByLabel('Grund oder Hinweis').fill('Spiegelserver steht');
+  await dialog(page).getByLabel('Ohne Ende').check();
+  await checkA11y(page, 'mute warnings');
+  await confirm(page, 'Stummschalten');
+  await expect(page.getByText('Dazu gibt es keine Warnungen.')).toBeVisible();
+  await page.getByLabel('Welche').selectOption('muted');
+  await expect(page.getByRole('row', { name: /ssh1/ })).toContainText('stumm ohne Ende');
+  await page.getByRole('row', { name: /ssh1/ }).getByRole('button', { name: /^Wieder melden/ }).click();
+  await expect(page.getByRole('row', { name: /ssh1/ })).toHaveCount(0);
+
+  // thresholds for everywhere and for one server
+  await page.getByRole('link', { name: 'Schwellen für Warnungen' }).click();
+  await h1(page, 'Schwellen für Warnungen');
+  await checkA11y(page, 'thresholds');
+  await page.screenshot({ path: '/tmp/w3.png', fullPage: true });
+  const rule = page.getByRole('row', { name: /^Dateisystem fast voll/ });
+  await rule.getByRole('button', { name: /^Bearbeiten/ }).click();
+  await dialog(page).getByLabel('Soft').fill('99');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('höheren Wert');
+  await dialog(page).getByLabel('Soft').fill('70');
+  await checkA11y(page, 'change a threshold');
+  await confirm(page);
+  await expect(rule).toContainText('für alle Server');
+  await rule.getByRole('button', { name: /^Bearbeiten/ }).click();
+  await confirm(page, 'Zurück zur Vorgabe');
+  await expect(rule).toContainText('Vorgabe der App');
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  const rules = card(page, 'Schwellen für Warnungen');
+  const change = async (name, button) => {
+    await rules.getByText('Alle Schwellen zeigen').click();
+    await rules.getByRole('row', { name }).getByRole('button', { name: /^Bearbeiten/ }).click();
+    if (button) return confirm(page, button);
+    await dialog(page).getByLabel('Warnen').uncheck();
+    await confirm(page);
+  };
+  await change(/^Updates fehlen/);
+  await expect(row(/Soft ?Updates fehlen/)).toHaveCount(0, { timeout: 15_000 });
+  await box.getByRole('link', { name: 'Behobene Warnungen' }).click();
+  await expect(page.getByRole('row', { name: /Updates fehlen/ }).first()).toContainText('behoben am');
+  await page.goBack();
+  await change(/^Updates fehlen/, 'Hier nichts festlegen');
+  await page.goto('/#/lists');
+  await page.getByRole('button', { name: 'Liste anlegen' }).click();
+  await dialog(page).getByLabel('Name').fill('Zeitserver');
+  await confirm(page);
+  for (const [kind, name] of [['networks', 'Schleife'], ['lists', 'Zeitserver']]) {
+    await page.goto(`/#/${kind}`);
+    await page.getByRole('rowheader').getByRole('link', { name, exact: true }).click();
+    await change(/^Uhr geht falsch/);
+    await rules.getByText('Alle Schwellen zeigen').click();
+    await expect(rules.getByRole('row', { name: /^Uhr/ })).toContainText('hier');
+    await rules.getByRole('row', { name: /^Uhr/ }).getByRole('button', { name: /^Bearbeiten/ }).click();
+    await confirm(page, 'Hier nichts festlegen');
+    await expect(rules.getByText('Alle Schwellen zeigen')).toBeVisible();
+  }
+});
+
 test('connections on a small screen', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   await page.setViewportSize({ width: 320, height: 640 });
@@ -292,7 +387,7 @@ test('connections on a small screen', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
   };
-  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
   await page.goto('/#/hosts?q=ssh1');
