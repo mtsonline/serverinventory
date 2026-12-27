@@ -34,6 +34,12 @@ func TestPace(t *testing.T) {
 		`INSERT INTO host_results (host_id, module, data) SELECT id, 'system', jsonb_build_object('os_name', 'Linux ' || id % 12, 'addresses', jsonb_build_array(jsonb_build_object('interface', 'eth0', 'address', host(ip) || '/24'))) FROM hosts`,
 		`INSERT INTO host_keys (host_id, key_type, public_key, fingerprint, state) SELECT id, 'ssh-ed25519', '', 'SHA256:' || id, CASE WHEN id % 7 = 5 THEN 'new' ELSE 'trusted' END FROM hosts`,
 		`INSERT INTO host_changes (host_id, module, field, old, new) SELECT h.id, 'system', 'kernel', '"a"', '"b"' FROM hosts h, generate_series(1, 10)`,
+		// three folders on every server, one more on a list; every tenth has changes
+		`INSERT INTO watches (path, content, level, hours) VALUES ('/etc', true, 3, 6), ('/usr/bin', true, 2, 24), ('/srv/www', false, 1, 6)`,
+		`INSERT INTO watches (list_id, path, content, level, hours) SELECT id, '/opt', true, 2, 6 FROM host_lists WHERE id % 5 = 0`,
+		`UPDATE host_folders SET state=CASE WHEN id % 50 = 0 THEN 'unread' ELSE 'ok' END, base=decode(repeat('00', 2000), 'hex'), latest=decode(repeat('00', 2000), 'hex'), entries=id % 5000, read_at=now(), tried_at=now(), base_at=now(), seq=id,
+			added=CASE WHEN id % 10 = 0 THEN 5 ELSE 0 END, since=CASE WHEN id % 10 = 0 THEN now() END`,
+		`INSERT INTO folder_changes (folder_id, path, kind, new) SELECT id, 'datei' || n, 'new', '{"k":"file"}' FROM host_folders, generate_series(1, 5) n WHERE added > 0`,
 		`INSERT INTO found_hosts (ip, ports) SELECT ('10.' || n / 250 || '.200.' || n % 250 + 1)::inet, '{22}' FROM generate_series(0, 2999) n`,
 		`UPDATE host_health SET level=host_id % 4, unknown=CASE WHEN host_id % 5 = 0 THEN '{old}'::text[] ELSE '{}' END, judged_at=now(), due_at=now() + interval '1 day'`,
 		`INSERT INTO warnings (host_id, rule, subject, since, value, detail, seen, level, raised_at, resolved_at) SELECT h.id, 'disk', '/' || n, now(), 90, '{"free": 1}', '{}', h.id % 3 + 1, now(), CASE WHEN n > 3 THEN now() END FROM hosts h, generate_series(1, 6) n`,
@@ -60,7 +66,7 @@ func TestPace(t *testing.T) {
 	// somebody with rights for one network and one list only
 	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 3'`)
 	list := e.count(`SELECT id::int FROM host_lists WHERE name='Liste 7'`)
-	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view"}
+	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view", "folders.view"}
 	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), perms...)
 	// her area, and some from a time when she had more rights
 	e.exec(`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT u.id, e.id, e.level, true, false, 'off' FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id, users u
@@ -78,6 +84,8 @@ func TestPace(t *testing.T) {
 		"/hosts?update=paket-27", "/hosts?updates=security&sort=-security", "/hosts?support=ended&sort=support", "/hosts/counts?by=level", "/hosts/counts?by=os", "/hosts/counts?by=support", "/hosts/counts?by=network", "/hosts/counts?by=list", "/hosts/counts?by=tag&q=server7",
 		"/sites/counts?by=kind", "/sites/counts?by=certificate", "/sites/counts?by=support", "/sites/counts?by=core", "/sites/counts?by=network", "/apps/counts?by=name", "/apps/counts?by=support", "/containers/counts?by=state", "/containers/counts?by=image_state", "/containers/counts?by=flaws", "/containers/counts?by=project",
 		"/warnings/counts?by=rule", "/warnings/counts?by=level", "/warnings/counts?by=network", "/warnings/history", "/warnings/history?days=366", "/updates", "/updates?kind=security&sort=-name", "/updates?q=paket-1", fmt.Sprintf("/updates?network=%d", net),
+		"/folders", "/folders?state=changed", "/folders?state=ok&page=200", "/folders?q=server77", "/folders?path=/etc&sort=-read", "/folders?level=3&sort=host", "/folders/counts?by=state", "/folders/counts?by=path", "/folders/counts?by=network", "/folders/counts?by=list",
+		fmt.Sprintf("/folders?network=%d", net), fmt.Sprintf("/folders?list=%d", list), fmt.Sprintf("/folders?host=%d", host), fmt.Sprintf("/hosts/%d/watches", host), fmt.Sprintf("/folders/%d/changes", e.count(`SELECT max(id)::int FROM host_folders WHERE host_id=$1`, host)),
 		"/changes", "/changes?days=7", "/calendar?days=90", "/changes?q=server77", "/changes?module=system&field=kernel", "/changes?module=gibtesnicht", "/calendar?from=" + time.Now().Format(time.DateOnly) + "&to=" + time.Now().AddDate(1, 0, 0).Format(time.DateOnly), "/search?q=server77", "/search?q=kunde", "/search?q=gibtesnicht", "/search?q=er",
 		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),
 		fmt.Sprintf("/hosts/%d", host), fmt.Sprintf("/hosts/%d/status", host), fmt.Sprintf("/hosts/%d/effective", host), fmt.Sprintf("/hosts/%d/changes", host), fmt.Sprintf("/networks/%d/scan", net),

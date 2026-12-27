@@ -119,5 +119,15 @@ PR 7 ist gemergt.
   `pages.js` Seiten), `admin/presets.js`, `lists/kinds.js` (was jede Liste an Spalten und Gruppen hat).
 - Neue Listen: Teile als `…Parts()` ausgeben und in `lists/kinds.js` eintragen, dann gehen Kacheln und Vorgaben von selbst.
 
+## Etappe 8: Überwachung von Verzeichnissen (Version 0.11.0, Branch `verzeichnisse`)
+- Migration `0013_folders.sql`: `watches` (was festgelegt ist) und `host_folders` (was je Server gilt). `sync_folders` leitet das
+  zweite aus dem ersten ab und läuft über Trigger; nie von Hand in `host_folders` schreiben, was in `watches` gehört.
+- Gelesen wird mit dem Modul `files.json` (`internal/probe/folders.go`), verglichen und gespeichert in `internal/folders`.
+  Vergleichsstand und letzter Stand liegen gepackt in `base` und `latest`.
+- Warnregel `folders` mit der Einheit `own`: Die Stufe kommt vom Verzeichnis. Neues Ereignis `more`, wenn etwas dazukommt.
+- Oberfläche: `web/public/js/folders/`. Entwurf und Grenzen: `plan-verzeichnisse.md`.
+
 ## Als Nächstes
-- Etappe 8: Überwachung von Verzeichnissen (`plan-serverinventar.md`).
+- Etappe 8b (vom Projektinhaber am 27.12.2026 gewünscht): einzelne Webseiten von Caddy, lighttpd, Traefik und HAProxy; je
+  Außenstelle wählbar, ob sie nur weiterleitet oder sich mit eigenen Zugängen selbst anmeldet.
+- Etappe 9: Quellen und Datenschutz (`plan-serverinventar.md`).

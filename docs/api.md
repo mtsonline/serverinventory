@@ -297,6 +297,26 @@ curl -sf -H "$H" $B/me/notice-settings
 - Eine Meldung nennt die Warnung mit dem Stand von jetzt (`warning`). Verliert jemand das Recht für den Server,
   verschwinden auch die Meldungen dazu.
 
+## Überwachte Verzeichnisse
+
+```sh
+curl -sf -H "$H" "$B/folders?state=changed"                       # Verzeichnisse mit offenen Änderungen
+curl -sf -H "$H" "$B/folders/counts?by=state"
+WATCH=$(curl -sf -H "$H" "$B/hosts/$HOST/watches" -d '{"path":"/etc","excludes":["*.log","/cups"],"content":true,"level":2,"hours":6,"active":true}' | jq .id)
+curl -sf -H "$H" "$B/hosts/$HOST/watches"                         # was für diesen Server selbst festgelegt ist
+FOLDER=$(curl -sf -H "$H" "$B/folders?host=$HOST" | jq '.folders[0].id')
+curl -sf -H "$H" "$B/folders/$FOLDER"                             # Zustand; seq ist der Stand, den diese Antwort zeigt
+curl -sf -H "$H" "$B/folders/$FOLDER/changes?state=settled"       # Verlauf; ohne state: offene Änderungen
+curl -sf -H "$H" -X DELETE "$B/hosts/$HOST/watches/$WATCH"
+```
+
+- Festlegen lässt sich ein Verzeichnis für alle Server (`/watches`) oder unter `/networks/{id}`, `/lists/{id}` und `/hosts/{id}`.
+  Dasselbe Verzeichnis mehrfach: Der genaueste Ort zählt ganz. `"active":false` nimmt es an einem Ort aus.
+- `level` ist die Stufe der Warnung (1 bis 3), 0 zeigt Änderungen nur an.
+- `POST /folders/{id}/accept` mit `{"seq":…,"changes":[…],"note":"…"}` übernimmt Änderungen in den Vergleichsstand, mit
+  `"changes":null` alle. Hat sich seit `seq` wieder etwas geändert, antwortet die API mit 409 und ändert nichts.
+- `state` `partly`, `unread` und `new` heißen: Es ist nicht (ganz) bekannt, ob sich etwas geändert hat.
+
 ## Auswertungen
 
 ```sh
