@@ -264,8 +264,10 @@ func give(dir, name string) error {
 func tool(ctx context.Context, name string, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	b, err := exec.CommandContext(ctx, name, args...).CombinedOutput() // #nosec G204 -- fixed programs of the service manager
-	if err != nil {
+	c := exec.CommandContext(ctx, name, args...) // #nosec G204 -- fixed programs of the service manager
+	c.WaitDelay = 5 * time.Second                // a service that has inherited the output does not hold it up
+	b, err := c.CombinedOutput()
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		return fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(b)))
 	}
 	return nil

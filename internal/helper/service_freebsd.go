@@ -36,7 +36,7 @@ desc="` + s.description + `"
 rcvar="${name}_enable"
 pidfile="/var/run/${name}.pid"
 command="/usr/sbin/daemon"
-command_args="-P ${pidfile} -r -R 30 -S -T ` + s.Name + ` -u ` + account + ` ` + s.Program + ` ` + s.args + `"
+command_args="-f -P ${pidfile} -r -R 30 -S -T ` + s.Name + ` -u ` + account + ` ` + s.Program + ` ` + s.args + `"
 
 load_rc_config "$name"
 : "${` + s.rcName() + `_enable:=NO}"

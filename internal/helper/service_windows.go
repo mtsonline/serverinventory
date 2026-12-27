@@ -99,7 +99,7 @@ func (w scm) install(ctx context.Context, in Service) error {
 	defer func() { _ = m.Disconnect() }()
 	cfg := mgr.Config{DisplayName: in.Name, Description: in.description, StartType: mgr.StartAutomatic, DelayedAutoStart: true}
 	if in.closed {
-		cfg.ServiceStartName = `NT SERVICE\` + in.Name // an account only this service has, without rights
+		cfg.ServiceStartName = in.account()
 	}
 	s, err := m.CreateService(in.Name, in.Program, cfg, strings.Fields(in.args)...)
 	if err != nil {
@@ -109,10 +109,8 @@ func (w scm) install(ctx context.Context, in Service) error {
 	if err := s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 30 * time.Second}}, 86400); err != nil {
 		return err
 	}
-	if in.closed {
-		if err := letIn(in.Dir, cfg.ServiceStartName); err != nil {
-			return err
-		}
+	if err := w.admit(); err != nil {
+		return err
 	}
 	if err := eventlog.InstallAsEventCreate(in.Name, eventlog.Info|eventlog.Warning|eventlog.Error); err != nil {
 		_ = eventlog.Remove(in.Name) // left over
@@ -121,6 +119,17 @@ func (w scm) install(ctx context.Context, in Service) error {
 		}
 	}
 	return s.Start()
+}
+
+// account is one only this service has, without rights.
+func (p Part) account() string { return `NT SERVICE\` + p.Name }
+
+// admit lets the account of the service read its state. Saving takes that away again.
+func (w scm) admit() error {
+	if !w.closed {
+		return nil
+	}
+	return letIn(w.Dir, w.account())
 }
 
 // stop waits until the service has ended.
@@ -146,6 +155,9 @@ func stop(ctx context.Context, s *mgr.Service) error {
 func (w scm) restart(ctx context.Context) error {
 	return w.with(func(s *mgr.Service) error {
 		if err := stop(ctx, s); err != nil {
+			return err
+		}
+		if err := w.admit(); err != nil {
 			return err
 		}
 		return s.Start()

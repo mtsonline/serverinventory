@@ -166,12 +166,12 @@
   },
   {
    "id": "ps_mac",
-   "run": "ps -axo user=,comm=",
+   "run": "ps -axo user= -o comm=",
    "system": "Darwin"
   },
   {
    "id": "ps_bsd",
-   "run": "ps -axo user=,comm=",
+   "run": "ps -axo user= -o comm=",
    "system": "FreeBSD"
   },
   {
