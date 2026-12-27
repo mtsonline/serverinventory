@@ -1,7 +1,7 @@
 // What puts the inventory together: groups, charts, updates, changes, expiry calendar, history, search.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { checkA11y, loginByCommand, menu, sql } from './helpers.js';
+import { checkA11y, loginByCommand, menu, sql, track, writeRequests } from './helpers.js';
 
 const h1 = (page, name) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 const count = (page, text) => expect(page.locator('main > .count')).toHaveText(text);
@@ -17,6 +17,9 @@ async function csv(page, name) {
   return readFileSync(await f.path(), 'utf8').replace('\ufeff', '').trim().split(/\r?\n/);
 }
 
+test.beforeEach(({ context }) => { track(context); });
+test.afterAll(() => writeRequests());
+
 test.beforeAll(() => {
   if (sql("SELECT count(*) FROM networks WHERE name='Schau'") !== '0') return; // after a failure this runs again
   // twelve servers in a network of their own: four with Linux 1, 2 and 3
@@ -30,6 +33,7 @@ test.beforeAll(() => {
     INSERT INTO host_changes (host_id, module, field, old, new) SELECT id, 'system', 'kernel', to_jsonb('6.1.' || x), to_jsonb('6.1.' || x + 1) FROM v, generate_series(1, 5) x;
     INSERT INTO sites (host_id, server, name, kind, version, tls, cert_until) SELECT id, 'nginx', 'www.schau' || n || '.example.com', CASE WHEN n % 2 = 0 THEN 'wordpress' ELSE 'php' END, '6.' || n % 3, true, now() + n * interval '1 day' FROM v;
     INSERT INTO apps (host_id, name, version, source, product) SELECT id, 'Schau-DB', n % 3 + 1 || '.2', 'other', 'schau' FROM v;
+    INSERT INTO containers (host_id, engine, name, number, state, image) SELECT id, 'docker', 'schaudienst', 'abc' || n, 'running', 'example.com/schau:1' FROM v;
     DELETE FROM level_history WHERE host_id IN (SELECT id FROM v);
     INSERT INTO level_history (host_id, from_at, until_at, level) SELECT id, now() - interval '20 days', now() - interval '10 days', 3 FROM v WHERE n <= 4 UNION ALL SELECT id, now() - CASE WHEN n <= 4 THEN 10 ELSE 20 END * interval '1 day', NULL, 0 FROM v;`);
 });
@@ -120,12 +124,15 @@ test('lists: groups, chart, columns, several at once, table to take along', asyn
   }
 
   // duties of applications and containers use the same dialog
-  await page.goto('/#/apps?q=schau1.');
-  await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
-  await page.getByRole('button', { name: 'Zuständige ändern' }).click();
-  await dialog(page).getByLabel(/Person oder Stelle/).selectOption({ label: 'Vera Schau (vera@example.com)' });
-  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
-  await expect(dialog(page)).toHaveCount(0);
+  for (const kind of ['apps', 'containers']) {
+    await page.goto(`/#/${kind}?q=schau1.`);
+    await expect(page.locator('main > .count')).toHaveText(/: 1$/);
+    await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
+    await page.getByRole('button', { name: 'Zuständige ändern' }).click();
+    await dialog(page).getByLabel(/Person oder Stelle/).selectOption({ label: 'Vera Schau (vera@example.com)' });
+    await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+  }
 
   // on paper: the table with its headings, without the controls
   await page.goto('/#/hosts?q=schau');
