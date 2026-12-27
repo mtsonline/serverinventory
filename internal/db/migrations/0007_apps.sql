@@ -82,7 +82,8 @@ CREATE TABLE wordpress_checksums (
   locale     text NOT NULL,
   files      jsonb,                        -- Datei -> MD5, wie wordpress.org sie veröffentlicht
   asked_at   timestamptz NOT NULL DEFAULT now(),
-  tried_at   timestamptz,
+  tried_at   timestamptz,                  -- letzter Versuch, auch wenn er noch läuft
+  failed     boolean NOT NULL DEFAULT false, -- er ist gescheitert
   PRIMARY KEY (version, locale)
 );
 

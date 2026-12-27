@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -254,6 +255,37 @@ func TestFound(t *testing.T) {
 	a.must("GET", old, nil, nil, 404)
 	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='site.delete' AND before->'comments'->0->>'body'='zieht um'`); n != 1 {
 		t.Fatal("the change log has lost the comment")
+	}
+}
+
+// TestSlowChecksums: a question that is still under way has not failed.
+func TestSlowChecksums(t *testing.T) {
+	f := newField(t)
+	play := sshtest.Internet()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/core/") {
+			time.Sleep(1500 * time.Millisecond)
+		}
+		play.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	f.e.versions.EndOfLife, f.e.versions.WordPress, f.e.versions.Every = srv.URL, srv.URL, 50*time.Millisecond
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { f.e.versions.Run(ctx); close(done) }()
+	defer func() { stop(); <-done }()
+	f.start()
+	cred := f.credential("k", "inventar", "none", nil)
+	f.everywhere(cred.ID)
+	id, h := f.played("web", "10.1.0.1")
+	h.Lock()
+	h.Keys["inventar"], h.More = []string{cred.PublicKey}, sshtest.NewShop().Answer
+	h.Unlock()
+	f.state(id, "key_new")
+	f.trust(id)
+	f.settled(id)
+	if got := f.a.itemNames("sites", "?core=ok"); got != "shop.example.com" {
+		t.Fatalf("not compared: %q", got)
 	}
 }
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks what is found about websites against real installations of nginx, Apache and WordPress in Docker:
+# Checks what is found about websites against real installations of nginx, Apache, Tomcat and WordPress in Docker:
 #   tests/ssh/web.sh                 all of them
 #   tests/ssh/web.sh alpine:3        only this one
 # SI_WORDPRESS_URL: another source for the archive; SI_ONLINE=1: compare with the real wordpress.org and endoflife.date.
@@ -11,6 +11,8 @@ names=""
 trap 'for n in $names; do docker rm -f "$n" >/dev/null 2>&1 || true; done; rm -rf "$tmp"' EXIT INT TERM
 version=6.8.3
 curl -sSfL --retry 3 "${SI_WORDPRESS_URL:-https://wordpress.org/wordpress-$version.tar.gz}" -o "$tmp/wordpress.tar.gz"
+tomcat=11.0.30
+curl -sSfL --retry 3 "https://archive.apache.org/dist/tomcat/tomcat-11/v$tomcat/bin/apache-tomcat-$tomcat.tar.gz" -o "$tmp/tomcat.tar.gz"
 cp tests/ssh/setup-web.sh tests/ssh/start.sh "$tmp/"
 for base in "$@"; do
   name="si-web-$(printf '%s' "${base##*/}" | tr ':' '-')"

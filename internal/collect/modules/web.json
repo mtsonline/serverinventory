@@ -520,6 +520,30 @@
       "de": "Ports",
       "en": "Ports"
      }
+    },
+    {
+     "id": "running",
+     "type": "choice",
+     "label": {
+      "de": "Läuft",
+      "en": "Running"
+     },
+     "options": [
+      {
+       "id": "yes",
+       "label": {
+        "de": "ja",
+        "en": "yes"
+       }
+      },
+      {
+       "id": "no",
+       "label": {
+        "de": "nein",
+        "en": "no"
+       }
+      }
+     ]
     }
    ]
   }

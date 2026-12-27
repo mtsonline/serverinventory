@@ -44,6 +44,7 @@ type site struct {
 	certificate string
 	config      string
 	nested      string // folder below the directory
+	stopped     bool   // this instance does not run, even if another one does
 }
 
 type listen struct {
@@ -564,6 +565,7 @@ func apacheSites(out map[string]string) (sites []*site, missing []string) {
 
 type tomcat struct {
 	base, home string
+	up         bool // it runs
 	version    string
 	listens    []listen
 	tls        []int
@@ -587,7 +589,7 @@ func tomcats(out map[string]string) []*tomcat {
 	for l := range strings.Lines(out["java"]) { // for every program first the base, then the home
 		if f := catalina.FindStringSubmatch(strings.TrimSpace(l)); f != nil && f[1] == "base" {
 			base = path.Clean(f[2])
-			add(base)
+			add(base).up = true
 		} else if f != nil && base != "" {
 			add(base).home = path.Clean(f[2])
 		}
@@ -899,7 +901,7 @@ func tomcatSites(out map[string]string) []*site {
 					continue
 				}
 				seen = append(seen, app)
-				s := &site{server: "tomcat", dir: dir + "/" + app, listens: t.listens, tls: len(t.tls) > 0, config: t.base + "/conf/server.xml"}
+				s := &site{server: "tomcat", stopped: !t.up, dir: dir + "/" + app, listens: t.listens, tls: len(t.tls) > 0, config: t.base + "/conf/server.xml"}
 				if name != "localhost" {
 					s.names = []string{name}
 				}
@@ -1003,7 +1005,7 @@ func parseWeb(out map[string]string, _ Env) Values {
 		}
 		if known {
 			row["running"] = "no"
-			if up[s.server] {
+			if up[s.server] && !s.stopped {
 				row["running"] = "yes"
 			}
 		}
@@ -1072,7 +1074,11 @@ func parseWeb(out map[string]string, _ Env) Values {
 			ports = append(ports, strconv.Itoa(l.port))
 		}
 		if t.hosts != nil || t.version != "" {
-			list = append(list, Row{"directory": t.base, "version": t.version, "ports": strings.Join(ports, ", ")})
+			row := Row{"directory": t.base, "version": t.version, "ports": strings.Join(ports, ", ")}
+			if known {
+				row["running"] = map[bool]string{true: "yes", false: "no"}[t.up]
+			}
+			list = append(list, row)
 		}
 	}
 	v["tomcats"] = list

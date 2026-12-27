@@ -184,7 +184,7 @@ Auch die Tests selbst werden geprüft:
   der Sammler mit normalem Benutzer, sudo und root liest, mit den Angaben des Servers. `SI_TEST_PACE=200ms go test -v
   -run TestPace ./internal/server` misst die Antwortzeiten mit 10.000 Servern (die CI erlaubt 500 ms, weil ihre
   Maschinen langsamer sind).
-- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache und WordPress ein, vergleicht die gefundenen Webseiten und
+- `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
   verändert dann eine WordPress-Datei, die auffallen muss. In der CI mit den echten Daten aus dem Internet.
 - `tools/uicoverage` prüft, dass die Browser-Tests jede API-Route der Oberfläche erfolgreich benutzen.
 - `web/texts_test.go` prüft, dass jeder benutzte Text auf Deutsch und Englisch da ist und keiner unbenutzt herumliegt.

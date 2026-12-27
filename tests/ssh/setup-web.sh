@@ -1,20 +1,20 @@
 #!/bin/sh
-# Installs nginx (ports 80, 443) and Apache (8080) as each distribution does it, with websites of every kind.
+# Installs nginx (ports 80, 443) and Apache (8080) as each distribution does it, and Tomcat (8081) from its maker, with websites of every kind.
 set -eu
 if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -q; apt-get install -qy --no-install-recommends nginx apache2 openssl procps
+  apt-get update -q; apt-get install -qy --no-install-recommends nginx apache2 openssl procps default-jre-headless
   nginx=/etc/nginx/sites-enabled/test; apache=/etc/apache2/sites-enabled/test.conf; ports=/etc/apache2/ports.conf
   rm -f /etc/nginx/sites-enabled/default /etc/apache2/sites-enabled/000-default.conf
 elif command -v apk >/dev/null; then
-  apk add nginx apache2 openssl
+  apk add nginx apache2 openssl openjdk21-jre-headless
   nginx=/etc/nginx/http.d/test.conf; apache=/etc/apache2/conf.d/test.conf; ports=/etc/apache2/httpd.conf
   rm -f /etc/nginx/http.d/default.conf
 elif command -v dnf >/dev/null; then
-  dnf install -qy nginx httpd openssl procps-ng tar gzip findutils
+  dnf install -qy nginx httpd openssl java-21-openjdk-headless procps-ng tar gzip findutils
   nginx=/etc/nginx/conf.d/test.conf; apache=/etc/httpd/conf.d/test.conf; ports=/etc/httpd/conf/httpd.conf
 else
-  zypper -nq install nginx apache2 openssl procps tar gzip findutils
+  zypper -nq install nginx apache2 openssl java-21-openjdk-headless procps tar gzip findutils
   nginx=/etc/nginx/conf.d/test.conf; apache=/etc/apache2/vhosts.d/test.conf; ports=/etc/apache2/listen.conf
 fi
 sed -i 's/^\([[:space:]]*Listen\) 80$/\1 8080/' "$ports"
@@ -67,4 +67,6 @@ cat > "$apache" <<'CONF'
     Redirect permanent / https://shop.example.com/
 </VirtualHost>
 CONF
+tar -xzf /tomcat.tar.gz -C /opt && rm /tomcat.tar.gz
+sed -i 's/port="8080"/port="8081"/' /opt/apache-tomcat-*/conf/server.xml
 nginx -t

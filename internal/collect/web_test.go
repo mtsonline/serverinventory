@@ -179,8 +179,9 @@ apache hidden.example.com unknown 80 /srv/www/hidden no`)
 
 func TestTomcat(t *testing.T) {
 	out := map[string]string{
-		"java":    "catalina.base=/opt/base\ncatalina.home=/opt/apache-tomcat-11\n",
-		"tomcats": "/var/lib/tomcat10/conf\n",
+		"processes": "java\n",
+		"java":      "catalina.base=/opt/base\ncatalina.home=/opt/apache-tomcat-11\n",
+		"tomcats":   "/var/lib/tomcat10/conf\n",
 		"tomcat": named("/opt/base/conf/server.xml", `!--
 port="8009"
 --
@@ -207,7 +208,13 @@ appBase="/srv/shop"
 tomcat *:8080/api java 8080, 8443 /opt/base/webapps/api yes
 tomcat *:8080/team/wiki java 8080, 8443 /opt/base/webapps/team#wiki yes
 tomcat shop.example.com java 8080, 8443 /srv/shop/ROOT yes`)
-	expect(t, "tomcats", lines(v["tomcats"], "directory", "version", "ports"), "/opt/base 11.0.12 8080, 8443")
+	expect(t, "tomcats", lines(v["tomcats"], "directory", "version", "ports", "running"), "/opt/base 11.0.12 8080, 8443 yes")
+	out["java"] = strings.ReplaceAll(out["java"], "/opt/base", "/opt/other")
+	out["tomcats"] = "/opt/base/conf\n"
+	v, _ = web(t, out)
+	expect(t, "another instance runs", fmt.Sprint(v["sites"].([]Row)[0]["running"]), "no")
+	out["java"] = strings.ReplaceAll(out["java"], "/opt/other", "/opt/base")
+	out["tomcats"] = "/var/lib/tomcat10/conf\n"
 	expect(t, "homes", strings.Join(webLists["tomcat_homes"](out, Env{}), " "), "/opt/apache-tomcat-11 /var/lib/tomcat10")
 	expect(t, "ask", strings.Join(slices.Compact(webLists["served"](out, Env{})), " "), "127.0.0.1:8080 127.0.0.1:8080 -servername shop.example.com")
 }

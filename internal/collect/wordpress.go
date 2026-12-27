@@ -234,7 +234,7 @@ func (c *Collector) checksums(ctx context.Context, version, locale string) map[s
 		var raw []byte
 		var failed, on bool
 		err := c.Pool.QueryRow(ctx, `WITH new AS (INSERT INTO wordpress_checksums (version, locale) SELECT $1, $2 WHERE (SELECT online_versions FROM settings) ON CONFLICT DO NOTHING)
-			SELECT w.files, w.tried_at IS NOT NULL AND w.files IS NULL, s.online_versions FROM settings s LEFT JOIN wordpress_checksums w ON w.version=$1 AND w.locale=$2`, version, locale).Scan(&raw, &failed, &on)
+			SELECT w.files, coalesce(w.failed, false), s.online_versions FROM settings s LEFT JOIN wordpress_checksums w ON w.version=$1 AND w.locale=$2`, version, locale).Scan(&raw, &failed, &on)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			if ctx.Err() == nil {
 				slog.Error("read WordPress checksums", "err", err)

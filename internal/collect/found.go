@@ -72,7 +72,7 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 			if dir := text(r, "directory"); strings.HasPrefix(dir, "/usr/share/") || strings.HasPrefix(dir, "/var/lib/") { // where packages put it
 				source = "package"
 			}
-			app("Apache Tomcat", text(r, "directory"), text(r, "version"), source, "", nil)
+			app("Apache Tomcat", text(r, "directory"), text(r, "version"), source, "", yes(r, "running"))
 			places = append(places, "Apache Tomcat "+text(r, "directory"))
 		}
 		if all {

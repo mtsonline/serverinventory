@@ -790,4 +790,11 @@ var traps = []trap{
 		New:  "\tif len(rows) == 0 && false {",
 		Pkg:  srv, Tests: "^TestOnline$",
 	},
+	{
+		ID: "wordpress.pending", About: "checksums that are still on their way count as failed",
+		File: "internal/collect/wordpress.go",
+		Old:  "coalesce(w.failed, false)",
+		New:  "w.tried_at IS NOT NULL AND w.files IS NULL",
+		Pkg:  srv, Tests: "^TestSlowChecksums$",
+	},
 }

@@ -234,7 +234,7 @@ var md5 = regexp.MustCompile(`^[0-9a-f]{32}$`)
 func (s *Service) checksums(ctx context.Context) error {
 	for {
 		var version, locale string
-		err := s.Pool.QueryRow(ctx, `UPDATE wordpress_checksums SET tried_at=now() WHERE (version, locale) = (SELECT version, locale FROM wordpress_checksums
+		err := s.Pool.QueryRow(ctx, `UPDATE wordpress_checksums SET tried_at=now(), failed=false WHERE (version, locale) = (SELECT version, locale FROM wordpress_checksums
 			WHERE files IS NULL AND (tried_at IS NULL OR tried_at < now() - `+again+`) ORDER BY asked_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING version, locale`).Scan(&version, &locale)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -248,6 +248,9 @@ func (s *Service) checksums(ctx context.Context) error {
 				return nil
 			}
 			slog.Warn("WordPress checksums", "version", version, "locale", locale, "err", err)
+			if _, err := s.Pool.Exec(ctx, `UPDATE wordpress_checksums SET failed=true WHERE version=$1 AND locale=$2`, version, locale); err != nil {
+				return err
+			}
 			continue
 		}
 		if _, err := s.Pool.Exec(ctx, `UPDATE wordpress_checksums SET files=$3 WHERE version=$1 AND locale=$2`, version, locale, files); err != nil {

@@ -100,7 +100,10 @@ func TestRealWebsites(t *testing.T) {
 				t.Errorf("certificate until %v", u)
 			}
 			sites = check(root.ID)
-			compare("root", sites, map[string]string{"shop.example.com": "nginx wordpress " + version, "private.example.com": "apache php"})
+			compare("root", sites, map[string]string{"shop.example.com": "nginx wordpress " + version, "private.example.com": "apache php", "*:8081": "tomcat java", "*:8081/manager": "tomcat java"})
+			if r := sites["*:8081"].Running; r == nil || !*r {
+				t.Error("Tomcat does not run")
+			}
 			for _, n := range []string{"shop.example.com", "static.example.com/blog"} {
 				if c := sites[n].Core; c != "ok" {
 					t.Errorf("%s: core %s", n, c)
@@ -113,11 +116,14 @@ func TestRealWebsites(t *testing.T) {
 			f.a.must("GET", fmt.Sprintf("/apps?host=%d&limit=100", id), nil, &apps, 200)
 			seen := map[string]int{}
 			for _, x := range apps.Items {
-				if seen[x.Name]++; x.Running == nil || !*x.Running {
+				if seen[x.Name]++; x.Name == "Apache Tomcat" && x.Version != says(name, "ls /opt | grep -o '[0-9.]*$'") {
+					t.Errorf("Tomcat %q", x.Version)
+				}
+				if x.Running == nil || !*x.Running {
 					t.Logf("%s %s does not run", x.Name, x.Version)
 				}
 			}
-			if seen["WordPress"] != 2 || seen["nginx"] != 1 || seen["Apache HTTP Server"] != 1 || seen["OpenSSH-Server"] != 1 {
+			if seen["WordPress"] != 2 || seen["nginx"] != 1 || seen["Apache HTTP Server"] != 1 || seen["OpenSSH-Server"] != 1 || seen["Apache Tomcat"] != 1 {
 				t.Errorf("applications: %v", seen)
 			}
 
