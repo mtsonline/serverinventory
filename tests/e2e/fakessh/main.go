@@ -1,7 +1,7 @@
 // Command fakessh plays hosts for the browser tests, on 127.0.0.1:8093,
 // 127.0.0.2:8093, 127.0.0.10:8093 and, with websites, 127.0.0.9:8093. Every key of the user "inventar" is accepted; nothing
 // is ever executed. POST /key and /kernel on 127.0.0.1:8094 give the first
-// one another host key or kernel, POST /shop changes a file of the WordPress of the
+// one another host key or kernel, POST /folder changes its /etc/app, POST /shop changes a file of the WordPress of the
 // third one and takes a website and Redis away, POST /docker its container "web". There is also the internet it knows.
 package main
 
@@ -48,6 +48,14 @@ func main() {
 		hosts[0].Lock()
 		defer hosts[0].Unlock()
 		hosts[0].Commands["uname -snrm"] = sshtest.Answer{Out: "Linux web1 6.13.1 x86_64\n"}
+	})
+	// a watched folder of the first one
+	const folder = `nice -n 19 find -H /etc/app -xdev -name '*.log' -prune -o -exec stat -c "%f %u:%g %s %Y %U:%G %n" {} + -type f -size -52428801c -exec sha256sum {} +`
+	hosts[0].Commands[folder] = sshtest.Answer{Out: sshtest.Folder("/etc/app", "app.conf:1", "old.conf:1", "run.sh:1")}
+	http.HandleFunc("POST /folder", func(http.ResponseWriter, *http.Request) {
+		hosts[0].Lock()
+		defer hosts[0].Unlock()
+		hosts[0].Commands[folder] = sshtest.Answer{Out: sshtest.Folder("/etc/app", "app.conf:2", "new.conf:1", "run.sh:1:81ff")}
 	})
 	http.HandleFunc("POST /shop", func(http.ResponseWriter, *http.Request) {
 		hosts[2].Lock()

@@ -430,6 +430,123 @@ test('messages: read, done, and how they come', async ({ page }) => {
   await expect(box.getByLabel('Nur für das, wofür ich zuständig bin')).toBeChecked();
 });
 
+test('watched folders: set up, changes, accept, history', async ({ page, request }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Überwachte Verzeichnisse');
+  await h1(page, 'Überwachte Verzeichnisse');
+  await expect(page.getByText('Noch wird kein Verzeichnis überwacht.')).toBeVisible();
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+
+  // which folder: refused with a reason, then saved
+  const set = card(page, 'Überwachung von Verzeichnissen'), box = card(page, 'Überwachte Verzeichnisse');
+  await expect(box).toHaveCount(0);
+  await set.getByRole('button', { name: 'Verzeichnis hinzufügen' }).click();
+  await dialog(page).getByLabel('Verzeichnis', { exact: false }).first().fill('etc/app');
+  await dialog(page).getByLabel('Ausnahmen').fill('*.log\n');
+  await checkA11y(page, 'add a folder');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('ganzen Pfad');
+  await dialog(page).getByLabel('Verzeichnis', { exact: false }).first().fill('/etc/app');
+  await confirm(page);
+  await expect(set.getByRole('row', { name: /^\/etc\/app/ })).toContainText('*.log');
+  await expect(box.getByRole('row', { name: /^\/etc\/app/ })).toContainText('noch nicht gelesen');
+  await expect(card(page, 'Warnungen')).toContainText('noch nicht oder nicht ganz gelesen', { timeout: 20_000 });
+  const check = async (text) => {
+    await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+    await expect(box.getByRole('row', { name: /^\/etc\/app/ })).toContainText(text, { timeout: 20_000 });
+  };
+  await check('unverändert');
+  await request.post('http://127.0.0.1:8094/folder');
+  await check('1 neu, 2 geändert, 1 gelöscht');
+  await expect(card(page, 'Warnungen').getByRole('row', { name: /Überwachtes Verzeichnis geändert/ })).toContainText('In /etc/app gibt es Änderungen (4), zuletzt: ', { timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'server with a changed folder');
+
+  // what has changed; one of it was meant to be, then the rest
+  await box.getByRole('link', { name: '/etc/app' }).click();
+  await h1(page, '/etc/app auf ssh1');
+  const open = card(page, 'Offene Änderungen');
+  const row = (name) => open.getByRole('row', { name });
+  await expect(row(/app\.conf/)).toContainText('geändert: Inhalt');
+  await expect(row(/run\.sh/)).toContainText('geändert: Rechte');
+  await expect(row(/run\.sh/)).toContainText('0644');
+  await expect(row(/run\.sh/)).toContainText('0777');
+  await expect(row(/old\.conf/)).toContainText('gelöscht');
+  await expect(open.getByRole('button', { name: 'Ausgewählte übernehmen (0)' })).toBeDisabled();
+  await open.getByLabel('app.conf auswählen').check();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'changes of a folder');
+  await open.getByRole('button', { name: 'Ausgewählte übernehmen (1)' }).click();
+  await dialog(page).getByLabel('Grund oder Hinweis').fill('neue Fassung');
+  await checkA11y(page, 'accept changes');
+  await confirm(page, 'Übernehmen');
+  await expect(card(page, 'Verlauf').getByRole('row', { name: /app\.conf/ })).toContainText('neue Fassung');
+  await expect(row(/app\.conf/)).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'horizontal scrolling').toBe(false);
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'changes of a folder on a small screen');
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // the list: groups, filter, table to take along
+  await menu(page, 'Überwachte Verzeichnisse');
+  const line = page.getByRole('row', { name: /^\/etc\/app/ });
+  await expect(line).toContainText('1 neu, 1 geändert, 1 gelöscht');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'watched folders');
+  await page.getByRole('combobox', { name: 'Zustand', exact: true }).selectOption('ok');
+  await expect(page.getByText('Kein überwachtes Verzeichnis passt zum Filter.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Zustand', exact: true }).selectOption('changed');
+  await page.getByRole('combobox', { name: 'Verzeichnis', exact: true }).selectOption('/etc/app');
+  await expect(line).toBeVisible();
+  await page.getByText('Darstellung und Spalten').click();
+  await page.getByLabel('Gruppieren').selectOption('level');
+  await expect(page.getByRole('button', { name: /Warnung Hard/ })).toBeVisible();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Als CSV exportieren' }).click();
+  expect((await file).suggestedFilename()).toBe('serverinventar-verzeichnisse.csv');
+
+  await page.goto('/#/view/folders_changed');
+  await line.getByRole('link', { name: '/etc/app' }).click();
+  await open.getByRole('button', { name: 'Alle übernehmen' }).click();
+  await confirm(page, 'Übernehmen');
+  await expect(open).toHaveCount(0);
+  await expect(page.locator('main .state').first()).toHaveText('✓ unverändert');
+  await expect(card(page, 'Verlauf').getByText('Änderungen: 4')).toBeVisible();
+
+  // for every server, and an exception for one
+  await menu(page, 'Überwachte Verzeichnisse');
+  await page.getByRole('link', { name: 'Für alle Server festlegen' }).click();
+  await h1(page, 'Für alle Server festlegen');
+  await page.getByRole('button', { name: 'Verzeichnis hinzufügen' }).click();
+  await dialog(page).getByLabel('Verzeichnis', { exact: false }).first().fill('/srv/alle');
+  await dialog(page).getByLabel('Bei Änderungen').selectOption('0');
+  await expect(dialog(page).getByLabel('Hier nicht überwachen')).toHaveCount(0);
+  await confirm(page);
+  await checkA11y(page, 'folders for all servers');
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await expect(box.getByRole('row', { name: /^\/srv\/alle/ })).toBeVisible();
+  await set.getByRole('button', { name: 'Verzeichnis hinzufügen' }).click();
+  await dialog(page).getByLabel('Verzeichnis', { exact: false }).first().fill('/srv/alle');
+  await dialog(page).getByLabel('Hier nicht überwachen').check();
+  await expect(dialog(page).getByLabel('Bei Änderungen')).toBeHidden();
+  await confirm(page);
+  await expect(set.getByRole('row', { name: /^\/srv\/alle/ })).toContainText('Hier nicht überwachen');
+  await expect(box.getByRole('row', { name: /^\/srv\/alle/ })).toHaveCount(0);
+  for (const name of ['/etc/app', '/srv/alle']) {
+    await set.getByRole('button', { name: `Nicht mehr überwachen ${name}` }).click();
+    await confirm(page, 'Nicht mehr überwachen');
+    await expect(set.getByRole('button', { name: `Nicht mehr überwachen ${name}` })).toHaveCount(0);
+  }
+  await page.goto('/#/watches');
+  await page.getByRole('button', { name: 'Nicht mehr überwachen /srv/alle' }).click();
+  await confirm(page, 'Nicht mehr überwachen');
+  await expect(page.getByText('Hier ist nichts festgelegt.')).toBeVisible();
+});
+
 test('websites and applications: find, comment, forget', async ({ page, request }) => {
   await loginByCommand(page, 'admin@example.com');
   await menu(page, 'Webseiten');
@@ -558,7 +675,7 @@ test('connections on a small screen', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling on ${name}`).toBe(false);
   };
-  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen', 'Webseiten', 'Anwendungen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
+  for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen', 'Webseiten', 'Anwendungen', 'Überwachte Verzeichnisse']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
   await page.goto('/#/hosts?q=ssh1');

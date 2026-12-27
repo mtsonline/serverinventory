@@ -1,8 +1,8 @@
 // Shared by the pages about warnings: rights, levels, the text of a warning.
-import { h } from '../dom.js?v=0.10.0';
-import { t, lang, fmtDate } from '../i18n.js?v=0.10.0';
-import { canSomewhere } from '../inventory/common.js?v=0.10.0';
-import { bytes } from '../connect/common.js?v=0.10.0';
+import { h } from '../dom.js?v=0.11.0';
+import { t, lang, fmtDate } from '../i18n.js?v=0.11.0';
+import { canSomewhere } from '../inventory/common.js?v=0.11.0';
+import { bytes } from '../connect/common.js?v=0.11.0';
 
 export const WARN = 'warnings.view', HANDLE = 'warnings.handle', RULES = 'warnings.rules';
 export const seesWarnings = (who) => canSomewhere(WARN, who);
@@ -37,6 +37,7 @@ export function describe(w) {
       return t(`warn.text_${w.rule}${w.value <= 0 ? '_over' : ''}`, { name: what, date: fmtDate(w.detail.until * 1000).replace(/,.*$/, ''), time: days(w.value) });
     }
     case 'wordpress': return t('warn.text_wordpress', { name: w.subject, n: num(w.detail.count), files: w.detail.files.join(', ') });
+    case 'folders': return t('warn.text_folders', { name: w.subject, n: num(w.detail.count), files: w.detail.files.join(', ') });
     case 'container_restarts': return t('warn.text_container_restarts', { name: w.subject, n: num(w.value) });
     case 'container_health': return t('warn.text_container_health', { name: w.subject });
     case 'container_stopped': return t(w.detail.memory ? 'warn.text_container_memory' : 'warn.text_container_stopped', { name: w.subject, n: w.detail.exit });

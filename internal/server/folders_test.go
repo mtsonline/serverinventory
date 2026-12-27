@@ -379,16 +379,6 @@ func TestFolders(t *testing.T) {
 	a.must("GET", "/me/export", nil, nil, 200)
 }
 
-// listing is what the commands for a folder answer.
-func listing(files ...string) string {
-	out := "41ed 0:0 0 1 root:root /etc/app\n"
-	for _, f := range files {
-		name, sum, _ := strings.Cut(f, ":")
-		out += fmt.Sprintf("81a4 0:0 1 1 root:root /etc/app/%s\n%s  /etc/app/%s\n", name, strings.Repeat(sum, 64), name)
-	}
-	return out
-}
-
 const appCommand = `nice -n 19 find -H /etc/app -xdev -name '*.log' -prune -o -exec stat -c "%f %u:%g %s %Y %U:%G %n" {} + -type f -size -52428801c -exec sha256sum {} +`
 
 // TestFoldersRead: over SSH and by a helper the same is read.
@@ -402,7 +392,7 @@ func TestFoldersRead(t *testing.T) {
 	says := func(files ...string) {
 		played.Lock()
 		defer played.Unlock()
-		played.Commands[appCommand] = sshtest.Answer{Out: listing(files...)}
+		played.Commands[appCommand] = sshtest.Answer{Out: sshtest.Folder("/etc/app", files...)}
 	}
 	says("a:1")
 	f.state(id, "key_new")
@@ -423,7 +413,7 @@ func TestFoldersRead(t *testing.T) {
 	}
 
 	h := f.helperFor("app")
-	h.runner.commands[appCommand] = sshtest.Answer{Out: listing("a:2", "b:1")}
+	h.runner.commands[appCommand] = sshtest.Answer{Out: sshtest.Folder("/etc/app", "a:2", "b:1")}
 	f.join(h, f.code(map[string]any{"host_id": id}))
 	f.runs(h)
 	f.e.wait("its first check", func() bool { return h.runner.count() > 0 })
