@@ -1,10 +1,10 @@
 // Administration: accounts.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
-import { get, post, put } from '../api.js?v=0.7.0';
-import { t, errText } from '../i18n.js?v=0.7.0';
-import { app } from '../state.js?v=0.7.0';
-import { page, errBox, formError, table, rowButton, filterRows } from '../ui.js?v=0.7.0';
-import { roleBoxes, roleFieldset } from './rolepick.js?v=0.7.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.8.0';
+import { get, post, put } from '../api.js?v=0.8.0';
+import { t, errText } from '../i18n.js?v=0.8.0';
+import { app } from '../state.js?v=0.8.0';
+import { page, errBox, formError, table, rowButton, filterRows } from '../ui.js?v=0.8.0';
+import { roleBoxes, roleFieldset } from './rolepick.js?v=0.8.0';
 
 const welcomeOpen = (u) => u.kind !== 'deleted' && !u.confirmed && !u.disabled;
 /** Dialog to add (u missing) or change an account. */

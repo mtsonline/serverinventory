@@ -1,16 +1,16 @@
 // How servers are reached: settings for one server, a list, a network or everywhere.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
-import { get, put } from '../api.js?v=0.7.0';
-import { t } from '../i18n.js?v=0.7.0';
-import { app } from '../state.js?v=0.7.0';
-import { errBox, formError, showError } from '../ui.js?v=0.7.0';
-import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.7.0';
-import { CHANGE, SEE } from './common.js?v=0.7.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.8.0';
+import { get, put } from '../api.js?v=0.8.0';
+import { t } from '../i18n.js?v=0.8.0';
+import { app } from '../state.js?v=0.8.0';
+import { errBox, formError, showError } from '../ui.js?v=0.8.0';
+import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.8.0';
+import { CHANGE, SEE } from './common.js?v=0.8.0';
 
 const option = (value, label, now) => h('option', { value, selected: value === now }, label);
 
 /** Choice of a server: a search and the servers found. */
-function hostPicker(label, id, name) {
+export function hostPicker(label, searchLabel, id, name) {
   const found = h('select', {}, h('option', { value: '' }, t('choose')), id ? h('option', { value: String(id), selected: true }, name || t('connection.hidden')) : null);
   const search = h('input', { type: 'search', autocomplete: 'off', maxlength: '200' });
   const status = h('p', { role: 'status', class: 'muted' });
@@ -25,7 +25,7 @@ function hostPicker(label, id, name) {
     status.textContent = t('connection.found', { n: d.total });
   };
   search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => load().catch(() => { status.textContent = t('err.offline'); }), 250); });
-  return { el: h('div', {}, field(t('connection.jump_search'), search), status, field(label, found, { required: true })), get: () => (found.value ? Number(found.value) : null) };
+  return { el: h('div', {}, field(searchLabel, search), status, field(label, found, { required: true })), get: () => (found.value ? Number(found.value) : null) };
 }
 
 /** Dialog for the settings at path ('' = everywhere). */
@@ -33,12 +33,12 @@ export async function connectionDialog(path, name) {
   const everywhere = path === '';
   const [s, credentials] = await Promise.all([get(`${path}/connection`), get('/credentials')]);
   const inherit = everywhere ? null : h('option', { value: '' }, t('connection.inherit'));
-  const method = h('select', {}, inherit?.cloneNode(true), option('ssh', t('connection.method_ssh'), s.method), option('off', t('connection.method_off'), s.method));
+  const method = h('select', {}, inherit?.cloneNode(true), option('ssh', t('connection.method_ssh'), s.method), option('helper', t('connection.method_helper'), s.method), option('off', t('connection.method_off'), s.method));
   const port = h('input', { type: 'number', min: '1', max: '65535', value: s.port ?? '', inputmode: 'numeric' });
   const route = h('select', {}, inherit?.cloneNode(true), option('direct', t('connection.route_direct'), s.route), option('jump', t('connection.route_jump'), s.route));
   let jumpName = '';
   if (s.jump_host_id) jumpName = await get(`/hosts/${s.jump_host_id}`).then(x => x.name, () => '');
-  const jump = hostPicker(t('connection.jump_host'), s.jump_host_id, jumpName);
+  const jump = hostPicker(t('connection.jump_host'), t('connection.jump_search'), s.jump_host_id, jumpName);
   const legacy = h('select', {}, inherit?.cloneNode(true), option('no', t('no'), s.legacy === false ? 'no' : ''), option('yes', t('yes'), s.legacy ? 'yes' : ''));
   const rows = rowsEditor(t('connection.credentials'), t('connection.add_credential'), (id) => {
     const pick = h('select', {}, h('option', { value: '' }, t('choose')), credentials.map(c => option(String(c.id), `${c.name} (${c.username})`, String(id))));
@@ -49,7 +49,7 @@ export async function connectionDialog(path, name) {
   route.addEventListener('change', show); own.addEventListener('change', show); show();
   const err = errBox();
   const dlg = dialog(everywhere ? t('connection.edit_global') : t('connection.edit_title', { name }), [h('p', { class: 'help' }, t(everywhere ? 'connection.help_global' : 'connection.help')),
-    field(t('connection.method'), method), field(t('connection.route'), route), jump.el,
+    field(t('connection.method'), method, { help: t('connection.method_help') }), field(t('connection.route'), route), jump.el,
     field(t('connection.port'), port, { help: everywhere ? null : t('connection.port_help'), required: everywhere }),
     field(t('connection.legacy'), legacy, { help: t('connection.legacy_help') }),
     everywhere ? null : field(t('connection.own_credentials'), own), credentials.length ? null : h('p', { class: 'notice' }, t('connection.no_credentials')), rows.el,
@@ -102,6 +102,6 @@ export async function effectiveSection(path, name) {
   return h('section', { class: 'card', 'aria-labelledby': id }, h('h2', { id }, t('connection.title')),
     e.conflicts.length ? h('p', { class: 'notice' }, t('connection.conflict_help')) : null,
     h('dl', { class: 'facts' }, row('method', METHOD(e.method)),
-      e.method === 'off' ? null : [row('route', e.route === 'jump' ? [ROUTE('jump'), ': ', e.jump_host_id ? (e.jump_host ? h('a', { href: `#/hosts/${e.jump_host_id}` }, e.jump_host) : t('connection.hidden')) : t('connection.jump_gone')] : ROUTE('direct')),
+      e.method !== 'ssh' ? null : [row('route', e.route === 'jump' ? [ROUTE('jump'), ': ', e.jump_host_id ? (e.jump_host ? h('a', { href: `#/hosts/${e.jump_host_id}` }, e.jump_host) : t('connection.hidden')) : t('connection.jump_gone')] : ROUTE('direct')),
         row('port', String(e.port)), row('legacy', t(e.legacy ? 'yes' : 'no')), row('credentials', list(e.credential_names))]), editButton(path, name));
 }

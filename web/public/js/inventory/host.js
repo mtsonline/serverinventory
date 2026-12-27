@@ -1,26 +1,27 @@
 // One server with everything known about it.
-import { h, announce } from '../dom.js?v=0.7.0';
-import { get, post } from '../api.js?v=0.7.0';
-import { t, fmtDate } from '../i18n.js?v=0.7.0';
-import { goto } from '../state.js?v=0.7.0';
-import { page, errBox, formError, showError } from '../ui.js?v=0.7.0';
-import { CONTACTS, can, canSomewhere, areaName, joined, tagLinks } from './common.js?v=0.7.0';
-import { hostDialog, trashDialog } from './hosts.js?v=0.7.0';
-import { SEE, CHANGE } from '../connect/common.js?v=0.7.0';
-import { loadModules, fieldKeys, statusSections, historySection } from '../connect/status.js?v=0.7.0';
-import { warningsSection } from '../warn/list.js?v=0.7.0';
-import { rulesSection } from '../warn/rules.js?v=0.7.0';
-import { effectiveSection } from '../connect/settings.js?v=0.7.0';
-import { itemsSection } from './items.js?v=0.7.0';
-import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.7.0';
+import { h, announce } from '../dom.js?v=0.8.0';
+import { get, post } from '../api.js?v=0.8.0';
+import { t, fmtDate } from '../i18n.js?v=0.8.0';
+import { goto } from '../state.js?v=0.8.0';
+import { page, errBox, formError, showError } from '../ui.js?v=0.8.0';
+import { CONTACTS, can, canSomewhere, areaName, joined, tagLinks } from './common.js?v=0.8.0';
+import { hostDialog, trashDialog } from './hosts.js?v=0.8.0';
+import { SEE, CHANGE } from '../connect/common.js?v=0.8.0';
+import { loadModules, fieldKeys, statusSections, historySection } from '../connect/status.js?v=0.8.0';
+import { warningsSection } from '../warn/list.js?v=0.8.0';
+import { rulesSection } from '../warn/rules.js?v=0.8.0';
+import { effectiveSection } from '../connect/settings.js?v=0.8.0';
+import { helperSection } from '../connect/helpers.js?v=0.8.0';
+import { itemsSection } from './items.js?v=0.8.0';
+import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.8.0';
 
 export async function hostView(id) {
   const path = `/hosts/${id}`;
   const x = await get(path);
   const mods = await loadModules();
-  const [status, history, connection, duties, comments, lists, access, warnings, rules, items] = await Promise.all([get(`${path}/status`), historySection(path, mods),
+  const [status, history, connection, duties, comments, lists, access, warnings, rules, items, helper] = await Promise.all([get(`${path}/status`), historySection(path, mods),
     canSomewhere(SEE) || can(CHANGE) ? effectiveSection(path, x.name).catch(e => { if (e.status === 403) return null; throw e; }) : null,
-    get(`${path}/responsible`), get(`${path}/comments`), x.can_edit ? get('/lists') : [], accessSection(path, x.name), warningsSection(x), rulesSection(path, x.name), x.deleted_at ? null : itemsSection(x.id)]);
+    get(`${path}/responsible`), get(`${path}/comments`), x.can_edit ? get('/lists') : [], accessSection(path, x.name), warningsSection(x), rulesSection(path, x.name), x.deleted_at ? null : itemsSection(x.id), helperSection(path, x)]);
   const err = errBox();
   const change = async (body, to) => { await post('/hosts/change', { ids: [x.id], ...body }); announce(t('saved')); goto(to); };
   const rows = [
@@ -43,5 +44,5 @@ export async function hostView(id) {
     h('section', { class: 'card' }, h('h2', {}, t('duty.title')), responsibleList(duties),
       x.can_edit && can(CONTACTS) ? h('button', { type: 'button', class: 'btn', onclick: () => dutiesDialog(path, x.name, true).catch(showError) }, t('duty.edit')) : null),
     h('section', { class: 'card' }, h('h2', {}, t('comment.title')), comments.some(c => !c.field) ? null : h('p', { class: 'muted' }, t('comment.none')), commentList(path, comments, '', x.name, x.can_comment)),
-    history, connection, rules, access);
+    history, connection, helper, rules, access);
 }
