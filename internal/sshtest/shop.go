@@ -100,7 +100,7 @@ func (s *Shop) certificate() string {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }
 
-// Internet plays endoflife.date and api.wordpress.org.
+// Internet plays endoflife.date, api.wordpress.org, OSV and Docker Hub.
 func Internet() http.Handler {
 	mux := http.NewServeMux()
 	answer := func(w http.ResponseWriter, v any) {
@@ -135,5 +135,6 @@ func Internet() http.Handler {
 		}
 		answer(w, o{"slug": "akismet", "version": "5.5"})
 	})
+	registry(mux)
 	return mux
 }

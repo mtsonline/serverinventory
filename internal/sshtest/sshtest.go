@@ -32,6 +32,7 @@ type Host struct {
 	Commands  map[string]Answer                // by the command of the manifest; unknown ones do not exist there
 	More      func(line string) (Answer, bool) // asked first
 	Sudo      string                           // password sudo asks for; "": sudo works without one, "no": it is refused
+	AsRoot    bool                             // the command More is asked about came with sudo
 	Forward   func(address string) (net.Conn, error)
 	Key       ssh.Signer // host key
 	Ran       []string   // what was executed, as it came in
@@ -202,6 +203,7 @@ func (h *Host) session(conn *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.Re
 func (h *Host) answer(line string, in io.Reader) Answer {
 	_, line, _ = strings.Cut(line, " PATH=")
 	_, line, _ = strings.Cut(line, " ")
+	root := strings.HasPrefix(line, "sudo ")
 	if cmd, ok := strings.CutPrefix(line, "sudo -n -- "); ok {
 		if h.Sudo != "" {
 			return Answer{Err: "sudo: a password is required\n", Exit: 1}
@@ -217,6 +219,7 @@ func (h *Host) answer(line string, in io.Reader) Answer {
 		line = cmd
 	}
 	if h.More != nil {
+		h.AsRoot = root
 		if a, ok := h.More(line); ok {
 			return a
 		}

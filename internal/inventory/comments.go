@@ -102,17 +102,17 @@ type stored struct {
 // comment loads a comment for a change: the author needs the permission to
 // comment, everybody else the one to edit the object.
 func (s *Service) comment(ctx context.Context, tx pgx.Tx, p *auth.Principal, id int64) (*stored, error) {
-	var ids [5]*int64
+	var ids [6]*int64
 	c := &stored{}
-	err := tx.QueryRow(ctx, `SELECT host_id, list_id, network_id, site_id, app_id, field, body, coalesce(edited_by, author_id), coalesce(edited_at, created_at) FROM comments WHERE id=$1 FOR UPDATE`, id).
-		Scan(&ids[0], &ids[1], &ids[2], &ids[3], &ids[4], &c.field, &c.body, &c.author, &c.at)
+	err := tx.QueryRow(ctx, `SELECT host_id, list_id, network_id, site_id, app_id, container_id, field, body, coalesce(edited_by, author_id), coalesce(edited_at, created_at) FROM comments WHERE id=$1 FOR UPDATE`, id).
+		Scan(&ids[0], &ids[1], &ids[2], &ids[3], &ids[4], &ids[5], &c.field, &c.body, &c.author, &c.at)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.NotFound("err.not_found")
 	}
 	if err != nil {
 		return nil, err
 	}
-	for i, kind := range []string{"hosts", "lists", "networks", "sites", "apps"} {
+	for i, kind := range []string{"hosts", "lists", "networks", "sites", "apps", "containers"} {
 		if ids[i] != nil {
 			c.kind, c.object = Kinds[kind], *ids[i]
 		}
@@ -179,7 +179,7 @@ func (s *Service) CommentVersions(ctx context.Context, p *auth.Principal, id int
 	}
 	var kind string
 	var object int64
-	err := s.Pool.QueryRow(ctx, `SELECT CASE WHEN host_id IS NOT NULL THEN 'hosts' WHEN list_id IS NOT NULL THEN 'lists' WHEN network_id IS NOT NULL THEN 'networks' WHEN site_id IS NOT NULL THEN 'sites' ELSE 'apps' END, coalesce(host_id, list_id, network_id, site_id, app_id) FROM comments WHERE id=$1`, id).Scan(&kind, &object)
+	err := s.Pool.QueryRow(ctx, `SELECT CASE WHEN host_id IS NOT NULL THEN 'hosts' WHEN list_id IS NOT NULL THEN 'lists' WHEN network_id IS NOT NULL THEN 'networks' WHEN site_id IS NOT NULL THEN 'sites' WHEN app_id IS NOT NULL THEN 'apps' ELSE 'containers' END, coalesce(host_id, list_id, network_id, site_id, app_id, container_id) FROM comments WHERE id=$1`, id).Scan(&kind, &object)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.NotFound("err.not_found")
 	}

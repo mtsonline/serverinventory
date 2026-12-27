@@ -45,13 +45,6 @@
       "each": "docker"
     },
     {
-      "id": "images",
-      "run": "docker image inspect --format '{{json .Id}} {{json .RepoDigests}}' {each}",
-      "system": "Linux",
-      "optional": true,
-      "each": "docker_images"
-    },
-    {
       "id": "os",
       "run": "docker cp -L {each}:/etc/os-release -",
       "system": "Linux",
@@ -105,6 +98,20 @@
       "after": "labels"
     },
     {
+      "id": "images",
+      "run": "docker image inspect --format '{{json .Id}} {{json .RepoDigests}}' {each}",
+      "system": "Linux",
+      "optional": true,
+      "each": "docker_images"
+    },
+    {
+      "id": "pulled",
+      "run": "docker image inspect --format '{{json .Id}} {{json .Identity.Pull}}' {each}",
+      "system": "Linux",
+      "optional": true,
+      "each": "docker_images"
+    },
+    {
       "id": "images_root",
       "run": "docker image inspect --format '{{json .Id}} {{json .RepoDigests}}' {each}",
       "system": "Linux",
@@ -112,6 +119,15 @@
       "each": "docker_images",
       "root": true,
       "after": "images"
+    },
+    {
+      "id": "pulled_root",
+      "run": "docker image inspect --format '{{json .Id}} {{json .Identity.Pull}}' {each}",
+      "system": "Linux",
+      "optional": true,
+      "each": "docker_images",
+      "root": true,
+      "after": "pulled"
     },
     {
       "id": "os_root",
@@ -253,6 +269,8 @@
         "podman_labels_root",
         "images",
         "images_root",
+        "pulled",
+        "pulled_root",
         "podman_images_root",
         "os",
         "os_root",

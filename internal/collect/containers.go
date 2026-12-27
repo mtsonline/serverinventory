@@ -70,13 +70,27 @@ func imagesOf(text string) []string {
 }
 
 // digestsOf are the names an image has at registries, "nginx@sha256:…".
-func digestsOf(text string) map[string]string {
-	out := map[string]string{}
+// Newer versions of Docker also give images that were built there such a
+// name. Then only a note that it was pulled proves that a registry knows it:
+// the name of an own image is not to be asked for anywhere.
+func digestsOf(text, pulled string) map[string]string {
+	out, known := map[string]string{}, map[string]bool{}
+	for l := range strings.Lines(pulled) {
+		dec := json.NewDecoder(strings.NewReader(l))
+		var id string
+		var from []json.RawMessage
+		if dec.Decode(&id) == nil && dec.Decode(&from) == nil && len(from) > 0 {
+			known[id] = true
+		}
+	}
 	for l := range strings.Lines(text) {
 		dec := json.NewDecoder(strings.NewReader(l))
 		var id string
 		var names []string
 		if dec.Decode(&id) == nil && dec.Decode(&names) == nil {
+			if !known[id] {
+				names = slices.DeleteFunc(names, func(n string) bool { return strings.HasSuffix(n, "@"+id) })
+			}
 			slices.Sort(names)
 			out[strings.TrimPrefix(id, "sha256:")] = strings.Join(names, " ")
 		}
@@ -161,9 +175,11 @@ func readContents(text string) []content {
 var (
 	// "openssl" or "gcc-14 (14.2.0-19)"
 	dpkgSource = regexp.MustCompile(`^(\S+)(?: \((\S+)\))?$`)
-	// Debian and Ubuntu, but not their packages rebuilt by somebody else
-	dpkgOwn    = regexp.MustCompile(`(?i)[@.](debian\.org|ubuntu\.com|canonical\.com)>`)
-	dpkgOthers = regexp.MustCompile(`pgdg|sury|~(trixie|bookworm|bullseye|noble|jammy|resolute)`)
+	// Rebuilt or made by somebody else: seen in the version or by the maker.
+	// Private addresses of maintainers are common in Debian, so everything
+	// else counts as from there: a flaw too many is better than one missing.
+	dpkgOthers = regexp.MustCompile(`pgdg|sury|nodesource|~(trixie|bookworm|bullseye|noble|jammy|resolute)`)
+	dpkgMakers = regexp.MustCompile(`(?i)@(?:[a-z0-9.-]+\.)?(f5|nginx|mongodb|oracle|mariadb|percona|redis|elastic|docker|grafana|microsoft|gitlab|nodesource|haproxy|varnish-software|rabbitmq|broadcom|jenkins-ci|zabbix)\.(com|org|co|io)>`)
 )
 
 // dpkgStatus shortens the database of dpkg to what is installed.
@@ -179,7 +195,7 @@ func dpkgStatus(archive string) string {
 				c.sourceVersion = f[2]
 			}
 		}
-		c.foreign = p["Maintainer"] != "" && !dpkgOwn.MatchString(p["Maintainer"]) || dpkgOthers.MatchString(c.version)
+		c.foreign = dpkgOthers.MatchString(c.version) || dpkgMakers.MatchString(p["Maintainer"])
 		b.WriteString(c.line())
 	})
 	return b.String()
@@ -366,7 +382,7 @@ func parseContainers(out map[string]string, _ Env) Values {
 			e.engine = "podman"
 		}
 		both := func(id string) string { return out[e.pre+id] + "\n" + out[e.pre+id+"_root"] }
-		about, digests, seen := labels(both("labels")), digestsOf(both("images")), map[string]Row{}
+		about, digests, seen := labels(both("labels")), digestsOf(both("images"), both("pulled")), map[string]Row{}
 		for l := range strings.Lines(both("details")) {
 			if d, ok := readDetails(l); ok && seen[d.id] == nil && status[d.id] != "" {
 				r := d.row(e.engine, status[d.id])

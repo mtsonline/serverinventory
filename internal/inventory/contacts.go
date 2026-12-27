@@ -133,7 +133,7 @@ func (s *Service) DeleteContact(ctx context.Context, p *auth.Principal, id int64
 		if before["duties"] != nil {
 			switch {
 			case replace != 0:
-				_, err := tx.Exec(ctx, `INSERT INTO duties (contact_id, duty, host_id, list_id, network_id, site_id, app_id) SELECT $2, duty, host_id, list_id, network_id, site_id, app_id FROM duties WHERE contact_id=$1 ON CONFLICT DO NOTHING`, id, replace)
+				_, err := tx.Exec(ctx, `INSERT INTO duties (contact_id, duty, host_id, list_id, network_id, site_id, app_id, container_id) SELECT $2, duty, host_id, list_id, network_id, site_id, app_id, container_id FROM duties WHERE contact_id=$1 ON CONFLICT DO NOTHING`, id, replace)
 				if db.IsForeignKeyViolation(err) {
 					return apperr.BadRequest("err.contact_replace")
 				}
@@ -164,7 +164,7 @@ type Duty struct {
 
 // duties returns who is responsible for the hosts matching where: per kind
 // of responsibility the most precise entry: host, then list, then the
-// smallest network that has one. own is "", or "site_id" or "app_id" for the
+// smallest network that has one. own is "", or "site_id", "app_id" or "container_id" for the
 // website or application @own of the host, which comes before all others.
 func (s *Service) duties(ctx context.Context, p *auth.Principal, where, own string, a pgx.NamedArgs) (map[int64][]Duty, error) {
 	mine, rank, from := "", "", ""

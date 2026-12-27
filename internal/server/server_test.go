@@ -126,7 +126,8 @@ func newEnv(t *testing.T) *env {
 	s.Connect = &connect.Service{Pool: pool}
 	s.Warn = &warn.Service{Pool: pool}
 	s.Versions = versions.New(pool)
-	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own
+	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"
+	s.Versions.OSV, s.Versions.DockerHub = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own
 	e.versions = s.Versions
 	s.Notice = &notice.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
 	e.srv.Config.Handler = s.Handler()

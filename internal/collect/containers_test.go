@@ -63,6 +63,9 @@ func TestRealContainers(t *testing.T) {
 	if got := lines(v["programs"], "container", "name", "version", "source"); !strings.Contains(got, "si-plain nginx 1.29") {
 		t.Errorf("programs: %s", got)
 	}
+	if got := lines(v["containers"], "name", "image_digests"); !strings.Contains(got, "si-plain nginx@sha256:") || strings.Contains(got, "si-own-image") {
+		t.Errorf("digests: %s", got)
+	}
 	if strings.Contains(fmt.Sprint(v, out), "geheim") {
 		t.Error("a password was read")
 	}

@@ -54,7 +54,7 @@ func (e *env) internet(asked *[]string, status *int) {
 		mux.ServeHTTP(w, r)
 	}))
 	e.t.Cleanup(srv.Close)
-	e.versions.EndOfLife, e.versions.WordPress = srv.URL, srv.URL
+	e.versions.EndOfLife, e.versions.WordPress, e.versions.OSV, e.versions.DockerHub = srv.URL, srv.URL, srv.URL, srv.URL
 }
 
 func (e *env) fetch() {
