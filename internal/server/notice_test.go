@@ -67,6 +67,7 @@ func TestNotices(t *testing.T) {
 	web := a.add("/hosts", host("web", "10.1.0.1"))
 	db := a.add("/hosts", host("db", "10.2.0.1"))
 	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), "inventory.view", "warnings.view")
+	e.allHosts(a, "bea@example.com")                                                     // sees db, but not its warnings
 	d := e.member(a, "dan@example.com", fmt.Sprintf("/hosts/%d", web), "inventory.view") // no right to see warnings
 	system, updates := fine()
 	e.checked(web, "ok", system, updates)
@@ -218,6 +219,11 @@ func TestNotices(t *testing.T) {
 	e.tell()
 	if got := a.noticed(""); got != "" {
 		t.Fatal(got)
+	}
+
+	if n := e.count(`SELECT count(*)::int FROM notices n JOIN users u ON u.id=n.user_id JOIN warning_events e ON e.id=n.event_id JOIN warnings w ON w.id=e.warning_id
+		WHERE u.email='dan@example.com' OR u.email='bea@example.com' AND w.host_id=$1`, db); n != 0 {
+		t.Fatalf("%d notices about warnings the person may not see", n)
 	}
 
 	// the right is gone: so are the notices, and what was still to come

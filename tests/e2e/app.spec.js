@@ -166,26 +166,27 @@ test('passkey: add, log out, log in with it', async ({ page }) => {
     if (await b.getAttribute('aria-expanded') !== 'true') await b.click();
     await expect(b).toHaveAttribute('aria-expanded', 'true');
   };
+  const byMail = page.getByRole('group', { name: 'Critical' }).getByLabel('Per Mail');
   const notifyBtn = page.getByRole('button', { name: 'Mitteilungen', exact: true });
   await expect(notifyBtn).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByLabel('Per Mail')).toBeHidden();
+  await expect(page.getByLabel('Per Mail').first()).toBeHidden();
   await checkA11y(page, 'profile folded');
   await section('Mitteilungen');
-  await expect(page.getByLabel('Per Mail')).toBeChecked();
-  await expect(page.getByLabel('Als Mitteilung auf meinen Geräten')).toBeChecked();
+  await expect(byMail).toHaveValue('now');
+  await expect(page.getByRole('group', { name: 'Critical' }).getByLabel('Als Mitteilung auf meinen Geräten')).toBeChecked();
   await expect(page.getByRole('heading', { level: 3, name: 'Dieses Gerät' })).toBeVisible(); // its state depends on the browser
   await checkA11y(page, 'profile');
   const saveNotify = async () => {
-    const saved = page.waitForResponse(r => r.url().endsWith('/api/v1/me') && r.request().method() === 'PUT');
-    await page.locator('form').filter({ has: page.getByLabel('Per Mail') }).getByRole('button', { name: 'Speichern' }).click();
+    const saved = page.waitForResponse(r => r.url().endsWith('/api/v1/me/notice-settings') && r.request().method() === 'PUT');
+    await page.locator('form').filter({ has: byMail }).getByRole('button', { name: 'Speichern' }).click();
     expect((await saved).ok()).toBe(true);
   };
-  await page.getByLabel('Per Mail').uncheck();
+  await byMail.selectOption('off');
   await saveNotify();
   await page.reload();
-  await expect(page.getByLabel('Per Mail')).not.toBeChecked();
+  await expect(byMail).toHaveValue('off');
   await expect(notifyBtn).toHaveAttribute('aria-expanded', 'true'); // still open after the reload
-  await page.getByLabel('Per Mail').check();
+  await byMail.selectOption('now');
   await saveNotify();
   // app view (per device): bar at the bottom, the rest in the menu
   await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeHidden();

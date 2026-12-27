@@ -214,6 +214,13 @@ func (e *env) member(a *client, email, path string, perms ...string) *client {
 	return c
 }
 
+// allHosts lets an account see all hosts, without anything else.
+func (e *env) allHosts(a *client, email string) {
+	e.t.Helper()
+	role := a.add("/roles", map[string]any{"name": "all hosts " + email, "perms": []string{"inventory.view"}})
+	a.must("PUT", fmt.Sprintf("/users/%d", e.count(`SELECT id::int FROM users WHERE email=$1`, email)), map[string]any{"name": email, "roles": []int64{role}}, nil, 200)
+}
+
 // TestScopes: a role for one network, list or host shows and changes only
 // what belongs to it; the rest looks as if it did not exist.
 func TestScopes(t *testing.T) {

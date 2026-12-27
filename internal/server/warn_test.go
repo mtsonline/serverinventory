@@ -133,6 +133,13 @@ func TestWarnings(t *testing.T) {
 		t.Fatal("the filter tells the level")
 	}
 
+	// who sees all hosts sees the warnings only where the right for them covers the host
+	e.allHosts(a, "cleo@example.com")
+	if h := c.host(db); h.Level != nil || c.names("?level=critical") != "" || strings.Contains(c.warnings(""), "db") || !strings.Contains(c.warnings(""), "web") {
+		t.Fatalf("%+v, %s, %s", h, c.names("?level=critical"), c.warnings(""))
+	}
+	a.must("PUT", fmt.Sprintf("/users/%d", e.count(`SELECT id::int FROM users WHERE email='cleo@example.com'`)), map[string]any{"name": "Cleo", "roles": []int64{}}, nil, 200)
+
 	// a mute needs a reason, takes the color away and ends by itself
 	disk := []int64{id("disk")}
 	a.must("POST", "/warnings/handle", map[string]any{"ids": disk, "action": "mute"}, nil, 400)
