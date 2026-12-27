@@ -660,7 +660,7 @@ var traps = []trap{
 	{
 		ID: "warnings.ack-higher", About: "a warning stays acknowledged although it has risen",
 		File: "internal/warn/run.go",
-		Old:  "acked_at=CASE WHEN $6::int <= level THEN acked_at END",
+		Old:  "acked_at=CASE WHEN $6::int <= level AND NOT $7 THEN acked_at END",
 		New:  "acked_at=acked_at",
 		Pkg:  srv, Tests: "^TestWarnings$",
 	},
