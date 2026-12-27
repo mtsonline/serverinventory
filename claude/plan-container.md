@@ -31,3 +31,10 @@ Shell richtig erfasst werden und eine Neustart-Schleife warnt.
 - Registry nach dem Digest für dieselbe Kennung fragen (nur öffentliche, abschaltbar, macht der Webteil); Vergleich mit dem
   Digest des laufenden Images. Ohne Antwort „unbekannt“.
 - OSV: ganze Listen je Distribution laden, Abgleich im Webteil. Paketnamen gehen nie hinaus.
+
+## Ausprobiert (Docker 29)
+- `docker cp -L` liest `/etc/os-release` und `/var/lib/dpkg/status.d` auch aus einem nie gestarteten distroless-Container.
+- `docker ps -a --no-trunc --format {{.ID}}/{{.Status}}` nennt den Healthcheck („(unhealthy)“) bei Docker und Podman gleich.
+  `{{json .State}}` enthält dagegen Ausgaben des Healthchecks und wird darum nicht gelesen.
+- `docker inspect` mit einem JSON-Feld aus einzelnen Angaben (`[{{json .Id}},{{json .Name}},…]`) passt in 500 Zeichen und
+  enthält weder Umgebungsvariablen noch Befehlszeilen.
