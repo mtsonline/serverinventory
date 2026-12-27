@@ -14,6 +14,8 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
   gemeinsam ändern, als CSV exportieren. Tabelle oder Karten mit wählbaren Spalten; der Filter steht in der Adresse und
   lässt sich als Lesezeichen speichern. Zu einem Netz gehört ein Server von selbst über seine IP-Adresse (IPv4 und IPv6).
   Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
+- **Fehlende Updates:** apt, dnf, yum, zypper, apk und pacman, mit Sicherheitsupdates, zurückgehaltenen Paketen, nötigem
+  Neustart und dem Stand der Paketliste. Fehlt die Liste, steht das dort und nie „aktuell“.
 - **Systemdaten über SSH:** Betriebssystem, Kernel, Prozessor, Speicher, Dateisysteme, Netzwerkadressen und mehr, mit
   Verlauf der Änderungen. Es werden nur Lesebefehle ausgeführt, die in einem Manifest stehen; die App zeigt sie alle
   samt passender sudo-Regel. Was nicht lesbar war, ist gekennzeichnet und behält den letzten Wert.

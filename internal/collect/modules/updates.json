@@ -1,0 +1,437 @@
+{
+  "id": "updates",
+  "name": {
+    "de": "Updates",
+    "en": "Updates"
+  },
+  "version": "1.0.0",
+  "commands": [
+    {
+      "id": "uname",
+      "run": "uname -sr"
+    },
+    {
+      "id": "os_release",
+      "run": "cat /etc/os-release",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "apt_lists",
+      "run": "find /var/lib/apt/lists -maxdepth 1 -name '*Release' -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "apt_stamp",
+      "run": "stat -c %Y /var/lib/apt/periodic/update-success-stamp",
+      "optional": true,
+      "with": "apt_lists"
+    },
+    {
+      "id": "apt",
+      "run": "apt-get -s -o Debug::NoLocking=true dist-upgrade",
+      "with": "apt_lists"
+    },
+    {
+      "id": "apt_list",
+      "run": "apt list --upgradable -a",
+      "with": "apt_lists"
+    },
+    {
+      "id": "rpm_system",
+      "run": "cat /etc/system-release",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "dnf_lists",
+      "run": "find /var/cache/dnf -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "with": "rpm_system"
+    },
+    {
+      "id": "dnf5_lists",
+      "run": "find /var/cache/libdnf5 -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "with": "rpm_system"
+    },
+    {
+      "id": "yum_lists",
+      "run": "find /var/cache/yum -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "with": "rpm_system"
+    },
+    {
+      "id": "dnf_version",
+      "run": "dnf --version",
+      "optional": true,
+      "with": "rpm_system"
+    },
+    {
+      "id": "dnf",
+      "run": "dnf -C -q check-update",
+      "root": true,
+      "with": "dnf_version"
+    },
+    {
+      "id": "dnf_security",
+      "run": "dnf -C -q --security check-update",
+      "root": true,
+      "with": "dnf"
+    },
+    {
+      "id": "yum_version",
+      "run": "yum --version",
+      "optional": true,
+      "after": "dnf_version",
+      "with": "rpm_system"
+    },
+    {
+      "id": "yum",
+      "run": "yum -C -q check-update",
+      "root": true,
+      "with": "yum_version"
+    },
+    {
+      "id": "yum_security",
+      "run": "yum -C -q --security check-update",
+      "root": true,
+      "with": "yum"
+    },
+    {
+      "id": "rpm_restart",
+      "run": "needs-restarting -r",
+      "optional": true,
+      "with": "rpm_system"
+    },
+    {
+      "id": "zypper_lists",
+      "run": "find /var/cache/zypp/raw -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "zypper",
+      "run": "zypper -x --no-refresh list-updates",
+      "with": "zypper_lists"
+    },
+    {
+      "id": "zypper_patches",
+      "run": "zypper -x --no-refresh list-patches --category security",
+      "with": "zypper_lists"
+    },
+    {
+      "id": "zypper_restart",
+      "run": "zypper needs-rebooting",
+      "optional": true,
+      "with": "zypper_lists"
+    },
+    {
+      "id": "apk_lists",
+      "run": "find /var/cache/apk -name 'APKINDEX*' -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "apk",
+      "run": "apk --no-network list --upgradable",
+      "with": "apk_lists"
+    },
+    {
+      "id": "pacman_lists",
+      "run": "find /var/lib/pacman/sync -name '*.db' -exec stat -c '%Z %n' {} +",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "pacman",
+      "run": "pacman -Qu",
+      "nothing": 1,
+      "with": "pacman_lists"
+    },
+    {
+      "id": "reboot_file",
+      "run": "cat /var/run/reboot-required",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "reboot_packages",
+      "run": "cat /var/run/reboot-required.pkgs",
+      "optional": true,
+      "with": "reboot_file"
+    },
+    {
+      "id": "kernels",
+      "run": "ls -1 /lib/modules",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "container",
+      "run": "systemd-detect-virt -c",
+      "optional": true,
+      "system": "Linux"
+    }
+  ],
+  "fields": [
+    {
+      "id": "manager",
+      "type": "text",
+      "from": [
+        "os_release"
+      ],
+      "label": {
+        "de": "Paketverwaltung",
+        "en": "Package manager"
+      }
+    },
+    {
+      "id": "lists",
+      "type": "choice",
+      "from": [
+        "apt_lists",
+        "dnf_lists",
+        "dnf5_lists",
+        "yum_lists",
+        "zypper_lists",
+        "apk_lists",
+        "pacman_lists"
+      ],
+      "label": {
+        "de": "Paketliste",
+        "en": "Package list"
+      },
+      "options": [
+        {
+          "id": "ok",
+          "label": {
+            "de": "vorhanden",
+            "en": "present"
+          }
+        },
+        {
+          "id": "missing",
+          "label": {
+            "de": "fehlt, darum ist unbekannt, ob Updates fehlen",
+            "en": "missing, so nobody knows whether updates are missing"
+          }
+        },
+        {
+          "id": "unsupported",
+          "label": {
+            "de": "Paketverwaltung wird noch nicht unterstützt",
+            "en": "package manager not supported yet"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lists_at",
+      "type": "time",
+      "from": [
+        "apt_lists",
+        "dnf_lists",
+        "dnf5_lists",
+        "yum_lists",
+        "zypper_lists",
+        "apk_lists",
+        "pacman_lists",
+        "apt_stamp"
+      ],
+      "label": {
+        "de": "Stand der Paketliste",
+        "en": "Date of the package list"
+      },
+      "volatile": true
+    },
+    {
+      "id": "updates",
+      "type": "number",
+      "from": [
+        "apt",
+        "dnf",
+        "yum",
+        "zypper",
+        "apk",
+        "pacman"
+      ],
+      "label": {
+        "de": "Fehlende Updates",
+        "en": "Missing updates"
+      }
+    },
+    {
+      "id": "security",
+      "type": "number",
+      "from": [
+        "apt",
+        "dnf",
+        "yum",
+        "zypper",
+        "apk",
+        "pacman",
+        "apt_list",
+        "dnf_security",
+        "yum_security",
+        "zypper_patches"
+      ],
+      "label": {
+        "de": "Davon für die Sicherheit",
+        "en": "Security updates among them"
+      }
+    },
+    {
+      "id": "security_known",
+      "type": "choice",
+      "from": [
+        "os_release"
+      ],
+      "label": {
+        "de": "Sicherheitsupdates erkennbar",
+        "en": "Security updates can be told apart"
+      },
+      "options": [
+        {
+          "id": "yes",
+          "label": {
+            "de": "ja",
+            "en": "yes"
+          }
+        },
+        {
+          "id": "no",
+          "label": {
+            "de": "nein, diese Paketquellen kennzeichnen sie nicht",
+            "en": "no, these package sources do not mark them"
+          }
+        }
+      ]
+    },
+    {
+      "id": "packages",
+      "type": "table",
+      "from": [
+        "apt",
+        "dnf",
+        "yum",
+        "zypper",
+        "apk",
+        "pacman",
+        "zypper_patches"
+      ],
+      "label": {
+        "de": "Updates im Einzelnen",
+        "en": "The updates"
+      },
+      "volatile": true,
+      "columns": [
+        {
+          "id": "name",
+          "type": "text",
+          "label": {
+            "de": "Paket",
+            "en": "Package"
+          }
+        },
+        {
+          "id": "kind",
+          "type": "choice",
+          "label": {
+            "de": "Art",
+            "en": "Kind"
+          },
+          "options": [
+            {
+              "id": "security",
+              "label": {
+                "de": "Sicherheit",
+                "en": "Security"
+              }
+            },
+            {
+              "id": "normal",
+              "label": {
+                "de": "normal",
+                "en": "normal"
+              }
+            },
+            {
+              "id": "held",
+              "label": {
+                "de": "zurückgehalten",
+                "en": "held back"
+              }
+            },
+            {
+              "id": "held_security",
+              "label": {
+                "de": "Sicherheit, zurückgehalten",
+                "en": "Security, held back"
+              }
+            }
+          ]
+        },
+        {
+          "id": "installed",
+          "type": "text",
+          "label": {
+            "de": "Installiert",
+            "en": "Installed"
+          }
+        },
+        {
+          "id": "available",
+          "type": "text",
+          "label": {
+            "de": "Verfügbar",
+            "en": "Available"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reboot",
+      "type": "choice",
+      "from": [
+        "reboot_file",
+        "rpm_restart",
+        "zypper_restart",
+        "kernels"
+      ],
+      "label": {
+        "de": "Neustart nötig",
+        "en": "Restart needed"
+      },
+      "options": [
+        {
+          "id": "yes",
+          "label": {
+            "de": "ja",
+            "en": "yes"
+          }
+        },
+        {
+          "id": "no",
+          "label": {
+            "de": "nein",
+            "en": "no"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reboot_for",
+      "type": "text",
+      "from": [
+        "reboot_packages",
+        "kernels"
+      ],
+      "label": {
+        "de": "Neustart wegen",
+        "en": "Restart because of"
+      }
+    }
+  ]
+}

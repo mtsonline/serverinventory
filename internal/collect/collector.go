@@ -319,7 +319,10 @@ func (m *Module) ask(ctx context.Context, l *link) (map[string]answer, Env, erro
 		if cmd.System != "" && cmd.System != system {
 			continue
 		}
-		if cmd.After != "" && out[cmd.After].reason == "" {
+		if a, ran := out[cmd.After]; ran && a.reason == "" {
+			continue
+		}
+		if a, ran := out[cmd.With]; cmd.With != "" && (!ran || a.reason != "" && a.reason != "incomplete") {
 			continue
 		}
 		a, err := l.run(ctx, m, cmd.ID)

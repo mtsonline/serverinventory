@@ -181,14 +181,25 @@ func logins(h *sshtest.Host) string { return strings.Join((&lockedHost{h}).login
 
 func data(t *testing.T, s connect.Status) map[string]any {
 	t.Helper()
-	if len(s.Results) != 1 || s.Results[0].Module != "system" {
-		t.Fatalf("results: %+v", s.Results)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(s.Results[0].Data, &m); err != nil {
-		t.Fatal(err)
-	}
+	m, _ := result(t, s, "system")
 	return m
+}
+
+// result returns what one module read, and what it could not read.
+func result(t *testing.T, s connect.Status, module string) (map[string]any, map[string]string) {
+	t.Helper()
+	for _, r := range s.Results {
+		if r.Module != module {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal(r.Data, &m); err != nil {
+			t.Fatal(err)
+		}
+		return m, r.Unread
+	}
+	t.Fatalf("no result of %s: %+v", module, s.Results)
+	return nil, nil
 }
 
 // TestCollect: from a new host to its data, and what changes later.

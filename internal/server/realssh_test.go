@@ -11,6 +11,14 @@ import (
 	"github.com/mtsonline/serverinventory/internal/connect"
 )
 
+// missingUpdates counts them in another way than the collector does.
+var missingUpdates = map[string]string{
+	"apt-get": `apt-get -s dist-upgrade | grep -c '^Inst [^ ]* \['`,
+	"dnf":     `dnf -C -q repoquery --upgrades --qf '%{name}.%{arch}\n' | sort -u | grep -c .`,
+	"zypper":  `zypper -q --no-refresh list-updates | grep -c '^v '`,
+	"apk":     `apk --no-network version -l '<' | grep -c ' < '`,
+}
+
 // TestRealServers checks the collector against real OpenSSH servers in
 // Docker, started by tests/ssh/run.sh: what it reads must be what the server
 // itself says, with every kind of rights.
@@ -67,7 +75,7 @@ func TestRealServers(t *testing.T) {
 				if s.State != "ok" && s.State != "partial" {
 					t.Fatalf("%s: %s %s", what, s.State, s.Detail)
 				}
-				d, unread := data(t, s), s.Results[0].Unread
+				d, unread := result(t, s, "system")
 				t.Logf("%s: %s, not readable: %v", what, s.State, unread)
 				for field, want := range map[string]string{
 					"os_name": says(". /etc/os-release; echo $PRETTY_NAME"), "os_id": says(". /etc/os-release; echo $ID"),
@@ -102,11 +110,30 @@ func TestRealServers(t *testing.T) {
 						t.Errorf("%s: %s cannot be read: %s", what, field, why)
 					}
 				}
+				u, unread := result(t, s, "updates")
+				manager := says("for m in apt-get dnf zypper apk; do command -v $m >/dev/null && echo $m && break; done")
+				missing := says(missingUpdates[manager])
+				t.Logf("%s: updates %v, security %v, restart %v, not readable %v, the server says %s", what, u["updates"], u["security"], u["reboot"], unread, missing)
+				switch {
+				case u["manager"] != strings.TrimSuffix(manager, "-get") || u["lists"] != "ok" || u["lists_at"] == nil:
+					t.Errorf("%s: package manager %v (%s), list %v of %v", what, u["manager"], manager, u["lists"], u["lists_at"])
+				case manager == "dnf" && !root:
+					if unread["updates"] != reason {
+						t.Errorf("%s: updates: %q, want %q", what, unread["updates"], reason)
+					}
+				case fmt.Sprint(u["updates"]) != missing:
+					t.Errorf("%s: %v updates missing, the server says %s: %v", what, u["updates"], missing, u["packages"])
+				}
 			}
 			for i, a := range accounts {
 				check(a.name, creds[i].ID, a.root, "needs_root")
 			}
 			check("sudo without the right", refused.ID, false, "denied")
+			says("export DEBIAN_FRONTEND=noninteractive; for c in 'apt-get -y dist-upgrade' 'dnf -y upgrade' 'zypper -n dup' 'apk upgrade'; do command -v ${c%% *} >/dev/null && $c; done >/tmp/upgrade.log 2>&1")
+			check("root", creds[4].ID, true, "")
+			if u, _ := result(t, f.settled(id), "updates"); fmt.Sprint(u["updates"]) != "0" {
+				t.Errorf("after all updates: %v missing: %v\n%s", u["updates"], u["packages"], says("tail -n 20 /tmp/upgrade.log"))
+			}
 		})
 	}
 }

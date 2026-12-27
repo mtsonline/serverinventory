@@ -46,5 +46,14 @@ PR 3 ist gemergt.
   Feld mit Adressbereichen (`ranges` in `internal/inventory`), vorher einmal je Server und damit bis zu 340 ms.
 - `checkA11y` im Browser-Test findet jetzt auch vergessene Werte („null“, „undefined“) in der Ansicht.
 
+## Etappe 3, Teil 1: Fehlende Updates (Branch `updates`)
+- Modul `internal/collect/modules/updates.json` mit `updates.go`. Neu im Manifest: `with` (nur wenn ein anderer Befehl
+  möglich war), `nothing` (Exit-Code für „nichts gefunden“) und der Typ `choice` mit übersetzten Werten.
+- Gelesen wird nur, was die Paketverwaltung des Servers schon kennt; der Sammler lädt dort nichts herunter.
+  Ohne Paketliste gibt es keine Zahl. dnf und yum brauchen dafür root (sudo-Regel auf der Seite „Verbindungen“).
+- Sicherheitsupdates bei apt auch dann, wenn die neueste Version keine ist, aber eine dazwischen. Tumbleweed, Alpine,
+  Arch und CentOS kennzeichnen Sicherheitsupdates nicht; dann steht „nicht erkennbar“ statt 0.
+- `tests/ssh/run.sh` vergleicht die Zahl mit der Paketverwaltung, installiert alle Updates und erwartet danach 0.
+
 ## Als Nächstes
-- Etappe 3: Updates und Warnungen (siehe Plan).
+- Etappe 3, Teil 2: Warnregeln mit Stufen; Teil 3: Meldungsliste, Push und Mail (siehe Plan).
