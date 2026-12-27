@@ -1,0 +1,600 @@
+{
+ "id": "containers",
+ "name": {
+  "de": "Container",
+  "en": "Containers"
+ },
+ "version": "1.0.0",
+ "commands": [
+  {
+   "id": "uname",
+   "run": "uname -sr"
+  },
+  {
+   "id": "docker_there",
+   "run": "docker --version",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "docker",
+   "run": "docker ps -a --no-trunc --format {{.ID}}/{{.Status}}",
+   "system": "Linux",
+   "with": "docker_there"
+  },
+  {
+   "id": "docker_root",
+   "run": "docker ps -a --no-trunc --format {{.ID}}/{{.Status}}",
+   "system": "Linux",
+   "root": true,
+   "after": "docker",
+   "with": "docker_there"
+  },
+  {
+   "id": "details",
+   "run": "docker inspect --type container --format '[{{json .Id}},{{json .Name}},{{json .Config.Image}},{{json .Image}},{{json .State.Status}},{{json .State.StartedAt}},{{json .State.FinishedAt}},{{json .State.ExitCode}},{{json .State.OOMKilled}},{{json .RestartCount}},{{json .HostConfig.RestartPolicy.Name}},{{json .HostConfig.Privileged}},{{json .HostConfig.NetworkMode}},{{json .HostConfig.PidMode}},{{json .Mounts}},{{json .NetworkSettings.Ports}}]' {each}",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker"
+  },
+  {
+   "id": "labels",
+   "run": "docker inspect --type container --format '{{json .Id}} {{json (index .Config.Labels \"com.docker.compose.project\")}} {{json (index .Config.Labels \"com.docker.compose.service\")}} {{json (index .Config.Labels \"org.opencontainers.image.version\")}}' {each}",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker"
+  },
+  {
+   "id": "os",
+   "run": "docker cp -L {each}:/etc/os-release -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true
+  },
+  {
+   "id": "dpkg",
+   "run": "docker cp -L {each}:/var/lib/dpkg/status -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "large": true
+  },
+  {
+   "id": "dpkg_parts",
+   "run": "docker cp -L {each}:/var/lib/dpkg/status.d -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "large": true
+  },
+  {
+   "id": "apk",
+   "run": "docker cp -L {each}:/lib/apk/db/installed -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "large": true
+  },
+  {
+   "id": "details_root",
+   "run": "docker inspect --type container --format '[{{json .Id}},{{json .Name}},{{json .Config.Image}},{{json .Image}},{{json .State.Status}},{{json .State.StartedAt}},{{json .State.FinishedAt}},{{json .State.ExitCode}},{{json .State.OOMKilled}},{{json .RestartCount}},{{json .HostConfig.RestartPolicy.Name}},{{json .HostConfig.Privileged}},{{json .HostConfig.NetworkMode}},{{json .HostConfig.PidMode}},{{json .Mounts}},{{json .NetworkSettings.Ports}}]' {each}",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "root": true,
+   "after": "details"
+  },
+  {
+   "id": "labels_root",
+   "run": "docker inspect --type container --format '{{json .Id}} {{json (index .Config.Labels \"com.docker.compose.project\")}} {{json (index .Config.Labels \"com.docker.compose.service\")}} {{json (index .Config.Labels \"org.opencontainers.image.version\")}}' {each}",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "root": true,
+   "after": "labels"
+  },
+  {
+   "id": "os_root",
+   "run": "docker cp -L {each}:/etc/os-release -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "root": true,
+   "after": "os"
+  },
+  {
+   "id": "dpkg_root",
+   "run": "docker cp -L {each}:/var/lib/dpkg/status -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "root": true,
+   "after": "dpkg",
+   "large": true
+  },
+  {
+   "id": "dpkg_parts_root",
+   "run": "docker cp -L {each}:/var/lib/dpkg/status.d -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "root": true,
+   "after": "dpkg_parts",
+   "large": true
+  },
+  {
+   "id": "apk_root",
+   "run": "docker cp -L {each}:/lib/apk/db/installed -",
+   "system": "Linux",
+   "optional": true,
+   "each": "docker",
+   "single": true,
+   "root": true,
+   "after": "apk",
+   "large": true
+  },
+  {
+   "id": "podman_there",
+   "run": "podman --version",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "podman_root",
+   "run": "podman ps -a --no-trunc --format {{.ID}}/{{.Status}}",
+   "system": "Linux",
+   "root": true,
+   "with": "podman_there"
+  },
+  {
+   "id": "podman_details_root",
+   "run": "podman inspect --type container --format '[{{json .Id}},{{json .Name}},{{json .Config.Image}},{{json .Image}},{{json .State.Status}},{{json .State.StartedAt}},{{json .State.FinishedAt}},{{json .State.ExitCode}},{{json .State.OOMKilled}},{{json .RestartCount}},{{json .HostConfig.RestartPolicy.Name}},{{json .HostConfig.Privileged}},{{json .HostConfig.NetworkMode}},{{json .HostConfig.PidMode}},{{json .Mounts}},{{json .NetworkSettings.Ports}}]' {each}",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman",
+   "root": true
+  },
+  {
+   "id": "podman_labels_root",
+   "run": "podman inspect --type container --format '{{json .Id}} {{json (index .Config.Labels \"com.docker.compose.project\")}} {{json (index .Config.Labels \"com.docker.compose.service\")}} {{json (index .Config.Labels \"org.opencontainers.image.version\")}}' {each}",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman",
+   "root": true
+  },
+  {
+   "id": "podman_os_root",
+   "run": "podman cp -L {each}:/etc/os-release -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman",
+   "single": true,
+   "root": true
+  },
+  {
+   "id": "podman_dpkg_root",
+   "run": "podman cp -L {each}:/var/lib/dpkg/status -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman",
+   "single": true,
+   "root": true,
+   "large": true
+  },
+  {
+   "id": "podman_dpkg_parts_root",
+   "run": "podman cp -L {each}:/var/lib/dpkg/status.d -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman",
+   "single": true,
+   "root": true,
+   "large": true
+  },
+  {
+   "id": "podman_apk_root",
+   "run": "podman cp -L {each}:/lib/apk/db/installed -",
+   "system": "Linux",
+   "optional": true,
+   "each": "podman",
+   "single": true,
+   "root": true,
+   "large": true
+  }
+ ],
+ "fields": [
+  {
+   "id": "containers",
+   "label": {
+    "de": "Container",
+    "en": "Containers"
+   },
+   "type": "table",
+   "from": [
+    "docker",
+    "docker_root",
+    "podman_root",
+    "details",
+    "details_root",
+    "podman_details_root",
+    "labels",
+    "labels_root",
+    "podman_labels_root",
+    "os",
+    "os_root",
+    "podman_os_root",
+    "dpkg",
+    "dpkg_root",
+    "podman_dpkg_root",
+    "dpkg_parts",
+    "dpkg_parts_root",
+    "podman_dpkg_parts_root",
+    "apk",
+    "apk_root",
+    "podman_apk_root"
+   ],
+   "columns": [
+    {
+     "id": "id",
+     "label": {
+      "de": "Nummer",
+      "en": "Number"
+     },
+     "type": "text"
+    },
+    {
+     "id": "engine",
+     "label": {
+      "de": "Laufzeit",
+      "en": "Engine"
+     },
+     "type": "choice",
+     "options": [
+      {
+       "id": "docker",
+       "label": {
+        "de": "Docker",
+        "en": "Docker"
+       }
+      },
+      {
+       "id": "podman",
+       "label": {
+        "de": "Podman",
+        "en": "Podman"
+       }
+      }
+     ]
+    },
+    {
+     "id": "name",
+     "label": {
+      "de": "Name",
+      "en": "Name"
+     },
+     "type": "text"
+    },
+    {
+     "id": "state",
+     "label": {
+      "de": "Zustand",
+      "en": "State"
+     },
+     "type": "choice",
+     "options": [
+      {
+       "id": "running",
+       "label": {
+        "de": "läuft",
+        "en": "running"
+       }
+      },
+      {
+       "id": "restarting",
+       "label": {
+        "de": "startet immer wieder neu",
+        "en": "keeps restarting"
+       }
+      },
+      {
+       "id": "paused",
+       "label": {
+        "de": "angehalten",
+        "en": "paused"
+       }
+      },
+      {
+       "id": "exited",
+       "label": {
+        "de": "beendet",
+        "en": "exited"
+       }
+      },
+      {
+       "id": "created",
+       "label": {
+        "de": "nie gestartet",
+        "en": "never started"
+       }
+      },
+      {
+       "id": "removing",
+       "label": {
+        "de": "wird entfernt",
+        "en": "being removed"
+       }
+      },
+      {
+       "id": "dead",
+       "label": {
+        "de": "defekt",
+        "en": "dead"
+       }
+      },
+      {
+       "id": "other",
+       "label": {
+        "de": "unbekannter Zustand",
+        "en": "unknown state"
+       }
+      }
+     ]
+    },
+    {
+     "id": "health",
+     "label": {
+      "de": "Healthcheck",
+      "en": "Health check"
+     },
+     "type": "choice",
+     "options": [
+      {
+       "id": "healthy",
+       "label": {
+        "de": "in Ordnung",
+        "en": "healthy"
+       }
+      },
+      {
+       "id": "unhealthy",
+       "label": {
+        "de": "nicht in Ordnung",
+        "en": "unhealthy"
+       }
+      },
+      {
+       "id": "starting",
+       "label": {
+        "de": "läuft an",
+        "en": "starting"
+       }
+      }
+     ]
+    },
+    {
+     "id": "image",
+     "label": {
+      "de": "Image",
+      "en": "Image"
+     },
+     "type": "text"
+    },
+    {
+     "id": "image_id",
+     "label": {
+      "de": "Kennung des Images",
+      "en": "ID of the image"
+     },
+     "type": "text"
+    },
+    {
+     "id": "image_version",
+     "label": {
+      "de": "Version des Images",
+      "en": "Version of the image"
+     },
+     "type": "text"
+    },
+    {
+     "id": "project",
+     "label": {
+      "de": "Compose-Projekt",
+      "en": "Compose project"
+     },
+     "type": "text"
+    },
+    {
+     "id": "service",
+     "label": {
+      "de": "Compose-Dienst",
+      "en": "Compose service"
+     },
+     "type": "text"
+    },
+    {
+     "id": "started",
+     "label": {
+      "de": "Gestartet",
+      "en": "Started"
+     },
+     "type": "time",
+     "volatile": true
+    },
+    {
+     "id": "finished",
+     "label": {
+      "de": "Beendet",
+      "en": "Finished"
+     },
+     "type": "time",
+     "volatile": true
+    },
+    {
+     "id": "exit_code",
+     "label": {
+      "de": "Exit-Code",
+      "en": "Exit code"
+     },
+     "type": "number"
+    },
+    {
+     "id": "memory_kill",
+     "label": {
+      "de": "Wegen Speichermangel beendet",
+      "en": "Stopped for lack of memory"
+     },
+     "type": "choice",
+     "options": [
+      {
+       "id": "yes",
+       "label": {
+        "de": "ja",
+        "en": "yes"
+       }
+      },
+      {
+       "id": "no",
+       "label": {
+        "de": "nein",
+        "en": "no"
+       }
+      }
+     ]
+    },
+    {
+     "id": "restarts",
+     "label": {
+      "de": "Neustarts",
+      "en": "Restarts"
+     },
+     "type": "number",
+     "volatile": true
+    },
+    {
+     "id": "restart_policy",
+     "label": {
+      "de": "Neustart-Regel",
+      "en": "Restart policy"
+     },
+     "type": "text"
+    },
+    {
+     "id": "ports",
+     "label": {
+      "de": "Ports",
+      "en": "Ports"
+     },
+     "type": "text"
+    },
+    {
+     "id": "mounts",
+     "label": {
+      "de": "Eingebundene Verzeichnisse",
+      "en": "Mounted folders"
+     },
+     "type": "text"
+    },
+    {
+     "id": "network",
+     "label": {
+      "de": "Netzwerk",
+      "en": "Network"
+     },
+     "type": "text"
+    },
+    {
+     "id": "risks",
+     "label": {
+      "de": "Riskante Einstellungen",
+      "en": "Risky settings"
+     },
+     "type": "text"
+    },
+    {
+     "id": "os_name",
+     "label": {
+      "de": "Betriebssystem",
+      "en": "Operating system"
+     },
+     "type": "text"
+    },
+    {
+     "id": "os_id",
+     "label": {
+      "de": "System",
+      "en": "System"
+     },
+     "type": "text"
+    },
+    {
+     "id": "os_version",
+     "label": {
+      "de": "Version des Systems",
+      "en": "Version of the system"
+     },
+     "type": "text"
+    },
+    {
+     "id": "packages",
+     "label": {
+      "de": "Pakete",
+      "en": "Packages"
+     },
+     "type": "number"
+    }
+   ]
+  },
+  {
+   "id": "programs",
+   "label": {
+    "de": "Programme in Containern",
+    "en": "Programs in containers"
+   },
+   "type": "table",
+   "from": [
+    "dpkg",
+    "dpkg_root",
+    "podman_dpkg_root",
+    "dpkg_parts",
+    "dpkg_parts_root",
+    "podman_dpkg_parts_root",
+    "apk",
+    "apk_root",
+    "podman_apk_root"
+   ],
+   "columns": [
+    {
+     "id": "container",
+     "label": {
+      "de": "Container",
+      "en": "Container"
+     },
+     "type": "text"
+    },
+    {
+     "id": "name",
+     "label": {
+      "de": "Programm",
+      "en": "Program"
+     },
+     "type": "text"
+    },
+    {
+     "id": "version",
+     "label": {
+      "de": "Version",
+      "en": "Version"
+     },
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

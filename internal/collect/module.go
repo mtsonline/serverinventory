@@ -37,7 +37,8 @@ type Command struct {
 	Each     string `json:"each,omitempty"` // the list whose values stand for {each}
 	Errors   bool   `json:"errors,omitempty"`
 	Single   bool   `json:"single,omitempty"` // one run for every value
-	Nothing  int    `json:"nothing"`          // exit code for "nothing found"
+	Large    bool   `json:"large,omitempty"`
+	Nothing  int    `json:"nothing"` // exit code for "nothing found"
 }
 
 // Option is one value of a choice.
@@ -98,16 +99,18 @@ type Module struct {
 	digest map[string]func(out map[string]string, env Env, value, text string, complete bool) string
 }
 
-// A value may be put into a command only in this form: an absolute path or
-// an address of the host itself with the name to ask for. No character in it
+// A value may be put into a command only in this form: an absolute path an
+// address of the host itself with the name to ask for, or the full number of a container. No character in it
 // means anything to a shell.
 var (
 	pathValue   = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*[A-Za-z0-9._@+-]$`)
 	serverValue = regexp.MustCompile(`^([0-9]{1,3}(\.[0-9]{1,3}){3}|\[[0-9a-f:]+\]):[0-9]{1,5}( -servername [a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?)?$`)
 )
 
+var containerValue = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 func goodValue(s string) bool {
-	return len(s) <= 300 && (serverValue.MatchString(s) || pathValue.MatchString(s) && !slices.Contains(strings.Split(s, "/"), ".."))
+	return len(s) <= 300 && (containerValue.MatchString(s) || serverValue.MatchString(s) || pathValue.MatchString(s) && !slices.Contains(strings.Split(s, "/"), ".."))
 }
 
 const (
@@ -225,6 +228,8 @@ func init() {
 	register(webManifest, parseWeb, webLists)
 	register(wordpressManifest, parseWordPress, wordpressLists)
 	modules[len(modules)-1].digest = wordpressDigest
+	register(containersManifest, parseContainers, containerLists)
+	modules[len(modules)-1].digest = containerDigests()
 }
 
 // register adds a module; an invalid manifest stops the program at start.
