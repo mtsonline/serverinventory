@@ -174,7 +174,7 @@ func TestFound(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	in := func(d float64) *time.Time { x := now.Add(time.Duration(d*24) * time.Hour); return &x }
 	h := &host{State: "ok", System: facts{Checked: &now}, Web: facts{Checked: &now},
-		Sites: []website{{Name: "a", Until: in(40)}, {Name: "b", Until: in(29.5)}, {Name: "c", Until: in(0.2)}, {Name: "d", Until: in(-1)}, {Name: "e"}, {Name: "two", Until: in(60)}, {Name: "two", Until: in(5)}},
+		Sites:   []website{{Name: "a", Until: in(40)}, {Name: "b", Until: in(29.5)}, {Name: "c", Until: in(0.2)}, {Name: "d", Until: in(-1)}, {Name: "e"}, {Name: "two", Until: in(60)}, {Name: "two", Until: in(5)}},
 		Support: []supported{{Name: "OS 1", Ends: in(400)}, {Name: "OS 2", Ends: in(90)}, {Name: "OS 3", Ended: true, Ends: in(-9)}, {Name: "App", Place: "/x", Ended: true}, {Name: "Open"}},
 		WordPress: facts{Checked: &now, Data: map[string]json.RawMessage{"installs": json.RawMessage(`[{"directory":"/ok","core":"ok"},{"directory":"/bad","core":"changed"},{"directory":"/dark","core":"unknown"}]`),
 			"files": json.RawMessage(`[{"directory":"/bad","file":"wp-login.php"}]`)}}}

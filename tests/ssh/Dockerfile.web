@@ -1,0 +1,6 @@
+# A server of tests/ssh/run.sh with websites, for tests/ssh/web.sh.
+ARG BASE
+FROM ${BASE}
+COPY wordpress.tar.gz setup-web.sh /
+RUN sh /setup-web.sh
+COPY --chmod=755 start.sh /start.sh
