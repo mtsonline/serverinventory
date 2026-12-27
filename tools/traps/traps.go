@@ -471,8 +471,8 @@ var traps = []trap{
 	{
 		ID: "inventory.contact-filter", About: "the filter tells who is responsible without the permission",
 		File: "internal/inventory/hosts.go",
-		Old:  "c = append(c, hostsWith(p, PermContactsRead), anyDuty(",
-		New:  "c = append(c, anyDuty(",
+		Old:  "c = append(c, hostsWith(p, PermContactsRead), `h.id IN (`+withDuty(",
+		New:  "c = append(c, `h.id IN (`+withDuty(",
 		Pkg:  srv, Tests: "^TestResponsible$",
 	},
 	{
