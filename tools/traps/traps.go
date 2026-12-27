@@ -1186,7 +1186,7 @@ var traps = []trap{
 		ID: "labels.off", About: "a container that Traefik is to leave out is shown as a website",
 		File: "internal/probe/container_web.go",
 		Old:  "t.enable != \"false\" && (t.enable == \"true\" || !explicit)",
-		New:  "t.enable != \"-\"",
+		New:  "t.enable != \"-\" || explicit",
 		Pkg:  "./internal/probe/", Tests: "^TestContainerFilters$",
 	},
 }
