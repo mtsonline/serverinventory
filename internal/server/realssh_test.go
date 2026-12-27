@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mtsonline/serverinventory/internal/connect"
 )
@@ -30,6 +31,8 @@ func TestRealServers(t *testing.T) {
 	}
 	f := newField(t)
 	f.real = true
+	patience = 2 * time.Minute // zypper needs several seconds for each answer
+	defer func() { patience = 15 * time.Second }()
 	f.start()
 	accounts := []struct {
 		name string
@@ -150,7 +153,7 @@ func TestRealServers(t *testing.T) {
 			if got := told(); outdated != (got == "raised") {
 				t.Errorf("%v updates missing, messages %q", u["updates"], got)
 			}
-			says("export DEBIAN_FRONTEND=noninteractive; for c in 'apt-get -y dist-upgrade' 'dnf -y upgrade' 'zypper -n dup' 'apk upgrade'; do command -v ${c%% *} >/dev/null && $c; done >/tmp/upgrade.log 2>&1")
+			says("export DEBIAN_FRONTEND=noninteractive; for c in 'apt-get -y dist-upgrade' 'dnf -y upgrade' 'dnf -q makecache' 'zypper -n dup' 'apk upgrade'; do command -v ${c%% *} >/dev/null && $c; done >/tmp/upgrade.log 2>&1")
 			check("root", creds[4].ID, true, "")
 			if u, _ := result(t, f.settled(id), "updates"); fmt.Sprint(u["updates"]) != "0" {
 				t.Errorf("after all updates: %v missing: %v\n%s", u["updates"], u["packages"], says("tail -n 20 /tmp/upgrade.log"))

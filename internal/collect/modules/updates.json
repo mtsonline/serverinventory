@@ -46,19 +46,19 @@
     },
     {
       "id": "dnf_lists",
-      "run": "find /var/cache/dnf -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "run": "stat -c '%Z %n' /var/cache/dnf/*/repodata/repomd.xml",
       "optional": true,
       "with": "rpm_system"
     },
     {
       "id": "dnf5_lists",
-      "run": "find /var/cache/libdnf5 -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "run": "stat -c '%Z %n' /var/cache/libdnf5/*/repodata/repomd.xml",
       "optional": true,
       "with": "rpm_system"
     },
     {
       "id": "yum_lists",
-      "run": "find /var/cache/yum -name repomd.xml -exec stat -c '%Z %n' {} +",
+      "run": "stat -c '%Z %n' /var/cache/yum/*/*/*/repomd.xml",
       "optional": true,
       "with": "rpm_system"
     },

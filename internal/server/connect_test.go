@@ -78,9 +78,12 @@ func (f *field) start() {
 	f.e.wait("collector", func() bool { return f.e.count(`SELECT count(*) FROM collector`) == 1 })
 }
 
+// patience is how long a test waits for the collector.
+var patience = 15 * time.Second
+
 func (e *env) wait(what string, ok func() bool) {
 	e.t.Helper()
-	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
 		if ok() {
 			return
 		}
@@ -121,7 +124,7 @@ func (f *field) lookup(_ context.Context, ip string) ([]string, error) {
 func (f *field) state(id int64, want string) connect.Status {
 	f.e.t.Helper()
 	var s connect.Status
-	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
 		if s = f.a.status(id); s.State == want && !s.Checking && !s.Asked && s.Next != nil {
 			return s
 		}
