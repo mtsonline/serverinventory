@@ -20,6 +20,7 @@ for u in plain sudoer sudopw; do
 done
 printf 'plain:plain-pw\nsudoer:unused-pw\nsudopw:sudo-pw\nroot:unused-pw\n' | chpasswd
 # the file of the serial number does not exist in every container: a stand-in proves that sudo works
-printf '%s\n' 'sudoer ALL=(root) NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial, /bin/cat /sys/class/dmi/id/product_serial' 'sudopw ALL=(root) ALL' > /etc/sudoers.d/test
+# openSUSE asks for the password of root without !targetpw
+printf '%s\n' 'Defaults:sudopw !targetpw' 'sudoer ALL=(root) NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial, /bin/cat /sys/class/dmi/id/product_serial' 'sudopw ALL=(root) ALL' > /etc/sudoers.d/test
 chmod 440 /etc/sudoers.d/test
-visudo -cq
+visudo -cf /etc/sudoers.d/test
