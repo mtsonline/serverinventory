@@ -157,6 +157,7 @@ test('networks, lists, contacts and servers: add, find, change, trash', async ({
   await expect(page.getByText('11 Server ausgewählt')).toBeVisible();
   await page.getByLabel('web20 auswählen').uncheck();
   await expect(page.getByText('10 Server ausgewählt')).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0)); // otherwise the bar at the top may cover a part of a box
   await checkA11y(page, 'servers selected');
   await page.getByRole('button', { name: 'Schlagworte ändern' }).click();
   await dialog(page).getByLabel('Hinzufügen').fill('alt');

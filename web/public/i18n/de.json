@@ -1761,7 +1761,7 @@
  "tile.gone": "Die Ansicht dieser Kachel gibt es nicht mehr. Wähle beim Einrichten eine andere.",
  "tile.gone_name": "Gelöschte Ansicht",
  "tile.is_wide": "ganze Breite",
- "tile.levels": "Stufen der Server",
+ "tile.levels": "Zustand der Server",
  "tile.loading": "Wird geladen …",
  "tile.no_group": "Danach lässt sich diese Liste nicht verteilen.",
  "tile.no_tiles": "Hier ist keine Kachel. Du kannst welche hinzufügen.",

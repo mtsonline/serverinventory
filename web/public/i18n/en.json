@@ -1761,7 +1761,7 @@
  "tile.gone": "The view of this tile is gone. Choose another one when arranging the page.",
  "tile.gone_name": "Deleted view",
  "tile.is_wide": "whole width",
- "tile.levels": "Levels of the servers",
+ "tile.levels": "State of the servers",
  "tile.loading": "Loading …",
  "tile.no_group": "This list cannot be divided by that.",
  "tile.no_tiles": "There is no tile here. You can add some.",

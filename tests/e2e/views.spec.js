@@ -237,7 +237,7 @@ const tile = (page, name) => page.locator('.board > .card').filter({ has: page.g
 test('saved views, own tiles, menu and first page', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   // the overview the app brings along: levels, what to do, new warnings, distribution, what ends, changes
-  await expect(tile(page, 'Stufen der Server')).toContainText('Critical');
+  await expect(tile(page, 'Zustand der Server')).toContainText('Critical');
   await expect(tile(page, 'Zu tun').getByRole('link', { name: 'Server', exact: true })).toHaveAttribute('href', '#/hosts');
   await expect(tile(page, 'Alle Server nach: Betriebssystem').getByRole('table')).toBeVisible();
   await expect(tile(page, 'Ablauf in den nächsten 90 Tagen')).toContainText('Zertifikat von www.schau1.example.com');
@@ -322,7 +322,7 @@ test('saved views, own tiles, menu and first page', async ({ page }) => {
   // by mouse as well
   await rows.nth(1).locator('.grip').scrollIntoViewIfNeeded();
   await rows.nth(1).locator('.grip').dragTo(rows.nth(3), { targetPosition: { x: 60, y: 110 } });
-  await expect(rows.nth(3)).toContainText('Stufen der Server');
+  await expect(rows.nth(3)).toContainText('Zustand der Server');
   await page.getByLabel('Startansicht: selbst festlegen').check();
   await page.getByLabel('Zuerst öffnen').selectOption({ label: 'Schau ohne Support' });
   await page.getByLabel('Seiten im Menü: selbst festlegen').check();
@@ -339,7 +339,7 @@ test('saved views, own tiles, menu and first page', async ({ page }) => {
   await h1(page, 'Schau ohne Support');
   await menu(page, 'Übersicht');
   await h1(page, 'Übersicht');
-  await expect(page.locator('.board h2')).toHaveText(['Bitte erneuern', 'Alle Server nach: Betriebssystem', 'Schau: WordPress nach: Zertifikat', 'Stufen der Server']);
+  await expect(page.locator('.board h2')).toHaveText(['Bitte erneuern', 'Alle Server nach: Betriebssystem', 'Schau: WordPress nach: Zertifikat', 'Zustand der Server']);
   await expect(tile(page, 'Bitte erneuern').locator('.figure')).toHaveText('4');
   await tile(page, 'Schau: WordPress nach: Zertifikat').getByRole('link', { name: 'läuft in 30 Tagen ab' }).click();
   await count(page, 'Webseiten: 6');
@@ -438,7 +438,7 @@ test('presets for a role and a person, and what that person sees', async ({ page
   await expect(menuCard.locator('li')).toHaveText(['Server', 'Webseiten', 'Schau: WordPress']); // no warnings: the preset gives no right
   await expect(page.getByText('Nicht gezeigte Kacheln, weil dieser Person das Recht fehlt: 2')).toBeVisible();
   await expect(tile(page, 'Zu tun')).toBeVisible();
-  await expect(tile(page, 'Stufen der Server')).toHaveCount(0);
+  await expect(tile(page, 'Zustand der Server')).toHaveCount(0);
   await page.waitForLoadState('networkidle');
   await checkA11y(page, 'preview');
 

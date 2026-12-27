@@ -292,6 +292,7 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await expect(page.getByRole('heading', { name: 'Zustand der Server' })).toBeVisible();
   await checkA11y(page, 'start page with levels');
   await page.goto('/#/hosts?q=ssh1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Server', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'ssh1', exact: true }).click();
   const box = card(page, 'Warnungen');
   const row = (name) => box.getByRole('row', { name });
