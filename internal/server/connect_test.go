@@ -31,6 +31,7 @@ type field struct {
 	hosts map[string]*sshtest.Host
 	stop  func()
 	key   *vault.PrivateKey
+	real  bool // hosts are real servers, not played ones
 }
 
 func newField(t *testing.T) *field {
@@ -63,6 +64,9 @@ func (f *field) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", Dial: f.dial, Every: 20 * time.Millisecond}
+	if f.real {
+		c.Dial = nil
+	}
 	go func() {
 		defer close(done)
 		if err := c.Run(ctx); err != nil {
@@ -113,6 +117,14 @@ func (f *field) state(id int64, want string) connect.Status {
 		}
 	}
 	f.e.t.Fatalf("host %d: state %s (%s), want %s", id, s.State, s.Detail, want)
+	return s
+}
+
+// settled waits until the check of a host has ended, in whatever state.
+func (f *field) settled(id int64) connect.Status {
+	f.e.t.Helper()
+	var s connect.Status
+	f.e.wait("the end of a check", func() bool { s = f.a.status(id); return !s.Checking && !s.Asked && s.Next != nil })
 	return s
 }
 
