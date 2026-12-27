@@ -199,6 +199,21 @@ curl -sf -H "$H" $B/found/ignore -d '{"ids":[3],"ignored":true}'
 - Einstellungen gelten einzeln vom Genauesten zum Allgemeinen: Server, Listen, kleinstes Netz, größere Netze, alle.
   Widersprechen sich zwei Listen, ist der Zustand `conflict` und es wird nicht geprüft, bis am Server entschieden ist.
 
+## Helfer und Außenstellen
+
+Ansehen mit `connect.view`, sperren und löschen mit `connect.edit`. Codes erzeugen, bestätigen, anlegen und umbenennen
+verlangt eine frische Anmeldung und geht darum nicht mit einem API-Schlüssel.
+
+```sh
+curl -sf -H "$H" $B/helpers                   # Sammelcodes, wartende Helfer, wie viele sich melden
+curl -sf -H "$H" $B/hosts/$HOST/helper        # der Helfer eines Servers, sonst null
+curl -sf -H "$H" $B/helper-programs           # Programme zum Herunterladen, mit Prüfsumme
+curl -sf -H "$H" $B/outposts                  # Außenstellen: Zustand, erlaubte Netze und Ports
+```
+
+- `DELETE /helpers/{id}` und `POST /outposts/{id}/block` sperren sofort.
+- Was unter `/helper/…` und `/outpost/…` liegt, rufen nur die Programme selbst auf, mit einem eigenen Token.
+
 ## Einstellungen (Recht `core.admin`)
 
 Aufbewahrungsfristen in Tagen, für Protokoll, Mail-Protokoll und Papierkorb:
