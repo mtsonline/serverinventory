@@ -116,7 +116,9 @@ func TestModel(t *testing.T) {
 	}
 	write("Beim Shop shop.example.com hält das niemand am Laufen.\n")
 	f.a.must("POST", fmt.Sprintf("/sources/%d/read", id), nil, nil, 200)
-	f.e.wait("nobody to be left", func() bool { return f.e.count(`SELECT count(*) FROM suggestions WHERE what='contact'`) == 0 && m.Count() == 4 })
+	f.e.wait("nobody to be left", func() bool {
+		return f.e.count(`SELECT count(*) FROM suggestions WHERE what='contact'`) == 0 && m.Count() == 4
+	})
 	// a passage it cannot cope with does not stop the others
 	m.Fail(true)
 	write(wiki)
