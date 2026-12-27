@@ -3,8 +3,11 @@
 package helper
 
 import (
+	"errors"
 	"os"
 	"os/exec"
+	"os/user"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -49,4 +52,33 @@ func protect(dir string) error {
 		return err
 	}
 	return os.Chmod(dir, 0o700) // #nosec G302 -- a folder needs the x
+}
+
+// stepDown gives up all rights for good, in a process that has read what it needs.
+func stepDown() error {
+	if !allRights() {
+		return nil
+	}
+	u, err := user.Lookup("nobody")
+	if err != nil {
+		return err
+	}
+	uid, err := strconv.Atoi(u.Uid)
+	if err != nil {
+		return err
+	}
+	gid, err := strconv.Atoi(u.Gid)
+	if err != nil {
+		return err
+	}
+	if uid == 0 || gid == 0 {
+		return errors.New("the account nobody has rights here")
+	}
+	if err := errors.Join(syscall.Setgroups([]int{gid}), syscall.Setgid(gid), syscall.Setuid(uid)); err != nil {
+		return err
+	}
+	if os.Geteuid() == 0 || syscall.Setuid(0) == nil {
+		return errors.New("the rights could not be given up")
+	}
+	return nil
 }

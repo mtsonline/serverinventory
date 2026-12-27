@@ -172,7 +172,7 @@ func TestRealService(t *testing.T) {
 	if !left {
 		t.Error("the server was not told")
 	}
-	for _, p := range []string{StateDir, Program} {
+	for _, p := range []string{Reporter.Dir, Program} {
 		if _, err := os.Stat(p); err == nil && !(runtime.GOOS == "windows" && p == Program) {
 			t.Errorf("left: %s", p)
 		}

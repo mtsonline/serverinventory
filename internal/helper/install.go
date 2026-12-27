@@ -15,16 +15,40 @@ import (
 )
 
 const (
-	// Name of the program and of its service.
-	Name        = "serverinventory-helper"
-	description = "Serverinventar: reports about this server"
-	caFile      = "ca.pem"
+	// Name of the program, and of the service that reports about the host.
+	Name   = "serverinventory-helper"
+	caFile = "ca.pem"
 )
+
+// Part is one of the two things the program does. Each has a service and a
+// state of its own, and a host can have both.
+type Part struct {
+	Name        string
+	Dir         string // where the state is
+	description string
+	args        string // what the service starts the program with
+	idle        bool   // steps back when others need the machine
+	closed      bool   // needs nothing of the host but the network
+}
+
+var (
+	// Reporter reports about the host.
+	Reporter = Part{Name: Name, Dir: stateBase + Name, description: "Serverinventar: reports about this server", args: "run", idle: true}
+	// Outposts lets the collector reach the network around the host.
+	Outposts = Part{Name: outpostName, Dir: stateBase + outpostName, description: "Serverinventar: way into this network", args: "outpost run", closed: true}
+)
+
+const outpostName = "serverinventory-outpost"
+
+func (p Part) installed() bool {
+	_, err := os.Stat(filepath.Join(p.Dir, stateFile))
+	return err == nil
+}
 
 // Service is what the system starts on its own.
 type Service struct {
+	Part
 	Program string // where the program is
-	Dir     string // where the state is
 	User    string // account it runs as; "": with all rights
 	Rights  bool   // it gets more rights with sudo or doas, so the service must not forbid that
 }
@@ -61,12 +85,12 @@ func Install(ctx context.Context, in Setup, code func() (string, error), out io.
 	if in.User != "" && (!userName.MatchString(in.User) || !accounts) || in.Privilege != "" && in.User == "" {
 		return errors.New("--sudo and --doas need --user with an existing account; both exist only on Linux, macOS and FreeBSD")
 	}
-	if _, err := os.Stat(filepath.Join(StateDir, stateFile)); err == nil && !in.Replace {
+	if Reporter.installed() && !in.Replace {
 		return errors.New("a helper is already set up here: use --replace to set it up again, or “update” to replace the program")
 	}
 	var m manager
 	if !in.NoService {
-		if m, err = services(); err != nil {
+		if m, err = services(Reporter); err != nil {
 			return err
 		}
 	}
@@ -74,17 +98,12 @@ func Install(ctx context.Context, in Setup, code func() (string, error), out io.
 	if err != nil {
 		return err
 	}
-	h := &Helper{State: State{Server: server, Privilege: in.Privilege}, Dir: StateDir, Version: in.Version, Client: client}
+	h := &Helper{State: State{Server: server, Privilege: in.Privilege}, Dir: Reporter.Dir, Version: in.Version, Client: client}
 	if err := protect(h.Dir); err != nil {
 		return err
 	}
-	if in.CA != "" {
-		h.CA = filepath.Join(h.Dir, caFile)
-		if in.CA != h.CA {
-			if err := copyFile(in.CA, h.CA, 0o600); err != nil {
-				return err
-			}
-		}
+	if h.CA, err = ownCA(in.CA, h.Dir); err != nil {
+		return err
 	}
 	if err := program(); err != nil {
 		return err
@@ -106,11 +125,20 @@ func Install(ctx context.Context, in Setup, code func() (string, error), out io.
 		_, _ = fmt.Fprintf(out, "Set up. Start it with: %s run\n", Program)
 		return nil
 	}
-	if err := m.install(ctx, Service{Program: Program, Dir: h.Dir, User: in.User, Rights: in.Privilege != ""}); err != nil {
+	if err := m.install(ctx, Service{Part: Reporter, Program: Program, User: in.User, Rights: in.Privilege != ""}); err != nil {
 		return fmt.Errorf("the token is saved, but the service could not be started: %w", err)
 	}
 	_, _ = fmt.Fprintln(out, "Set up. The helper is running and reports to", server)
 	return nil
+}
+
+// ownCA keeps a copy of a certificate authority next to the state.
+func ownCA(file, dir string) (string, error) {
+	own := filepath.Join(dir, caFile)
+	if file == "" || file == own {
+		return file, nil
+	}
+	return own, copyFile(file, own, 0o600)
 }
 
 // Update puts this program in the place of the installed one.
@@ -118,40 +146,56 @@ func Update(ctx context.Context) error {
 	if !allRights() {
 		return errors.New("updating needs all rights (root, or an elevated prompt on Windows)")
 	}
-	if _, err := os.Stat(filepath.Join(StateDir, stateFile)); err != nil {
-		return errors.New("no helper is set up here")
+	if !Reporter.installed() && !Outposts.installed() {
+		return errors.New("nothing is set up here")
 	}
 	if err := program(); err != nil {
 		return err
 	}
-	m, err := services()
-	if err != nil {
-		return err
+	var problems []error
+	for _, p := range []Part{Reporter, Outposts} {
+		if !p.installed() {
+			continue
+		}
+		m, err := services(p)
+		if err != nil {
+			return err
+		}
+		problems = append(problems, m.restart(ctx))
 	}
-	return m.restart(ctx)
+	return errors.Join(problems...)
 }
 
 // Uninstall tells the server and takes everything away again. force: also
 // when the server does not answer.
 func Uninstall(ctx context.Context, version string, force bool) error {
+	return uninstall(ctx, Reporter, force, func() error {
+		h, err := Open(Reporter.Dir, version)
+		if err != nil {
+			return err
+		}
+		return h.Leave(ctx)
+	})
+}
+
+func uninstall(ctx context.Context, p Part, force bool, leave func() error) error {
 	if !allRights() {
 		return errors.New("removing needs all rights (root, or an elevated prompt on Windows)")
 	}
-	h, err := Open(StateDir, version)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-	case err != nil && !force:
-		return err
-	case err == nil:
-		if err := h.Leave(ctx); err != nil && !force {
-			return fmt.Errorf("the server could not be told (--force removes the helper all the same): %w", err)
+	if p.installed() {
+		if err := leave(); err != nil && !force {
+			return fmt.Errorf("the server could not be told (--force removes it all the same): %w", err)
 		}
 	}
 	var problems []error
-	if m, err := services(); err == nil {
+	if m, err := services(p); err == nil {
 		problems = append(problems, m.remove(ctx))
 	}
-	return errors.Join(append(problems, os.RemoveAll(StateDir), removeProgram())...)
+	problems = append(problems, os.RemoveAll(p.Dir))
+	if !Reporter.installed() && !Outposts.installed() { // the program belongs to both
+		problems = append(problems, removeProgram())
+	}
+	return errors.Join(problems...)
 }
 
 // Open returns the helper that is set up in a folder.

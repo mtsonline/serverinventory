@@ -31,6 +31,7 @@ import (
 
 const (
 	stateFile = "state.json"
+	agent     = "serverinventory-helper/"
 	checkTime = 15 * time.Minute // one check at most, a little less than the server waits
 	sumsTime  = 20 * time.Second // how long to wait for checksums
 )
@@ -102,23 +103,29 @@ func NewClient(ca string) (*http.Client, error) {
 // Load reads the state.
 func Load(dir string) (State, error) {
 	var s State
+	return s, load(dir, &s)
+}
+
+func load(dir string, state any) error {
 	b, err := os.ReadFile(filepath.Join(dir, stateFile)) // #nosec G304 -- fixed name in the folder of the helper
 	if err != nil {
-		return s, err
+		return err
 	}
-	return s, json.Unmarshal(b, &s)
+	return json.Unmarshal(b, state)
 }
 
 // Save writes the state so that only this account can read it.
-func (h *Helper) Save() error {
-	if err := protect(h.Dir); err != nil {
+func (h *Helper) Save() error { return save(h.Dir, h.State) }
+
+func save(dir string, state any) error {
+	if err := protect(dir); err != nil {
 		return err
 	}
-	b, err := json.Marshal(h.State)
+	b, err := json.Marshal(state)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(h.Dir, ".state-*") // made with 0600
+	tmp, err := os.CreateTemp(dir, ".state-*") // made with 0600
 	if err != nil {
 		return err
 	}
@@ -130,7 +137,7 @@ func (h *Helper) Save() error {
 	if err := errors.Join(tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), filepath.Join(h.Dir, stateFile))
+	return os.Rename(tmp.Name(), filepath.Join(dir, stateFile))
 }
 
 // machine names this machine without telling anybody its real number.
@@ -164,36 +171,46 @@ type failed struct {
 func (f *failed) Error() string { return fmt.Sprintf("the server answers %d: %s", f.status, f.message) }
 
 func (h *Helper) call(ctx context.Context, method, path string, in, out any) error {
+	offset, err := call(ctx, h.Client, method, h.Server+"/api/v1/helper/"+path, "Helper", h.Token, h.Version, in, out)
+	if offset != nil {
+		h.offset = *offset
+	}
+	return err
+}
+
+// call sends something to the server. offset: how far its clock is ahead, if it has said so.
+func call(ctx context.Context, client *http.Client, method, address, scheme, token, version string, in, out any) (offset *time.Duration, err error) {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		body = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, h.Server+"/api/v1/helper/"+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, address, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("X-Requested-With", "serverinventory")
-	req.Header.Set("User-Agent", "serverinventory-helper/"+h.Version)
+	req.Header.Set("User-Agent", agent+version)
 	req.Header.Set("Content-Type", "application/json")
-	if h.Token != "" {
-		req.Header.Set("Authorization", "Helper "+h.Token)
+	if token != "" {
+		req.Header.Set("Authorization", scheme+" "+token)
 	}
 	sent := time.Now()
-	res, err := h.Client.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = res.Body.Close() }()
 	if at, err := http.ParseTime(res.Header.Get("Date")); err == nil {
-		h.offset = at.Add(500 * time.Millisecond).Sub(sent.Add(time.Since(sent) / 2)) // the header counts whole seconds
+		d := at.Add(500 * time.Millisecond).Sub(sent.Add(time.Since(sent) / 2)) // the header counts whole seconds
+		offset = &d
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
 	if err != nil {
-		return err
+		return offset, err
 	}
 	if res.StatusCode != http.StatusOK {
 		var e struct {
@@ -203,16 +220,20 @@ func (h *Helper) call(ctx context.Context, method, path string, in, out any) err
 			} `json:"error"`
 		}
 		_ = json.Unmarshal(b, &e)
-		// only our server says it like this; a proxy in between may answer 401, too
-		if res.StatusCode == http.StatusUnauthorized && e.Error.Message == "err.helper_token" {
-			return ErrRefused
-		}
-		return &failed{res.StatusCode, probe.Clean(e.Error.Message, 200)}
+		return offset, refusal(res.StatusCode, e.Error.Message)
 	}
 	if out == nil {
-		return nil
+		return offset, nil
 	}
-	return json.Unmarshal(b, out)
+	return offset, json.Unmarshal(b, out)
+}
+
+func refusal(status int, message string) error {
+	// only our server says it like this; a proxy in between may answer 401, too
+	if status == http.StatusUnauthorized && (message == "err.helper_token" || message == "err.outpost_token") {
+		return ErrRefused
+	}
+	return &failed{status, probe.Clean(message, 200)}
 }
 
 // Join trades the code for a token and keeps it.
@@ -346,7 +367,7 @@ func (h *Helper) checksums(ctx context.Context, version, locale string) map[stri
 
 // Show reads this host once without telling anybody.
 func Show(ctx context.Context, keep func(probe.Result) error) error {
-	s, _ := Load(StateDir) // for sudo or doas, if it is set up
+	s, _ := Load(Reporter.Dir) // for sudo or doas, if it is set up
 	return probe.Check{Runner: &local{privilege: s.Privilege},
 		Sums:  func(string, string) map[string]string { return nil },
 		Rests: func(*probe.Module) bool { return false },

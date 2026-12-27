@@ -9,9 +9,12 @@ export const seesConnections = () => can(SEE) || can(CHANGE);
 export const mayTrust = () => canSomewhere(TRUST);
 export const mayScan = () => canSomewhere(SCAN);
 
+/** Why the way through an outpost does not work. */
+export const outpostDetail = (d) => (['gone', 'not_set_up', 'offline', 'other_key', 'not_allowed', 'no_app'].includes(d) ? t(`check.outpost_${d}`) : d);
+
 /** All states a check can end in, with how much they matter. The sign tells the same as the colour. */
 export const STATES = {
-  ok: 'good', partial: 'soft', key_changed: 'critical', key_rejected: 'hard', login_failed: 'hard', unreachable: 'hard', jump: 'hard', conflict: 'hard',
+  ok: 'good', partial: 'soft', key_changed: 'critical', key_rejected: 'hard', login_failed: 'hard', unreachable: 'hard', jump: 'hard', outpost: 'hard', conflict: 'hard',
   refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', no_helper: 'none', key_new: 'none', new: 'none', off: 'none',
 };
 const SIGNS = { good: '✓', soft: '◆', hard: '▲', critical: '✕', none: '○' };

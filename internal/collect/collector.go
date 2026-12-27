@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +37,7 @@ type Collector struct {
 	Pool    *pgxpool.Pool
 	Key     *vault.PrivateKey
 	Version string
+	App     string // address of the web part, where the outposts are met
 	// Dial replaces the network in tests.
 	Dial  func(ctx context.Context, address, port string) (net.Conn, netip.Addr, error)
 	Every time.Duration // how often to look for work (0: 2 seconds)
@@ -84,14 +86,19 @@ func LoadKey(ctx context.Context, pool *pgxpool.Pool, file string) (*vault.Priva
 // Announce publishes the public key, so the web part can encrypt for it.
 func (c *Collector) Announce(ctx context.Context) error {
 	pub := c.Key.Public()
+	signer, err := c.Key.Signer()
+	if err != nil {
+		return err
+	}
+	login := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
 	return db.Tx(ctx, c.Pool, func(tx pgx.Tx) error {
 		var before string
 		err := tx.QueryRow(ctx, `SELECT fingerprint FROM collector FOR UPDATE`).Scan(&before)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO collector (public_key, fingerprint, version) VALUES ($1,$2,$3)
-			ON CONFLICT (id) DO UPDATE SET public_key=$1, fingerprint=$2, version=$3, started_at=now(), seen_at=now()`, pub.Bytes(), pub.Fingerprint(), c.Version); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO collector (public_key, fingerprint, version, login_key) VALUES ($1,$2,$3,$4)
+			ON CONFLICT (id) DO UPDATE SET public_key=$1, fingerprint=$2, version=$3, login_key=$4, started_at=now(), seen_at=now()`, pub.Bytes(), pub.Fingerprint(), c.Version, login); err != nil {
 			return err
 		}
 		if before == pub.Fingerprint() {
@@ -239,7 +246,7 @@ func wait(state string, failures, minutes int) time.Duration {
 	case "ok", "partial":
 	case "login_failed": // hosts lock out who tries too often
 		d = double(max(time.Hour, normal), max(day, normal))
-	case "unreachable", "jump", "error":
+	case "unreachable", "jump", "outpost", "error":
 		d = double(min(15*time.Minute, normal), max(6*time.Hour, normal))
 	default: // only a person can help; a change of the settings starts a check at once
 		d = max(day, normal)

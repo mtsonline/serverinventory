@@ -6,40 +6,44 @@ import (
 	"os"
 )
 
-// StateDir is where the helper keeps its token.
-const StateDir = "/var/lib/" + Name
+const stateBase = "/var/lib/"
 
-func services() (manager, error) {
+func services(p Part) (manager, error) {
 	if _, err := os.Stat("/run/systemd/system"); err == nil {
-		return systemd{}, nil
+		return systemd{p}, nil
 	}
 	if _, err := os.Stat("/sbin/openrc-run"); err == nil {
-		return openrc{}, nil
+		return openrc{p}, nil
 	}
-	return nil, errors.New("neither systemd nor OpenRC is running here: use --no-service and start “" + Program + " run” yourself")
+	return nil, errors.New("neither systemd nor OpenRC is running here: use --no-service and start “" + Program + " " + p.args + "” yourself")
 }
 
-type systemd struct{}
+type systemd struct{ Part }
 
-const unitFile = "/etc/systemd/system/" + Name + ".service"
+func (m systemd) file() string { return "/etc/systemd/system/" + m.Name + ".service" }
 
 func unit(s Service) string {
 	t := `[Unit]
-Description=` + description + `
+Description=` + s.description + `
 Wants=network-online.target
 After=network-online.target
 
 [Service]
-ExecStart=` + s.Program + ` run
+ExecStart=` + s.Program + ` ` + s.args + `
 Restart=always
 RestartSec=30
 UMask=0077
-Nice=10
-IOSchedulingClass=idle
 LockPersonality=yes
 RestrictRealtime=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 `
+	if s.idle {
+		t += "Nice=10\nIOSchedulingClass=idle\n"
+	}
+	if s.closed { // it gives its rights up as soon as it has read its state
+		t += "CapabilityBoundingSet=CAP_SETUID CAP_SETGID\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n" +
+			"ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nMemoryDenyWriteExecute=yes\n"
+	}
 	if s.User != "" {
 		t += "User=" + s.User + "\n"
 	} else { // an account may need sudo, or what rootless Podman does
@@ -51,43 +55,43 @@ WantedBy=multi-user.target
 `
 }
 
-func (systemd) install(ctx context.Context, s Service) error {
-	if err := write(unitFile, unit(s), 0o644); err != nil {
+func (m systemd) install(ctx context.Context, s Service) error {
+	if err := write(m.file(), unit(s), 0o644); err != nil {
 		return err
 	}
 	if err := tool(ctx, "systemctl", "daemon-reload"); err != nil {
 		return err
 	}
-	if err := tool(ctx, "systemctl", "enable", Name); err != nil {
+	if err := tool(ctx, "systemctl", "enable", m.Name); err != nil {
 		return err
 	}
-	return tool(ctx, "systemctl", "restart", Name)
+	return tool(ctx, "systemctl", "restart", m.Name)
 }
 
-func (systemd) restart(ctx context.Context) error { return tool(ctx, "systemctl", "restart", Name) }
+func (m systemd) restart(ctx context.Context) error { return tool(ctx, "systemctl", "restart", m.Name) }
 
-func (systemd) remove(ctx context.Context) error {
-	if _, err := os.Stat(unitFile); os.IsNotExist(err) {
+func (m systemd) remove(ctx context.Context) error {
+	if _, err := os.Stat(m.file()); os.IsNotExist(err) {
 		return nil
 	}
-	return errors.Join(tool(ctx, "systemctl", "disable", "--now", Name), os.Remove(unitFile), tool(ctx, "systemctl", "daemon-reload"))
+	return errors.Join(tool(ctx, "systemctl", "disable", "--now", m.Name), os.Remove(m.file()), tool(ctx, "systemctl", "daemon-reload"))
 }
 
-type openrc struct{}
+type openrc struct{ Part }
 
-const rcFile = "/etc/init.d/" + Name
+func (m openrc) file() string { return "/etc/init.d/" + m.Name }
 
 func rcScript(s Service) string {
 	t := `#!/sbin/openrc-run
-description="` + description + `"
+description="` + s.description + `"
 supervisor=supervise-daemon
 command="` + s.Program + `"
-command_args="run"
+command_args="` + s.args + `"
 respawn_delay=30
 respawn_max=0
 umask=0077
-output_log="/var/log/` + Name + `.log"
-error_log="/var/log/` + Name + `.log"
+output_log="/var/log/` + s.Name + `.log"
+error_log="/var/log/` + s.Name + `.log"
 `
 	if s.User != "" {
 		t += `command_user="` + s.User + `"
@@ -104,21 +108,21 @@ depend() {
 `
 }
 
-func (openrc) install(ctx context.Context, s Service) error {
-	if err := write(rcFile, rcScript(s), 0o755); err != nil {
+func (m openrc) install(ctx context.Context, s Service) error {
+	if err := write(m.file(), rcScript(s), 0o755); err != nil {
 		return err
 	}
-	if err := tool(ctx, "rc-update", "add", Name, "default"); err != nil {
+	if err := tool(ctx, "rc-update", "add", m.Name, "default"); err != nil {
 		return err
 	}
-	return tool(ctx, "rc-service", Name, "restart")
+	return tool(ctx, "rc-service", m.Name, "restart")
 }
 
-func (openrc) restart(ctx context.Context) error { return tool(ctx, "rc-service", Name, "restart") }
+func (m openrc) restart(ctx context.Context) error { return tool(ctx, "rc-service", m.Name, "restart") }
 
-func (openrc) remove(ctx context.Context) error {
-	if _, err := os.Stat(rcFile); os.IsNotExist(err) {
+func (m openrc) remove(ctx context.Context) error {
+	if _, err := os.Stat(m.file()); os.IsNotExist(err) {
 		return nil
 	}
-	return errors.Join(tool(ctx, "rc-service", Name, "stop"), tool(ctx, "rc-update", "del", Name, "default"), os.Remove(rcFile))
+	return errors.Join(tool(ctx, "rc-service", m.Name, "stop"), tool(ctx, "rc-update", "del", m.Name, "default"), os.Remove(m.file()))
 }

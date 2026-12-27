@@ -9,7 +9,7 @@ import (
 )
 
 // AsService runs fn, as a service if Windows has started it as one.
-func AsService(ctx context.Context, fn func(context.Context)) error {
+func AsService(ctx context.Context, p Part, fn func(context.Context)) error {
 	is, err := svc.IsWindowsService()
 	if err != nil {
 		return err
@@ -18,11 +18,11 @@ func AsService(ctx context.Context, fn func(context.Context)) error {
 		fn(ctx)
 		return nil
 	}
-	if l, err := eventlog.Open(Name); err == nil {
+	if l, err := eventlog.Open(p.Name); err == nil {
 		defer func() { _ = l.Close() }()
 		slog.SetDefault(slog.New(slog.NewTextHandler(events{l}, nil)))
 	}
-	return svc.Run(Name, service{ctx, fn})
+	return svc.Run(p.Name, service{ctx, fn})
 }
 
 type events struct{ log *eventlog.Log }

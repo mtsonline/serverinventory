@@ -117,7 +117,7 @@ func runCollector(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return (&collect.Collector{Pool: pool, Key: key, Version: version}).Run(ctx)
+	return (&collect.Collector{Pool: pool, Key: key, Version: version, App: cfg.App}).Run(ctx)
 }
 
 func collectorKey() error {

@@ -12,29 +12,35 @@ const NAMES = { linux: 'Linux', windows: 'Windows', darwin: 'macOS', freebsd: 'F
 const ARCH = { amd64: 'x86-64', arm64: 'ARM 64 Bit', arm: 'ARM 32 Bit', 386: 'x86 32 Bit', riscv64: 'RISC-V' };
 const ORDER = ['linux', 'windows', 'darwin', 'freebsd'];
 
-/** What to type on the server for a program p: fetch it, compare the checksum, set it up. */
-function commands(p) {
-  const from = `${location.origin}/api/v1/helper/program/${p.name}`, setup = `setup --server ${location.origin}`;
-  if (p.system === 'windows') return `Invoke-WebRequest ${from} -OutFile serverinventory-helper.exe\nif ((Get-FileHash serverinventory-helper.exe).Hash -eq '${p.sha256}') { .\\serverinventory-helper.exe ${setup} }`;
+/** What to type on the server for a program p: fetch it, compare the checksum, run it with these arguments. */
+function commands(p, args) {
+  const from = `${location.origin}/api/v1/helper/program/${p.name}`;
+  if (p.system === 'windows') return `Invoke-WebRequest ${from} -OutFile serverinventory-helper.exe\nif ((Get-FileHash serverinventory-helper.exe).Hash -eq '${p.sha256}') { .\\serverinventory-helper.exe ${args} }`;
   const fetch = p.system === 'freebsd' ? `fetch -o serverinventory-helper ${from}` : `curl -fLo serverinventory-helper ${from}`;
   const check = { linux: `echo "${p.sha256}  serverinventory-helper" | sha256sum -c`, darwin: `echo "${p.sha256}  serverinventory-helper" | shasum -a 256 -c`, freebsd: `sha256 -c ${p.sha256} serverinventory-helper` }[p.system];
-  return `${fetch}\n${check} && chmod +x serverinventory-helper && sudo ./serverinventory-helper ${setup}`;
+  return `${fetch}\n${check} && chmod +x serverinventory-helper && sudo ./serverinventory-helper ${args}`;
 }
 
-/** Dialog with a new code and what to do with it on the server. */
-async function guide(code, many) {
+/** Choice of the system, and what to type there. args() returns the arguments; draw after they have changed. */
+export async function programBox(args) {
   const programs = (await get('/helper-programs')).sort((a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || a.arch.localeCompare(b.arch));
   const start = programs.find(p => p.name.endsWith('-linux-amd64')) || programs[0];
+  if (!start) return { el: h('p', { class: 'notice' }, t('helper.no_programs')), draw() {} };
   const pick = h('select', {}, programs.map(p => h('option', { value: p.name, selected: p === start }, `${NAMES[p.system]} (${ARCH[p.arch] || p.arch})`)));
   const box = h('div', {});
   const draw = () => {
     const p = programs.find(x => x.name === pick.value);
-    box.replaceChildren(copyBox(t(p.system === 'windows' ? 'helper.step_windows' : 'helper.step_shell'), commands(p)));
+    box.replaceChildren(copyBox(t(p.system === 'windows' ? 'helper.step_windows' : 'helper.step_shell'), commands(p, args())));
   };
   pick.addEventListener('change', draw);
-  if (start) draw();
-  const dlg = dialog(t('helper.guide'), [
-    start ? [field(t('helper.system'), pick), box] : h('p', { class: 'notice' }, t('helper.no_programs')),
+  draw();
+  return { el: h('div', {}, field(t('helper.system'), pick), box), draw };
+}
+
+/** Dialog with a new code and what to do with it on the server. */
+async function guide(code, many) {
+  const programs = await programBox(() => `setup --server ${location.origin}`);
+  const dlg = dialog(t('helper.guide'), [programs.el,
     copyBox(t('helper.code'), code.code), h('p', { class: 'help' }, t(many ? 'helper.code_help_many' : 'helper.code_help', { time: fmtDate(code.expires_at) })),
     h('p', { class: 'help' }, t('helper.rights_help'))], [h('button', { class: 'btn', onclick: () => { dlg.close(); app.route(); } }, t('close'))]);
 }

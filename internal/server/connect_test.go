@@ -31,9 +31,11 @@ type field struct {
 	e     *env
 	a     *client // administrator
 	hosts map[string]*sshtest.Host
-	stop  func()
-	key   *vault.PrivateKey
-	real  bool // hosts are real servers, not played ones
+	// hosts only an outpost reaches
+	behind map[string]*sshtest.Host
+	stop   func()
+	key    *vault.PrivateKey
+	real   bool // hosts are real servers, not played ones
 }
 
 func newField(t *testing.T) *field {
@@ -65,7 +67,7 @@ func (f *field) dial(_ context.Context, address, port string) (net.Conn, netip.A
 func (f *field) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup}
+	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup}
 	if f.real {
 		c.Dial = nil
 	}

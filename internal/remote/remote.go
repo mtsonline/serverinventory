@@ -30,8 +30,11 @@ const (
 	maxWaiting   = 10_000 // helpers that wait for a decision
 )
 
-// Service keeps the helpers.
-type Service struct{ Pool *pgxpool.Pool }
+// Service keeps the helpers and the outposts.
+type Service struct {
+	Pool  *pgxpool.Pool
+	lines lines
+}
 
 func need(p *auth.Principal, perm string) error {
 	if !p.Has(perm) && !p.Has(connect.PermEdit) {
@@ -499,5 +502,8 @@ func (s *Service) Leave(ctx context.Context, token string) error {
 // Purge forgets codes nobody can use any more.
 func (s *Service) Purge(ctx context.Context) error {
 	_, err := s.Pool.Exec(ctx, `DELETE FROM helper_codes WHERE expires_at < now() OR uses_left = 0`)
+	if err == nil {
+		_, err = s.Pool.Exec(ctx, `DELETE FROM outpost_tickets WHERE expires_at < now()`)
+	}
 	return err
 }

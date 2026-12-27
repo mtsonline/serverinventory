@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -17,8 +18,7 @@ import (
 const accounts = false // the service runs as the system
 
 var (
-	// StateDir is where the helper keeps its token.
-	StateDir = filepath.Join(known(windows.FOLDERID_ProgramData), Name)
+	stateBase = known(windows.FOLDERID_ProgramData) + `\\`
 	// Program is where the program is installed.
 	Program = filepath.Join(known(windows.FOLDERID_ProgramFiles), Name, Name+".exe")
 )
@@ -69,18 +69,18 @@ func removeProgram() error {
 	return nil
 }
 
-func services() (manager, error) { return scm{}, nil }
+func services(p Part) (manager, error) { return scm{p}, nil }
 
-type scm struct{}
+type scm struct{ Part }
 
 // with opens the service, if there is one.
-func (scm) with(fn func(s *mgr.Service) error) error {
+func (w scm) with(fn func(s *mgr.Service) error) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = m.Disconnect() }()
-	s, err := m.OpenService(Name)
+	s, err := m.OpenService(w.Name)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,11 @@ func (w scm) install(ctx context.Context, in Service) error {
 		return err
 	}
 	defer func() { _ = m.Disconnect() }()
-	s, err := m.CreateService(Name, in.Program, mgr.Config{DisplayName: "Serverinventory Helper", Description: description, StartType: mgr.StartAutomatic, DelayedAutoStart: true}, "run")
+	cfg := mgr.Config{DisplayName: in.Name, Description: in.description, StartType: mgr.StartAutomatic, DelayedAutoStart: true}
+	if in.closed {
+		cfg.ServiceStartName = `NT SERVICE\` + in.Name // an account only this service has, without rights
+	}
+	s, err := m.CreateService(in.Name, in.Program, cfg, strings.Fields(in.args)...)
 	if err != nil {
 		return err
 	}
@@ -105,9 +109,14 @@ func (w scm) install(ctx context.Context, in Service) error {
 	if err := s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 30 * time.Second}}, 86400); err != nil {
 		return err
 	}
-	if err := eventlog.InstallAsEventCreate(Name, eventlog.Info|eventlog.Warning|eventlog.Error); err != nil {
-		_ = eventlog.Remove(Name) // left over
-		if err := eventlog.InstallAsEventCreate(Name, eventlog.Info|eventlog.Warning|eventlog.Error); err != nil {
+	if in.closed {
+		if err := letIn(in.Dir, cfg.ServiceStartName); err != nil {
+			return err
+		}
+	}
+	if err := eventlog.InstallAsEventCreate(in.Name, eventlog.Info|eventlog.Warning|eventlog.Error); err != nil {
+		_ = eventlog.Remove(in.Name) // left over
+		if err := eventlog.InstallAsEventCreate(in.Name, eventlog.Info|eventlog.Warning|eventlog.Error); err != nil {
 			return err
 		}
 	}
@@ -153,6 +162,6 @@ func (w scm) remove(ctx context.Context) error {
 	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 		return nil
 	}
-	_ = eventlog.Remove(Name)
+	_ = eventlog.Remove(w.Name)
 	return err
 }

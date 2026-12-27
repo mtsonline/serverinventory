@@ -172,10 +172,15 @@ func handshake(ctx context.Context, conn net.Conn, user string, auth []ssh.AuthM
 	return ssh.NewClient(c, chans, reqs), shown, nil
 }
 
-// dial opens a connection to the port of a host, directly or through the jump host.
+func isLoginRefused(err error) bool {
+	return strings.Contains(err.Error(), "unable to authenticate") || strings.Contains(err.Error(), "ssh: disconnect")
+}
+
+// dial opens a connection to the port of a host, directly or through a jump host or an outpost.
 func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, limited bool) (net.Conn, netip.Addr, func(), error) {
 	port := strconv.Itoa(e.Port)
-	if e.Route == "direct" {
+	v, between := way(e)
+	if !between {
 		ctx, cancel := context.WithTimeout(ctx, dialTime)
 		defer cancel()
 		if c.Dial != nil {
@@ -192,11 +197,11 @@ func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, l
 		}
 		return conn, ip, func() {}, nil
 	}
-	j, release, err := c.jumps.get(ctx, c, e.JumpHost)
+	j, release, err := c.jumps.get(ctx, c, v)
 	if err != nil {
 		return nil, netip.Addr{}, nil, err
 	}
-	// The jump host looks up the name itself. With credentials limited to
+	// Who stands between looks up the name itself. With credentials limited to
 	// address ranges the address must be the one we know.
 	address, ip := t.Address, netip.Addr{}
 	if t.IP != nil {
@@ -213,6 +218,10 @@ func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, l
 	conn, err := j.client.DialContext(ctx, "tcp", net.JoinHostPort(address, port))
 	if err != nil {
 		release()
+		var o *ssh.OpenChannelError
+		if v.outpost && errors.As(err, &o) && o.Reason == ssh.Prohibited {
+			err = errNotThere
+		}
 		return nil, netip.Addr{}, nil, err
 	}
 	return conn, ip, release, nil
@@ -233,8 +242,9 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 			names = append(names, x.Setting)
 		}
 		return nil, fail("conflict", strings.Join(names, ", "))
-	case e.Route == "jump" && e.JumpHost == 0:
-		return nil, fail("jump", "gone")
+	}
+	if v, between := way(e); between && v.id == 0 {
+		return nil, fail(v.state(), "gone")
 	}
 	creds, err := c.credentials(ctx, e.Credentials)
 	if err != nil {
@@ -286,7 +296,7 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 				return nil, kerr
 			}
 			return nil, fail(state, ssh.FingerprintSHA256(shown))
-		case shown != nil && (strings.Contains(err.Error(), "unable to authenticate") || strings.Contains(err.Error(), "ssh: disconnect")):
+		case shown != nil && isLoginRefused(err):
 			return nil, errLogin
 		}
 		return nil, err

@@ -159,6 +159,7 @@ func (s *Server) Handler() http.Handler {
 	s.inventoryRoutes(h)
 	s.connectRoutes(h)
 	s.helperRoutes(h)
+	s.outpostRoutes(h)
 	s.warnRoutes(h)
 	s.noticeRoutes(h)
 	s.routes = append(s.routes, "GET /api/v1/openapi.json")

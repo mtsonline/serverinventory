@@ -257,10 +257,15 @@ func TestHelperForMany(t *testing.T) {
 // raw sends something as a helper and returns the status.
 func (f *field) raw(token, method, path, body string) int {
 	f.e.t.Helper()
+	return f.sent("Helper "+token, method, path, body)
+}
+
+func (f *field) sent(authorization, method, path, body string) int {
+	f.e.t.Helper()
 	req, _ := http.NewRequest(method, f.e.srv.URL+"/api/v1"+path, bytes.NewReader([]byte(body)))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Requested-With", "serverinventory")
-	req.Header.Set("Authorization", "Helper "+token)
+	req.Header.Set("Authorization", authorization)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		f.e.t.Fatal(err)

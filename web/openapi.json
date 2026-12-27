@@ -1988,6 +1988,7 @@
         "unreachable",
         "login_failed",
         "jump",
+        "outpost",
         "refused",
         "unsupported",
         "error"
@@ -2401,6 +2402,7 @@
         "unreachable",
         "login_failed",
         "jump",
+        "outpost",
         "refused",
         "unsupported",
         "error"
@@ -7384,6 +7386,333 @@
      }
     }
    }
+  },
+  "/outposts": {
+   "get": {
+    "operationId": "outposts",
+    "summary": "Outposts, the ways into networks the collector does not reach itself (connect.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Outpost"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addOutpost",
+    "summary": "Add one; it is set up with a code (connect.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OutpostName"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts/{id}": {
+   "put": {
+    "operationId": "renameOutpost",
+    "summary": "Rename it (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OutpostName"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteOutpost",
+    "summary": "Delete it; refused while connection settings name it (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts/{id}/code": {
+   "post": {
+    "operationId": "outpostCode",
+    "summary": "Make a code to set it up; shown only once. Until it is used, the outpost of the last setup goes on (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HelperCodeMade"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outposts/{id}/block": {
+   "post": {
+    "operationId": "blockOutpost",
+    "summary": "Take its access away at once; open connections end (connect.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/join": {
+   "post": {
+    "operationId": "outpostJoin",
+    "summary": "For the outpost program: trade a code for a token",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "type": "object",
+          "required": [
+           "code",
+           "public_key"
+          ],
+          "properties": {
+           "code": {
+            "type": "string"
+           },
+           "public_key": {
+            "type": "string",
+            "description": "its Ed25519 key, as in authorized_keys"
+           }
+          }
+         },
+         {
+          "$ref": "#/components/schemas/OutpostAbout"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "token": {
+           "type": "string"
+          },
+          "collector_key": {
+           "type": "string",
+           "description": "the only key it lets in"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/about": {
+   "post": {
+    "operationId": "outpostAbout",
+    "summary": "For the outpost program: tell its networks and version",
+    "security": [
+     {
+      "outpost": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OutpostAbout"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/leave": {
+   "post": {
+    "operationId": "outpostLeave",
+    "summary": "For the outpost program: it is being removed",
+    "security": [
+     {
+      "outpost": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/line": {
+   "get": {
+    "operationId": "outpostLine",
+    "summary": "For the outpost program: WebSocket that waits until the collector talks through it (SSH, encrypted from end to end)",
+    "security": [
+     {
+      "outpost": []
+     }
+    ],
+    "responses": {
+     "101": {
+      "description": "WebSocket"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/outpost/meet": {
+   "get": {
+    "operationId": "outpostMeet",
+    "summary": "For the collector: WebSocket to an outpost, with a ticket from the database",
+    "security": [
+     {
+      "ticket": []
+     }
+    ],
+    "responses": {
+     "101": {
+      "description": "WebSocket"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -8691,6 +9020,7 @@
        "unreachable",
        "login_failed",
        "jump",
+       "outpost",
        "refused",
        "unsupported",
        "error"
@@ -9752,7 +10082,8 @@
        {
         "enum": [
          "direct",
-         "jump"
+         "jump",
+         "outpost"
         ]
        },
        {
@@ -9766,6 +10097,13 @@
        "null"
       ],
       "description": "for route jump"
+     },
+     "outpost_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "for route outpost"
      },
      "legacy": {
       "type": [
@@ -9802,7 +10140,8 @@
      "route": {
       "enum": [
        "direct",
-       "jump"
+       "jump",
+       "outpost"
       ]
      },
      "jump_host_id": {
@@ -9812,6 +10151,14 @@
      "jump_host": {
       "type": "string",
       "description": "its name, '' if the person may not see it"
+     },
+     "outpost_id": {
+      "type": "integer",
+      "description": "0: none, or it does not exist any more"
+     },
+     "outpost": {
+      "type": "string",
+      "description": "its name"
      },
      "legacy": {
       "type": "boolean"
@@ -9989,6 +10336,7 @@
        "unreachable",
        "login_failed",
        "jump",
+       "outpost",
        "refused",
        "unsupported",
        "error"
@@ -10182,6 +10530,7 @@
        "new",
        "ok",
        "jump",
+       "outpost",
        "unreachable",
        "stopped",
        "error"
@@ -12245,6 +12594,121 @@
       "type": "string"
      }
     }
+   },
+   "Outpost": {
+    "type": "object",
+    "description": "from networks on: what it says about itself",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "new",
+       "blocked",
+       "on",
+       "off"
+      ],
+      "description": "new: not set up yet; on: connected"
+     },
+     "address": {
+      "type": "string",
+      "description": "where its connection comes from"
+     },
+     "joined_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "seen_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "code_expires_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "there is a code nobody has used yet"
+     },
+     "uses": {
+      "type": "integer",
+      "description": "places whose connection settings name it"
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "OutpostName": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     }
+    }
+   },
+   "OutpostAbout": {
+    "type": "object",
+    "required": [
+     "networks",
+     "ports"
+    ],
+    "properties": {
+     "hostname": {
+      "type": "string"
+     },
+     "system": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the only ones it connects to"
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    }
    }
   },
   "responses": {
@@ -12285,6 +12749,18 @@
     "in": "header",
     "name": "Authorization",
     "description": "“Helper sih_…”: token of the helper of one host"
+   },
+   "outpost": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "Authorization",
+    "description": "“Outpost sio_…”: token of an outpost"
+   },
+   "ticket": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "Authorization",
+    "description": "“Ticket …”: of the collector, works once"
    }
   }
  }

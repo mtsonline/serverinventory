@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/apperr"
@@ -33,11 +32,11 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("GET /api/v1/helper/program/{name}", s.helperProgram)
 
 	h("POST /api/v1/helper/join", s.limitedTokens(s.helperJoin))
-	h("POST /api/v1/helper/next", s.helper(s.helperNext))
-	h("POST "+reportPath, s.helper(s.helperReport))
-	h("POST /api/v1/helper/done", s.helper(s.helperDone))
-	h("GET /api/v1/helper/checksums", s.helper(s.helperChecksums))
-	h("POST /api/v1/helper/leave", s.helper(s.helperLeave))
+	h("POST /api/v1/helper/next", s.token(helperScheme, s.helperNext))
+	h("POST "+reportPath, s.token(helperScheme, s.helperReport))
+	h("POST /api/v1/helper/done", s.token(helperScheme, s.helperDone))
+	h("GET /api/v1/helper/checksums", s.token(helperScheme, s.helperChecksums))
+	h("POST /api/v1/helper/leave", s.token(helperScheme, s.helperLeave))
 }
 
 func (s *Server) helpers(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
@@ -103,22 +102,6 @@ func (s *Server) helperJoin(w http.ResponseWriter, r *http.Request) error {
 	}
 	token, err := s.Remote.Join(r.Context(), in.Code, in.About, s.clientIP(r))
 	return answer(w, map[string]string{"token": token}, err)
-}
-
-// helper lets a helper in. Whoever tries tokens is slowed down.
-func (s *Server) helper(fn func(w http.ResponseWriter, r *http.Request, token string) error) func(http.ResponseWriter, *http.Request) error {
-	return func(w http.ResponseWriter, r *http.Request) error {
-		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), helperScheme)
-		if !ok || token == "" {
-			return apperr.Unauthorized("err.helper_token")
-		}
-		err := fn(w, r, token)
-		if err != nil && apperr.As(err).Status == http.StatusUnauthorized && !s.tokens.allow(s.clientIP(r)) {
-			w.Header().Set("Retry-After", "60")
-			return apperr.RateLimited("err.rate_limited")
-		}
-		return err
-	}
 }
 
 func (s *Server) helperNext(w http.ResponseWriter, r *http.Request, token string) error {

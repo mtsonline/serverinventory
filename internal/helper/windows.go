@@ -78,6 +78,8 @@ func contain(c *exec.Cmd) {
 	c.WaitDelay = 5 * time.Second
 }
 
+const onlySystem = "O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+
 // protect makes the folder for the state, for the system and administrators only.
 func protect(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -86,7 +88,20 @@ func protect(dir string) error {
 	if !allRights() { // a folder of the person who runs it
 		return nil
 	}
-	sd, err := windows.SecurityDescriptorFromString("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+	return rights(dir, onlySystem)
+}
+
+// letIn lets one more account read the folder.
+func letIn(dir, account string) error {
+	sid, _, _, err := windows.LookupSID("", account)
+	if err != nil {
+		return err
+	}
+	return rights(dir, onlySystem+"(A;OICI;GRGX;;;"+sid.String()+")")
+}
+
+func rights(dir, text string) error {
+	sd, err := windows.SecurityDescriptorFromString(text)
 	if err != nil {
 		return err
 	}
@@ -100,3 +115,6 @@ func protect(dir string) error {
 	}
 	return windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, owner, nil, dacl, nil)
 }
+
+// stepDown: the service has an account without rights from the start.
+func stepDown() error { return nil }
