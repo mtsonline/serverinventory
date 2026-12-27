@@ -927,7 +927,7 @@ var traps = []trap{
 		ID: "outpost.collector", About: "an outpost lets anybody in who comes over the web part",
 		File: "internal/helper/outpost.go",
 		Old:  "if !bytes.Equal(k.Marshal(), collector.Marshal()) {",
-		New:  "if k == nil {",
+		New:  "if collector == nil {",
 		Pkg:  srv, Tests: "^TestOutpost$",
 	},
 	{
