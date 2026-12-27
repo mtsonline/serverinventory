@@ -37,6 +37,8 @@ type Host struct {
 	State       string     `json:"state"`       // how the last check ended
 	Checked     *time.Time `json:"checked_at"`
 	OS          string     `json:"os"`
+	Level       *int       `json:"level"`   // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
+	Unknown     []string   `json:"unknown"` // why it does not count as in order although there is no warning
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
 }
@@ -115,7 +117,8 @@ type Filter struct {
 	Tag         string
 	State       string // how the last check ended; "trouble": everything but ok, partial, new and off
 	OS          string
-	Contact     int64 // this contact is responsible; -1: nobody is
+	Level       string // ok, soft, hard, critical, unknown; "warning": any of the three
+	Contact     int64  // this contact is responsible; -1: nobody is
 	Trash       bool
 	Sort        string // name (default), address, created, updated; with a leading "-" descending
 	Page, Limit int
@@ -129,15 +132,20 @@ type Page struct {
 	Limit int    `json:"limit"`
 }
 
+// permWarnings: declared by package warn.
+const permWarnings = "warnings.view"
+
+var levels = map[string]string{"ok": `level=0 AND unknown='{}'`, "soft": `level=1`, "hard": `level=2`, "critical": `level=3`, "warning": `level > 0`, "unknown": `level=0 AND unknown<>'{}'`}
+
 // Limits a page may have.
 var Limits = []int{25, 50, 100, 250}
 
 var sorts = map[string]string{
 	"name": "h.name", "address": "h.ip %s NULLS LAST, h.address", "created": "h.created_at", "updated": "h.updated_at",
-	"os": "(SELECT os FROM host_checks WHERE host_id=h.id)", "checked": "(SELECT finished_at FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
+	"os": "(SELECT os FROM host_checks WHERE host_id=h.id)", "level": "", "checked": "(SELECT finished_at FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
 }
 
-func (f Filter) order() (string, error) {
+func (f Filter) order(p *auth.Principal) (string, error) {
 	key, desc := strings.CutPrefix(f.Sort, "-")
 	if key == "" {
 		key = "name"
@@ -145,6 +153,9 @@ func (f Filter) order() (string, error) {
 	col, ok := sorts[key]
 	if !ok {
 		return "", apperr.BadRequest("err.sort")
+	}
+	if key == "level" { // the order must not tell what a person may not see
+		col = `(SELECT CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN level * 10 + least(cardinality(unknown), 1) ELSE -1 END FROM host_health WHERE host_id=h.id)`
 	}
 	dir := "ASC"
 	if desc {
@@ -203,6 +214,13 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		a["os"] = f.OS
 		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE os=@os)`)
 	}
+	if f.Level != "" {
+		cond, ok := levels[f.Level]
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, hostsWith(p, permWarnings), `h.id IN (SELECT host_id FROM host_health WHERE `+cond+`)`)
+	}
 	switch {
 	case f.Contact > 0: // who is responsible is personal data
 		a["contact"] = f.Contact
@@ -222,13 +240,15 @@ func hostCols(p *auth.Principal) string {
 			WHERE h.ip <<= n.cidr AND ` + networksWith(p, PermView) + ` ORDER BY masklen(n.cidr) DESC LIMIT 1),
 		(SELECT count(*) FROM comments c WHERE c.host_id=h.id),
 		` + anyDuty("") + `, (SELECT state FROM host_checks WHERE host_id=h.id), (SELECT finished_at FROM host_checks WHERE host_id=h.id), (SELECT os FROM host_checks WHERE host_id=h.id),
+		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT level FROM host_health WHERE host_id=h.id) END,
+		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT unknown FROM host_health WHERE host_id=h.id) ELSE '{}' END,
 		` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment)
 }
 
 func scanHost(r pgx.CollectableRow) (Host, error) {
 	var h Host
 	err := r.Scan(&h.ID, &h.Name, &h.Address, &h.IP, &h.Description, &h.Tags, &h.Created, &h.Updated, &h.Deleted, &h.Lists, &h.Network,
-		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.CanEdit, &h.CanComment)
+		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment)
 	return h, err
 }
 
@@ -246,7 +266,7 @@ func (s *Service) Hosts(ctx context.Context, p *auth.Principal, f Filter) (*Page
 	if !slices.Contains(Limits, f.Limit) {
 		return nil, apperr.BadRequest("err.limit")
 	}
-	order, err := f.order()
+	order, err := f.order(p)
 	if err != nil {
 		return nil, err
 	}
@@ -556,7 +576,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 	if err := needSomewhere(p, PermView); err != nil {
 		return err
 	}
-	order, err := f.order()
+	order, err := f.order(p)
 	if err != nil {
 		return err
 	}

@@ -31,7 +31,15 @@ type Command struct {
 	Root     bool   `json:"root"`
 	System   string `json:"system"`
 	After    string `json:"after"`
+	With     string `json:"with"`
 	Optional bool   `json:"optional"`
+	Nothing  int    `json:"nothing"` // exit code for "nothing found"
+}
+
+// Option is one value of a choice.
+type Option struct {
+	ID    string      `json:"id"`
+	Label plugin.Text `json:"label"`
 }
 
 // Column of a table.
@@ -40,6 +48,7 @@ type Column struct {
 	Label    plugin.Text `json:"label"`
 	Type     string      `json:"type"`
 	Volatile bool        `json:"volatile"`
+	Options  []Option    `json:"options,omitempty"`
 }
 
 // Field is one value a module finds out.
@@ -51,6 +60,7 @@ type Field struct {
 	Volatile  bool        `json:"volatile"`
 	Tolerance float64     `json:"tolerance"`
 	Columns   []Column    `json:"columns"`
+	Options   []Option    `json:"options,omitempty"`
 }
 
 // Manifest declares everything a module does.
@@ -120,8 +130,10 @@ func parseManifest(raw []byte) (Manifest, error) {
 		if seen[c.ID] {
 			return m, fmt.Errorf("command %s declared twice", c.ID)
 		}
-		if c.After != "" && !seen[c.After] {
-			return m, fmt.Errorf("command %s: %s must come before it", c.ID, c.After)
+		for _, before := range []string{c.After, c.With} {
+			if before != "" && !seen[before] {
+				return m, fmt.Errorf("command %s: %s must come before it", c.ID, before)
+			}
 		}
 		if c.Root && strings.ContainsAny(c.Run, "'\"|") {
 			return m, fmt.Errorf("command %s: commands for root must be simple enough for a sudo rule", c.ID)
@@ -142,9 +154,15 @@ func parseManifest(raw []byte) (Manifest, error) {
 		if (f.Type == "table") != (len(f.Columns) > 0) {
 			return m, fmt.Errorf("field %s: exactly tables have columns", f.ID)
 		}
+		if (f.Type == "choice") != (len(f.Options) > 0) {
+			return m, fmt.Errorf("field %s: exactly choices have options", f.ID)
+		}
 		for _, c := range f.Columns {
 			if c.Type == "table" {
 				return m, fmt.Errorf("field %s: no table inside a table", f.ID)
+			}
+			if (c.Type == "choice") != (len(c.Options) > 0) {
+				return m, fmt.Errorf("column %s: exactly choices have options", c.ID)
 			}
 		}
 	}
@@ -209,7 +227,7 @@ func (m *Module) check(v Values) Values {
 			continue
 		}
 		if f.Type != "table" {
-			if val, ok = typed(f.Type, val); ok {
+			if val, ok = typed(f.Type, f.Options, val); ok {
 				out[f.ID] = val
 			}
 			continue
@@ -222,7 +240,7 @@ func (m *Module) check(v Values) Values {
 		for _, r := range in[:min(len(in), maxRows)] {
 			row := Row{}
 			for _, c := range f.Columns {
-				if x, ok := typed(c.Type, r[c.ID]); ok {
+				if x, ok := typed(c.Type, c.Options, r[c.ID]); ok {
 					row[c.ID] = x
 				}
 			}
@@ -233,13 +251,16 @@ func (m *Module) check(v Values) Values {
 	return out
 }
 
-func typed(kind string, v any) (any, bool) {
+func typed(kind string, options []Option, v any) (any, bool) {
 	switch x := v.(type) {
 	case string:
+		if kind == "choice" {
+			return x, slices.ContainsFunc(options, func(o Option) bool { return o.ID == x })
+		}
 		x = clean(x, maxText)
 		return x, kind == "text" && x != ""
 	case int64:
-		return x, kind != "text"
+		return x, kind != "text" && kind != "choice"
 	}
 	return nil, false
 }

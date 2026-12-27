@@ -1,7 +1,7 @@
 // Shared by the pages about connections: rights, states, values the collector found.
-import { h } from '../dom.js?v=0.4.0';
-import { t, tx, lang, fmtDate } from '../i18n.js?v=0.4.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.4.0';
+import { h } from '../dom.js?v=0.5.0';
+import { t, tx, lang, fmtDate } from '../i18n.js?v=0.5.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.5.0';
 
 export const SEE = 'connect.view', CHANGE = 'connect.edit', TRUST = 'connect.trust', CHECK = 'connect.check', SCAN = 'connect.scan';
 /** The person may see all connections and credentials. */
@@ -14,7 +14,7 @@ export const STATES = {
   ok: 'good', partial: 'soft', key_changed: 'critical', key_rejected: 'hard', login_failed: 'hard', unreachable: 'hard', jump: 'hard', conflict: 'hard',
   refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', key_new: 'none', new: 'none', off: 'none',
 };
-const SIGNS = { good: '✓', soft: '◐', hard: '▲', critical: '✕', none: '○' };
+const SIGNS = { good: '✓', soft: '◆', hard: '▲', critical: '✕', none: '○' };
 
 export const stateBadge = (s) => h('span', { class: `state ${STATES[s] || 'none'}` }, h('span', { 'aria-hidden': 'true' }, `${SIGNS[STATES[s] || 'none']} `), t(`check.state_${s}`));
 
@@ -33,6 +33,7 @@ export function value(f, v) {
     case 'bytes': return bytes(v);
     case 'time': return fmtDate(new Date(v * 1000).toISOString());
     case 'seconds': return v === 0 ? t('value.exact') : t('value.seconds', { n: new Intl.NumberFormat(lang).format(v) });
+    case 'choice': return tx(f.options.find(o => o.id === v)?.label) || v;
     case 'number': return new Intl.NumberFormat(lang).format(v);
     case 'table': return v.length ? h('div', { class: 'table-wrap inner', tabindex: '0', role: 'region', 'aria-label': tx(f.label) }, h('table', { 'aria-label': tx(f.label) },
       h('thead', {}, h('tr', {}, f.columns.map(c => h('th', { scope: 'col' }, tx(c.label))))),

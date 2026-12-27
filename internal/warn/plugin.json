@@ -1,0 +1,11 @@
+{
+  "id": "warnings",
+  "name": { "de": "Warnungen", "en": "Warnings" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "warnings.view", "scoped": true, "label": { "de": "Warnungen ansehen", "en": "See warnings" } },
+    { "key": "warnings.handle", "scoped": true, "label": { "de": "Warnungen bestätigen und stummschalten", "en": "Acknowledge and mute warnings" } },
+    { "key": "warnings.rules", "scoped": true, "label": { "de": "Schwellen für Warnungen ändern", "en": "Change the thresholds of warnings" } }
+  ]
+}

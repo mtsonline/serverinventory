@@ -50,6 +50,14 @@ var Kinds = []Kind{
 		"de": {"Willkommen bei {{site}}", "Hallo {{name}},\n\nfür dich wurde ein Konto bei {{site}} angelegt, mit der Adresse {{email}}. Mit diesem Link meldest du dich zum ersten Mal an:\n\n{{link}}\n\nDer Link gilt einmal und bis {{expires}}. Danach kannst du dich jederzeit auf der Anmeldeseite einen neuen Link schicken lassen oder einen Passkey einrichten.\nWenn du kein Konto willst, kannst du diese Mail ignorieren.\n"},
 		"en": {"Welcome to {{site}}", "Hello {{name}},\n\nan account at {{site}} was created for you, with the address {{email}}. Open this link to log in for the first time:\n\n{{link}}\n\nThe link works once and until {{expires}}. After that you can always ask for a new link on the login page or set up a passkey.\nIf you do not want an account, you can ignore this mail.\n"},
 	}},
+	{Key: "warnings", Vars: []string{"title", "list", "open", "link"}, Default: map[string]Text{
+		"de": {"{{site}}: {{title}}", "Hallo,\n\n{{list}}\n\nAnsehen: {{link}}\n\nOffene Warnungen: {{open}}.\n\nWelche Meldungen du bekommst, stellst du in der App im Profil unter „Mitteilungen“ ein.\n"},
+		"en": {"{{site}}: {{title}}", "Hello,\n\n{{list}}\n\nHave a look: {{link}}\n\nOpen warnings: {{open}}.\n\nYou choose in the app which messages you get: in the profile, under \"Notifications\".\n"},
+	}},
+	{Key: "digest", Vars: []string{"title", "list", "open", "link"}, Default: map[string]Text{
+		"de": {"{{site}}, Tagesübersicht: {{title}}", "Hallo,\n\nseit der letzten Übersicht:\n\n{{list}}\n\nAnsehen: {{link}}\n\nOffene Warnungen: {{open}}.\n\nWelche Meldungen du bekommst, stellst du in der App im Profil unter „Mitteilungen“ ein.\n"},
+		"en": {"{{site}}, daily summary: {{title}}", "Hello,\n\nsince the last summary:\n\n{{list}}\n\nHave a look: {{link}}\n\nOpen warnings: {{open}}.\n\nYou choose in the app which messages you get: in the profile, under \"Notifications\".\n"},
+	}},
 }
 
 // Common are the placeholders every mail has: the recipient's name and

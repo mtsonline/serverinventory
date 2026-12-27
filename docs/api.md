@@ -50,7 +50,7 @@ curl -sf -H "$H" $B/me                        # wer bin ich
 ## Eigenes Konto
 
 ```sh
-curl -sf -H "$H" -X PUT $B/me -d '{"name":"Anna Berger","lang":"de","notify_mail":true,"notify_push":true}'
+curl -sf -H "$H" -X PUT $B/me -d '{"name":"Anna Berger","lang":"de"}'
 curl -sf -H "$H" $B/me/passkeys               # eigene Passkeys
 curl -sf -H "$H" $B/me/apikeys                # eigene API-Schlüssel (ohne die Schlüssel selbst)
 curl -sf -H "$H" $B/me/export                 # alle eigenen Daten als JSON
@@ -220,6 +220,30 @@ curl -sf -H "$H" $B/directory/runs            # letzte Läufe
   dem Verzeichnis; hat ihn schon ein anderes Konto, bleibt er weg und der Lauf nennt das in `notes`.
 - Verzeichnis: `PUT /directory` (ganzer Datensatz), Vorschau ohne Änderungen mit
   `POST /directory/run` und `{"preview":true}`, sofort abgleichen mit `{"preview":false}`.
+
+## Warnungen und Meldungen
+
+```sh
+curl -sf -H "$H" $B/warnings/summary                             # Server je Stufe, neue und bestätigte Warnungen
+curl -sf -H "$H" "$B/warnings?level=2"                           # offene Warnungen ab Hard, die dringendsten zuerst
+curl -sf -H "$H" "$B/warnings?state=resolved&rule=security"      # behobene
+curl -sf -H "$H" "$B/hosts?level=critical"                       # Server mit dieser höchsten Stufe
+curl -sf -H "$H" $B/warning-rules                                # Schwellen für alle Server
+curl -sf -H "$H" -X PUT $B/warning-rules/disk -d '{"enabled":true,"soft":75,"hard":85,"critical":95}'
+curl -sf -H "$H" -X DELETE $B/warning-rules/disk                 # zurück zur Vorgabe der App
+curl -sf -H "$H" $B/me/notices/count                             # ungelesene eigene Meldungen
+curl -sf -H "$H" "$B/me/notices?state=new"
+curl -sf -H "$H" -X POST $B/me/notices -d '{"all":true,"action":"read"}'
+curl -sf -H "$H" $B/me/notice-settings
+```
+
+- Stufen: 1 Soft, 2 Hard, 3 Critical. `level` 0 bei einem Server heißt nur dann „in Ordnung“, wenn `unknown` leer ist.
+- `POST /warnings/handle` mit `ids` und `action` `ack`, `unack`, `mute` oder `unmute`. `mute` braucht `note` (Grund);
+  `until` ist das Ende (RFC 3339) oder `null` für „ohne Ende“. Es gilt für alle genannten Warnungen oder für keine.
+- Schwellen je Netz, Liste oder Server: dieselben Aufrufe unter `/networks/{id}`, `/lists/{id}` und `/hosts/{id}`.
+  `null` lässt eine Stufe weg. Eine Regel überschreibt die allgemeinere immer ganz.
+- Eine Meldung nennt die Warnung mit dem Stand von jetzt (`warning`). Verliert jemand das Recht für den Server,
+  verschwinden auch die Meldungen dazu.
 
 ## Protokoll (Recht `core.audit.read`, Admins immer)
 

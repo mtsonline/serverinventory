@@ -41,9 +41,11 @@ import (
 	"github.com/mtsonline/serverinventory/internal/mail"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
+	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/internal/warn"
 	"github.com/mtsonline/serverinventory/web"
 )
 
@@ -120,6 +122,8 @@ func newEnv(t *testing.T) *env {
 	s := &server.Server{Auth: e.auth, Manage: e.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: "test", Wake: func() {}, Push: e.push, Inventory: e.inv,
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	s.Connect = &connect.Service{Pool: pool}
+	s.Warn = &warn.Service{Pool: pool}
+	s.Notice = &notice.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
 	e.srv.Config.Handler = s.Handler()
 	e.srv.Start()
 	t.Cleanup(e.srv.Close)
@@ -641,9 +645,10 @@ func TestPushNotifications(t *testing.T) {
 		}
 		return n
 	}
+	instead := ""
 	notify := func(subject string) {
 		t.Helper()
-		if err := push.Notify(ctx, e.pool, "anna@example.com", subject, "Text "+subject, "https://inventar.example.com/#/profile"); err != nil {
+		if err := push.Enqueue(ctx, e.pool, int64(e.count(`SELECT id::int FROM users WHERE email='anna@example.com'`)), "anna@example.com", subject, instead, "https://inventar.example.com/#/profile"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := e.push.SendDue(ctx); err != nil {
@@ -651,10 +656,9 @@ func TestPushNotifications(t *testing.T) {
 		}
 	}
 
-	// default: mail and device
 	notify("Eins")
-	if mails("Eins") != 1 || len(got) != 1 {
-		t.Fatalf("both: mails %d, pushes %d", mails("Eins"), len(got))
+	if mails("Eins") != 0 || len(got) != 1 {
+		t.Fatalf("device: mails %d, pushes %d", mails("Eins"), len(got))
 	}
 	r := got[0]
 	if !strings.HasPrefix(r.Header.Get("Authorization"), "vapid t=") || r.Header.Get("Content-Encoding") != "aes128gcm" || r.Header.Get("TTL") == "" {
@@ -668,8 +672,8 @@ func TestPushNotifications(t *testing.T) {
 		t.Fatalf("message: %+v %v", msg, err)
 	}
 
-	// only to devices
-	anna.must("PUT", "/me", map[string]any{"name": "Anna", "lang": "de", "notify_mail": false}, nil, 200)
+	// the mail that would go instead is not needed when a device got the message
+	instead = "Text"
 	notify("Zwei")
 	if mails("Zwei") != 0 || len(got) != 2 {
 		t.Fatalf("push only: mails %d, pushes %d", mails("Zwei"), len(got))
@@ -726,7 +730,7 @@ func TestPushNotifications(t *testing.T) {
 	if st.Devices != 0 {
 		t.Fatalf("device not removed: %+v", st)
 	}
-	// without devices the mail always goes
+	// without devices the mail goes
 	notify("Vier")
 	if mails("Vier") != 1 || len(got) != 6 {
 		t.Fatalf("no device: mails %d, pushes %d", mails("Vier"), len(got))
@@ -745,7 +749,7 @@ func TestPushNotifications(t *testing.T) {
 	anna.must("POST", "/me/push-asked", nil, nil, 200)
 	var me struct{ User auth.Principal }
 	anna.must("GET", "/me", nil, &me, 200)
-	if !me.User.PushAsked || me.User.NotifyMail || !me.User.NotifyPush {
+	if !me.User.PushAsked {
 		t.Fatalf("me: %+v", me.User)
 	}
 }

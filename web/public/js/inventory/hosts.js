@@ -1,11 +1,12 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.4.0';
-import { get, post, put } from '../api.js?v=0.4.0';
-import { t, fmtDate } from '../i18n.js?v=0.4.0';
-import { app, goto } from '../state.js?v=0.4.0';
-import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.4.0';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.4.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.4.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.5.0';
+import { get, post, put } from '../api.js?v=0.5.0';
+import { t, fmtDate } from '../i18n.js?v=0.5.0';
+import { app, goto } from '../state.js?v=0.5.0';
+import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.5.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.5.0';
+import { WARN, healthOf, levelBadge } from '../warn/common.js?v=0.5.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.5.0';
 
 /** Settings of the list on this device. */
 const pref = (key, value) => {
@@ -17,6 +18,7 @@ const pref = (key, value) => {
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** The columns after the name; sort: key of the API. */
 const COLUMNS = [
+  { id: 'level', sort: 'level', cell: (x) => (x.level === null ? none() : levelBadge(healthOf(x.level, x.unknown))) },
   { id: 'state', cell: (x) => stateBadge(x.state) },
   { id: 'os', sort: 'os', cell: (x) => x.os || none() },
   { id: 'address', sort: 'address', cell: (x) => [x.address, x.ip && x.ip !== x.address ? h('span', { class: 'muted block' }, x.ip) : null, x.ip ? null : h('span', { class: 'muted block' }, t('host.no_ip'))] },
@@ -29,8 +31,8 @@ const COLUMNS = [
   { id: 'checked', sort: 'checked', cell: (x) => (x.checked_at ? fmtDate(x.checked_at) : none()) },
   { id: 'updated', sort: 'updated', cell: (x) => fmtDate(x.updated_at) },
 ];
-const STANDARD = ['state', 'os', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
-const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'state', 'os', 'trash'];
+const STANDARD = ['level', 'state', 'os', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
+const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'trash'];
 
 /** The list; query: filter, order and page in the address, so a view can be kept and shared as a link. */
 export async function hostsView(query = '') {
@@ -55,12 +57,13 @@ export async function hostsView(query = '') {
   const tag = select('tag', tags.map(x => [x.tag, `${x.tag} (${x.hosts})`]));
   const who = select('contact', [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]);
   const stateIs = select('state', [['trouble', t('host.trouble')], ...Object.keys(STATES).map(s => [s, t(`check.state_${s}`)])]);
+  const level = select('level', ['warning', 'critical', 'hard', 'soft', 'unknown', 'ok'].map(l => [l, t(`warn.level_${l}`)]));
   const system = select('os', systems.map(x => [x.os, `${x.os} (${x.hosts})`]));
   const trash = h('input', { type: 'checkbox', checked: f.trash === 'true', onchange: () => { chosen.clear(); set('trash', trash.checked ? 'true' : ''); } });
   const reset = h('button', { type: 'button', class: 'btn', onclick: () => {
     for (const k of FILTERS) delete f[k];
     delete f.page; chosen.clear();
-    search.value = ''; trash.checked = false; [net, list, tag, who, stateIs, system].forEach(s => s.show());
+    search.value = ''; trash.checked = false; [net, list, tag, who, level, stateIs, system].forEach(s => s.show());
     load(); search.focus();
   } }, t('filter.reset'));
   let timer;
@@ -180,7 +183,7 @@ export async function hostsView(query = '') {
     } }, t('host.export'))),
     h('form', { class: 'filters', role: 'search', 'aria-label': t('host.filter'), onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); set('q', search.value.trim()); } },
       field(t('host.search'), search), h('details', { class: 'more', open: matchMedia('(min-width: 48rem)').matches || FILTERS.some(k => k !== 'q' && f[k]) }, h('summary', {}, t('host.more_filters')), h('div', { class: 'filter-grid' }, networks.length ? field(t('host.network'), net) : null, lists.length ? field(t('host.lists'), list) : null, tags.length ? field(t('host.tag'), tag) : null,
-      field(t('host.state'), stateIs), systems.length ? field(t('host.os'), system) : null, field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
+      canSomewhere(WARN) ? field(t('host.level'), level) : null, field(t('host.state'), stateIs), systems.length ? field(t('host.os'), system) : null, field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
     look, err, count, edit || check ? bulk : null, out, pager);
   bulk.hidden = true;
   await load();

@@ -270,9 +270,8 @@ func (s *Service) DeleteGroup(ctx context.Context, p *Principal, id int64) error
 
 // Profile is a change of the own profile; nil fields stay as they are.
 type Profile struct {
-	Name, Lang             string
-	NotifyMail, NotifyPush *bool
-	TimeZone               *string // IANA name, '' = automatic
+	Name, Lang string
+	TimeZone   *string // IANA name, '' = automatic
 }
 
 // UpdateProfile changes the own profile.
@@ -284,9 +283,8 @@ func (s *Service) UpdateProfile(ctx context.Context, p *Principal, in Profile) e
 	if in.TimeZone != nil && !mailtpl.ValidZone(*in.TimeZone) {
 		return apperr.BadRequest("err.time_zone")
 	}
-	_, err = s.Pool.Exec(ctx, `UPDATE users SET name=$2, lang=$3,
-		notify_mail=coalesce($4, notify_mail), notify_push=coalesce($5, notify_push), time_zone=coalesce($6, time_zone) WHERE id=$1`,
-		p.UserID, name, cleanLang(in.Lang), in.NotifyMail, in.NotifyPush, in.TimeZone)
+	_, err = s.Pool.Exec(ctx, `UPDATE users SET name=$2, lang=$3, time_zone=coalesce($4, time_zone) WHERE id=$1`,
+		p.UserID, name, cleanLang(in.Lang), in.TimeZone)
 	return err
 }
 

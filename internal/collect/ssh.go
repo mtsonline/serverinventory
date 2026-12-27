@@ -478,6 +478,8 @@ func judge(cmd Command, out, errs string, err error) (answer, error) {
 	errs = strings.ToLower(errs)
 	denied := strings.Contains(errs, "permission denied") || strings.Contains(errs, "not permitted")
 	switch {
+	case cmd.Nothing != 0 && exit.ExitStatus() == cmd.Nothing && strings.TrimSpace(out+errs) == "":
+		return answer{}, nil
 	case strings.TrimSpace(out) != "" && strings.TrimSpace(errs) == "":
 		return answer{out: out}, nil // e.g. grep and systemd-detect-virt answer with an exit code, too
 	case strings.TrimSpace(out) != "":

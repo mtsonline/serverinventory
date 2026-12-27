@@ -78,9 +78,12 @@ func (f *field) start() {
 	f.e.wait("collector", func() bool { return f.e.count(`SELECT count(*) FROM collector`) == 1 })
 }
 
+// patience is how long a test waits for the collector.
+var patience = 15 * time.Second
+
 func (e *env) wait(what string, ok func() bool) {
 	e.t.Helper()
-	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
 		if ok() {
 			return
 		}
@@ -121,7 +124,7 @@ func (f *field) lookup(_ context.Context, ip string) ([]string, error) {
 func (f *field) state(id int64, want string) connect.Status {
 	f.e.t.Helper()
 	var s connect.Status
-	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
 		if s = f.a.status(id); s.State == want && !s.Checking && !s.Asked && s.Next != nil {
 			return s
 		}
@@ -181,14 +184,25 @@ func logins(h *sshtest.Host) string { return strings.Join((&lockedHost{h}).login
 
 func data(t *testing.T, s connect.Status) map[string]any {
 	t.Helper()
-	if len(s.Results) != 1 || s.Results[0].Module != "system" {
-		t.Fatalf("results: %+v", s.Results)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(s.Results[0].Data, &m); err != nil {
-		t.Fatal(err)
-	}
+	m, _ := result(t, s, "system")
 	return m
+}
+
+// result returns what one module read, and what it could not read.
+func result(t *testing.T, s connect.Status, module string) (map[string]any, map[string]string) {
+	t.Helper()
+	for _, r := range s.Results {
+		if r.Module != module {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal(r.Data, &m); err != nil {
+			t.Fatal(err)
+		}
+		return m, r.Unread
+	}
+	t.Fatalf("no result of %s: %+v", module, s.Results)
+	return nil, nil
 }
 
 // TestCollect: from a new host to its data, and what changes later.

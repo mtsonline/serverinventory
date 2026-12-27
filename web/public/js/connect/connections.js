@@ -1,13 +1,13 @@
 // Connections: the collector, the settings for everywhere, the credentials, and what runs on the servers.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.4.0';
-import { get, post, put, del } from '../api.js?v=0.4.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.4.0';
-import { app } from '../state.js?v=0.4.0';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.4.0';
-import { can, areaName, hostsHref } from '../inventory/common.js?v=0.4.0';
-import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.4.0';
-import { connectionSection } from './settings.js?v=0.4.0';
-import { loadModules } from './status.js?v=0.4.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.5.0';
+import { get, post, put, del } from '../api.js?v=0.5.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.5.0';
+import { app } from '../state.js?v=0.5.0';
+import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.5.0';
+import { can, areaName, hostsHref } from '../inventory/common.js?v=0.5.0';
+import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.5.0';
+import { connectionSection } from './settings.js?v=0.5.0';
+import { loadModules } from './status.js?v=0.5.0';
 
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 
@@ -136,7 +136,7 @@ export async function modulesView() {
     return h('section', { class: 'card' }, h('h2', { id }, `${tx(m.name)} ${m.version}`),
       h('p', {}, t('modules.fields'), ' ', m.fields.map(f => tx(f.label)).join(', ')),
       table(id, [t('modules.command'), t('modules.rights'), t('modules.when')], m.commands.map(c => h('tr', {}, h('th', { scope: 'row' }, h('code', {}, c.run)), h('td', {}, t(c.root ? 'modules.root' : 'modules.normal')),
-        h('td', {}, [c.system ? t('modules.system', { name: c.system }) : null, c.after ? t('modules.after', { command: m.commands.find(o => o.id === c.after).run }) : null].filter(Boolean).join(', ') || t('modules.always'))))));
+        h('td', {}, [c.system ? t('modules.system', { name: c.system }) : null, c.after ? t('modules.after', { command: m.commands.find(o => o.id === c.after).run }) : null, c.with ? t('modules.with', { command: m.commands.find(o => o.id === c.with).run }) : null].filter(Boolean).join(', ') || t('modules.always'))))));
   }), root.length ? h('section', { class: 'card' }, h('h2', {}, t('modules.sudo_title')), h('p', {}, t('modules.sudo_help')), copyBox(t('modules.sudo_rule'), `serverinventar ALL=(root) NOPASSWD: ${paths.join(', ')}`)) : null,
   h('p', {}, h('a', { class: 'btn', href: '#/hosts' }, t('host.back'))));
 }

@@ -24,8 +24,10 @@ import (
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
+	"github.com/mtsonline/serverinventory/internal/notice"
 	"github.com/mtsonline/serverinventory/internal/plugin"
 	"github.com/mtsonline/serverinventory/internal/push"
+	"github.com/mtsonline/serverinventory/internal/warn"
 )
 
 const (
@@ -46,6 +48,8 @@ type Server struct {
 	Push       *push.Service
 	Inventory  *inventory.Service
 	Connect    *connect.Service
+	Warn       *warn.Service
+	Notice     *notice.Service
 	Directory  *directory.Service // sync with LDAP (nil: off)
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
@@ -144,6 +148,8 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/v1/groups/{gid}", s.fresh(s.deleteGroup))
 	s.inventoryRoutes(h)
 	s.connectRoutes(h)
+	s.warnRoutes(h)
+	s.noticeRoutes(h)
 	s.routes = append(s.routes, "GET /api/v1/openapi.json")
 	m.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -508,16 +514,14 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
 	if p == nil {
 		return apperr.Unauthorized("err.login_needed")
 	}
-	var in struct { // missing booleans stay unchanged
+	var in struct { // a missing time zone stays unchanged
 		Name, Lang string
-		NotifyMail *bool   `json:"notify_mail"`
-		NotifyPush *bool   `json:"notify_push"`
 		TimeZone   *string `json:"time_zone"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	if err := s.Auth.UpdateProfile(r.Context(), p, auth.Profile{Name: in.Name, Lang: in.Lang, NotifyMail: in.NotifyMail, NotifyPush: in.NotifyPush, TimeZone: in.TimeZone}); err != nil {
+	if err := s.Auth.UpdateProfile(r.Context(), p, auth.Profile{Name: in.Name, Lang: in.Lang, TimeZone: in.TimeZone}); err != nil {
 		return err
 	}
 	return writeJSON(w, 200, map[string]bool{"ok": true})

@@ -1,11 +1,11 @@
 // Logging in: mail link, passkey, OpenID Connect, reverse proxy; the offers after the first login.
-import { h, field, setFieldError, announce, dialog } from '../dom.js?v=0.4.0';
-import { get, post, ApiError } from '../api.js?v=0.4.0';
-import { t, lang } from '../i18n.js?v=0.4.0';
-import { state, main, app, goto, refreshMe, APP_VERSION } from '../state.js?v=0.4.0';
-import { page, errBox, formError, onLogin } from '../ui.js?v=0.4.0';
-import * as passkey from '../passkey.js?v=0.4.0';
-import * as notify from '../notify.js?v=0.4.0';
+import { h, field, setFieldError, announce, dialog } from '../dom.js?v=0.5.0';
+import { get, post, ApiError } from '../api.js?v=0.5.0';
+import { t, lang } from '../i18n.js?v=0.5.0';
+import { state, main, app, goto, refreshMe, APP_VERSION } from '../state.js?v=0.5.0';
+import { page, errBox, formError, onLogin } from '../ui.js?v=0.5.0';
+import * as passkey from '../passkey.js?v=0.5.0';
+import * as notify from '../notify.js?v=0.5.0';
 
 /** Text of a login button: set by an admin per language, else the default. */
 export function loginLabel(kind) {
@@ -120,7 +120,7 @@ async function offerPasskey() {
  *  account, never again (afterwards only in the profile). */
 export async function offerPush() {
   const me = state.me;
-  if (!me || me.push_asked || !me.notify_push || !notify.supported() || Notification.permission !== 'default' || document.querySelector('dialog[open]')) return;
+  if (!me || me.push_asked || !notify.supported() || Notification.permission !== 'default' || document.querySelector('dialog[open]')) return;
   me.push_asked = true;
   try { await post('/me/push-asked'); } catch { return; }
   const err = errBox();

@@ -1,11 +1,11 @@
 // What the collector found out about one server: result of the check, host key, data, history.
-import { h, announce } from '../dom.js?v=0.4.0';
-import { get, post } from '../api.js?v=0.4.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.4.0';
-import { errBox, formError } from '../ui.js?v=0.4.0';
-import { facts } from '../inventory/notes.js?v=0.4.0';
-import { stateBadge, value } from './common.js?v=0.4.0';
-import { decideDialog } from './keys.js?v=0.4.0';
+import { h, announce } from '../dom.js?v=0.5.0';
+import { get, post } from '../api.js?v=0.5.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.5.0';
+import { errBox, formError } from '../ui.js?v=0.5.0';
+import { facts } from '../inventory/notes.js?v=0.5.0';
+import { stateBadge, value } from './common.js?v=0.5.0';
+import { decideDialog } from './keys.js?v=0.5.0';
 
 let modules = null;
 /** What the check modules declare: names of fields, their types, the commands. */
@@ -40,7 +40,7 @@ function keys(s, x) {
 }
 
 /** The part of the page of server x that is drawn again when a check has ended. */
-export function statusSections(x, path, first, mods, comments) {
+export function statusSections(x, path, first, mods, comments, onDone) {
   const box = h('div', { class: 'stack' });
   const err = errBox();
   let timer = null;
@@ -56,6 +56,7 @@ export function statusSections(x, path, first, mods, comments) {
         if (busy(s) && Date.now() < until) return poll(until);
         if (document.querySelector('dialog[open]')) return poll(until); // do not draw behind a dialog
         draw(s);
+        if (!busy(s)) onDone();
         if (!busy(s)) announce(`${t('check.finished')} ${t(`check.state_${s.state}`)}`);
       } catch (e) { formError(err, e); }
     }, 1500);

@@ -14,6 +14,14 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
   gemeinsam ändern, als CSV exportieren. Tabelle oder Karten mit wählbaren Spalten; der Filter steht in der Adresse und
   lässt sich als Lesezeichen speichern. Zu einem Netz gehört ein Server von selbst über seine IP-Adresse (IPv4 und IPv6).
   Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
+- **Fehlende Updates:** apt, dnf, yum, zypper, apk und pacman, mit Sicherheitsupdates, zurückgehaltenen Paketen, nötigem
+  Neustart und dem Stand der Paketliste. Fehlt die Liste, steht das dort und nie „aktuell“.
+- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Updates, Neustart, vollen Dateisystemen, geänderten Host-Keys,
+  Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
+  Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
+- **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
+  auf Geräten (Web Push), per Mail sofort oder als Tagesübersicht, je Person und Stufe. Vieles auf einmal kommt gesammelt.
+  Steht der Sammler still, meldet das die Webanwendung.
 - **Systemdaten über SSH:** Betriebssystem, Kernel, Prozessor, Speicher, Dateisysteme, Netzwerkadressen und mehr, mit
   Verlauf der Änderungen. Es werden nur Lesebefehle ausgeführt, die in einem Manifest stehen; die App zeigt sie alle
   samt passender sudo-Regel. Was nicht lesbar war, ist gekennzeichnet und behält den letzten Wert.
@@ -48,7 +56,7 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
   Zugänge verschlüsseln, aber nicht lesen (HPKE mit X-Wing, also auch gegen künftige Quantencomputer).
 - **Protokoll:** wer wann was geändert hat (vorher und nachher) und welche Mails an wen gingen, mit Filtern und CSV.
   Auch das Einsehen wird protokolliert.
-- **Mitteilungen** per Mail und auf Geräten (Web Push), **Mailvorlagen**, Name, Logo und Farben (mit Kontrastprüfung).
+- **Mailvorlagen,** Name, Logo und Farben (mit Kontrastprüfung).
 - **Datenschutz:** eigene Daten herunterladen, Konto löschen, einstellbare Aufbewahrungsfristen.
 - **API** unter `/api/v1` mit API-Schlüsseln, beschrieben in `/api/v1/openapi.json` und [docs/api.md](docs/api.md).
 

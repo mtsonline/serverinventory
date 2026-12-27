@@ -1,21 +1,25 @@
 // The pages of the inventory in the menu, and who may open them.
-import { h } from '../dom.js?v=0.4.0';
-import { t } from '../i18n.js?v=0.4.0';
-import { state } from '../state.js?v=0.4.0';
-import { page, onLogin } from '../ui.js?v=0.4.0';
-import { VIEW, canSomewhere, seesContacts } from './common.js?v=0.4.0';
-import { hostsView } from './hosts.js?v=0.4.0';
-import { hostView } from './host.js?v=0.4.0';
-import { areasView, areaView } from './areas.js?v=0.4.0';
-import { seesConnections, mayTrust, mayScan } from '../connect/common.js?v=0.4.0';
-import { connectionsView, modulesView } from '../connect/connections.js?v=0.4.0';
-import { foundView } from '../connect/scan.js?v=0.4.0';
-import { keysView } from '../connect/keys.js?v=0.4.0';
-import { contactsView } from './contacts.js?v=0.4.0';
+import { h } from '../dom.js?v=0.5.0';
+import { t } from '../i18n.js?v=0.5.0';
+import { state } from '../state.js?v=0.5.0';
+import { page, onLogin } from '../ui.js?v=0.5.0';
+import { VIEW, canSomewhere, seesContacts } from './common.js?v=0.5.0';
+import { hostsView } from './hosts.js?v=0.5.0';
+import { hostView } from './host.js?v=0.5.0';
+import { areasView, areaView } from './areas.js?v=0.5.0';
+import { seesConnections, mayTrust, mayScan } from '../connect/common.js?v=0.5.0';
+import { connectionsView, modulesView } from '../connect/connections.js?v=0.5.0';
+import { foundView } from '../connect/scan.js?v=0.5.0';
+import { keysView } from '../connect/keys.js?v=0.5.0';
+import { seesWarnings } from '../warn/common.js?v=0.5.0';
+import { warningsView } from '../warn/list.js?v=0.5.0';
+import { seesNotices, noticesView } from '../warn/notices.js?v=0.5.0';
+import { rulesView } from '../warn/rules.js?v=0.5.0';
+import { contactsView } from './contacts.js?v=0.5.0';
 
 const views = () => canSomewhere(VIEW);
 /** Names of the pages the logged-in person may open. */
-export const inventoryPages = () => [...(views() ? ['hosts', 'networks', 'lists'] : []), ...(seesContacts() ? ['contacts'] : []),
+export const inventoryPages = () => [...(seesNotices() ? ['notices'] : []), ...(seesWarnings() ? ['warnings'] : []), ...(views() ? ['hosts', 'networks', 'lists'] : []), ...(seesContacts() ? ['contacts'] : []),
   ...(mayScan() ? ['found'] : []), ...(seesConnections() ? ['connections'] : []), ...(mayTrust() ? ['hostkeys'] : [])];
 
 const guard = (allowed, fn) => (...args) => {
@@ -32,6 +36,9 @@ export const inventoryRoutes = [
   [/^#\/connections$/, guard(seesConnections, connectionsView)],
   [/^#\/found(?:\?(.*))?$/, guard(mayScan, foundView)],
   [/^#\/hostkeys$/, guard(mayTrust, keysView)],
+  [/^#\/notices(?:\?(.*))?$/, guard(seesNotices, noticesView)],
+  [/^#\/warnings(?:\?(.*))?$/, guard(seesWarnings, warningsView)],
+  [/^#\/warning-rules$/, guard(seesWarnings, rulesView)],
   [/^#\/modules$/, guard(views, modulesView)],
   [/^#\/contacts$/, guard(seesContacts, contactsView)],
 ];
