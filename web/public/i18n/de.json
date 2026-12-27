@@ -1931,6 +1931,7 @@
  "unread.incomplete": "Nicht alles war lesbar.",
  "unread.last": "Angezeigt ist der letzte bekannte Wert.",
  "unread.needs_root": "Nicht lesbar: braucht root-Rechte.",
+ "unread.no_tool": "Nicht lesbar: Auf dem Server fehlt ein Programm, das dafür nötig ist (nice, find oder stat).",
  "unread.old_program": "Nicht lesbar: Das Programm der Außenstelle hat eine andere Version und kennt diese Abfrage nicht. Aktualisiere es dort.",
  "unread.part_root": "Nicht alles war lesbar: Der Rest braucht root-Rechte.",
  "unread.partly": "Angezeigt ist, was gelesen werden konnte.",

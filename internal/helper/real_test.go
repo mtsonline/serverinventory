@@ -166,7 +166,7 @@ func TestRealService(t *testing.T) {
 	}
 	finished(1)
 	mu.Lock()
-	if len(reports) != len(probe.Manifests()) {
+	if len(reports) != len(probe.Manifests())-1 || reports["files"] { // no folder is watched here
 		t.Errorf("reports: %v", reports)
 	}
 	done = 0
