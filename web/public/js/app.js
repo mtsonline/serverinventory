@@ -157,6 +157,8 @@ const routes = [
   [/^#\/about$/, aboutView],
 ];
 
+let started = 0, shown = 0; // pages asked for, and the newest one drawn
+
 async function route() {
   if (location.hash === '#main') { history.replaceState(null, '', '#/'); } // old skip-link address
   if (update.pending && !document.querySelector('dialog[open]:not(#menu)')) return applyUpdate(); // a new version waits: load it with the new page
@@ -166,10 +168,14 @@ async function route() {
   for (const [re, fn] of routes) {
     const m = hash.match(re);
     if (m) {
+      const mine = ++started;
       try { await fn(...m.slice(1)); } catch (e) { showError(e); }
+      if (mine < shown) return route(); // a slow page came after the one opened since: draw the current one again
+      shown = mine;
       return;
     }
   }
+  shown = ++started;
   page(t('notfound.title'), h('p', {}, t('notfound.text')));
 }
 

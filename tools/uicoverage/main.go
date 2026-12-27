@@ -1,7 +1,7 @@
 // Command uicoverage checks that the browser test
 // uses every API route that has a way in the interface. The browser test
 // records the API requests the pages send (method, path, status); this
-// command maps them to the routes registered in internal/server/server.go
+// command maps them to the routes registered in internal/server
 // with the same patterns and compares.
 //
 // A route counts as covered when the interface got a successful answer
@@ -24,10 +24,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/mtsonline/serverinventory/internal/server"
 )
 
 // Request is one API request recorded by the browser test.
@@ -39,41 +40,26 @@ type Request struct {
 
 func main() {
 	reqFile := flag.String("requests", "/tmp/ui-requests.json", "requests recorded by the browser test")
-	server := flag.String("server", "internal/server/server.go", "file that registers the routes")
 	apiOnly := flag.String("api-only", "tools/uicoverage/api-only.txt", "routes without a way in the interface, with reason")
 	missingFile := flag.String("missing", "tools/uicoverage/ui-missing.txt", "routes not covered yet")
 	write := flag.Bool("write", false, "write the missing list with the routes not covered (creates it, afterwards only shrinks it)")
 	flag.Parse()
-	if err := run(*reqFile, *server, *apiOnly, *missingFile, *write, os.Stdout); err != nil {
+	if err := run(*reqFile, Routes(), *apiOnly, *missingFile, *write, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "uicoverage:", err)
 		os.Exit(1)
 	}
 }
 
-var routeRE = regexp.MustCompile(`"((?:GET|POST|PUT|DELETE) /api/v1/[^"]*)"`)
-
-// Routes returns the API routes registered in the server source.
-func Routes(src string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, m := range routeRE.FindAllStringSubmatch(src, -1) {
-		if !seen[m[1]] {
-			seen[m[1]] = true
-			out = append(out, m[1])
-		}
-	}
-	slices.Sort(out)
-	return out
+// Routes returns the API routes the server registers.
+func Routes() []string {
+	s := &server.Server{}
+	s.Handler()
+	return slices.Sorted(slices.Values(s.Routes()))
 }
 
-func run(reqFile, serverFile, apiOnlyFile, missingFile string, write bool, out io.Writer) error {
-	src, err := os.ReadFile(serverFile) // #nosec G304 -- path given by the developer or the CI
-	if err != nil {
-		return err
-	}
-	routes := Routes(string(src))
+func run(reqFile string, routes []string, apiOnlyFile, missingFile string, write bool, out io.Writer) error {
 	if len(routes) < 30 {
-		return fmt.Errorf("only %d routes found in %s", len(routes), serverFile)
+		return fmt.Errorf("only %d routes found", len(routes))
 	}
 	b, err := os.ReadFile(reqFile) // #nosec G304 -- path given by the developer or the CI
 	if err != nil {

@@ -2,7 +2,7 @@
 import { h, field, announce, dialog, uid } from '../dom.js?v=0.2.0';
 import { api, get, post, put, del, ApiError } from '../api.js?v=0.2.0';
 import { t, fmtDate, deviceZone } from '../i18n.js?v=0.2.0';
-import { state, refreshMe, goto } from '../state.js?v=0.2.0';
+import { state, app, refreshMe, goto } from '../state.js?v=0.2.0';
 import { page, errBox, formError, confirmDialog, fold, download, onLogin } from '../ui.js?v=0.2.0';
 import { VIEW_KEY, viewSetting, applyView, appView } from '../appview.js?v=0.2.0';
 import * as passkey from '../passkey.js?v=0.2.0';
@@ -19,7 +19,7 @@ export async function profile() {
   const err = errBox();
   const form = fold('data', t('profile.data'), h('form', { onsubmit: async (ev) => {
     ev.preventDefault();
-    try { await put('/me', { name: name.value, lang: lng.value, time_zone: tz.value }); await refreshMe(); announce(t('saved')); profile(); } catch (e) { formError(err, e); }
+    try { await put('/me', { name: name.value, lang: lng.value, time_zone: tz.value }); await refreshMe(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
   } }, h('p', {}, t('profile.email', { email: state.me.email })),
     state.me.username ? h('p', {}, t('profile.username', { name: state.me.username })) : null,
   field(t('profile.name'), name), field(t('profile.lang'), lng), field(t('profile.zone'), tz, { help: t('profile.zone_help') }), err, h('button', { class: 'btn primary', type: 'submit' }, t('save'))));
@@ -71,11 +71,11 @@ export async function profile() {
   const pkName = h('input', { type: 'text', maxlength: '100', value: '' });
   const pk = fold('passkey', t('passkey.title'), h('p', {}, t('passkey.text')),
     keys.length ? h('ul', {}, keys.map(k => h('li', {}, `${k.name || t('passkey.unnamed')} – ${t('passkey.created', { date: fmtDate(k.created_at) })} `,
-      h('button', { class: 'btn small danger', onclick: () => confirmDialog(t('passkey.delete_title'), t('passkey.delete_text'), t('delete'), async () => { await del(`/me/passkeys/${k.id}`); profile(); }) },
+      h('button', { class: 'btn small danger', onclick: () => confirmDialog(t('passkey.delete_title'), t('passkey.delete_text'), t('delete'), async () => { await del(`/me/passkeys/${k.id}`); app.route(); }) },
         t('delete'), h('span', { class: 'sr-only' }, ` ${k.name || t('passkey.unnamed')}`))))) : h('p', { class: 'notice' }, t('passkey.none')),
     passkey.supported() ? [field(t('passkey.name'), pkName, { help: t('passkey.name_help') }), pkErr,
       h('button', { class: 'btn primary', onclick: async () => {
-        try { await passkey.register(pkName.value); announce(t('passkey.added')); profile(); } catch (e) { formError(pkErr, e instanceof ApiError ? e : new ApiError(0, 'passkey', 'err.passkey')); }
+        try { await passkey.register(pkName.value); announce(t('passkey.added')); app.route(); } catch (e) { formError(pkErr, e instanceof ApiError ? e : new ApiError(0, 'passkey', 'err.passkey')); }
       } }, t('passkey.add'))] : h('p', {}, t('passkey.unsupported')));
 
   const apiKeys = await get('/me/apikeys');
@@ -83,7 +83,7 @@ export async function profile() {
   const akErr = errBox();
   const ak = fold('apikey', t('apikey.title'), h('p', {}, t('apikey.text')),
     apiKeys.length ? h('ul', {}, apiKeys.map(k => h('li', {}, `${k.name} – ${t('passkey.created', { date: fmtDate(k.created_at) })} `,
-      h('button', { class: 'btn small danger', onclick: () => confirmDialog(t('apikey.delete_title'), t('apikey.delete_text'), t('delete'), async () => { await del(`/me/apikeys/${k.id}`); profile(); }) },
+      h('button', { class: 'btn small danger', onclick: () => confirmDialog(t('apikey.delete_title'), t('apikey.delete_text'), t('delete'), async () => { await del(`/me/apikeys/${k.id}`); app.route(); }) },
         t('delete'), h('span', { class: 'sr-only' }, ` ${k.name}`))))) : null,
     field(t('apikey.name'), akName), akErr,
     h('button', { class: 'btn', onclick: async () => {
@@ -91,7 +91,7 @@ export async function profile() {
         const r = await post('/me/apikeys', { name: akName.value });
         const out = h('input', { type: 'text', readonly: true, value: r.token });
         const dlg = dialog(t('apikey.created_title'), [h('p', {}, t('apikey.created_text')), field(t('apikey.token'), out)],
-          [h('button', { class: 'btn primary', onclick: () => { dlg.close(); profile(); } }, t('close'))]);
+          [h('button', { class: 'btn primary', onclick: () => { dlg.close(); app.route(); } }, t('close'))]);
         out.select();
       } catch (e) { formError(akErr, e); }
     } }, t('apikey.create')));

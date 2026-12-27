@@ -304,6 +304,28 @@ test('comments, responsible people and rights for one area', async ({ page, brow
   await confirm(page);
   await expect(page.getByText('Dora (dora@example.com): Datenbank-Team')).toBeVisible();
 
+  // the same at a server and a list; and changing what is entered at a network and a server
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await dialog(page).getByLabel('Beschreibung').fill('Nur für Datenbanken');
+  await confirm(page);
+  await expect(page.locator('.facts').first()).toContainText('Nur für Datenbanken');
+  await page.getByRole('link', { name: '1 Server von Datenbanken' }).click();
+  await page.getByRole('link', { name: 'db1' }).click();
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await dialog(page).getByLabel('Beschreibung').fill('Hauptdatenbank');
+  await confirm(page);
+  await expect(page.locator('.facts').first()).toContainText('Hauptdatenbank');
+  await page.getByRole('button', { name: 'Rechte ändern' }).click();
+  await dialog(page).getByRole('button', { name: 'Eintrag hinzufügen' }).click();
+  await dialog(page).getByLabel('Person oder Gruppe').selectOption({ label: 'Dora (dora@example.com)' });
+  await confirm(page);
+  await expect(page.getByText('Dora (dora@example.com): Datenbank-Team')).toBeVisible();
+  await page.goto('/' + new URL(listURL).hash);
+  await page.getByRole('button', { name: 'Rechte ändern' }).click();
+  await dialog(page).getByRole('button', { name: 'Eintrag hinzufügen' }).click(); // left empty: counts as no entry
+  await saves(page, listURL.replace(/.*#/, '') + '/access', () => confirm(page));
+  await expect(page.getByText('Niemand hat eine Rolle nur hierfür.')).toBeVisible();
+
   const dora = await newPage(browser);
   await loginByCommand(dora, 'dora@example.com');
   await dora.getByRole('dialog', { name: 'Mitteilungen erlauben?' }).getByRole('button', { name: 'Nein, danke' }).click({ timeout: 2000 }).catch(() => {});
