@@ -108,6 +108,11 @@ func TestOutpost(t *testing.T) {
 			t.Fatalf("wrong code: %v", err)
 		}
 	}
+	f.late(`UPDATE outposts SET code_expires_at=now() - interval '1 second'`)
+	if _, err := o.Join(t.Context(), code); err == nil {
+		t.Fatal("the code works after its time")
+	}
+	code = f.outpostCode(o)
 	if name, err := o.Join(t.Context(), code); err != nil || name != "Branch" {
 		t.Fatalf("%s %v", name, err)
 	}

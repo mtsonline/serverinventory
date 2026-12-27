@@ -80,6 +80,14 @@ func (f *field) code(in map[string]any) string {
 	return c.Code
 }
 
+// late changes the database as if time had passed.
+func (f *field) late(sql string) {
+	f.e.t.Helper()
+	if _, err := f.e.pool.Exec(f.e.t.Context(), sql); err != nil {
+		f.e.t.Fatal(err)
+	}
+}
+
 func (f *field) join(h *playedHelper, code string) {
 	f.e.t.Helper()
 	if err := h.Join(f.e.t.Context(), code); err != nil {
@@ -110,6 +118,9 @@ func TestHelper(t *testing.T) {
 	h := f.helperFor("inside")
 	refused(t, h.Join(t.Context(), old), "err.helper_code_used")
 	refused(t, h.Join(t.Context(), "sic_wrong"), "err.helper_code_used")
+	f.late(`UPDATE helper_codes SET expires_at=now() - interval '1 second'`)
+	refused(t, h.Join(t.Context(), code), "err.helper_code_used")
+	code = f.code(map[string]any{"host_id": id})
 	f.join(h, code)
 	refused(t, f.helperFor("x").Join(t.Context(), code), "err.helper_code_used")
 	if n := f.e.count(`SELECT count(*) FROM helpers WHERE token_hash::text LIKE '%' || $1 || '%' OR code_name LIKE '%sih_%'`, h.Token); n != 0 {

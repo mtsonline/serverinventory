@@ -24,11 +24,9 @@ func main() {
 		log.Fatal(err)
 	}
 	o := &helper.Outpost{OutpostState: helper.OutpostState{Server: os.Args[1], Networks: networks, Ports: ports}, Dir: dir, Version: "e2e", Client: client}
-	name, err := o.Join(context.Background(), os.Args[2])
-	if err != nil {
+	if _, err := o.Join(context.Background(), os.Args[2]); err != nil {
 		log.Fatal(err)
 	}
-	log.Println("outpost", name)
 	err = o.Run(context.Background())
 	_ = os.RemoveAll(dir)
 	log.Fatal(err)

@@ -25,6 +25,7 @@ const SHELL = [
   'js/connect/connections.js',
   'js/connect/helpers.js',
   'js/connect/keys.js',
+  'js/connect/outposts.js',
   'js/connect/scan.js',
   'js/connect/settings.js',
   'js/connect/status.js',
