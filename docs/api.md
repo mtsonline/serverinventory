@@ -325,10 +325,11 @@ curl -sf -H "$H" "$B/updates/export.csv?sep=semicolon"
 curl -sf -H "$H" "$B/me"                                         # layout: was für diese Person gilt, samt ihren Ansichten
 curl -sf -H "$H" -X POST "$B/views" -d '{"name":"Kritisch","kind":"hosts","query":"level=critical&view=cards","shared":true}'
 curl -sf -H "$H" -X PUT "$B/me/layout" -d '{"start":"view:critical","tiles":[{"type":"number","view":"new"},{"type":"share","view":"hosts","by":"os","rows":8}]}'
-curl -sf -H "$H" -X POST "$B/me/reports" -d '{"view":"new","rhythm":"weekly","day":1,"hour":7,"skip_empty":true}'
-curl -sf -H "$H" -X POST "$B/me/reports/$ID/send"                 # sofort senden
+REPORT=$(curl -sf -H "$H" -X POST "$B/me/reports" -d '{"view":"new","rhythm":"weekly","day":1,"hour":7,"skip_empty":true}' | jq .id)
+curl -sf -H "$H" -X POST "$B/me/reports/$REPORT/send"             # sofort senden
+ROLE=$(curl -sf -H "$H" "$B/roles" | jq '.[0].id')
 curl -sf -H "$H" -X POST "$B/presets" -d "{\"role_id\":$ROLE,\"fixed\":true,\"settings\":{\"pages\":[\"hosts\",\"sites\"]}}"  # nur Admins
-curl -sf -H "$H" "$B/presets/preview?user=$ID"                   # nur Admins: was diese Person sieht
+curl -sf -H "$H" "$B/presets/preview?user=1"                     # nur Admins: was diese Person sieht
 ```
 
 - `query` ist, was in der Adresse der Liste steht: Filter, `sort`, `view`, `group`, `columns`, `limit`.
