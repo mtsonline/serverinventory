@@ -297,7 +297,6 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await expect(row(/Paketliste veraltet/)).toContainText('Hard');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'server with warnings');
-  await page.screenshot({ path: '/tmp/w1.png' });
   await row(/Sicherheitsupdates/).getByRole('button', { name: /^Bestätigen/ }).click();
   await dialog(page).getByLabel('Grund oder Hinweis').fill('am Montag');
   await checkA11y(page, 'acknowledge a warning');
@@ -316,7 +315,6 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await expect(page.getByRole('row', { name: /Paketliste veraltet/ }).first()).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'warnings');
-  await page.screenshot({ path: '/tmp/w2.png', fullPage: true });
   await page.getByRole('button', { name: 'Alle auswählen' }).click();
   await page.getByRole('button', { name: 'Ausgewählte stummschalten' }).click();
   await dialog(page).getByRole('button', { name: 'Stummschalten' }).click();
@@ -335,7 +333,6 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await page.getByRole('link', { name: 'Schwellen für Warnungen' }).click();
   await h1(page, 'Schwellen für Warnungen');
   await checkA11y(page, 'thresholds');
-  await page.screenshot({ path: '/tmp/w3.png', fullPage: true });
   const rule = page.getByRole('row', { name: /^Dateisystem fast voll/ });
   await rule.getByRole('button', { name: /^Bearbeiten/ }).click();
   await dialog(page).getByLabel('Soft').fill('99');
@@ -389,7 +386,6 @@ test('messages: read, done, and how they come', async ({ page }) => {
   const first = page.getByRole('row', { name: /Paketliste veraltet auf ssh1/ }).last();
   await expect(first).toContainText('(ungelesen)');
   await checkA11y(page, 'messages');
-  await page.screenshot({ path: '/tmp/n1.png', fullPage: true });
   await first.getByRole('button', { name: /^Gelesen/ }).click();
   await expect(first).not.toContainText('(ungelesen)');
   await first.getByRole('button', { name: /^Wieder ungelesen/ }).click();
@@ -454,7 +450,6 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(row(/^app\.example\.com/)).toContainText('http://127.0.0.1:3000');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'websites');
-  await page.screenshot({ path: '/tmp/s1.png', fullPage: true });
   await page.getByLabel('Art der Webseite', { exact: true }).selectOption('wordpress');
   await expect(row(/^app\.example\.com/)).toHaveCount(0);
   await page.getByLabel('Version', { exact: true }).selectOption('6.8');
@@ -489,7 +484,6 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(card(page, 'Zuständig')).toContainText('Webteam');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'website');
-  await page.screenshot({ path: '/tmp/s2.png', fullPage: true });
 
   // the applications, and which servers have which version
   await menu(page, 'Anwendungen');
@@ -497,7 +491,6 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(row(/^nginx/).first()).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'applications');
-  await page.screenshot({ path: '/tmp/s3.png', fullPage: true });
   await card(page, 'Alle Versionen').getByRole('row', { name: /^WordPress/ }).getByRole('link').click();
   await h1(page, 'Server');
   await expect(page.getByRole('link', { name: 'ssh3', exact: true })).toBeVisible();
@@ -592,7 +585,6 @@ test('containers: state, flaws, newer image, what is inside, forget', async ({ p
   await expect(row(/^tool/)).toContainText('Stand unbekannt');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'containers');
-  await page.screenshot({ path: '/tmp/c1.png', fullPage: true });
   await page.getByLabel('Riskante Einstellungen', { exact: true }).selectOption('any');
   await expect(row(/^web/)).toHaveCount(0);
   await expect(row(/^tool/)).toBeVisible();
@@ -612,9 +604,13 @@ test('containers: state, flaws, newer image, what is inside, forget', async ({ p
   await dialog(page).getByLabel('Kommentar').fill('wird montags erneuert');
   await confirm(page);
   await expect(card(page, 'Angaben')).toContainText('wird montags erneuert');
+  await card(page, 'Zuständig').getByRole('button', { name: 'Zuständige ändern' }).click();
+  await dialog(page).getByRole('button', { name: /hinzufügen/ }).click();
+  await dialog(page).getByRole('combobox').last().selectOption({ label: 'Webteam' });
+  await confirm(page);
+  await expect(card(page, 'Zuständig')).toContainText('Webteam');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'container');
-  await page.screenshot({ path: '/tmp/c2.png', fullPage: true });
   await card(page, 'Im Container').getByRole('link', { name: 'nginx' }).click();
   await h1(page, 'nginx');
   await expect(card(page, 'Angaben').getByRole('link', { name: 'web', exact: true })).toBeVisible();
@@ -652,7 +648,6 @@ test('containers: state, flaws, newer image, what is inside, forget', async ({ p
   await expect(row(/^tool/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await checkA11y(page, 'containers, small and dark');
-  await page.screenshot({ path: '/tmp/c3.png', fullPage: true });
   await row(/^tool/).getByRole('link', { name: 'tool', exact: true }).click();
   await h1(page, 'tool');
   await expect(card(page, 'Angaben')).toContainText('privilegiert');

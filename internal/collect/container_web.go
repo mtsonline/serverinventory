@@ -98,7 +98,7 @@ func configLines(archive, folder string, line *regexp.Regexp) string {
 		if err != nil {
 			return b.String()
 		}
-		name := path.Join(folder, h.Name)
+		name := path.Join(folder, h.Name) // #nosec G305 -- only compared, no file is written
 		if !strings.HasPrefix(name, folder+"/") || strings.ContainsAny(name, "\r\n:") {
 			continue
 		}
@@ -106,7 +106,7 @@ func configLines(archive, folder string, line *regexp.Regexp) string {
 		case tar.TypeSymlink:
 			to := h.Linkname
 			if !path.IsAbs(to) {
-				to = path.Join(path.Dir(name), to)
+				to = path.Join(path.Dir(name), to) // #nosec G305 -- only compared, no file is written
 			}
 			b.WriteString(name + ":" + linked + clean(to, maxText) + "\n")
 		case tar.TypeReg:
