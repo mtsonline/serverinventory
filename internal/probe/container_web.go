@@ -1,4 +1,4 @@
-package collect
+package probe
 
 import (
 	"archive/tar"
@@ -108,7 +108,7 @@ func configLines(archive, folder string, line *regexp.Regexp) string {
 			if !path.IsAbs(to) {
 				to = path.Join(path.Dir(name), to) // #nosec G305 -- only compared, no file is written
 			}
-			b.WriteString(name + ":" + linked + clean(to, maxText) + "\n")
+			b.WriteString(name + ":" + linked + Clean(to, maxText) + "\n")
 		case tar.TypeReg:
 			text, err := io.ReadAll(io.LimitReader(r, 1<<20))
 			if err != nil {

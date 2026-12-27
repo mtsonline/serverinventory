@@ -1,4 +1,4 @@
-package collect
+package probe
 
 import (
 	"crypto/x509"

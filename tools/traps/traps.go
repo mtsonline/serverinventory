@@ -610,10 +610,10 @@ var traps = []trap{
 	},
 	{
 		ID: "command.unregistered", About: "a command that is not in the manifest is executed",
-		File: "internal/collect/ssh.go",
-		Old:  "\tif !ok {\n\t\treturn answer{}, errors.New(\"collect: command",
-		New:  "\tif !ok && m == nil {\n\t\treturn answer{}, errors.New(\"collect: command",
-		Pkg:  "./internal/collect/", Tests: "^TestLine$",
+		File: "internal/probe/module.go",
+		Old:  "\tif i < 0 {\n\t\treturn Order{}, ",
+		New:  "\tif i = max(i, 0); m == nil {\n\t\treturn Order{}, ",
+		Pkg:  "./internal/probe/", Tests: "^TestOrder$",
 	},
 	{
 		ID: "collector.key-lost", About: "a missing key file is replaced although credentials are stored for it",
@@ -708,17 +708,17 @@ var traps = []trap{
 	},
 	{
 		ID: "collect.values", About: "what a server answers gets into a command without the strict form",
-		File: "internal/collect/module.go",
+		File: "internal/probe/module.go",
 		Old:  `pathValue.MatchString(s) && !slices.Contains(strings.Split(s, "/"), "..")`,
 		New:  `s != ""`,
-		Pkg:  "./internal/collect/", Tests: "^TestValues$",
+		Pkg:  "./internal/probe/", Tests: "^TestValues$",
 	},
 	{
 		ID: "wordpress.partly", About: "a part of the files counts as a whole WordPress",
-		File: "internal/collect/wordpress.go",
+		File: "internal/probe/wordpress.go",
 		Old:  "\tif !complete {",
 		New:  "\tif !complete && false {",
-		Pkg:  "./internal/collect/", Tests: "^TestWordPress$",
+		Pkg:  "./internal/probe/", Tests: "^TestWordPress$",
 	},
 	{
 		ID: "found.unread", About: "a website disappears because its configuration was not readable",
@@ -792,7 +792,7 @@ var traps = []trap{
 	},
 	{
 		ID: "wordpress.pending", About: "checksums that are still on their way count as failed",
-		File: "internal/collect/wordpress.go",
+		File: "internal/collect/checksums.go",
 		Old:  "coalesce(w.failed, false)",
 		New:  "w.tried_at IS NOT NULL AND w.files IS NULL",
 		Pkg:  srv, Tests: "^TestSlowChecksums$",
@@ -813,17 +813,17 @@ var traps = []trap{
 	},
 	{
 		ID: "containers.none", About: "containers that cannot be read count as gone",
-		File: "internal/collect/containers.go",
+		File: "internal/probe/containers.go",
 		Old:  "if len(ids) > 0 && len(seen) == 0 {",
 		New:  "if false {",
-		Pkg:  "./internal/collect/", Tests: "^TestContainerCommands$",
+		Pkg:  "./internal/probe/", Tests: "^TestContainerCommands$",
 	},
 	{
 		ID: "containers.unread", About: "without the right to ask Docker there seem to be no containers",
-		File: "internal/collect/containers.go",
+		File: "internal/probe/containers.go",
 		Old:  "\t\tif !ok {\n\t\t\tcomplete = false\n",
 		New:  "\t\tif !ok {\n",
-		Pkg:  "./internal/collect/", Tests: "^TestContainerCommands$",
+		Pkg:  "./internal/probe/", Tests: "^TestContainerCommands$",
 	},
 	{
 		ID: "containers.unknown", About: "a container nothing was compared for counts as without flaws",
@@ -841,10 +841,10 @@ var traps = []trap{
 	},
 	{
 		ID: "containers.stopped", About: "a stopped Podman container is shown with the configuration of its image",
-		File: "internal/collect/container_web.go",
+		File: "internal/probe/container_web.go",
 		Old:  "ownConfig.MatchString(mounts) {",
 		New:  "ownConfig.MatchString(mounts) && false {",
-		Pkg:  "./internal/collect/", Tests: "^TestStoppedPodman$",
+		Pkg:  "./internal/probe/", Tests: "^TestStoppedPodman$",
 	},
 	{
 		ID: "containers.off", About: "registries are asked although that is switched off",
@@ -855,9 +855,9 @@ var traps = []trap{
 	},
 	{
 		ID: "sudo.exact", About: "the rule for sudo allows more than the command",
-		File: "internal/collect/sudo.go",
+		File: "internal/probe/sudo.go",
 		Old:  "strings.ContainsRune(`.*+?()|[]{}^$\\,#`, r)",
 		New:  "strings.ContainsRune(`*+?()|[]{}^$\\,#`, r)",
-		Pkg:  "./internal/collect/", Tests: "^TestSudoRules$",
+		Pkg:  "./internal/probe/", Tests: "^TestSudoRules$",
 	},
 }

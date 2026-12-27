@@ -1,4 +1,4 @@
-package collect
+package probe
 
 import (
 	"fmt"
@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 func moduleOf(id string) *Module {
@@ -91,36 +90,6 @@ func TestRealContainers(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprint(env.Found, answers), "geheim") {
 		t.Error("read something that may be secret")
-	}
-}
-
-func TestRestartMarks(t *testing.T) {
-	at := func(hours int) time.Time { return time.Unix(int64(hours)*3600+1_800_000_000, 0) }
-	recent := func(m restartMarks) int64 { return m[len(m)-1][1] - m[0][1] }
-	var m restartMarks
-	step := func(what string, hours int, count int64, same, restarting bool, want int64) {
-		t.Helper()
-		if m = m.next(count, at(hours), same, restarting); recent(m) != want {
-			t.Errorf("%s: %d restarts, want %d (%v)", what, recent(m), want, m)
-		}
-	}
-	step("counted before anybody looked, and calm", 0, 40, false, false, 0)
-	step("one more", 5, 41, true, false, 1)
-	step("the first look is a day ago", 28, 43, true, false, 3)
-	step("calm for a day", 60, 43, true, false, 0)
-	step("started by hand, the counter begins anew", 61, 2, true, false, 2)
-	step("another container with the name", 62, 9, false, false, 9)
-	m = nil
-	step("found in a loop", 0, 12, false, true, 12)
-	for h := 1; h < 200; h++ {
-		want := int64(24)
-		if h < 24 { // with those from before it was found
-			want = int64(12 + h)
-		}
-		step("once an hour", h, int64(12+h), true, true, want)
-	}
-	if len(m) > 30 {
-		t.Errorf("%d marks are kept", len(m))
 	}
 }
 

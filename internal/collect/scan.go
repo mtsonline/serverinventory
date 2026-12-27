@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -304,7 +305,7 @@ func greeting(conn net.Conn) string {
 	if !strings.HasPrefix(l, "SSH-") {
 		return ""
 	}
-	return clean(strings.TrimSpace(l), 200)
+	return probe.Clean(strings.TrimSpace(l), 200)
 }
 
 var dnsName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_-]{0,62}\.?)+$`)

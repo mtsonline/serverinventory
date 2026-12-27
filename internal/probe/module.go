@@ -4,12 +4,13 @@
 //
 // What a host answers is not trusted: every answer has a limit in size and
 // time, is parsed strictly and is never executed or taken as HTML.
-package collect
+package probe
 
 import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -255,6 +256,14 @@ func register(raw []byte, parse Parse, lists Lists) {
 	modules = append(modules, &Module{Manifest: m, parse: parse, lists: lists})
 }
 
+// Find returns the module with this id, nil if there is none.
+func Find(id string) *Module {
+	if i := slices.IndexFunc(modules, func(m *Module) bool { return m.ID == id }); i >= 0 {
+		return modules[i]
+	}
+	return nil
+}
+
 // Manifests lists what all modules do, for the page that shows it.
 func Manifests() []Manifest {
 	out := []Manifest{}
@@ -264,17 +273,31 @@ func Manifests() []Manifest {
 	return out
 }
 
-func (m *Module) command(id string) (Command, bool) {
+// Order is a command that may be executed: only this package can make one,
+// from a manifest and values of the strict form.
+type Order struct{ cmd Command }
+
+// Command is what to execute, with the values in place.
+func (o Order) Command() Command { return o.cmd }
+
+func (m *Module) order(id string, values ...string) (Order, error) {
 	i := slices.IndexFunc(m.Commands, func(c Command) bool { return c.ID == id })
 	if i < 0 {
-		return Command{}, false
+		return Order{}, errors.New("probe: command " + m.ID + "/" + id + " is not registered")
 	}
-	return m.Commands[i], true
+	cmd := m.Commands[i]
+	if cmd.Each != "" {
+		if len(values) == 0 || slices.ContainsFunc(values, func(v string) bool { return !goodValue(v) }) {
+			return Order{}, errors.New("probe: command " + m.ID + "/" + id + ": bad value")
+		}
+		cmd.Run = fill(cmd.Run, values)
+	}
+	return Order{cmd}, nil
 }
 
-// clean makes text of a host safe to keep: valid UTF-8, no control
+// Clean makes text of a host safe to keep: valid UTF-8, no control
 // characters, at most n characters.
-func clean(s string, n int) string {
+func Clean(s string, n int) string {
 	s = strings.Map(func(r rune) rune {
 		if r == utf8.RuneError || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
@@ -336,7 +359,7 @@ func typed(kind string, options []Option, v any) (any, bool) {
 		if kind == "choice" {
 			return x, slices.ContainsFunc(options, func(o Option) bool { return o.ID == x })
 		}
-		x = clean(x, maxText)
+		x = Clean(x, maxText)
 		return x, kind == "text" && x != ""
 	case int64:
 		return x, kind != "text" && kind != "choice"

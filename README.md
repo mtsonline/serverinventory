@@ -212,7 +212,8 @@ internal/directory/   Verzeichnis-Abgleich (LDAP)
 internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
 internal/inventory/   Server, Netze, Listen, Kommentare, Zuständige
 internal/connect/     SSH-Zugänge, Verbindungseinstellungen, Host-Keys
-internal/collect/     Sammler: SSH, Prüfmodule mit Manifest (`modules/*.json`)
+internal/probe/       Prüfmodule mit Manifest (`modules/*.json`), Auswertung, Ablauf einer Prüfung; ohne Datenbank und SSH
+internal/collect/     Sammler: Warteschlange, SSH, Netzsuche, Speichern
 internal/versions/    Supportzeiträume, Prüfsummen und Versionen aus dem Internet
 internal/vault/       Verschlüsselung der Zugänge für den Sammler
 internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)

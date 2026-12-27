@@ -5,6 +5,6 @@ set -eu
 cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
-go test -c -o "$tmp/collect.test" ./internal/collect/
+go test -c -o "$tmp/probe.test" ./internal/probe/
 as=; [ "$(id -u)" = 0 ] || as="sudo -n"
-$as env SI_REAL_SUDO=nobody "$tmp/collect.test" -test.count=1 -test.v -test.run '^TestRealSudo$'
+$as env SI_REAL_SUDO=nobody "$tmp/probe.test" -test.count=1 -test.v -test.run '^TestRealSudo$'

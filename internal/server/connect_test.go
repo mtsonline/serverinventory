@@ -20,6 +20,7 @@ import (
 
 	"github.com/mtsonline/serverinventory/internal/collect"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/sshtest"
 	"github.com/mtsonline/serverinventory/internal/vault"
 	"golang.org/x/crypto/ssh"
@@ -250,7 +251,7 @@ func TestCollect(t *testing.T) {
 	}
 	// nothing else ran than what the manifests declare
 	declared, filled := map[string]bool{}, []*regexp.Regexp{}
-	for _, m := range collect.Manifests() {
+	for _, m := range probe.Manifests() {
 		for _, x := range m.Commands {
 			if declared[x.Run] = true; x.Each != "" {
 				parts := []string{}

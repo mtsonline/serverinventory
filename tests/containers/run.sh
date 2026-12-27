@@ -35,4 +35,4 @@ socket=/var/run/docker.sock
 sleep 10
 # Podman lets systemd run the health checks, which is not everywhere
 [ "$engine" = docker ] || "$engine" healthcheck run si-sick >/dev/null 2>&1 || true
-SI_REAL_CONTAINERS=$engine go test -count=1 -v -run '^TestRealContainers$' ./internal/collect/
+SI_REAL_CONTAINERS=$engine go test -count=1 -v -run '^TestRealContainers$' ./internal/probe/

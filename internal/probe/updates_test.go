@@ -1,4 +1,4 @@
-package collect
+package probe
 
 import (
 	"fmt"
@@ -14,7 +14,7 @@ func updates(t *testing.T, out map[string]string) Values {
 	t.Helper()
 	i := slices.IndexFunc(modules, func(m *Module) bool { return m.ID == "updates" })
 	for id := range out {
-		if _, ok := modules[i].command(id); !ok {
+		if !slices.ContainsFunc(modules[i].Commands, func(c Command) bool { return c.ID == id }) {
 			t.Fatalf("no command %s", id)
 		}
 	}

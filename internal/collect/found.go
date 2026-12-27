@@ -7,15 +7,16 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/versions"
 )
 
 // found gives websites and applications a place of their own, so that
 // comments and people can belong to them. One that is no longer there is only
 // marked, and only if everything could be read.
-func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, unread map[string]string) error {
-	text := func(r Row, id string) string { s, _ := r[id].(string); return s }
-	yes := func(r Row, id string) *bool {
+func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Values, unread map[string]string) error {
+	text := func(r probe.Row, id string) string { s, _ := r[id].(string); return s }
+	yes := func(r probe.Row, id string) *bool {
 		s, ok := r[id].(string)
 		if !ok {
 			return nil
@@ -35,14 +36,14 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 			ON CONFLICT (host_id, name, place) DO UPDATE SET version=CASE WHEN $4='' AND $9 THEN apps.version ELSE $4 END, source=$5, account=$6, running=$7, product=$8, last_seen=now(), gone_at=NULL`,
 			host, name, place, version, source, account, running, versions.Products[name], len(unread) > 0)
 	}
-	switch rows, ok := v["programs"].([]Row); {
+	switch rows, ok := v["programs"].([]probe.Row); {
 	case module == "services" && ok:
 		b.Queue(`UPDATE apps SET gone_at=now() WHERE host_id=$1 AND place='' AND container_id IS NULL AND gone_at IS NULL AND name <> ALL($2)`, host, column(rows, "name"))
 		for _, r := range rows {
 			app(text(r, "name"), "", text(r, "version"), text(r, "source"), text(r, "user"), yes(r, "running"))
 		}
 	case module == "web":
-		sites, ok := v["sites"].([]Row)
+		sites, ok := v["sites"].([]probe.Row)
 		if !ok {
 			return nil
 		}
@@ -72,7 +73,7 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 				places = append(places, name+" "+text(r, "directory"))
 			}
 		}
-		tomcats, _ := v["tomcats"].([]Row)
+		tomcats, _ := v["tomcats"].([]probe.Row)
 		for _, r := range tomcats {
 			source := "other"
 			if dir := text(r, "directory"); strings.HasPrefix(dir, "/usr/share/") || strings.HasPrefix(dir, "/var/lib/") { // where packages put it
@@ -86,7 +87,7 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v Values, 
 			b.Queue(`UPDATE apps SET gone_at=now() WHERE host_id=$1 AND place <> '' AND container_id IS NULL AND gone_at IS NULL AND name || ' ' || place <> ALL($2)`, host, places)
 		}
 	case module == "wordpress":
-		extensions, _ := v["extensions"].([]Row)
+		extensions, _ := v["extensions"].([]probe.Row)
 		for _, r := range extensions {
 			if slug := text(r, "slug"); extensionSlug.MatchString(slug) {
 				b.Queue(`INSERT INTO wordpress_extensions (kind, slug) VALUES ($1,$2) ON CONFLICT DO NOTHING`, text(r, "kind"), slug)
@@ -108,7 +109,7 @@ var extensionSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 var systems = map[string]string{"wordpress": "WordPress", "joomla": "Joomla", "drupal": "Drupal", "typo3": "TYPO3", "nextcloud": "Nextcloud",
 	"owncloud": "ownCloud", "mediawiki": "MediaWiki", "moodle": "Moodle"}
 
-func column(rows []Row, id string) []string {
+func column(rows []probe.Row, id string) []string {
 	out := []string{}
 	for _, r := range rows {
 		s, _ := r[id].(string)
