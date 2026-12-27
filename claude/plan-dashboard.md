@@ -54,6 +54,13 @@ Stand: 27.12.2026. Grundlage: `plan-serverinventar.md`, Abschnitt „Ansichten�
 - **Bericht (`reports`):** eine Ansicht zu festen Zeiten per Mail. Rechte gelten zum Zeitpunkt des Versands; verliert die Person sie,
   steht nichts mehr darin. Höchstens 100 Zeilen im Text, dazu die Gesamtzahl und der Link.
 
+## 7b: wie umgesetzt
+
+- Statt einer eigenen Tabelle für Dashboards steht alles, was eine Person einrichtet, in `layouts`; Vorgaben haben dieselbe Form.
+- Eine Kachel, ein Bericht oder eine Startansicht nennt ihre Ansicht nur. Wird die gelöscht, bleibt der Rest stehen und sagt es.
+- Darstellung einer Liste: Adresse vor fester Vorgabe vor Gerät vor änderbarer Vorgabe vor Standard der App.
+- Vorschau: Admins haben jedes Recht, darum ist, was die Person sieht, immer auch in den Rechten des Admins.
+
 ## Fertig, wenn
 
 Alles nur mit Tastatur bedienbar ist, Vorgaben für Person, Gruppe und Rolle richtig greifen und niemand mehr sieht als erlaubt;
