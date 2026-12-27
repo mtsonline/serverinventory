@@ -67,7 +67,7 @@ var traps = []trap{
 		File: "internal/auth/auth.go",
 		Old:  "\t\tcase disabled != nil:\n\t\t\treturn apperr.Forbidden(\"err.disabled\")",
 		New:  "\t\tcase disabled != nil && false:\n\t\t\treturn apperr.Forbidden(\"err.disabled\")",
-		Pkg:  srv, Tests: "^TestRoles$",
+		Pkg:  srv, Tests: "^TestDisabledAccount$",
 	},
 	{
 		ID: "login.next-open-redirect", About: "the page after login may be on another site",

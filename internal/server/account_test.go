@@ -199,6 +199,27 @@ func TestRoles(t *testing.T) {
 	a.must("DELETE", fmt.Sprintf("/roles/%d", r.ID), nil, nil, 404)
 }
 
+// TestDisabledAccount: disabling ends the sessions, stops API keys, and a
+// link mailed before no longer logs in.
+func TestDisabledAccount(t *testing.T) {
+	e := newEnv(t)
+	a := e.admin()
+	u := e.client()
+	u.login("anna@example.com")
+	var key struct{ Token string }
+	u.must("POST", "/me/apikeys", map[string]string{"name": "Skript"}, &key, 201)
+	u.must("POST", "/auth/link", map[string]string{"email": "anna@example.com"}, nil, 200)
+	tok := e.lastLink("anna@example.com")
+	id := e.count(`SELECT id FROM users WHERE email='anna@example.com'`)
+	a.must("PUT", fmt.Sprintf("/users/%d", id), map[string]any{"disabled": true}, nil, 200)
+	u.must("GET", "/me/passkeys", nil, nil, 401)
+	tool := e.client()
+	tool.bearer = key.Token
+	tool.must("GET", "/me/passkeys", nil, nil, 401)
+	u.must("POST", "/auth/link/consume", map[string]string{"token": tok}, nil, 403)
+	u.must("GET", "/me/passkeys", nil, nil, 401)
+}
+
 // TestEmergencyLink: the login link from the command line.
 func TestEmergencyLink(t *testing.T) {
 	e := newEnv(t)

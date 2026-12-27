@@ -125,6 +125,7 @@ func TestAuditLog(t *testing.T) {
 	}
 
 	// CSV: readable actions, formulas neutralised, the export is logged
+	e.exec(`UPDATE users SET name='=1+1' WHERE email='admin@example.com'`)
 	req, _ := http.NewRequest("GET", e.srv.URL+"/api/v1/audit/export.csv?area=group&sep=semicolon", nil)
 	res, err := r.hc.Do(req)
 	if err != nil {
@@ -133,7 +134,8 @@ func TestAuditLog(t *testing.T) {
 	csv, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	s := string(csv)
-	if res.StatusCode != 200 || !strings.HasPrefix(s, "\ufeffZeit (UTC);Person") || !strings.Contains(s, "Gruppe gespeichert;group.save") {
+	if res.StatusCode != 200 || !strings.HasPrefix(s, "\ufeffZeit (UTC);Person") || !strings.Contains(s, "Gruppe gespeichert;group.save") ||
+		!strings.Contains(s, ";'=1+1;") || strings.Contains(s, ";=1+1") {
 		t.Fatalf("csv: %d %s", res.StatusCode, s)
 	}
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action='audit.export' AND actor_id=$1`, rita.ID).Scan(&n); err != nil || n != 1 {
