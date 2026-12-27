@@ -21,6 +21,18 @@ PR 1 ist gemergt.
 - Browser-Tests melden sich mit `loginByCommand` an (Anmelde-Link über die Kommandozeile, zählt nicht zur Grenze von
   5 Links pro Stunde).
 
+PR 2 ist gemergt.
+
+## Etappe 2, Teil 2: SSH-Zugänge und Sammler (Version 0.3.0, Branch `ssh-sammler`)
+- Pakete `internal/connect` (Zugänge, Einstellungen, Host-Keys), `internal/collect` (Sammler, Module), `internal/vault`
+  (HPKE), Migration `0003_connect.sql`, Oberfläche in `web/public/js/connect/`. Eigener Prozess: `serverinventory collect`.
+- Die App hat nur den öffentlichen Schlüssel. Eine fehlende Schlüsseldatei wird nur neu erzeugt, solange keine Zugänge
+  gespeichert sind. Passwörter sind im verschlüsselten Wert an Benutzer und Adressbereiche gebunden.
+- Vor der Bestätigung des Host-Keys gibt es keine Anmeldung. Ein bestätigter Schlüssel je Server.
+- Je Prüfung der zuletzt erfolgreiche Zugang und höchstens drei weitere; danach wachsende Pausen, damit niemand gesperrt wird.
+- Nicht Lesbares behält den letzten Wert und steht mit Grund in `unread`; es zählt nie als „in Ordnung“ oder „weg“.
+- Neue Befehle nur über `internal/collect/modules/*.json`; der Sammler kann nichts anderes ausführen.
+- `internal/sshtest` spielt SSH-Server für Go- und Browser-Tests (`tests/e2e/fakessh`), führt aber nie etwas aus.
+
 ## Als Nächstes
-- Teil 2: SSH-Zugänge (Reihenfolge, Rechteart), Sammler als eigener Prozess, Host-Keys bestätigen, Jump-Hosts, Systemdaten.
 - Teil 3: Netzsuche, Test mit echten SSH-Servern, Tempo-Test mit 10.000 Servern.

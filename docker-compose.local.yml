@@ -41,5 +41,26 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
 
+  # Der Sammler meldet sich über SSH an den Servern an. Nur er hat den Schlüssel, mit dem sich die
+  # gespeicherten Zugänge lesen lassen (Volume collector-key); die App kann sie nur verschlüsseln.
+  collector:
+    image: ghcr.io/mtsonline/serverinventory:${SI_IMAGE_TAG:-latest}
+    pull_policy: always
+    restart: on-failure
+    command: ["collect"]
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      SI_DATABASE_URL: postgres://serverinventory:nur-lokal-zum-ausprobieren@db:5432/serverinventory?sslmode=disable
+      SI_COLLECTOR_KEY_FILE: /keys/collector.key
+    volumes:
+      - collector-key:/keys
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
 volumes:
   db:
+  collector-key:

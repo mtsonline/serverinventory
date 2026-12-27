@@ -1,10 +1,11 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.2.0';
-import { get, post, put } from '../api.js?v=0.2.0';
-import { t, fmtDate } from '../i18n.js?v=0.2.0';
-import { app, goto } from '../state.js?v=0.2.0';
-import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.2.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.2.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.3.0';
+import { get, post, put } from '../api.js?v=0.3.0';
+import { t, fmtDate } from '../i18n.js?v=0.3.0';
+import { app, goto } from '../state.js?v=0.3.0';
+import { page, errBox, formError, confirmDialog, download } from '../ui.js?v=0.3.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.3.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, hostsHref, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.3.0';
 
 /** Settings of the list on this device. */
 const pref = (key, value) => {
@@ -16,6 +17,8 @@ const pref = (key, value) => {
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** The columns after the name; sort: key of the API. */
 const COLUMNS = [
+  { id: 'state', cell: (x) => stateBadge(x.state) },
+  { id: 'os', sort: 'os', cell: (x) => x.os || none() },
   { id: 'address', sort: 'address', cell: (x) => [x.address, x.ip && x.ip !== x.address ? h('span', { class: 'muted block' }, x.ip) : null, x.ip ? null : h('span', { class: 'muted block' }, t('host.no_ip'))] },
   { id: 'network', cell: (x) => (x.network ? h('a', { href: `#/networks/${x.network.id}` }, x.network.name) : none()) },
   { id: 'lists', cell: (x) => (x.lists.length ? joined(x.lists.map(l => h('a', { href: `#/lists/${l.id}` }, l.name))) : none()) },
@@ -23,15 +26,16 @@ const COLUMNS = [
   { id: 'responsible', cell: (x) => (x.responsible ? t('host.responsible_yes') : h('strong', {}, `⚠ ${t('host.responsible_no')}`)) },
   { id: 'comments', cell: (x) => String(x.comments) },
   { id: 'description', cell: (x) => (x.description ? h('span', { class: 'description' }, x.description) : none()) },
+  { id: 'checked', sort: 'checked', cell: (x) => (x.checked_at ? fmtDate(x.checked_at) : none()) },
   { id: 'updated', sort: 'updated', cell: (x) => fmtDate(x.updated_at) },
 ];
-const STANDARD = ['address', 'network', 'lists', 'tags', 'responsible', 'comments'];
-const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'trash'];
+const STANDARD = ['state', 'os', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
+const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'state', 'os', 'trash'];
 
 /** The list; query: filter, order and page in the address, so a view can be kept and shared as a link. */
 export async function hostsView(query = '') {
-  const [networks, lists, tags, contacts] = await Promise.all([get('/networks'), get('/lists'), get('/tags'), seesContacts() ? get('/contacts') : []]);
-  const edit = canSomewhere(EDIT);
+  const [networks, lists, tags, systems, contacts] = await Promise.all([get('/networks'), get('/lists'), get('/tags'), get('/systems'), seesContacts() ? get('/contacts') : []]);
+  const edit = canSomewhere(EDIT), check = canSomewhere(CHECK);
   const f = Object.fromEntries(new URLSearchParams(query));
   const chosen = new Map(); // id -> host, stays while turning pages
   let columns = (pref('columns') ?? STANDARD.join(' ')).split(' ').filter(id => COLUMNS.some(c => c.id === id));
@@ -50,11 +54,13 @@ export async function hostsView(query = '') {
   const list = select('list', [['none', t('host.no_list')], ...lists.map(l => [l.id, l.name])]);
   const tag = select('tag', tags.map(x => [x.tag, `${x.tag} (${x.hosts})`]));
   const who = select('contact', [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]);
+  const stateIs = select('state', [['trouble', t('host.trouble')], ...Object.keys(STATES).map(s => [s, t(`check.state_${s}`)])]);
+  const system = select('os', systems.map(x => [x.os, `${x.os} (${x.hosts})`]));
   const trash = h('input', { type: 'checkbox', checked: f.trash === 'true', onchange: () => { chosen.clear(); set('trash', trash.checked ? 'true' : ''); } });
   const reset = h('button', { type: 'button', class: 'btn', onclick: () => {
     for (const k of FILTERS) delete f[k];
     delete f.page; chosen.clear();
-    search.value = ''; trash.checked = false; [net, list, tag, who].forEach(s => s.show());
+    search.value = ''; trash.checked = false; [net, list, tag, who, stateIs, system].forEach(s => s.show());
     load(); search.focus();
   } }, t('filter.reset'));
   let timer;
@@ -95,7 +101,8 @@ export async function hostsView(query = '') {
     } }, label, h('span', { 'aria-hidden': 'true' }, on ? (down ? ' ▼' : ' ▲') : ' ↕')));
   }
 
-  const pick = (x) => (x.can_edit ? h('input', { type: 'checkbox', checked: chosen.has(x.id), 'aria-label': t('host.select', { name: x.name }), onchange: (ev) => {
+  const pickable = (x) => x.can_edit || (check && !f.trash);
+  const pick = (x) => (pickable(x) ? h('input', { type: 'checkbox', checked: chosen.has(x.id), 'aria-label': t('host.select', { name: x.name }), onchange: (ev) => {
     if (ev.target.checked) chosen.set(x.id, x); else chosen.delete(x.id);
     drawBulk();
   } }) : null);
@@ -104,7 +111,7 @@ export async function hostsView(query = '') {
     const pages = Math.max(1, Math.ceil(data.total / data.limit));
     count.textContent = t(data.total === 1 ? 'host.count_one' : 'host.count', { n: data.total }) + (pages > 1 ? ` · ${t('pager.page', { n: data.page, of: pages })}` : '');
     const cols = COLUMNS.filter(c => columns.includes(c.id));
-    const mayPick = data.hosts.some(x => x.can_edit);
+    const mayPick = data.hosts.some(pickable);
     const link = (x) => h('a', { href: `#/hosts/${x.id}` }, x.name);
     if (!data.hosts.length) out.replaceChildren(empty());
     else if (cards) {
@@ -129,19 +136,22 @@ export async function hostsView(query = '') {
 
   // ---- several at once
   function drawBulk() {
-    const pickable = (data?.hosts || []).filter(x => x.can_edit);
-    bulk.hidden = !pickable.length && !chosen.size;
-    const all = pickable.length > 0 && pickable.every(x => chosen.has(x.id));
+    const here = (data?.hosts || []).filter(pickable);
+    bulk.hidden = !here.length && !chosen.size;
+    const all = here.length > 0 && here.every(x => chosen.has(x.id));
     const ids = [...chosen.keys()];
     const n = ids.length;
     const change = async (body) => { await post('/hosts/change', { ids, ...body }); chosen.clear(); announce(t('host.changed', { n })); await app.route(); };
     bulk.replaceChildren(h('p', { role: 'status' }, t(n === 1 ? 'host.selected_one' : 'host.selected', { n })),
       h('div', { class: 'row-actions' },
-        pickable.length ? h('button', { type: 'button', class: 'btn small', dataset: { all: '1' }, onclick: () => {
-          for (const x of pickable) if (all) chosen.delete(x.id); else chosen.set(x.id, x);
+        here.length ? h('button', { type: 'button', class: 'btn small', dataset: { all: '1' }, onclick: () => {
+          for (const x of here) if (all) chosen.delete(x.id); else chosen.set(x.id, x);
           draw(); bulk.querySelector('[data-all]')?.focus();
         } }, t(all ? 'host.select_none' : 'host.select_page')) : null,
-        n && !f.trash ? [
+        n && !f.trash && check ? h('button', { type: 'button', class: 'btn small', onclick: async () => {
+          try { await post('/hosts/check', { ids }); chosen.clear(); announce(t('check.started')); draw(); } catch (e) { formError(err, e); }
+        } }, t('check.now')) : null,
+        n && !f.trash && [...chosen.values()].every(x => x.can_edit) ? [
           h('button', { type: 'button', class: 'btn small', onclick: () => tagsDialog(n, [...new Set([...chosen.values()].flatMap(x => x.tags))].sort(), change) }, t('host.change_tags')),
           lists.some(l => l.can_edit) ? h('button', { type: 'button', class: 'btn small', onclick: () => listsDialog(n, lists, change) }, t('host.change_lists')) : null,
           h('button', { type: 'button', class: 'btn small danger', onclick: () => trashDialog(n, () => change({ trash: true })) }, t('host.to_trash'))] : null,
@@ -170,8 +180,8 @@ export async function hostsView(query = '') {
     } }, t('host.export'))),
     h('form', { class: 'filters', role: 'search', 'aria-label': t('host.filter'), onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); set('q', search.value.trim()); } },
       field(t('host.search'), search), h('details', { class: 'more', open: matchMedia('(min-width: 48rem)').matches || FILTERS.some(k => k !== 'q' && f[k]) }, h('summary', {}, t('host.more_filters')), h('div', { class: 'filter-grid' }, networks.length ? field(t('host.network'), net) : null, lists.length ? field(t('host.lists'), list) : null, tags.length ? field(t('host.tag'), tag) : null,
-      field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
-    look, err, count, edit ? bulk : null, out, pager);
+      field(t('host.state'), stateIs), systems.length ? field(t('host.os'), system) : null, field(t('duty.title'), who), edit ? field(t('host.trash'), trash) : null)), reset),
+    look, err, count, edit || check ? bulk : null, out, pager);
   bulk.hidden = true;
   await load();
 }

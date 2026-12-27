@@ -1,19 +1,19 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.2.0';
-import { get, post } from './api.js?v=0.2.0';
-import { t, loadLang } from './i18n.js?v=0.2.0';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.2.0';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.2.0';
-import { applyView } from './appview.js?v=0.2.0';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.2.0';
-import * as notify from './notify.js?v=0.2.0';
-import './fresh.js?v=0.2.0';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.2.0';
-import { homeView } from './views/home.js?v=0.2.0';
-import { profile } from './views/profile.js?v=0.2.0';
-import { helpView, aboutView } from './views/help.js?v=0.2.0';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.2.0';
-import { adminPages, adminView } from './admin/index.js?v=0.2.0';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.3.0';
+import { get, post } from './api.js?v=0.3.0';
+import { t, loadLang } from './i18n.js?v=0.3.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.3.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.3.0';
+import { applyView } from './appview.js?v=0.3.0';
+import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.3.0';
+import * as notify from './notify.js?v=0.3.0';
+import './fresh.js?v=0.3.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.3.0';
+import { homeView } from './views/home.js?v=0.3.0';
+import { profile } from './views/profile.js?v=0.3.0';
+import { helpView, aboutView } from './views/help.js?v=0.3.0';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.3.0';
+import { adminPages, adminView } from './admin/index.js?v=0.3.0';
 
 // ------------------------------------------------------------ start
 
@@ -157,7 +157,8 @@ const routes = [
   [/^#\/about$/, aboutView],
 ];
 
-let started = 0, shown = 0; // pages asked for, and the newest one drawn
+let started = 0, shown = 0; // pages asked for, and the newest one that is complete
+let mixed = false; // an older page was drawn while the newest one was still loading
 
 async function route() {
   if (location.hash === '#main') { history.replaceState(null, '', '#/'); } // old skip-link address
@@ -171,8 +172,11 @@ async function route() {
       const mine = ++started;
       try { await fn(...m.slice(1)); } catch (e) { showError(e); }
       if (mine < shown) return route(); // a slow page came after the one opened since: draw the current one again
+      if (mine < started) { mixed = true; return; } // it may have replaced the start of the newest one
       shown = mine;
-      return;
+      if (!mixed) return;
+      mixed = false;
+      return route();
     }
   }
   shown = ++started;

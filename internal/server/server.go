@@ -19,6 +19,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/branding"
+	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/directory"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
@@ -44,6 +45,7 @@ type Server struct {
 	Wake       func() // mail and push senders
 	Push       *push.Service
 	Inventory  *inventory.Service
+	Connect    *connect.Service
 	Directory  *directory.Service // sync with LDAP (nil: off)
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
@@ -141,6 +143,7 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/v1/groups/{gid}", s.fresh(s.saveGroup))
 	h("DELETE /api/v1/groups/{gid}", s.fresh(s.deleteGroup))
 	s.inventoryRoutes(h)
+	s.connectRoutes(h)
 	s.routes = append(s.routes, "GET /api/v1/openapi.json")
 	m.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

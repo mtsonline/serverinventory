@@ -12,8 +12,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/collect"
 	"github.com/mtsonline/serverinventory/internal/config"
+	"github.com/mtsonline/serverinventory/internal/connect"
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
@@ -24,6 +27,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/internal/vault"
 	"github.com/mtsonline/serverinventory/web"
 )
 
@@ -31,6 +35,8 @@ import (
 var version = "dev"
 
 const usage = `serverinventory serve              start the server (runs pending migrations first)
+serverinventory collect            start the collector, which reads the hosts over SSH (a process of its own)
+serverinventory collector-key      make a new key file for the collector (never replaces one)
 serverinventory admin EMAIL [NAME] create or promote an administrator
 serverinventory login-link EMAIL  print a login link (when no mail can be sent)
 serverinventory version            print the version
@@ -48,6 +54,10 @@ func main() {
 	switch os.Args[1] {
 	case "serve":
 		err = serve(ctx)
+	case "collect":
+		err = runCollector(ctx)
+	case "collector-key":
+		err = collectorKey()
 	case "admin":
 		err = admin(ctx, os.Args[2:])
 	case "login-link":
@@ -73,6 +83,50 @@ type app struct {
 	dir    *directory.Service
 }
 
+// openDB connects and runs pending migrations.
+func openDB(ctx context.Context, url string) (*pgxpool.Pool, error) {
+	pool, err := db.Open(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	sources := []db.Source{db.CoreSource()}
+	for _, p := range plugin.All() {
+		if p.Migrations != nil {
+			sources = append(sources, db.Source{Name: "plugin:" + p.Manifest.ID, Files: p.Migrations})
+		}
+	}
+	return pool, db.Migrate(ctx, pool, sources)
+}
+
+func runCollector(ctx context.Context) error {
+	cfg, err := config.LoadCollector()
+	if err != nil {
+		return err
+	}
+	pool, err := openDB(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	key, err := collect.LoadKey(ctx, pool, cfg.KeyFile)
+	if err != nil {
+		return err
+	}
+	return (&collect.Collector{Pool: pool, Key: key, Version: version}).Run(ctx)
+}
+
+func collectorKey() error {
+	cfg, err := config.LoadCollector()
+	if err != nil {
+		return err
+	}
+	k, err := vault.Create(cfg.KeyFile)
+	if err != nil {
+		return err
+	}
+	fmt.Println("New key:", k.Public().Fingerprint())
+	return nil
+}
+
 func setup(ctx context.Context) (*config.Config, *app, error) {
 	cfg, err := config.Load()
 	if err != nil {
@@ -85,17 +139,8 @@ func setup(ctx context.Context) (*config.Config, *app, error) {
 	if err := secret.Use(cfg.SecretKey, old...); err != nil {
 		return nil, nil, err
 	}
-	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	pool, err := openDB(ctx, cfg.DatabaseURL)
 	if err != nil {
-		return nil, nil, err
-	}
-	sources := []db.Source{db.CoreSource()}
-	for _, p := range plugin.All() {
-		if p.Migrations != nil {
-			sources = append(sources, db.Source{Name: "plugin:" + p.Manifest.ID, Files: p.Migrations})
-		}
-	}
-	if err := db.Migrate(ctx, pool, sources); err != nil {
 		return nil, nil, err
 	}
 	// a wrong key must stop the start, not show up later as lost settings
@@ -172,7 +217,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}}
 	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() { // #nosec G118 -- shutdown after the signal: the request contexts are already gone

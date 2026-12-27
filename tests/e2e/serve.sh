@@ -14,5 +14,10 @@ go build -o /tmp/serverinventory-e2e ./cmd/serverinventory
 # OpenID provider for the login test, on 127.0.0.1:8092 (another site than localhost)
 go build -o /tmp/si-fakeidp ./tests/e2e/fakeidp
 /tmp/si-fakeidp &
+# two servers for the collector, on 127.0.0.1:8093 and 127.0.0.2:8093
+go build -o /tmp/si-fakessh ./tests/e2e/fakessh
+/tmp/si-fakessh &
 /tmp/serverinventory-e2e admin admin@example.com "Ada Admin"
+KEY_DIR=$(mktemp -d)
+SI_COLLECTOR_KEY_FILE="$KEY_DIR/key" /tmp/serverinventory-e2e collect &
 exec /tmp/serverinventory-e2e serve

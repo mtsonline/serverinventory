@@ -1,11 +1,11 @@
 // The change log and the list of sent mails.
-import { h, field, announce, uid } from '../dom.js?v=0.2.0';
-import { get } from '../api.js?v=0.2.0';
-import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.2.0';
-import { page, errBox, formError, download } from '../ui.js?v=0.2.0';
+import { h, field, announce, uid } from '../dom.js?v=0.3.0';
+import { get } from '../api.js?v=0.3.0';
+import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.3.0';
+import { page, errBox, formError, download } from '../ui.js?v=0.3.0';
 
 /** Areas of the filter: the first part of the action keys (texts audit.area.*). */
-const AUDIT_AREAS = ['access', 'apikey', 'audit', 'branding', 'comment', 'contact', 'directory', 'duty', 'group', 'host', 'host_list', 'login_settings', 'mail_log', 'mailtpl', 'network', 'passkey', 'push_urgency', 'retention', 'role', 'session_days', 'user'];
+const AUDIT_AREAS = ['access', 'apikey', 'audit', 'branding', 'collector', 'comment', 'connection', 'contact', 'credential', 'directory', 'duty', 'group', 'host', 'host_list', 'hostkey', 'login_settings', 'mail_log', 'mailtpl', 'network', 'passkey', 'push_urgency', 'retention', 'role', 'session_days', 'user'];
 
 /** The day of an <input type=date> as the start of that day in the chosen zone (ISO), next = the day after. */
 function dayStart(v, next) {

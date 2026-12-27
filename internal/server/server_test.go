@@ -33,6 +33,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/connect"
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
@@ -118,6 +119,7 @@ func newEnv(t *testing.T) *env {
 	}
 	s := &server.Server{Auth: e.auth, Manage: e.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: "test", Wake: func() {}, Push: e.push, Inventory: e.inv,
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
+	s.Connect = &connect.Service{Pool: pool}
 	e.srv.Config.Handler = s.Handler()
 	e.srv.Start()
 	t.Cleanup(e.srv.Close)

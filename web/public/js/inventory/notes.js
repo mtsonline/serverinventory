@@ -1,10 +1,10 @@
 // Comments, who is responsible, and roles for one server, list or network.
-import { h, field, announce, dialog } from '../dom.js?v=0.2.0';
-import { get, post, put, del } from '../api.js?v=0.2.0';
-import { t, fmtDate } from '../i18n.js?v=0.2.0';
-import { state, app } from '../state.js?v=0.2.0';
-import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.2.0';
-import { rowsEditor, areaName } from './common.js?v=0.2.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.3.0';
+import { get, post, put, del } from '../api.js?v=0.3.0';
+import { t, fmtDate } from '../i18n.js?v=0.3.0';
+import { state, app } from '../state.js?v=0.3.0';
+import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.3.0';
+import { rowsEditor, areaName } from './common.js?v=0.3.0';
 
 export const DUTIES = ['technical', 'business', 'privacy'];
 
@@ -58,11 +58,12 @@ export function commentList(path, all, fieldKey, about, mayAdd) {
 
 /**
  * Details of an object as a list: [key, label, content]. Each can have comments of its own.
- * Comments at details that are not shown (any more) follow at the end, so none gets out of sight.
+ * Comments at details that are not shown (any more) follow at the end, so none gets out of sight;
+ * elsewhere: details that other parts of the page show, or null when this part must not add any.
  */
-export function facts(path, rows, comments, mayAdd) {
-  const known = ['', ...rows.map(r => r[0])];
-  const lost = [...new Set(comments.map(c => c.field))].filter(f => !known.includes(f));
+export function facts(path, rows, comments, mayAdd, elsewhere = []) {
+  const known = ['', ...rows.map(r => r[0]), ...(elsewhere || [])];
+  const lost = !elsewhere ? [] : [...new Set(comments.map(c => c.field))].filter(f => !known.includes(f));
   return h('dl', { class: 'facts' }, [...rows, ...lost.map(f => [f, f, null])].flatMap(([key, label, content]) => [h('dt', {}, label),
     h('dd', { class: 'fact' }, h('div', {}, content ?? h('span', { class: 'muted' }, t('empty'))), commentList(path, comments, key, label, mayAdd))]));
 }

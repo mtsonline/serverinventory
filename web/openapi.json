@@ -1970,6 +1970,39 @@
       "description": "hosts this contact is responsible for; none = nobody is responsible"
      },
      {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "trouble",
+        "new",
+        "ok",
+        "partial",
+        "off",
+        "conflict",
+        "no_access",
+        "key_new",
+        "key_changed",
+        "key_rejected",
+        "unreachable",
+        "login_failed",
+        "jump",
+        "refused",
+        "unsupported",
+        "error"
+       ]
+      },
+      "description": "how the last check ended; trouble = everything except ok, partial, new and off"
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this operating system"
+     },
+     {
       "name": "trash",
       "in": "query",
       "schema": {
@@ -1990,7 +2023,11 @@
         "created",
         "-created",
         "updated",
-        "-updated"
+        "-updated",
+        "os",
+        "-os",
+        "checked",
+        "-checked"
        ],
        "default": "name"
       },
@@ -2306,6 +2343,39 @@
       "description": "hosts this contact is responsible for; none = nobody is responsible"
      },
      {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "trouble",
+        "new",
+        "ok",
+        "partial",
+        "off",
+        "conflict",
+        "no_access",
+        "key_new",
+        "key_changed",
+        "key_rejected",
+        "unreachable",
+        "login_failed",
+        "jump",
+        "refused",
+        "unsupported",
+        "error"
+       ]
+      },
+      "description": "how the last check ended; trouble = everything except ok, partial, new and off"
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this operating system"
+     },
+     {
       "name": "trash",
       "in": "query",
       "schema": {
@@ -2326,7 +2396,11 @@
         "created",
         "-created",
         "updated",
-        "-updated"
+        "-updated",
+        "os",
+        "-os",
+        "checked",
+        "-checked"
        ],
        "default": "name"
       },
@@ -3590,6 +3664,665 @@
      },
      "403": {
       "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/collector": {
+   "get": {
+    "operationId": "collector",
+    "summary": "State of the collector and its queue (connect.view or connect.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Collector"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "savePace",
+    "summary": "How often and how many hosts at once are checked (connect.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Pace"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/modules": {
+   "get": {
+    "operationId": "modules",
+    "summary": "What the check modules do: every command that is ever executed on a host, and the fields they find (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Module"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/credentials": {
+   "get": {
+    "operationId": "credentials",
+    "summary": "Credentials for the hosts, without their secrets (connect.view or connect.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Credential"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createCredential",
+    "summary": "Add a credential; its secrets are encrypted for the collector at once and never come back (connect.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CredentialInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Credential"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/credentials/{id}": {
+   "put": {
+    "operationId": "updateCredential",
+    "summary": "Change a credential; secrets not sent stay, a password only with the same user name and address ranges (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CredentialInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Credential"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteCredential",
+    "summary": "Delete a credential wherever it is entered (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/connection": {
+   "get": {
+    "operationId": "globalConnection",
+    "summary": "How all hosts are reached that have nothing more exact set (connect.view or connect.edit)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connection"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveGlobalConnection",
+    "summary": "Change it; every field except jump_host_id needs a value (connect.edit) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Connection"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/connection": {
+   "get": {
+    "operationId": "hostConnection",
+    "summary": "What is set for the connection at this host itself (connect.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connection"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveHostConnection",
+    "summary": "Change it; null: the next level counts (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Connection"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/connection": {
+   "get": {
+    "operationId": "listConnection",
+    "summary": "What is set for the connection at this list itself (connect.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connection"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveListConnection",
+    "summary": "Change it; null: the next level counts (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Connection"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/connection": {
+   "get": {
+    "operationId": "networkConnection",
+    "summary": "What is set for the connection at this network itself (connect.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connection"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveNetworkConnection",
+    "summary": "Change it; null: the next level counts (connect.edit) (fresh login)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Connection"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/effective": {
+   "get": {
+    "operationId": "hostEffective",
+    "summary": "What counts for the connection to this host and where it comes from (connect.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EffectiveConnection"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/status": {
+   "get": {
+    "operationId": "hostStatus",
+    "summary": "Result of the last check of this host: state, host keys, data of all modules (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostStatus"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/changes": {
+   "get": {
+    "operationId": "hostChanges",
+    "summary": "What changed on this host, newest first, at most 50 (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "id of the last entry of the page before"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/HostHistory"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/check": {
+   "post": {
+    "operationId": "checkHosts",
+    "summary": "Check these hosts as soon as the collector has time: all or none (connect.check)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IDList"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/host-keys": {
+   "get": {
+    "operationId": "hostKeys",
+    "summary": "New host keys that wait for a decision, changed ones first, at most 200 (connect.trust)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WaitingKeys"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/host-keys/decide": {
+   "post": {
+    "operationId": "decideHostKeys",
+    "summary": "Confirm or refuse host keys: all or none. Nobody logs in to a host before its key is confirmed (connect.trust) (fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids",
+         "trust"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "description": "1 to 1000"
+         },
+         "trust": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/systems": {
+   "get": {
+    "operationId": "systems",
+    "summary": "Operating systems found, with the number of hosts (inventory.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "os": {
+            "type": "string"
+           },
+           "hosts": {
+            "type": "integer"
+           }
+          }
+         }
+        }
+       }
+      }
      },
      "default": {
       "$ref": "#/components/responses/Error"
@@ -4883,6 +5616,37 @@
       "type": "boolean",
       "description": "somebody is responsible, set here or taken from a list or network"
      },
+     "state": {
+      "enum": [
+       "new",
+       "ok",
+       "partial",
+       "off",
+       "conflict",
+       "no_access",
+       "key_new",
+       "key_changed",
+       "key_rejected",
+       "unreachable",
+       "login_failed",
+       "jump",
+       "refused",
+       "unsupported",
+       "error"
+      ],
+      "description": "how the last check ended"
+     },
+     "checked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "os": {
+      "type": "string",
+      "description": "'' while unknown"
+     },
      "can_edit": {
       "type": "boolean"
      },
@@ -5394,6 +6158,795 @@
        "integer",
        "null"
       ]
+     }
+    }
+   },
+   "IDList": {
+    "type": "object",
+    "required": [
+     "ids"
+    ],
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "1 to 1000"
+     }
+    }
+   },
+   "Pace": {
+    "type": "object",
+    "required": [
+     "check_minutes",
+     "check_parallel"
+    ],
+    "properties": {
+     "check_minutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 10080
+     },
+     "check_parallel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+     }
+    }
+   },
+   "Collector": {
+    "type": "object",
+    "properties": {
+     "running": {
+      "type": "boolean",
+      "description": "seen in the last 90 seconds"
+     },
+     "seen_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "version": {
+      "type": "string"
+     },
+     "fingerprint": {
+      "type": "string",
+      "description": "of its public key"
+     },
+     "unreadable": {
+      "type": "integer",
+      "description": "credentials encrypted for another key"
+     },
+     "states": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "hosts by the state of their last check"
+     },
+     "waiting": {
+      "type": "integer",
+      "description": "checks that are due"
+     },
+     "checking": {
+      "type": "integer",
+      "description": "checks that run right now"
+     },
+     "new_keys": {
+      "type": "integer"
+     },
+     "check_minutes": {
+      "type": "integer"
+     },
+     "check_parallel": {
+      "type": "integer"
+     }
+    }
+   },
+   "Module": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "object",
+      "properties": {
+       "de": {
+        "type": "string"
+       },
+       "en": {
+        "type": "string"
+       }
+      }
+     },
+     "version": {
+      "type": "string"
+     },
+     "commands": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "run": {
+         "type": "string",
+         "description": "exactly this is executed"
+        },
+        "root": {
+         "type": "boolean",
+         "description": "needs the rights of root"
+        },
+        "system": {
+         "type": "string",
+         "description": "only on this kernel"
+        },
+        "after": {
+         "type": "string",
+         "description": "only when this command did not work"
+        },
+        "optional": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "label": {
+         "type": "object",
+         "properties": {
+          "de": {
+           "type": "string"
+          },
+          "en": {
+           "type": "string"
+          }
+         }
+        },
+        "type": {
+         "enum": [
+          "text",
+          "number",
+          "bytes",
+          "seconds",
+          "time",
+          "table"
+         ],
+         "description": "time: seconds since 1970"
+        },
+        "from": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "volatile": {
+         "type": "boolean",
+         "description": "not kept in the history"
+        },
+        "tolerance": {
+         "type": "number"
+        },
+        "columns": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "label": {
+            "type": "object",
+            "properties": {
+             "de": {
+              "type": "string"
+             },
+             "en": {
+              "type": "string"
+             }
+            }
+           },
+           "type": {
+            "enum": [
+             "text",
+             "number",
+             "bytes",
+             "seconds",
+             "time",
+             "table"
+            ]
+           },
+           "volatile": {
+            "type": "boolean"
+           }
+          }
+         },
+         "description": "of a table"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ConnectionSource": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "enum": [
+       "host",
+       "list",
+       "network",
+       "global"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string",
+      "description": "'' if the person may not see it"
+     },
+     "cidr": {
+      "type": "string"
+     }
+    }
+   },
+   "Credential": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "key",
+       "password"
+      ]
+     },
+     "username": {
+      "type": "string"
+     },
+     "privilege": {
+      "enum": [
+       "none",
+       "sudo",
+       "sudo_password",
+       "doas",
+       "root"
+      ]
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "only for hosts in these address ranges; empty: for all"
+     },
+     "public_key": {
+      "type": "string",
+      "description": "line for authorized_keys, without options"
+     },
+     "fingerprint": {
+      "type": "string"
+     },
+     "sudo_secret": {
+      "type": "boolean",
+      "description": "a password for sudo is stored"
+     },
+     "readable": {
+      "type": "boolean",
+      "description": "encrypted for the current key of the collector"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "used_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "last successful login"
+     },
+     "hosts": {
+      "type": "integer",
+      "description": "hosts whose last login used it"
+     },
+     "places": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ConnectionSource"
+      },
+      "description": "where it is entered"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "CredentialInput": {
+    "type": "object",
+    "required": [
+     "name",
+     "kind",
+     "username",
+     "privilege"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "kind": {
+      "enum": [
+       "key",
+       "password"
+      ]
+     },
+     "username": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "privilege": {
+      "enum": [
+       "none",
+       "sudo",
+       "sudo_password",
+       "doas",
+       "root"
+      ]
+     },
+     "networks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "generate": {
+      "enum": [
+       "",
+       "ed25519",
+       "rsa"
+      ],
+      "description": "make a new key"
+     },
+     "private_key": {
+      "type": "string",
+      "description": "or use this one"
+     },
+     "passphrase": {
+      "type": "string",
+      "description": "opens private_key; not kept"
+     },
+     "password": {
+      "type": "string",
+      "description": "for kind password"
+     },
+     "sudo_password": {
+      "type": "string",
+      "description": "for privilege sudo_password; empty with kind password: the same"
+     }
+    }
+   },
+   "Connection": {
+    "type": "object",
+    "description": "null: nothing set here, the next level counts: host, list, smallest network, larger networks, everywhere",
+    "properties": {
+     "method": {
+      "anyOf": [
+       {
+        "enum": [
+         "ssh",
+         "off"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "port": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 65535
+     },
+     "route": {
+      "anyOf": [
+       {
+        "enum": [
+         "direct",
+         "jump"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "jump_host_id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "for route jump"
+     },
+     "legacy": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "also allow outdated algorithms"
+     },
+     "credentials": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      },
+      "description": "tried in this order"
+     }
+    }
+   },
+   "EffectiveConnection": {
+    "type": "object",
+    "properties": {
+     "method": {
+      "enum": [
+       "ssh",
+       "off"
+      ]
+     },
+     "port": {
+      "type": "integer"
+     },
+     "route": {
+      "enum": [
+       "direct",
+       "jump"
+      ]
+     },
+     "jump_host_id": {
+      "type": "integer",
+      "description": "0: none, or it does not exist any more"
+     },
+     "jump_host": {
+      "type": "string",
+      "description": "its name, '' if the person may not see it"
+     },
+     "legacy": {
+      "type": "boolean"
+     },
+     "credentials": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "credential_names": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "username": {
+         "type": "string"
+        },
+        "enabled": {
+         "type": "boolean"
+        }
+       }
+      }
+     },
+     "from": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ConnectionSource"
+      },
+      "description": "by setting: method, port, route, legacy, credentials"
+     },
+     "conflicts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "setting": {
+         "type": "string"
+        },
+        "lists": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ConnectionSource"
+         }
+        }
+       }
+      },
+      "description": "two lists say different things; the host is not checked until it is decided at the host"
+     }
+    }
+   },
+   "HostKey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "key_type": {
+      "type": "string"
+     },
+     "fingerprint": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "new",
+       "trusted",
+       "rejected",
+       "old"
+      ]
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decided_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "WaitingKeys": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "key_type": {
+         "type": "string"
+        },
+        "fingerprint": {
+         "type": "string"
+        },
+        "state": {
+         "enum": [
+          "new",
+          "trusted",
+          "rejected",
+          "old"
+         ]
+        },
+        "first_seen": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "last_seen": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "decided_at": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time"
+        },
+        "host_id": {
+         "type": "integer"
+        },
+        "host_name": {
+         "type": "string"
+        },
+        "address": {
+         "type": "string"
+        },
+        "known": {
+         "type": "string",
+         "description": "fingerprint of the key confirmed before: the host shows another one now"
+        },
+        "shared": {
+         "type": "integer",
+         "description": "so many other hosts show the same key"
+        }
+       }
+      }
+     }
+    }
+   },
+   "HostStatus": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "enum": [
+       "new",
+       "ok",
+       "partial",
+       "off",
+       "conflict",
+       "no_access",
+       "key_new",
+       "key_changed",
+       "key_rejected",
+       "unreachable",
+       "login_failed",
+       "jump",
+       "refused",
+       "unsupported",
+       "error"
+      ]
+     },
+     "detail": {
+      "type": "string",
+      "description": "technical text, partly from the host"
+     },
+     "state_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "ok_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "next_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "null: due or running"
+     },
+     "checking": {
+      "type": "boolean"
+     },
+     "asked": {
+      "type": "boolean",
+      "description": "a check was asked for and has not finished"
+     },
+     "credential": {
+      "type": "string",
+      "description": "name of the credential that worked last; needs connect.view"
+     },
+     "collector": {
+      "type": "boolean",
+      "description": "the collector runs"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/HostKey"
+      }
+     },
+     "results": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "module": {
+         "type": "string"
+        },
+        "data": {
+         "type": "object",
+         "description": "by field id"
+        },
+        "unread": {
+         "type": "object",
+         "additionalProperties": {
+          "enum": [
+           "denied",
+           "needs_root",
+           "failed",
+           "timeout",
+           "too_large",
+           "incomplete"
+          ]
+         },
+         "description": "fields that could not be read, with the reason; their value is the last known one"
+        },
+        "checked_at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "changed_at": {
+         "type": "string",
+         "format": "date-time"
+        }
+       }
+      }
+     },
+     "can_check": {
+      "type": "boolean"
+     },
+     "can_trust": {
+      "type": "boolean"
+     },
+     "can_view": {
+      "type": "boolean"
+     }
+    }
+   },
+   "HostHistory": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "module": {
+      "type": "string"
+     },
+     "field": {
+      "type": "string"
+     },
+     "old": {
+      "description": "null: there was no value"
+     },
+     "new": {
+      "description": "null: there is no value any more"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
      }
     }
    }

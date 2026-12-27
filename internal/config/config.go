@@ -76,6 +76,22 @@ func Load() (*Config, error) {
 	return c, nil
 }
 
+// Collector are the start settings of the collector. It gets no other
+// secrets than it needs.
+type Collector struct {
+	DatabaseURL string // SI_DATABASE_URL
+	KeyFile     string // SI_COLLECTOR_KEY_FILE: opens the credentials for the hosts
+}
+
+// LoadCollector reads them from the environment.
+func LoadCollector() (*Collector, error) {
+	c := &Collector{DatabaseURL: os.Getenv("SI_DATABASE_URL"), KeyFile: os.Getenv("SI_COLLECTOR_KEY_FILE")}
+	if c.DatabaseURL == "" || c.KeyFile == "" {
+		return nil, errors.New("configuration: SI_DATABASE_URL and SI_COLLECTOR_KEY_FILE are required")
+	}
+	return c, nil
+}
+
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v

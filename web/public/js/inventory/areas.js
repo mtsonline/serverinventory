@@ -1,11 +1,12 @@
 // Networks and lists: both group servers and can give rights and responsible people to them.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.2.0';
-import { get, post, put, del } from '../api.js?v=0.2.0';
-import { t, fmtDate } from '../i18n.js?v=0.2.0';
-import { goto } from '../state.js?v=0.2.0';
-import { page, errBox, formError, confirmDialog, table, filterRows, showError } from '../ui.js?v=0.2.0';
-import { EDIT, CONTACTS, can, canSomewhere, areaName, hostsHref } from './common.js?v=0.2.0';
-import { facts, commentList, assignedList, dutiesDialog, accessSection } from './notes.js?v=0.2.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.3.0';
+import { get, post, put, del } from '../api.js?v=0.3.0';
+import { t, fmtDate } from '../i18n.js?v=0.3.0';
+import { goto } from '../state.js?v=0.3.0';
+import { page, errBox, formError, confirmDialog, table, filterRows, showError } from '../ui.js?v=0.3.0';
+import { EDIT, CONTACTS, can, canSomewhere, areaName, hostsHref } from './common.js?v=0.3.0';
+import { connectionSection } from '../connect/settings.js?v=0.3.0';
+import { facts, commentList, assignedList, dutiesDialog, accessSection } from './notes.js?v=0.3.0';
 
 /** Dialog to add (a missing) or change a network or list. */
 function areaDialog(kind, a) {
@@ -46,8 +47,8 @@ export async function areaView(kind, id) {
   const a = await get(path);
   const net = kind === 'networks';
   const see = canSomewhere(CONTACTS);
-  const [comments, entries, all, access] = await Promise.all([get(`${path}/comments`),
-    see ? get(`${path}/duties`).catch(e => { if (e.status === 403) return null; throw e; }) : null, net ? get('/networks') : [], accessSection(path, a.name)]);
+  const [comments, entries, all, access, connection] = await Promise.all([get(`${path}/comments`),
+    see ? get(`${path}/duties`).catch(e => { if (e.status === 403) return null; throw e; }) : null, net ? get('/networks') : [], accessSection(path, a.name), connectionSection(path, a.name)]);
   const inside = all.filter(x => x.parent?.id === a.id);
   const rows = [...(net ? [['cidr', t('area.cidr'), a.cidr], ['parent', t('area.parent'), a.parent ? h('a', { href: `#/networks/${a.parent.id}` }, areaName(a.parent)) : null],
     ['inside', t('area.inside'), inside.length ? h('ul', { class: 'plain' }, inside.map(x => h('li', {}, h('a', { href: `#/networks/${x.id}` }, areaName(x))))) : null]] : []),
@@ -63,5 +64,5 @@ export async function areaView(kind, id) {
     entries ? h('section', { class: 'card' }, h('h2', {}, t('duty.title')), h('p', { class: 'help' }, t('duty.help_area')), assignedList(entries),
       a.can_edit && can(CONTACTS) ? h('button', { type: 'button', class: 'btn', onclick: () => dutiesDialog(path, a.name, false).catch(showError) }, t('duty.edit')) : null) : null,
     h('section', { class: 'card' }, h('h2', {}, t('comment.title')), comments.some(c => !c.field) ? null : h('p', { class: 'muted' }, t('comment.none')), commentList(path, comments, '', a.name, a.can_comment)),
-    access);
+    connection, access);
 }

@@ -14,6 +14,12 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
   gemeinsam ändern, als CSV exportieren. Tabelle oder Karten mit wählbaren Spalten; der Filter steht in der Adresse und
   lässt sich als Lesezeichen speichern. Zu einem Netz gehört ein Server von selbst über seine IP-Adresse (IPv4 und IPv6).
   Gelöschte Server liegen im Papierkorb, bis die einstellbare Frist abläuft.
+- **Systemdaten über SSH:** Betriebssystem, Kernel, Prozessor, Speicher, Dateisysteme, Netzwerkadressen und mehr, mit
+  Verlauf der Änderungen. Es werden nur Lesebefehle ausgeführt, die in einem Manifest stehen; die App zeigt sie alle
+  samt passender sudo-Regel. Was nicht lesbar war, ist gekennzeichnet und behält den letzten Wert.
+- **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
+  normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
+  Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.
 - **Kommentare** zu Servern, Netzen, Listen und jeder einzelnen Angabe. Sie bleiben, bis sie jemand ändert oder löscht;
   frühere Fassungen bleiben lesbar.
 - **Zuständige** für Technik, Fachliches und Datenschutz, am Server, an einer Liste oder an einem Netz. Es gilt der
@@ -36,6 +42,8 @@ Listen, Zuständige, Kommentare). Was auf den Servern läuft, liest die App noch
 - **Rollen:** frei anlegbar, für Personen und Gruppen. Die letzte Administration lässt sich nicht entfernen.
 - **Geheimnisse verschlüsselt:** Client-Secret, Verzeichnis-Passwort, Texte wartender Mails und weitere Geheimnisse
   liegen nur verschlüsselt in der Datenbank (AES-256-GCM). Der Schlüssel steht außerhalb der Datenbank.
+- **SSH-Zugänge kann nur der Sammler lesen:** Er ist ein eigener Dienst mit eigenem Schlüssel. Die Webanwendung kann
+  Zugänge verschlüsseln, aber nicht lesen (HPKE mit X-Wing, also auch gegen künftige Quantencomputer).
 - **Protokoll:** wer wann was geändert hat (vorher und nachher) und welche Mails an wen gingen, mit Filtern und CSV.
   Auch das Einsehen wird protokolliert.
 - **Mitteilungen** per Mail und auf Geräten (Web Push), **Mailvorlagen**, Name, Logo und Farben (mit Kontrastprüfung).
@@ -75,18 +83,26 @@ Schlüssel bleiben gleich.
 - **Mailserver auf demselben Server:** Das Skript fragt danach und lässt seinen Namen im Container auf den Server
   zeigen. Er muss auch auf der Docker-Brücke lauschen, und die Firewall muss die Docker-Netze zulassen.
 - **Container:** Die App läuft ohne root und ohne Shell, mit schreibgeschütztem Dateisystem und ohne Capabilities.
-  Die Datenbank hängt nur im internen Docker-Netz.
+  Die Datenbank hängt nur im internen Docker-Netz. Der Sammler ist ein eigener Container; er muss die
+  Server im Netz über SSH erreichen, die App nicht.
 
 **Updates:** `git pull && docker compose up -d`. Änderungen an der Datenbank laufen beim Start von selbst.
 
 ### Sicherung
 
-Zwei Dinge sichern, und zwar **getrennt voneinander**:
+Drei Dinge sichern, und zwar **getrennt voneinander**:
 
 1. **Datenbank:** `docker compose exec -T db pg_dump -U serverinventory -Fc serverinventory > serverinventory.dump`
    (zurückspielen mit `pg_restore`).
 2. **`.env`**, vor allem `SI_SECRET_KEY`, zum Beispiel im Passwort-Manager. Ohne diesen Schlüssel sind die
    gespeicherten Geheimnisse verloren, und die App startet mit der alten Datenbank nicht.
+3. **Schlüssel des Sammlers:** `docker compose cp collector:/keys/collector.key collector.key`, danach die Kopie an einen
+   sicheren Ort verschieben. Er entsteht beim ersten Start und ändert sich nicht. Zurückspielen:
+   `docker compose cp -a collector.key collector:/keys/collector.key`, die Datei muss dabei dem Benutzer 65532 gehören
+   und darf nur für ihn lesbar sein (`chown 65532:65532`, `chmod 600`). Dann `docker compose restart collector`.
+
+   Fehlt der Schlüssel, startet der Sammler nicht, solange Zugänge gespeichert sind. Ist er endgültig verloren, legt
+   `docker compose run --rm collector collector-key` einen neuen an; alle Zugänge müssen dann neu eingegeben werden.
 
 ### Schlüssel wechseln
 
@@ -123,6 +139,7 @@ Beides steht im Protokoll.
 | `SI_LISTEN` | Adresse des Servers, Standard `:8080` |
 | `SI_OIDC_CLIENT_SECRET` | optional: gilt statt des Secrets aus der Verwaltung |
 | `SI_LDAP_BIND_PASSWORD` | optional: gilt statt des Passworts aus der Verwaltung |
+| `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
 | `SI_HOST`, `SI_PORT`, `SI_SMTP_ON_HOST`, `SI_DB_PASSWORD` | nur in `.env` für Compose (siehe `.env.example`) |
 
 ## Entwicklung und Tests
@@ -151,12 +168,16 @@ Auch die Tests selbst werden geprüft:
 ## Aufbau
 
 ```
-cmd/serverinventory/  Programm: serve, admin, login-link, version
+cmd/serverinventory/  Programm: serve, collect, collector-key, admin, login-link, version
 internal/db/          PostgreSQL und Migrationen
 internal/secret/      Verschlüsselung der Geheimnisse in der Datenbank
 internal/auth/        Anmeldung, Sitzungen, API-Schlüssel, Benutzer, Gruppen, Rollen, Protokoll
 internal/directory/   Verzeichnis-Abgleich (LDAP)
 internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
+internal/inventory/   Server, Netze, Listen, Kommentare, Zuständige
+internal/connect/     SSH-Zugänge, Verbindungseinstellungen, Host-Keys
+internal/collect/     Sammler: SSH, Prüfmodule mit Manifest (`modules/*.json`)
+internal/vault/       Verschlüsselung der Zugänge für den Sammler
 internal/plugin/      Manifeste: angemeldete Rechte (nicht angemeldete werden abgelehnt)
 internal/mail, push/  Versand von Mails und Mitteilungen
 internal/server/      REST-API /api/v1, Sicherheits-Header, CSRF-Schutz, Begrenzungen

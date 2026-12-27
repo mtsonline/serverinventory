@@ -1,0 +1,245 @@
+// Package collect is the collector: a process of its own that logs in to
+// the hosts over SSH and reads what the check modules have registered. Only
+// this process has the key that opens the credentials.
+//
+// What a host answers is not trusted: every answer has a limit in size and
+// time, is parsed strictly and is never executed or taken as HTML.
+package collect
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/mtsonline/serverinventory/internal/plugin"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+//go:embed manifest.schema.json
+var schemaJSON []byte
+
+// Command is one command a module may run. Nothing else is ever executed.
+type Command struct {
+	ID       string `json:"id"`
+	Run      string `json:"run"`
+	Root     bool   `json:"root"`
+	System   string `json:"system"`
+	After    string `json:"after"`
+	Optional bool   `json:"optional"`
+}
+
+// Column of a table.
+type Column struct {
+	ID       string      `json:"id"`
+	Label    plugin.Text `json:"label"`
+	Type     string      `json:"type"`
+	Volatile bool        `json:"volatile"`
+}
+
+// Field is one value a module finds out.
+type Field struct {
+	ID        string      `json:"id"`
+	Label     plugin.Text `json:"label"`
+	Type      string      `json:"type"`
+	From      []string    `json:"from"`
+	Volatile  bool        `json:"volatile"`
+	Tolerance float64     `json:"tolerance"`
+	Columns   []Column    `json:"columns"`
+}
+
+// Manifest declares everything a module does.
+type Manifest struct {
+	ID       string      `json:"id"`
+	Name     plugin.Text `json:"name"`
+	Version  string      `json:"version"`
+	Commands []Command   `json:"commands"`
+	Fields   []Field     `json:"fields"`
+}
+
+// Values are the fields a module found, by their id.
+type Values map[string]any
+
+// Row of a table field.
+type Row map[string]any
+
+// Parse turns the answers (by command, only those that worked) into values.
+type Parse func(out map[string]string, env Env) Values
+
+// Module is a manifest with its parser.
+type Module struct {
+	Manifest
+	parse Parse
+}
+
+var (
+	modules  []*Module
+	schemaMu sync.Mutex
+	compiled *jsonschema.Schema
+)
+
+func schema() *jsonschema.Schema {
+	schemaMu.Lock()
+	defer schemaMu.Unlock()
+	if compiled == nil {
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schemaJSON))
+		if err != nil {
+			panic(err)
+		}
+		c := jsonschema.NewCompiler()
+		if err := c.AddResource("module.schema.json", doc); err != nil {
+			panic(err)
+		}
+		compiled = c.MustCompile("module.schema.json")
+	}
+	return compiled
+}
+
+// parseManifest checks a manifest against the schema and what a schema cannot say.
+func parseManifest(raw []byte) (Manifest, error) {
+	var m Manifest
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		return m, err
+	}
+	if err := schema().Validate(doc); err != nil {
+		return m, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&m); err != nil {
+		return m, err
+	}
+	seen := map[string]bool{}
+	for _, c := range m.Commands {
+		if seen[c.ID] {
+			return m, fmt.Errorf("command %s declared twice", c.ID)
+		}
+		if c.After != "" && !seen[c.After] {
+			return m, fmt.Errorf("command %s: %s must come before it", c.ID, c.After)
+		}
+		if c.Root && strings.ContainsAny(c.Run, "'\"|") {
+			return m, fmt.Errorf("command %s: commands for root must be simple enough for a sudo rule", c.ID)
+		}
+		seen[c.ID] = true
+	}
+	fields := map[string]bool{}
+	for _, f := range m.Fields {
+		if fields[f.ID] {
+			return m, fmt.Errorf("field %s declared twice", f.ID)
+		}
+		fields[f.ID] = true
+		for _, id := range f.From {
+			if !seen[id] {
+				return m, fmt.Errorf("field %s: unknown command %s", f.ID, id)
+			}
+		}
+		if (f.Type == "table") != (len(f.Columns) > 0) {
+			return m, fmt.Errorf("field %s: exactly tables have columns", f.ID)
+		}
+		for _, c := range f.Columns {
+			if c.Type == "table" {
+				return m, fmt.Errorf("field %s: no table inside a table", f.ID)
+			}
+		}
+	}
+	return m, nil
+}
+
+// register adds a module; an invalid manifest stops the program at start.
+func register(raw []byte, parse Parse) {
+	m, err := parseManifest(raw)
+	if err != nil {
+		panic(fmt.Sprintf("check module: %v", err))
+	}
+	if slices.ContainsFunc(modules, func(o *Module) bool { return o.ID == m.ID }) {
+		panic("check module registered twice: " + m.ID)
+	}
+	modules = append(modules, &Module{m, parse})
+}
+
+// Manifests lists what all modules do, for the page that shows it.
+func Manifests() []Manifest {
+	out := []Manifest{}
+	for _, m := range modules {
+		out = append(out, m.Manifest)
+	}
+	return out
+}
+
+func (m *Module) command(id string) (Command, bool) {
+	i := slices.IndexFunc(m.Commands, func(c Command) bool { return c.ID == id })
+	if i < 0 {
+		return Command{}, false
+	}
+	return m.Commands[i], true
+}
+
+// clean makes text of a host safe to keep: valid UTF-8, no control
+// characters, at most n characters.
+func clean(s string, n int) string {
+	s = strings.Map(func(r rune) rune {
+		if r == utf8.RuneError || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(s))
+	if utf8.RuneCountInString(s) > n {
+		s = string([]rune(s)[:n])
+	}
+	return s
+}
+
+const (
+	maxText = 500  // characters of one value
+	maxRows = 2000 // rows of one table
+)
+
+// check keeps only what the manifest declares, in the declared type.
+func (m *Module) check(v Values) Values {
+	out := Values{}
+	for _, f := range m.Fields {
+		val, ok := v[f.ID]
+		if !ok {
+			continue
+		}
+		if f.Type != "table" {
+			if val, ok = typed(f.Type, val); ok {
+				out[f.ID] = val
+			}
+			continue
+		}
+		in, ok := val.([]Row)
+		if !ok {
+			continue
+		}
+		rows := []Row{}
+		for _, r := range in[:min(len(in), maxRows)] {
+			row := Row{}
+			for _, c := range f.Columns {
+				if x, ok := typed(c.Type, r[c.ID]); ok {
+					row[c.ID] = x
+				}
+			}
+			rows = append(rows, row)
+		}
+		out[f.ID] = rows
+	}
+	return out
+}
+
+func typed(kind string, v any) (any, bool) {
+	switch x := v.(type) {
+	case string:
+		x = clean(x, maxText)
+		return x, kind == "text" && x != ""
+	case int64:
+		return x, kind != "text"
+	}
+	return nil, false
+}

@@ -384,6 +384,13 @@ test('inventory on a small screen and in English', async ({ page }) => {
   await expect(page.locator('main .cards > li').first()).toBeVisible();
   await noOverflow('cards');
   await checkA11y(page, 'cards on a small screen, dark');
+  // a slow page that comes while the next one is loading does not stay in its place
+  await page.route(/\/api\/v1\/me\/passkeys$/, async (r) => { await new Promise(f => setTimeout(f, 500)); await r.continue(); });
+  await page.route(/\/api\/v1\/hosts\?/, async (r) => { await new Promise(f => setTimeout(f, 1200)); await r.continue(); });
+  await page.evaluate(() => { location.hash = '#/profile'; setTimeout(() => { location.hash = '#/hosts'; }, 100); });
+  await page.waitForTimeout(900); // the profile has been drawn by now
+  await expect(page.locator('.count')).toContainText('Server');
+  await page.unrouteAll({ behavior: 'wait' });
   // English
   await menu(page, 'Profil');
   await page.getByRole('button', { name: 'Deine Angaben' }).click();
@@ -393,4 +400,10 @@ test('inventory on a small screen and in English', async ({ page }) => {
   await page.goto('/#/hosts');
   await expect(page.locator('.count')).toContainText('servers');
   await checkA11y(page, 'servers en');
+  // back to German for the tests after this one
+  await menu(page, 'Profile');
+  await expect(page.getByRole('button', { name: 'Your details' })).toHaveAttribute('aria-expanded', 'true'); // still open
+  await page.getByLabel('Language').selectOption('de');
+  await saves(page, '/me', () => page.locator('form').filter({ has: page.getByLabel('Language') }).getByRole('button', { name: 'Save' }).click());
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
 });
