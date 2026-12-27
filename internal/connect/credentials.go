@@ -46,6 +46,7 @@ type Credential struct {
 	Updated     time.Time  `json:"updated_at"`
 }
 
+// #nosec G101 -- column names, no secret
 const credentialCols = `c.id, c.name, c.description, c.kind, c.username, c.privilege, c.networks::text[], c.public_key, c.fingerprint, c.sealed_sudo IS NOT NULL,
 	c.sealed_for = coalesce((SELECT fingerprint FROM collector), ''), c.enabled, c.used_at, (SELECT count(*) FROM host_checks k WHERE k.credential_id=c.id),
 	coalesce((SELECT json_agg(json_build_object('kind', CASE WHEN n.host_id IS NOT NULL THEN 'host' WHEN n.list_id IS NOT NULL THEN 'list' WHEN n.network_id IS NOT NULL THEN 'network' ELSE 'global' END,

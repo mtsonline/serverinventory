@@ -157,7 +157,8 @@ const routes = [
   [/^#\/about$/, aboutView],
 ];
 
-let started = 0, shown = 0; // pages asked for, and the newest one drawn
+let started = 0, shown = 0; // pages asked for, and the newest one that is complete
+let mixed = false; // an older page was drawn while the newest one was still loading
 
 async function route() {
   if (location.hash === '#main') { history.replaceState(null, '', '#/'); } // old skip-link address
@@ -171,8 +172,11 @@ async function route() {
       const mine = ++started;
       try { await fn(...m.slice(1)); } catch (e) { showError(e); }
       if (mine < shown) return route(); // a slow page came after the one opened since: draw the current one again
+      if (mine < started) { mixed = true; return; } // it may have replaced the start of the newest one
       shown = mine;
-      return;
+      if (!mixed) return;
+      mixed = false;
+      return route();
     }
   }
   shown = ++started;
