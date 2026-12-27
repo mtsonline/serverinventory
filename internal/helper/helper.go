@@ -343,3 +343,13 @@ func (h *Helper) checksums(ctx context.Context, version, locale string) map[stri
 		}
 	}
 }
+
+// Show reads this host once without telling anybody.
+func Show(ctx context.Context, keep func(probe.Result) error) error {
+	s, _ := Load(StateDir) // for sudo or doas, if it is set up
+	return probe.Check{Runner: &local{privilege: s.Privilege},
+		Sums:  func(string, string) map[string]string { return nil },
+		Rests: func(*probe.Module) bool { return false },
+		Keep:  keep,
+	}.Do(ctx)
+}

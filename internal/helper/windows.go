@@ -72,7 +72,7 @@ func encoded(script string) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// contain ends all a command has started together with it.
+// contain keeps the window of a command away, and does not wait for what it left running.
 func contain(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
 	c.WaitDelay = 5 * time.Second
