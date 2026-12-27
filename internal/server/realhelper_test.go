@@ -17,6 +17,39 @@ import (
 	"github.com/mtsonline/serverinventory/internal/server"
 )
 
+// overTLS serves the app once more with TLS, at an address the containers reach.
+func (f *field) overTLS() (address, ca string) {
+	t := f.e.t
+	t.Helper()
+	srv := httptest.NewUnstartedServer(f.e.srv.Config.Handler)
+	l, err := net.Listen("tcp", "0.0.0.0:0") // #nosec G102 -- only while the test runs
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = srv.Listener.Close()
+	srv.Listener = l
+	srv.StartTLS()
+	t.Cleanup(srv.CloseClientConnections) // before Close, which would wait for them
+	_, port, _ := net.SplitHostPort(l.Addr().String())
+	ca = filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return "https://example.com:" + port, ca
+}
+
+func inside(t *testing.T, name, script string) (string, error) {
+	b, err := exec.CommandContext(t.Context(), "docker", "exec", name, "sh", "-c", script).CombinedOutput() // #nosec G204 -- a test
+	return strings.TrimSpace(string(b)), err
+}
+
+func bring(t *testing.T, name, file, to string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "docker", "cp", file, name+":"+to).CombinedOutput(); err != nil { // #nosec G204 -- a test
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 // TestRealHelper sets the helper up on real systems in Docker, started by
 // tests/helper/run.sh, in the way the app describes it: download, setup with
 // a code, service. No port is open there.
@@ -27,23 +60,8 @@ func TestRealHelper(t *testing.T) {
 	}
 	f := newField(t)
 	patience = 2 * time.Minute
-	defer func() { patience = 15 * time.Second }()
-	// the same server once more with TLS, at an address the containers reach
-	srv := httptest.NewUnstartedServer(f.e.srv.Config.Handler)
-	l, err := net.Listen("tcp", "0.0.0.0:0") // #nosec G102 -- only while the test runs
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = srv.Listener.Close()
-	srv.Listener = l
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-	_, port, _ := net.SplitHostPort(l.Addr().String())
-	address := "https://example.com:" + port
-	ca := filepath.Join(t.TempDir(), "ca.pem")
-	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(func() { patience = 15 * time.Second }) // after the parallel ones, too
+	address, ca := f.overTLS()
 	f.start()
 	var programs []server.Program
 	f.a.must("GET", "/helper-programs", nil, &programs, 200)
@@ -53,10 +71,8 @@ func TestRealHelper(t *testing.T) {
 
 	for i, name := range names {
 		t.Run(name, func(t *testing.T) {
-			at := func(script string) (string, error) {
-				b, err := exec.CommandContext(t.Context(), "docker", "exec", name, "sh", "-c", script).CombinedOutput() // #nosec G204 -- a test
-				return strings.TrimSpace(string(b)), err
-			}
+			t.Parallel()
+			at := func(script string) (string, error) { return inside(t, name, script) }
 			must := func(script string) string {
 				t.Helper()
 				out, err := at(script)
@@ -81,12 +97,8 @@ func TestRealHelper(t *testing.T) {
 			}
 			wait("if [ -d /run/systemd/system ]; then timeout 60 systemctl is-system-running --wait; echo up; else rc-status -r; fi; echo", map[bool]string{true: "default", false: "up"}[strings.Contains(name, "alpine")])
 			// curl is not everywhere, so the program comes from here; the way the app shows is part of the browser test
-			if out, err := exec.CommandContext(t.Context(), "docker", "cp", ca, name+":/root/ca.pem").CombinedOutput(); err != nil { // #nosec G204 -- a test
-				t.Fatalf("%v: %s", err, out)
-			}
-			if out, err := exec.CommandContext(t.Context(), "docker", "cp", filepath.Join(os.Getenv("SI_HELPER_DIR"), programs[0].Name), name+":/root/helper").CombinedOutput(); err != nil { // #nosec G204 -- a test
-				t.Fatalf("%v: %s", err, out)
-			}
+			bring(t, name, ca, "/root/ca.pem")
+			bring(t, name, filepath.Join(os.Getenv("SI_HELPER_DIR"), programs[0].Name), "/root/helper")
 			id := f.a.add("/hosts", host(name, fmt.Sprintf("10.9.9.%d", i+1)))
 			path := fmt.Sprintf("/hosts/%d", id)
 			setup := func(options string) {
@@ -162,5 +174,82 @@ func TestRealHelper(t *testing.T) {
 			}
 			t.Logf("%s: %v", name, system["os_name"])
 		})
+	}
+}
+
+// TestRealOutpostNetwork: the outpost of tests/helper/outpost.sh reaches a
+// server in a network that has no way in or out, this machine included.
+func TestRealOutpostNetwork(t *testing.T) {
+	if os.Getenv("SI_REAL_OUTPOST") == "" {
+		t.Skip("needs the network of tests/helper/outpost.sh")
+	}
+	f := newField(t)
+	f.real = true
+	patience = 2 * time.Minute
+	t.Cleanup(func() { patience = 15 * time.Second })
+	address, ca := f.overTLS()
+	f.start()
+	must := func(name, script string) string {
+		t.Helper()
+		out, err := inside(t, name, script)
+		if err != nil {
+			t.Fatalf("%s: %v: %s", script, err, out)
+		}
+		return out
+	}
+	cred := f.credential("sudo", "sudoer", "sudo", nil)
+	must("si-outpost-inside", "cd ~sudoer && mkdir -p .ssh && echo 'restrict "+cred.PublicKey+"' >> .ssh/authorized_keys && chown -R sudoer .ssh && chmod 700 .ssh && chmod 600 .ssh/authorized_keys")
+	f.everywhere(cred.ID)
+	const inner = "10.213.0.10"
+	if c, err := net.DialTimeout("tcp", inner+":22", 3*time.Second); err == nil {
+		_ = c.Close()
+		t.Fatal("this machine reaches the network itself: the test would prove nothing")
+	}
+	if out, err := inside(t, "si-outpost-inside", "timeout 3 bash -c '</dev/tcp/1.1.1.1/443'"); err == nil {
+		t.Fatalf("the network has a way out: %s", out)
+	}
+	id := f.a.add("/hosts", host("inside", inner))
+	f.state(id, "unreachable")
+
+	o := &playedOutpost{id: f.a.add("/outposts", map[string]any{"name": "Lab"})}
+	bring(t, "si-outpost", ca, "/root/ca.pem")
+	bring(t, "si-outpost", filepath.Join(os.Getenv("SI_HELPER_DIR"), "serverinventory-helper-linux-"+runtime.GOARCH), "/root/helper")
+	_, _ = inside(t, "si-outpost", "timeout 60 systemctl is-system-running --wait")
+	must("si-outpost", fmt.Sprintf("echo %s | /root/helper outpost setup --server %s --ca /root/ca.pem --networks 10.213.0.0/24", f.outpostCode(o), address))
+	f.e.wait("the outpost", func() bool { return f.outpost(o.id).State == "on" })
+	if out := must("si-outpost", "ps -o user= -p $(systemctl show -p MainPID --value serverinventory-outpost)"); out != "nobody" {
+		t.Errorf("runs as %s", out)
+	}
+	if out := must("si-outpost", "stat -c %a:%U /var/lib/serverinventory-outpost/state.json"); out != "600:root" {
+		t.Errorf("state: %s", out)
+	}
+	n := f.a.add("/networks", map[string]any{"name": "Lab", "cidr": "10.213.0.0/24"})
+	path := fmt.Sprintf("/networks/%d", n)
+	f.a.must("PUT", path+"/connection", map[string]any{"route": "outpost", "outpost_id": o.id, "credentials": nil}, nil, 200)
+	f.check(id)
+	f.state(id, "key_new")
+	f.trust(id)
+	if s := f.state(id, "ok"); data(t, s)["hostname"] != must("si-outpost-inside", "cat /etc/hostname") {
+		t.Errorf("%v", data(t, s))
+	}
+	// the search finds the outpost's own server and the one that is known already
+	f.a.must("PUT", path+"/scan", map[string]any{"ports": []int{22}, "every_hours": 0, "per_second": 200}, nil, 200)
+	f.a.must("POST", path+"/scan/start", nil, nil, 200)
+	f.e.wait("the search", func() bool { return f.e.count(`SELECT count(*) FROM network_scans WHERE state='ok'`) == 1 })
+
+	// a restart of the service, then blocked
+	must("si-outpost", "systemctl restart serverinventory-outpost")
+	f.check(id)
+	f.state(id, "ok")
+	f.a.must("POST", fmt.Sprintf("/outposts/%d/block", o.id), nil, nil, 200)
+	f.check(id)
+	f.state(id, "outpost")
+	f.e.wait("the refusal", func() bool {
+		out, _ := inside(t, "si-outpost", "journalctl -u serverinventory-outpost --no-pager")
+		return strings.Contains(out, "does not know this helper")
+	})
+	must("si-outpost", "/root/helper outpost remove")
+	if out := must("si-outpost", "ls -d /var/lib/serverinventory-outpost /usr/local/sbin/serverinventory-helper /etc/systemd/system/serverinventory-outpost.service 2>/dev/null || true"); out != "" {
+		t.Errorf("left: %s", out)
 	}
 }
