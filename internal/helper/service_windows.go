@@ -18,7 +18,7 @@ import (
 const accounts = false // the service runs as the system
 
 var (
-	stateBase = known(windows.FOLDERID_ProgramData) + `\\`
+	stateBase = known(windows.FOLDERID_ProgramData) + `\`
 	// Program is where the program is installed.
 	Program = filepath.Join(known(windows.FOLDERID_ProgramFiles), Name, Name+".exe")
 )
