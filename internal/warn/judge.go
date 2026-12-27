@@ -1,0 +1,374 @@
+package warn
+
+import (
+	"encoding/json"
+	"math"
+	"slices"
+	"time"
+)
+
+// Levels of a warning. None: it is there, but below every threshold.
+const (
+	None = iota
+	Soft
+	Hard
+	Critical
+)
+
+// Thresholds of a rule: the level counts from this value on; nil: never.
+type Thresholds struct {
+	Enabled  bool     `json:"enabled"`
+	Soft     *float64 `json:"soft"`
+	Hard     *float64 `json:"hard"`
+	Critical *float64 `json:"critical"`
+}
+
+func (t Thresholds) steps() [4]*float64 { return [4]*float64{nil, t.Soft, t.Hard, t.Critical} }
+
+// Rule is something that can be a warning.
+type Rule struct {
+	ID   string  `json:"id"`
+	Unit string  `json:"unit"` // days, percent, times, seconds, yes
+	Max  float64 `json:"max"`
+	Thresholds
+}
+
+func at(v float64) *float64 { return &v }
+
+// Rules with the thresholds that count until somebody changes them.
+var Rules = []Rule{
+	{"security", "days", 3650, Thresholds{true, at(0), at(7), nil}},
+	{"updates", "days", 3650, Thresholds{true, at(0), nil, nil}},
+	{"reboot", "days", 3650, Thresholds{true, at(0), nil, nil}},
+	{"disk", "percent", 100, Thresholds{true, at(80), at(90), at(95)}},
+	{"host_key", "yes", 1, Thresholds{true, nil, nil, at(1)}},
+	{"unreachable", "times", 1000, Thresholds{true, at(2), at(3), nil}},
+	{"login", "times", 1000, Thresholds{true, at(1), at(3), nil}},
+	{"list_age", "days", 3650, Thresholds{true, at(7), at(30), nil}},
+	{"clock", "seconds", 1e9, Thresholds{true, at(60), at(300), nil}},
+}
+
+func rule(id string) (Rule, bool) {
+	i := slices.IndexFunc(Rules, func(r Rule) bool { return r.ID == id })
+	if i < 0 {
+		return Rule{}, false
+	}
+	return Rules[i], true
+}
+
+// slack: a disk that swings around a threshold must not warn again and
+// again, so a level ends only this far below it.
+const slack = 2
+
+// level of a value; was is the level until now.
+func (t Thresholds) level(unit string, value float64, was int) int {
+	if !t.Enabled {
+		return None
+	}
+	steps := t.steps()
+	for l := Critical; l > None; l-- {
+		if steps[l] == nil {
+			continue
+		}
+		limit := *steps[l]
+		if unit == "percent" && l <= was {
+			limit -= slack
+		}
+		if value >= limit {
+			return l
+		}
+	}
+	return None
+}
+
+// strictest joins what two lists say about the same rule.
+func strictest(a, b Thresholds) Thresholds {
+	if !a.Enabled {
+		return b
+	}
+	if !b.Enabled {
+		return a
+	}
+	low := func(x, y *float64) *float64 {
+		if x == nil || y != nil && *y < *x {
+			return y
+		}
+		return x
+	}
+	return Thresholds{true, low(a.Soft, b.Soft), low(a.Hard, b.Hard), low(a.Critical, b.Critical)}
+}
+
+// host is what is known about a server.
+type host struct {
+	ID       int64
+	State    string
+	Detail   string
+	Failures int
+	Finished *time.Time
+	HasKey   bool // a host key was confirmed once
+	System   facts
+	Updates  facts
+}
+
+// facts of one check module.
+type facts struct {
+	Data    map[string]json.RawMessage
+	Unread  map[string]string
+	Checked *time.Time
+}
+
+func read[T any](f facts, field string) (T, bool) {
+	var v T
+	raw, ok := f.Data[field]
+	return v, ok && json.Unmarshal(raw, &v) == nil
+}
+
+// finding is something that is so at a server right now.
+type finding struct {
+	Subject string
+	Value   float64
+	Days    bool           // the value is how long it has been so
+	Names   []string       // each with a time of its own: the oldest counts
+	Detail  map[string]any // for the text
+}
+
+func good(state string) bool { return state == "ok" || state == "partial" }
+
+type filesystem struct {
+	Mount string  `json:"mount"`
+	Type  string  `json:"type"`
+	Size  float64 `json:"size"`
+	Used  float64 `json:"used"`
+	Free  float64 `json:"free"`
+}
+
+type pack struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
+
+// always full, because nobody can write there
+var readOnly = []string{"iso9660", "udf", "squashfs", "erofs", "cramfs"}
+
+// observe returns what stands out, by rule. A rule that is missing in the
+// result could not be judged: its warnings stay as they are.
+func (h *host) observe() map[string][]finding {
+	out := map[string][]finding{}
+	if h.State == "off" { // somebody decided that this server is not checked
+		for _, r := range Rules {
+			out[r.ID] = nil
+		}
+		return out
+	}
+	broken := func(rule string) {
+		out[rule] = []finding{{Value: float64(max(h.Failures, 1)), Detail: map[string]any{"state": h.State}}}
+	}
+	switch h.State {
+	case "ok", "partial":
+		out["unreachable"], out["login"], out["host_key"] = nil, nil, nil
+	case "unreachable", "jump", "error":
+		broken("unreachable")
+	case "login_failed", "refused":
+		out["unreachable"], out["host_key"] = nil, nil
+		broken("login")
+	case "no_access", "conflict":
+		broken("login")
+	case "key_changed", "key_rejected", "key_new":
+		out["unreachable"], out["host_key"] = nil, nil
+		if h.State != "key_new" && h.HasKey {
+			out["host_key"] = []finding{{Value: 1}}
+		}
+	}
+	h.system(out)
+	h.updates(out)
+	return out
+}
+
+func (h *host) system(out map[string][]finding) {
+	if h.System.Checked == nil {
+		return
+	}
+	if rows, ok := read[[]filesystem](h.System, "filesystems"); ok {
+		out["disk"] = nil
+		for _, f := range rows {
+			if f.Used+f.Free <= 0 || slices.Contains(readOnly, f.Type) {
+				continue
+			}
+			out["disk"] = append(out["disk"], finding{Subject: f.Mount, Value: math.Floor(f.Used / (f.Used + f.Free) * 100), Detail: map[string]any{"free": f.Free}})
+		}
+	}
+	if n, ok := read[float64](h.System, "clock_offset"); ok {
+		out["clock"] = nil
+		if n != 0 {
+			out["clock"] = []finding{{Value: math.Abs(n)}}
+		}
+	}
+}
+
+func (h *host) updates(out map[string][]finding) {
+	u := h.Updates
+	if u.Checked == nil {
+		return
+	}
+	packages, _ := read[[]pack](u, "packages")
+	names := func(kinds ...string) []string {
+		l := []string{}
+		for _, p := range packages {
+			if len(kinds) == 0 || slices.Contains(kinds, p.Kind) {
+				l = append(l, p.Name)
+			}
+		}
+		return l
+	}
+	missing := func(rule, field string, names []string) {
+		n, ok := read[int](u, field)
+		if !ok {
+			return
+		}
+		out[rule] = nil
+		if n > 0 {
+			out[rule] = []finding{{Days: true, Names: names, Detail: map[string]any{"count": n}}}
+		}
+	}
+	missing("updates", "updates", names())
+	missing("security", "security", names("security", "held_security"))
+	if known, _ := read[string](u, "security_known"); known == "no" {
+		out["security"] = nil
+	}
+	if s, ok := read[string](u, "reboot"); ok || u.Unread["reboot"] == "" {
+		out["reboot"] = nil
+		if s == "yes" {
+			why, _ := read[string](u, "reboot_for")
+			out["reboot"] = []finding{{Days: true, Detail: map[string]any{"for": why}}}
+		}
+	}
+	if t, ok := read[int64](u, "lists_at"); ok {
+		out["list_age"] = []finding{{Value: math.Floor(max(0, u.Checked.Sub(time.Unix(t, 0)).Hours()/24))}}
+	}
+}
+
+// unknown says why a server without warnings may still not count as in
+// order. stale: older results are no longer worth anything.
+func (h *host) unknown(now time.Time, stale time.Duration) []string {
+	switch {
+	case h.State == "off", h.State == "new":
+		return []string{h.State}
+	case !good(h.State):
+		return []string{"check"}
+	}
+	why := []string{}
+	if h.Finished == nil || now.Sub(*h.Finished) > stale {
+		why = append(why, "old")
+	}
+	if _, ok := read[int](h.Updates, "updates"); !ok || h.Updates.Unread["updates"] != "" {
+		why = append(why, "updates")
+	}
+	if _, ok := read[[]filesystem](h.System, "filesystems"); !ok || h.System.Unread["filesystems"] != "" {
+		why = append(why, "disk")
+	}
+	return why
+}
+
+// open is a warning as it is in the database.
+type open struct {
+	ID       int64
+	Rule     string
+	Subject  string
+	Since    time.Time
+	Seen     map[string]int64
+	Level    int
+	Muted    *time.Time
+	Forever  bool // muted without an end
+	muteOver bool
+}
+
+func (o *open) muted(now time.Time) bool { return o.Forever || o.Muted != nil && o.Muted.After(now) }
+
+// next is what a warning becomes.
+type next struct {
+	old     *open // nil: new
+	rule    string
+	subject string
+	since   time.Time
+	value   float64
+	detail  map[string]any
+	seen    map[string]int64
+	level   int
+	event   string // "" none
+	over    bool   // resolved
+}
+
+// judge compares what is so now with the open warnings.
+func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []next {
+	seenNow := h.observe()
+	out := []next{}
+	for _, r := range Rules {
+		found, known := seenNow[r.ID]
+		t := rules[r.ID]
+		if !known && t.Enabled {
+			continue
+		}
+		left := []*open{}
+		for _, o := range was {
+			if o.Rule == r.ID {
+				left = append(left, o)
+			}
+		}
+		for _, f := range found {
+			n := next{rule: r.ID, subject: f.Subject, since: now, value: f.Value, detail: f.Detail}
+			if i := slices.IndexFunc(left, func(o *open) bool { return o.Subject == f.Subject }); i >= 0 {
+				n.old, n.since = left[i], left[i].Since
+				left = slices.Delete(left, i, i+1)
+			}
+			if len(f.Names) > 0 {
+				n.seen = map[string]int64{}
+				oldest := now.Unix()
+				for _, name := range f.Names {
+					first := now.Unix()
+					if n.old != nil {
+						if s, ok := n.old.Seen[name]; ok {
+							first = s
+						}
+					}
+					n.seen[name], oldest = first, min(oldest, first)
+				}
+				n.since = time.Unix(oldest, 0)
+			}
+			if f.Days {
+				n.value = math.Floor(max(0, now.Sub(n.since).Hours()/24))
+			}
+			before := None
+			if n.old != nil {
+				before = n.old.Level
+			}
+			n.level = t.level(r.Unit, n.value, before)
+			switch {
+			case before == None && n.level > None:
+				n.event = "raised"
+			case n.level > before:
+				n.event = "higher"
+			case n.level == None && before > None:
+				n.event, n.over = "resolved", true
+			case n.level < before:
+				n.event = "lower"
+			case n.level > None && n.old.muteOver:
+				n.event = "unmuted"
+			}
+			if n.level == None && n.old == nil && !f.Days {
+				continue // nothing to remember
+			}
+			out = append(out, n)
+			if n.over && f.Days { // the thresholds changed: it is still so, and since when must not get lost
+				out = append(out, next{rule: n.rule, subject: n.subject, since: n.since, value: n.value, detail: n.detail, seen: n.seen})
+			}
+		}
+		for _, o := range left {
+			n := next{old: o, rule: o.Rule, subject: o.Subject, since: o.Since, level: o.Level, over: true}
+			if o.Level > None {
+				n.event = "resolved"
+			}
+			out = append(out, n)
+		}
+	}
+	return out
+}

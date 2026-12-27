@@ -2056,6 +2056,21 @@
        "default": 50
       },
       "description": ""
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soft",
+        "hard",
+        "critical",
+        "warning",
+        "unknown"
+       ]
+      },
+      "description": "warning: any of soft, hard and critical"
      }
     ],
     "responses": {
@@ -4586,6 +4601,674 @@
      }
     }
    }
+  },
+  "/warnings": {
+   "get": {
+    "operationId": "warnings",
+    "summary": "Warnings, the most urgent first, 50 on a page (warnings.view)",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "new",
+        "acked",
+        "muted",
+        "resolved"
+       ]
+      },
+      "description": "default: open, that is neither muted nor resolved"
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "at least this level (1 to 3)"
+     },
+     {
+      "name": "rule",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "security",
+        "updates",
+        "reboot",
+        "disk",
+        "host_key",
+        "unreachable",
+        "login",
+        "list_age",
+        "clock"
+       ]
+      },
+      "description": "only this rule"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WarningPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warnings/summary": {
+   "get": {
+    "operationId": "warningSummary",
+    "summary": "Numbers of servers by level and of open warnings (warnings.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WarningSummary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warnings/{id}/events": {
+   "get": {
+    "operationId": "warningEvents",
+    "summary": "History of a warning (warnings.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "enum": [
+             "raised",
+             "higher",
+             "lower",
+             "resolved",
+             "unmuted"
+            ]
+           },
+           "level": {
+            "type": "integer"
+           },
+           "at": {
+            "type": "string",
+            "format": "date-time"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warnings/handle": {
+   "post": {
+    "operationId": "handleWarnings",
+    "summary": "Acknowledge or mute warnings, or take that back: all or none (warnings.handle)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids",
+         "action"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "description": "1 to 1000"
+         },
+         "action": {
+          "enum": [
+           "ack",
+           "unack",
+           "mute",
+           "unmute"
+          ]
+         },
+         "until": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date-time",
+          "description": "for mute; null: without an end"
+         },
+         "note": {
+          "type": "string",
+          "description": "the reason; needed to mute"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/health": {
+   "get": {
+    "operationId": "hostHealth",
+    "summary": "Level of a server (warnings.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warning-rules": {
+   "get": {
+    "operationId": "warningRules",
+    "summary": "Thresholds of the warnings everywhere (warnings.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WarningRule"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/warning-rules/{rule}": {
+   "put": {
+    "operationId": "saveWarningRule",
+    "summary": "Set the thresholds of a rule everywhere (warnings.rules)",
+    "parameters": [
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Thresholds"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWarningRule",
+    "summary": "Take away what is set everywhere (warnings.rules)",
+    "parameters": [
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/warning-rules": {
+   "get": {
+    "operationId": "warningRulesHost",
+    "summary": "Thresholds of the warnings for a server (warnings.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WarningRule"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/warning-rules/{rule}": {
+   "put": {
+    "operationId": "saveWarningRuleHost",
+    "summary": "Set the thresholds of a rule for a server (warnings.rules)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Thresholds"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWarningRuleHost",
+    "summary": "Take away what is set for a server (warnings.rules)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/warning-rules": {
+   "get": {
+    "operationId": "warningRulesList",
+    "summary": "Thresholds of the warnings for a list (warnings.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WarningRule"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/warning-rules/{rule}": {
+   "put": {
+    "operationId": "saveWarningRuleList",
+    "summary": "Set the thresholds of a rule for a list (warnings.rules)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Thresholds"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWarningRuleList",
+    "summary": "Take away what is set for a list (warnings.rules)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/warning-rules": {
+   "get": {
+    "operationId": "warningRulesNetwork",
+    "summary": "Thresholds of the warnings for a network (warnings.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WarningRule"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/warning-rules/{rule}": {
+   "put": {
+    "operationId": "saveWarningRuleNetwork",
+    "summary": "Set the thresholds of a rule for a network (warnings.rules)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Thresholds"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteWarningRuleNetwork",
+    "summary": "Take away what is set for a network (warnings.rules)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "rule",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -5909,6 +6592,26 @@
      },
      "can_comment": {
       "type": "boolean"
+     },
+     "level": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "as in Health; null without the right to see warnings"
+     },
+     "unknown": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "new",
+        "off",
+        "check",
+        "old",
+        "updates",
+        "disk"
+       ]
+      }
      }
     }
    },
@@ -7434,6 +8137,274 @@
       "items": {
        "$ref": "#/components/schemas/Found"
       }
+     }
+    }
+   },
+   "Thresholds": {
+    "type": "object",
+    "required": [
+     "enabled"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "soft": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "from this value on; null: never"
+     },
+     "hard": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "critical": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    }
+   },
+   "WarningRule": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "enum": [
+       "security",
+       "updates",
+       "reboot",
+       "disk",
+       "host_key",
+       "unreachable",
+       "login",
+       "list_age",
+       "clock"
+      ]
+     },
+     "unit": {
+      "enum": [
+       "days",
+       "percent",
+       "times",
+       "seconds",
+       "yes"
+      ]
+     },
+     "max": {
+      "type": "number"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "soft": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "from this value on; null: never"
+     },
+     "hard": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "critical": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "own": {
+      "type": "boolean",
+      "description": "set right here"
+     },
+     "from": {
+      "enum": [
+       "default",
+       "global",
+       "area",
+       "here"
+      ],
+      "description": "where the thresholds come from"
+     }
+    }
+   },
+   "Health": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "highest warning nobody has muted: 0 none, 1 soft, 2 hard, 3 critical"
+     },
+     "unknown": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "new",
+        "off",
+        "check",
+        "old",
+        "updates",
+        "disk"
+       ]
+      },
+      "description": "why it does not count as in order even without a warning"
+     },
+     "judged_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "Warning": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host_id": {
+      "type": "integer"
+     },
+     "host_name": {
+      "type": "string"
+     },
+     "rule": {
+      "enum": [
+       "security",
+       "updates",
+       "reboot",
+       "disk",
+       "host_key",
+       "unreachable",
+       "login",
+       "list_age",
+       "clock"
+      ]
+     },
+     "subject": {
+      "type": "string",
+      "description": "e.g. the file system"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "value": {
+      "type": "number",
+      "description": "in the unit of the rule"
+     },
+     "detail": {
+      "type": "object"
+     },
+     "since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "it has been so since then"
+     },
+     "raised_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "it has been a warning since then"
+     },
+     "resolved_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "acked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "acked_by": {
+      "type": "string"
+     },
+     "muted": {
+      "type": "boolean"
+     },
+     "muted_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "null with muted: without an end"
+     },
+     "muted_by": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "can_handle": {
+      "type": "boolean"
+     }
+    }
+   },
+   "WarningPage": {
+    "type": "object",
+    "properties": {
+     "warnings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Warning"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    }
+   },
+   "WarningSummary": {
+    "type": "object",
+    "properties": {
+     "hosts": {
+      "type": "object",
+      "properties": {
+       "ok": {
+        "type": "integer"
+       },
+       "soft": {
+        "type": "integer"
+       },
+       "hard": {
+        "type": "integer"
+       },
+       "critical": {
+        "type": "integer"
+       },
+       "unknown": {
+        "type": "integer"
+       }
+      }
+     },
+     "new": {
+      "type": "integer",
+      "description": "open and not acknowledged"
+     },
+     "acked": {
+      "type": "integer"
+     },
+     "muted": {
+      "type": "integer"
      }
     }
    }

@@ -1,0 +1,98 @@
+package server
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/mtsonline/serverinventory/internal/apperr"
+	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/warn"
+)
+
+// warnRoutes adds the warnings and their thresholds.
+func (s *Server) warnRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
+	h("GET /api/v1/warnings", s.user(s.warnings))
+	h("GET /api/v1/warnings/summary", s.user(s.warningSummary))
+	h("GET /api/v1/warnings/{id}/events", s.user(s.warningEvents))
+	h("POST /api/v1/warnings/handle", s.user(s.handleWarnings))
+	h("GET /api/v1/hosts/{id}/health", s.user(s.hostHealth))
+	h("GET /api/v1/warning-rules", s.user(s.warningRules("")))
+	h("PUT /api/v1/warning-rules/{rule}", s.user(s.saveWarningRule("")))
+	h("DELETE /api/v1/warning-rules/{rule}", s.user(s.saveWarningRule("")))
+	for kind := range inventory.Kinds {
+		h("GET /api/v1/"+kind+"/{id}/warning-rules", s.user(s.warningRules(kind)))
+		h("PUT /api/v1/"+kind+"/{id}/warning-rules/{rule}", s.user(s.saveWarningRule(kind)))
+		h("DELETE /api/v1/"+kind+"/{id}/warning-rules/{rule}", s.user(s.saveWarningRule(kind)))
+	}
+}
+
+func (s *Server) warnings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	q := r.URL.Query()
+	f := warn.Filter{State: q.Get("state"), Rule: q.Get("rule")}
+	for name, set := range map[string]func(int64){
+		"level": func(n int64) { f.Level = int(min(n, 100)) },
+		"host":  func(n int64) { f.Host = n },
+		"page":  func(n int64) { f.Page = int(min(n, 1_000_001)) },
+	} {
+		if v := q.Get(name); v != "" {
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil || n < 0 {
+				return apperr.BadRequest("err.filter")
+			}
+			set(n)
+		}
+	}
+	v, err := s.Warn.List(r.Context(), p, f)
+	return answer(w, v, err)
+}
+
+func (s *Server) warningSummary(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	v, err := s.Warn.Summary(r.Context(), p)
+	return answer(w, v, err)
+}
+
+func (s *Server) warningEvents(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	return forHost(w, r, func(id int64) ([]warn.Event, error) { return s.Warn.Events(r.Context(), p, id) })
+}
+
+func (s *Server) handleWarnings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	var in warn.Handling
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Warn.Handle(r.Context(), p, in))
+}
+
+func (s *Server) hostHealth(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	return forHost(w, r, func(id int64) (*warn.HostHealth, error) { return s.Warn.Health(r.Context(), p, id) })
+}
+
+func (s *Server) warningRules(kind string) personFunc {
+	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		id, err := placeID(r, kind)
+		if err != nil {
+			return err
+		}
+		v, err := s.Warn.Settings(r.Context(), p, kind, id)
+		return answer(w, v, err)
+	}
+}
+
+// saveWarningRule sets a rule at a place (PUT) or takes the setting away (DELETE).
+func (s *Server) saveWarningRule(kind string) personFunc {
+	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		id, err := placeID(r, kind)
+		if err != nil {
+			return err
+		}
+		var in *warn.Thresholds
+		if r.Method == http.MethodPut {
+			in = &warn.Thresholds{}
+			if err := readJSON(r, in); err != nil {
+				return err
+			}
+		}
+		return ok(w, s.Warn.SaveSetting(r.Context(), p, kind, id, r.PathValue("rule"), in))
+	}
+}

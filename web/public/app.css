@@ -204,6 +204,12 @@ thead td { background: var(--surface-2); }
 .state.hard { color: var(--hard); }
 .state.critical { color: var(--danger); }
 .state.none, .unread { color: var(--muted); }
+.normal { font-weight: 400; }
+.levels { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+.levels a { display: block; min-height: 44px; padding: .6rem .8rem; border: 1px solid var(--border); border-left-width: 6px; border-radius: 10px; text-decoration: none; color: var(--text); }
+.levels a:hover, .levels a:focus-visible { text-decoration: underline; }
+.levels .figure { display: block; font-size: 1.75rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.levels .critical a { border-left-color: var(--danger); } .levels .hard a { border-left-color: var(--hard); } .levels .soft a { border-left-color: var(--soft); } .levels .ok a { border-left-color: var(--ok); }
 .stack > * + * { margin-top: 1rem; }
 code { font-size: .95em; overflow-wrap: anywhere; }
 .copy pre { overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: .75rem 1rem; border-radius: 8px; margin: .25rem 0 .5rem; }

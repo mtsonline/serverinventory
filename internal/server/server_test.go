@@ -44,6 +44,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
+	"github.com/mtsonline/serverinventory/internal/warn"
 	"github.com/mtsonline/serverinventory/web"
 )
 
@@ -120,6 +121,7 @@ func newEnv(t *testing.T) *env {
 	s := &server.Server{Auth: e.auth, Manage: e.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: "test", Wake: func() {}, Push: e.push, Inventory: e.inv,
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	s.Connect = &connect.Service{Pool: pool}
+	s.Warn = &warn.Service{Pool: pool}
 	e.srv.Config.Handler = s.Handler()
 	e.srv.Start()
 	t.Cleanup(e.srv.Close)
