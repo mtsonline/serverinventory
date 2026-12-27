@@ -17,6 +17,7 @@ func TestSudoRules(t *testing.T) {
 		{Command{Root: true, Run: "docker ps -a"}, "/usr/bin/docker ps -a; /bin/docker ps -a"},
 		{Command{Root: true, Each: "docker", Single: true, Run: "docker cp -L {each}:/etc/os-release -"},
 			`/usr/bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$; /bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$`},
+		{Command{Root: true, Each: "x", Single: true, Run: "cat {each}/a.b"}, `/usr/bin/cat ^/[A-Za-z0-9._/@+-]+/a\.b$; /bin/cat ^/[A-Za-z0-9._/@+-]+/a\.b$`},
 		{Command{Root: true, Each: "x", Run: `grep "a (b|c),#" {each}/x -s`}, `/usr/bin/grep ^a \(b\|c\)\,\#( /[A-Za-z0-9._/@+-]+/x)+ -s$; /bin/grep ^a \(b\|c\)\,\#( /[A-Za-z0-9._/@+-]+/x)+ -s$`},
 	} {
 		if got := strings.Join(sudoRules(x.c), "; "); got != x.want {
@@ -79,7 +80,7 @@ func TestRealSudo(t *testing.T) {
 			}
 		}
 	}
-	for _, line := range []string{"docker cp -L " + strings.Repeat("0f", 32) + ":/etc/shadow -", "docker run alpine", "docker exec " + strings.Repeat("0f", 32) + " sh", "cat /etc/shadow", "podman rm " + strings.Repeat("0f", 32)} {
+	for _, line := range []string{"docker cp -L " + strings.Repeat("0f", 32) + ":/etc/shadow -", "docker cp -L " + strings.Repeat("0f", 32) + ":/var/lib/dpkg/statusxd -", "docker run alpine", "docker exec " + strings.Repeat("0f", 32) + " sh", "cat /etc/shadow", "podman rm " + strings.Repeat("0f", 32)} {
 		if allowed(strings.Fields(line)) {
 			t.Errorf("allowed: %s", line)
 		}
