@@ -5547,6 +5547,15 @@
       "description": "soon = within 90 days; package = maintained by the operating system"
      },
      {
+      "name": "container",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "inside this container"
+     },
+     {
       "name": "host",
       "in": "query",
       "schema": {
@@ -5948,6 +5957,15 @@
        ]
       },
       "description": "soon = within 90 days; package = maintained by the operating system"
+     },
+     {
+      "name": "container",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "inside this container"
      },
      {
       "name": "host",
@@ -6394,6 +6412,462 @@
      }
     }
    }
+  },
+  "/containers": {
+   "get": {
+    "operationId": "containers",
+    "summary": "Containers found on the hosts the person may see (inventory.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "description": "every word must be somewhere"
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "version of the image, or its series"
+     },
+     {
+      "name": "support",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ok",
+        "soon",
+        "ended",
+        "unknown"
+       ]
+      },
+      "description": "of the operating system inside; soon = within 90 days"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "running",
+        "restarting",
+        "paused",
+        "exited",
+        "created",
+        "unhealthy",
+        "other"
+       ]
+      },
+      "description": "unhealthy = the health check fails"
+     },
+     {
+      "name": "image_state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "current",
+        "newer",
+        "pinned",
+        "unknown"
+       ]
+      },
+      "description": "newer = the registry delivers a newer image under this name"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "fixed",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "fixed = there are known flaws with a correction"
+     },
+     {
+      "name": "risk",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none"
+       ]
+      },
+      "description": "any = privileged, or with access to the host"
+     },
+     {
+      "name": "project",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "of this Compose project"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on this host"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": "on hosts on this list"
+     },
+     {
+      "name": "contact",
+      "in": "query",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "const": "none"
+        }
+       ]
+      },
+      "description": "this contact is responsible for it or its host; none = nobody is"
+     },
+     {
+      "name": "gone",
+      "in": "query",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "only those that are no longer found"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "name",
+        "image",
+        "state",
+        "host",
+        "project",
+        "os",
+        "flaws",
+        "-name",
+        "-image",
+        "-state",
+        "-host",
+        "-project",
+        "-os",
+        "-flaws"
+       ],
+       "default": "name"
+      },
+      "description": "with a leading - descending"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ],
+       "default": 50
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContainerPage"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/{id}": {
+   "get": {
+    "operationId": "container",
+    "summary": "One container (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContainerDetail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "forgetContainer",
+    "summary": "Delete a container that is no longer found, with its comments (inventory.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/{id}/responsible": {
+   "get": {
+    "operationId": "containerResponsible",
+    "summary": "Who is responsible for a container, with where that is set (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Responsible"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/{id}/comments": {
+   "get": {
+    "operationId": "containerComments",
+    "summary": "Comments on a container (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Comment"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addContainerComment",
+    "summary": "Comment on a container or one of its details (inventory.comment)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/{id}/duties": {
+   "get": {
+    "operationId": "containerDuties",
+    "summary": "Who is responsible, set at this container (inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DutyEntry"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveContainerDuties",
+    "summary": "Set who is responsible at this container (inventory.edit and inventory.contacts.read)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Duty"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -6448,6 +6922,25 @@
      },
      "login": {
       "$ref": "#/components/schemas/PublicLogin"
+     },
+     "container": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ],
+      "description": "it runs inside; null = directly on the host"
      }
     }
    },
@@ -8376,9 +8869,16 @@
          "type": "integer",
          "description": "exit code that means: nothing found"
         },
+        "sudo": {
+         "type": "array",
+         "description": "rules for sudoers that allow exactly this command; with a regular expression (sudo 1.9.10 or newer) when it has values",
+         "items": {
+          "type": "string"
+         }
+        },
         "each": {
          "type": "string",
-         "description": "runs for the values of this list, put in for {each}: only paths and local addresses of a strict form"
+         "description": "runs for the values of this list, put in for {each}: only paths, local addresses and numbers of containers in a strict form"
         },
         "single": {
          "type": "boolean",
@@ -10118,6 +10618,25 @@
        "null"
       ],
       "format": "date-time"
+     },
+     "container": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ],
+      "description": "it runs inside; null = directly on the host"
      }
     },
     "required": [
@@ -10150,7 +10669,8 @@
      "core",
      "files",
      "extensions",
-     "compared_at"
+     "compared_at",
+     "container"
     ]
    },
    "Application": {
@@ -10248,6 +10768,25 @@
      },
      "account": {
       "type": "string"
+     },
+     "container": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ],
+      "description": "it runs inside; null = directly on the host"
      }
     },
     "required": [
@@ -10268,7 +10807,8 @@
      "can_comment",
      "place",
      "source",
-     "account"
+     "account",
+     "container"
     ]
    },
    "WebsitePage": {
@@ -10375,6 +10915,14 @@
      "plugins": {
       "type": "boolean",
       "description": "current versions of WordPress plugins and themes; sends the names of their folders"
+     },
+     "images": {
+      "type": "boolean",
+      "description": "left out = as it is"
+     },
+     "flaws": {
+      "type": "boolean",
+      "description": "left out = as it is"
      }
     },
     "required": [
@@ -10410,6 +10958,32 @@
      },
      "plugins_failed": {
       "type": "boolean"
+     },
+     "images": {
+      "type": "boolean"
+     },
+     "images_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "images_failed": {
+      "type": "boolean"
+     },
+     "flaws": {
+      "type": "boolean"
+     },
+     "flaws_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "flaws_failed": {
+      "type": "boolean"
      }
     },
     "required": [
@@ -10418,7 +10992,566 @@
      "versions_at",
      "plugins_at",
      "versions_failed",
-     "plugins_failed"
+     "plugins_failed",
+     "images",
+     "images_at",
+     "images_failed",
+     "flaws",
+     "flaws_at",
+     "flaws_failed"
+    ]
+   },
+   "Container": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string",
+      "description": "of the image"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown"
+      ],
+      "description": "of the operating system inside"
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "latest": {
+      "type": "string",
+      "description": "newest version of this series, '' = not known"
+     },
+     "running": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "responsible": {
+      "type": "boolean"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     },
+     "engine": {
+      "enum": [
+       "docker",
+       "podman"
+      ]
+     },
+     "state": {
+      "enum": [
+       "running",
+       "restarting",
+       "paused",
+       "exited",
+       "created",
+       "removing",
+       "dead",
+       "other"
+      ]
+     },
+     "health": {
+      "enum": [
+       "healthy",
+       "unhealthy",
+       "starting",
+       ""
+      ],
+      "description": "'' = no health check"
+     },
+     "image": {
+      "type": "string"
+     },
+     "image_id": {
+      "type": "string"
+     },
+     "image_state": {
+      "enum": [
+       "current",
+       "newer",
+       "pinned",
+       "unknown"
+      ],
+      "description": "newer = the registry delivers a newer image under this name"
+     },
+     "project": {
+      "type": "string",
+      "description": "of Compose"
+     },
+     "service": {
+      "type": "string",
+      "description": "of Compose"
+     },
+     "started_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "exit_code": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "memory_kill": {
+      "type": "boolean"
+     },
+     "restarts": {
+      "type": "integer",
+      "description": "in the last 24 hours"
+     },
+     "restart_policy": {
+      "type": "string"
+     },
+     "ports": {
+      "type": "string"
+     },
+     "mounts": {
+      "type": "string"
+     },
+     "network": {
+      "type": "string"
+     },
+     "risks": {
+      "type": "string",
+      "description": "privileged, host_network, host_processes, socket"
+     },
+     "os": {
+      "type": "string"
+     },
+     "packages": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "null = could not be read"
+     },
+     "flaws": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known ones with a correction; null = not compared"
+     },
+     "flaws_open": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known ones without a correction"
+     },
+     "compared_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "name",
+     "version",
+     "support",
+     "support_ends",
+     "latest",
+     "running",
+     "first_seen",
+     "last_seen",
+     "gone_at",
+     "comments",
+     "responsible",
+     "can_edit",
+     "can_comment",
+     "engine",
+     "state",
+     "health",
+     "image",
+     "image_id",
+     "image_state",
+     "project",
+     "service",
+     "started_at",
+     "finished_at",
+     "exit_code",
+     "memory_kill",
+     "restarts",
+     "restart_policy",
+     "ports",
+     "mounts",
+     "network",
+     "risks",
+     "os",
+     "packages",
+     "flaws",
+     "flaws_open",
+     "compared_at"
+    ]
+   },
+   "ContainerPage": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Container"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "limit": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "limit"
+    ]
+   },
+   "ContainerDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string",
+      "description": "of the image"
+     },
+     "support": {
+      "enum": [
+       "ok",
+       "soon",
+       "ended",
+       "unknown"
+      ],
+      "description": "of the operating system inside"
+     },
+     "support_ends": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "latest": {
+      "type": "string",
+      "description": "newest version of this series, '' = not known"
+     },
+     "running": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "comments": {
+      "type": "integer"
+     },
+     "responsible": {
+      "type": "boolean"
+     },
+     "can_edit": {
+      "type": "boolean"
+     },
+     "can_comment": {
+      "type": "boolean"
+     },
+     "engine": {
+      "enum": [
+       "docker",
+       "podman"
+      ]
+     },
+     "state": {
+      "enum": [
+       "running",
+       "restarting",
+       "paused",
+       "exited",
+       "created",
+       "removing",
+       "dead",
+       "other"
+      ]
+     },
+     "health": {
+      "enum": [
+       "healthy",
+       "unhealthy",
+       "starting",
+       ""
+      ],
+      "description": "'' = no health check"
+     },
+     "image": {
+      "type": "string"
+     },
+     "image_id": {
+      "type": "string"
+     },
+     "image_state": {
+      "enum": [
+       "current",
+       "newer",
+       "pinned",
+       "unknown"
+      ],
+      "description": "newer = the registry delivers a newer image under this name"
+     },
+     "project": {
+      "type": "string",
+      "description": "of Compose"
+     },
+     "service": {
+      "type": "string",
+      "description": "of Compose"
+     },
+     "started_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "exit_code": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "memory_kill": {
+      "type": "boolean"
+     },
+     "restarts": {
+      "type": "integer",
+      "description": "in the last 24 hours"
+     },
+     "restart_policy": {
+      "type": "string"
+     },
+     "ports": {
+      "type": "string"
+     },
+     "mounts": {
+      "type": "string"
+     },
+     "network": {
+      "type": "string"
+     },
+     "risks": {
+      "type": "string",
+      "description": "privileged, host_network, host_processes, socket"
+     },
+     "os": {
+      "type": "string"
+     },
+     "packages": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "null = could not be read"
+     },
+     "flaws": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known ones with a correction; null = not compared"
+     },
+     "flaws_open": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known ones without a correction"
+     },
+     "compared_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "flaw_list": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "flaw": {
+         "type": "string"
+        },
+        "packages": {
+         "type": "string"
+        },
+        "version": {
+         "type": "string"
+        },
+        "fixed": {
+         "type": "string",
+         "description": "corrected in this version, '' = no correction yet"
+        }
+       },
+       "required": [
+        "flaw",
+        "packages",
+        "version",
+        "fixed"
+       ]
+      }
+     },
+     "flaws_more": {
+      "type": "integer",
+      "description": "not in the list"
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "name",
+     "version",
+     "support",
+     "support_ends",
+     "latest",
+     "running",
+     "first_seen",
+     "last_seen",
+     "gone_at",
+     "comments",
+     "responsible",
+     "can_edit",
+     "can_comment",
+     "engine",
+     "state",
+     "health",
+     "image",
+     "image_id",
+     "image_state",
+     "project",
+     "service",
+     "started_at",
+     "finished_at",
+     "exit_code",
+     "memory_kill",
+     "restarts",
+     "restart_policy",
+     "ports",
+     "mounts",
+     "network",
+     "risks",
+     "os",
+     "packages",
+     "flaws",
+     "flaws_open",
+     "compared_at",
+     "flaw_list",
+     "flaws_more"
     ]
    }
   },

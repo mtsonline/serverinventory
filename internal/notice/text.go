@@ -172,6 +172,25 @@ func (s speaker) describe(w *About) string {
 			files = append(files, clean(f))
 		}
 		return s.t("warn.text_wordpress", "name", clean(w.Subject), "n", s.num(number("count"), 0), "files", strings.Join(files, ", "))
+	case "container_restarts":
+		return s.t("warn.text_container_restarts", "name", clean(w.Subject), "n", s.num(w.Value, 0))
+	case "container_health":
+		return s.t("warn.text_container_health", "name", clean(w.Subject))
+	case "container_stopped":
+		key := "warn.text_container_stopped"
+		if memory, _ := w.Detail["memory"].(bool); memory {
+			key = "warn.text_container_memory"
+		}
+		return s.t(key, "name", clean(w.Subject), "n", s.num(number("exit"), 0))
+	case "container_flaws":
+		flaws := []string{}
+		list, _ := w.Detail["flaws"].([]any)
+		for _, f := range list {
+			flaws = append(flaws, clean(f))
+		}
+		return s.t("warn.text_container_flaws", "name", clean(w.Subject), "n", s.num(number("count"), 0), "flaws", strings.Join(flaws, ", "), "time", s.days(w.Value))
+	case "container_image":
+		return s.t("warn.text_container_image", "name", clean(w.Subject), "image", clean(w.Detail["image"]), "time", s.days(w.Value))
 	}
 	return s.num(w.Value, 0)
 }

@@ -1,13 +1,13 @@
 // Connections: the collector, the settings for everywhere, the credentials, and what runs on the servers.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.6.0';
-import { get, post, put, del } from '../api.js?v=0.6.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.6.0';
-import { app } from '../state.js?v=0.6.0';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.6.0';
-import { can, areaName, hostsHref } from '../inventory/common.js?v=0.6.0';
-import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.6.0';
-import { connectionSection } from './settings.js?v=0.6.0';
-import { loadModules } from './status.js?v=0.6.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
+import { get, post, put, del } from '../api.js?v=0.7.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.7.0';
+import { app } from '../state.js?v=0.7.0';
+import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.7.0';
+import { can, areaName, hostsHref } from '../inventory/common.js?v=0.7.0';
+import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.7.0';
+import { connectionSection } from './settings.js?v=0.7.0';
+import { loadModules } from './status.js?v=0.7.0';
 
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 
@@ -19,20 +19,21 @@ export async function connectionsView() {
     h('section', { class: 'card' }, h('h2', {}, t('modules.title')), h('p', {}, t('modules.short')), h('p', {}, h('a', { href: '#/modules' }, t('modules.link')))));
 }
 
+const ONLINE = ['versions', 'plugins', 'images', 'flaws'];
 /** What the app gets from the internet. */
 function onlineCard(o, edit) {
   const line = (on, at, failed) => [t(on ? 'online.on' : 'online.off'), on && at ? h('span', { class: 'muted block' }, t('online.last', { time: fmtDate(at) })) : null, on && failed ? h('span', { class: 'block error' }, `▲ ${t('online.failed')}`) : null];
   return h('section', { class: 'card' }, h('h2', {}, t('online.title')), h('p', { class: 'help' }, t('online.help')),
-    h('dl', { class: 'facts' }, h('dt', {}, t('online.versions')), h('dd', {}, line(o.versions, o.versions_at, o.versions_failed)), h('dt', {}, t('online.plugins')), h('dd', {}, line(o.plugins, o.plugins_at, o.plugins_failed))),
+    h('dl', { class: 'facts' }, ONLINE.map(k => [h('dt', {}, t(`online.${k}`)), h('dd', {}, line(o[k], o[`${k}_at`], o[`${k}_failed`]))])),
     edit ? h('button', { type: 'button', class: 'btn', onclick: () => onlineDialog(o) }, t('online.edit')) : null);
 }
 
 function onlineDialog(o) {
-  const versions = h('input', { type: 'checkbox', checked: o.versions }), plugins = h('input', { type: 'checkbox', checked: o.plugins });
+  const boxes = Object.fromEntries(ONLINE.map(k => [k, h('input', { type: 'checkbox', checked: o[k] })]));
   const err = errBox();
-  const dlg = dialog(t('online.edit'), [field(t('online.versions'), versions, { help: t('online.versions_help') }), field(t('online.plugins'), plugins, { help: t('online.plugins_help') }), err], [
+  const dlg = dialog(t('online.edit'), [ONLINE.map(k => field(t(`online.${k}`), boxes[k], { help: t(`online.${k}_help`) })), err], [
     h('button', { class: 'btn primary', onclick: async () => {
-      try { await put('/online', { versions: versions.checked, plugins: plugins.checked }); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
+      try { await put('/online', Object.fromEntries(ONLINE.map(k => [k, boxes[k].checked]))); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
     } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
 }
 
@@ -145,15 +146,18 @@ function credentialDialog(x) {
 /** Every command that is ever executed on a server, straight from the manifests of the modules. */
 export async function modulesView() {
   const mods = await loadModules();
-  const root = mods.flatMap(m => m.commands).filter(c => c.root && !c.each).map(c => c.run);
-  // sudo needs the full path; which of the two exists differs between systems
-  const paths = root.flatMap(c => [`/usr/bin/${c}`, `/bin/${c}`]);
+  const root = mods.flatMap(m => m.commands).filter(c => c.root);
+  const rule = list => `serverinventar ALL=(root) NOPASSWD: ${list.join(', ')}`;
   page(t('modules.title'), h('p', { class: 'help' }, t('modules.help')), mods.map(m => {
     const id = uid('mod');
     return h('section', { class: 'card' }, h('h2', { id }, `${tx(m.name)} ${m.version}`),
       h('p', {}, t('modules.fields'), ' ', m.fields.map(f => tx(f.label)).join(', ')),
       table(id, [t('modules.command'), t('modules.rights'), t('modules.when')], m.commands.map(c => h('tr', {}, h('th', { scope: 'row' }, h('code', {}, c.run)), h('td', {}, t(c.root ? 'modules.root' : 'modules.normal')),
         h('td', {}, [m.hours ? t('modules.hours', { n: m.hours }) : null, c.each ? t(c.single ? 'modules.each_single' : 'modules.each') : null, c.system ? t('modules.system', { name: c.system }) : null, c.after ? t('modules.after', { command: m.commands.find(o => o.id === c.after).run }) : null, c.with ? t('modules.with', { command: m.commands.find(o => o.id === c.with).run }) : null].filter(Boolean).join(', ') || t('modules.always'))))));
-  }), root.length ? h('section', { class: 'card' }, h('h2', {}, t('modules.sudo_title')), h('p', {}, t('modules.sudo_help')), copyBox(t('modules.sudo_rule'), `serverinventar ALL=(root) NOPASSWD: ${paths.join(', ')}`)) : null,
+  }), h('section', { class: 'card' }, h('h2', {}, t('modules.sudo_title')), h('p', {}, t('modules.sudo_help')),
+    copyBox(t('modules.sudo_rule'), rule(root.filter(c => !c.each).flatMap(c => c.sudo))),
+    h('h3', {}, t('modules.sudo_each_title')), h('p', {}, t('modules.sudo_each_help')),
+    copyBox(t('modules.sudo_each_rule'), root.filter(c => c.each).map(c => rule(c.sudo)).join('\n')),
+    h('p', {}, t('modules.docker_group'))),
   h('p', {}, h('a', { class: 'btn', href: '#/hosts' }, t('host.back'))));
 }

@@ -447,8 +447,8 @@ func (l *link) run(ctx context.Context, m *Module, id string, values ...string) 
 			errs <- b
 			_, _ = io.Copy(io.Discard, stderr)
 		}()
-		r.out, _ = io.ReadAll(io.LimitReader(stdout, maxOutput+1))
-		if len(r.out) <= maxOutput {
+		r.out, _ = io.ReadAll(io.LimitReader(stdout, cmd.limit()+1))
+		if int64(len(r.out)) <= cmd.limit() {
 			r.err = s.Wait()
 			r.errs = <-errs
 		}
@@ -466,9 +466,16 @@ func (l *link) run(ctx context.Context, m *Module, id string, values ...string) 
 	}
 }
 
+func (c Command) limit() int64 {
+	if c.Large {
+		return 16 * maxOutput
+	}
+	return maxOutput
+}
+
 // judge decides what the end of a command means.
 func judge(cmd Command, out, errs string, err error) (answer, error) {
-	if len(out) > maxOutput {
+	if int64(len(out)) > cmd.limit() {
 		return answer{reason: "too_large"}, nil
 	}
 	if err == nil {

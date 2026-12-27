@@ -85,9 +85,9 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 		{&d.APIKeys, `SELECT name, created_at, last_used FROM api_keys WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Devices, `SELECT substring(endpoint from '^https://[^/]+') AS push_service, created_at, last_ok, urgency FROM push_subscriptions WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Sessions, `SELECT created_at, expires_at, oidc_issuer AS oidc_provider FROM sessions WHERE user_id=$1 AND expires_at > now() ORDER BY created_at`},
-		{&d.Comments, `SELECT coalesce(h.name::text, l.name, n.name, s.name, a.name) AS object, c.field, c.body, c.created_at, c.edited_at
+		{&d.Comments, `SELECT coalesce(h.name::text, l.name, n.name, s.name, a.name, k.name) AS object, c.field, c.body, c.created_at, c.edited_at
 			FROM comments c LEFT JOIN hosts h ON h.id=c.host_id LEFT JOIN host_lists l ON l.id=c.list_id LEFT JOIN networks n ON n.id=c.network_id
-			LEFT JOIN sites s ON s.id=c.site_id LEFT JOIN apps a ON a.id=c.app_id
+			LEFT JOIN sites s ON s.id=c.site_id LEFT JOIN apps a ON a.id=c.app_id LEFT JOIN containers k ON k.id=c.container_id
 			WHERE c.author_id=$1 OR c.edited_by=$1 ORDER BY c.id`},
 		{&d.NoticeSettings, `SELECT l.level, l.app, l.push, l.mail FROM notice_levels l WHERE l.user_id=$1 ORDER BY l.level`},
 		{&d.NoticeTimes, `SELECT only_mine, digest_hour, pushed_at, mailed_at FROM notice_people WHERE user_id=$1`},

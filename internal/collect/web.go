@@ -986,6 +986,28 @@ var webLists = Lists{
 	},
 }
 
+// row is what the configuration says about a website.
+func (s *site) row(kind, version string) Row {
+	row := Row{"name": s.name(), "kind": kind, "version": version, "server": s.server, "directory": s.dir, "target": s.target, "config": s.config, "tls": "no"}
+	if len(s.names) > 1 && s.nested == "" {
+		row["aliases"] = strings.Join(s.names[1:], ", ")
+	}
+	if s.tls {
+		row["tls"] = "yes"
+	}
+	ports := []int{}
+	for _, l := range s.listens {
+		ports = append(ports, l.port)
+	}
+	slices.Sort(ports)
+	text := []string{}
+	for _, p := range slices.Compact(ports) {
+		text = append(text, strconv.Itoa(p))
+	}
+	row["ports"] = strings.Join(text, ", ")
+	return row
+}
+
 func parseWeb(out map[string]string, _ Env) Values {
 	v := Values{}
 	running, known := map[string]bool{}, false // known: all processes are visible, not only the own ones as with hidepid
@@ -1008,28 +1030,14 @@ func parseWeb(out map[string]string, _ Env) Values {
 	_, versions := files(out["versions_root"], out["versions"])
 	rows := []Row{}
 	add := func(s *site, kind, version string) {
-		row := Row{"name": s.name(), "kind": kind, "version": version, "server": s.server, "directory": s.dir, "target": s.target, "config": s.config, "tls": "no"}
-		if len(s.names) > 1 && s.nested == "" {
-			row["aliases"] = strings.Join(s.names[1:], ", ")
-		}
+		row := s.row(kind, version)
 		switch {
 		case up[s.server] && !s.stopped:
 			row["running"] = "yes"
 		case known && (s.server != "tomcat" || java):
 			row["running"] = "no"
 		}
-		ports := []int{}
-		for _, l := range s.listens {
-			ports = append(ports, l.port)
-		}
-		slices.Sort(ports)
-		text := []string{}
-		for _, p := range slices.Compact(ports) {
-			text = append(text, strconv.Itoa(p))
-		}
-		row["ports"] = strings.Join(text, ", ")
 		if s.tls {
-			row["tls"] = "yes"
 			c := certs[s.certificate]
 			if c == nil {
 				c = certs[s.question()]

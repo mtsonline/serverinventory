@@ -12,9 +12,9 @@ import (
 func itemFilter(r *http.Request) (inventory.ItemFilter, error) {
 	q := r.URL.Query()
 	f := inventory.ItemFilter{Search: q.Get("q"), Kind: q.Get("kind"), Name: q.Get("name"), Version: q.Get("version"), Support: q.Get("support"),
-		Certificate: q.Get("certificate"), Core: q.Get("core"), Gone: q.Get("gone") == "true", Sort: q.Get("sort")}
+		Certificate: q.Get("certificate"), Core: q.Get("core"), State: q.Get("state"), ImageState: q.Get("image_state"), Flaws: q.Get("flaws"), Risk: q.Get("risk"), Project: q.Get("project"), Gone: q.Get("gone") == "true", Sort: q.Get("sort")}
 	var page, limit int64
-	for name, to := range map[string]*int64{"host": &f.Host, "network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
+	for name, to := range map[string]*int64{"host": &f.Host, "container": &f.Container, "network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)
 		if err != nil {
 			return f, err
@@ -44,6 +44,19 @@ func (s *Server) apps(w http.ResponseWriter, r *http.Request, p *auth.Principal)
 	}
 	v, err := s.Inventory.Apps(r.Context(), p, f)
 	return answer(w, v, err)
+}
+
+func (s *Server) containers(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	f, err := itemFilter(r)
+	if err != nil {
+		return err
+	}
+	v, err := s.Inventory.Containers(r.Context(), p, f)
+	return answer(w, v, err)
+}
+
+func (s *Server) container(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	return forHost(w, r, func(id int64) (*inventory.ContainerDetail, error) { return s.Inventory.Container(r.Context(), p, id) })
 }
 
 func (s *Server) website(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

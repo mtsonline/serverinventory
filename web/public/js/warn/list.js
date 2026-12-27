@@ -1,11 +1,11 @@
 // The warnings: list with filter, acknowledging, muting, and the part on the page of a server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.6.0';
-import { get, post } from '../api.js?v=0.6.0';
-import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.6.0';
-import { app, goto } from '../state.js?v=0.6.0';
-import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.6.0';
-import { canSomewhere } from '../inventory/common.js?v=0.6.0';
-import { WARN, LEVELS, levelBadge, healthOf, describe } from './common.js?v=0.6.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.7.0';
+import { get, post } from '../api.js?v=0.7.0';
+import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.7.0';
+import { app, goto } from '../state.js?v=0.7.0';
+import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.7.0';
+import { canSomewhere } from '../inventory/common.js?v=0.7.0';
+import { WARN, LEVELS, levelBadge, healthOf, describe } from './common.js?v=0.7.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
 const RULE_IDS = ['security', 'updates', 'reboot', 'disk', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];

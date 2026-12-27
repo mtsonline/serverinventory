@@ -85,7 +85,8 @@ test('from a login for the servers to the data of a server', async ({ page, requ
   await page.getByRole('link', { name: 'Alle Befehle ansehen' }).click();
   await h1(page, 'Was auf den Servern ausgeführt wird');
   await expect(page.getByRole('row', { name: /uname -snrm/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'sudo-Regel' })).toContainText('NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial');
+  await expect(page.getByRole('region', { name: 'sudo-Regel', exact: true })).toContainText('NOPASSWD: /usr/bin/cat /sys/class/dmi/id/product_serial');
+  await expect(page.getByRole('region', { name: 'Zusätzliche sudo-Regeln' })).toContainText('/usr/bin/docker ^cp -L [0-9a-f]{64}:/etc/os-release -$');
   await checkA11y(page, 'commands');
 
   // a new server: first its key, then its data
@@ -296,7 +297,6 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await expect(row(/Paketliste veraltet/)).toContainText('Hard');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'server with warnings');
-  await page.screenshot({ path: '/tmp/w1.png' });
   await row(/Sicherheitsupdates/).getByRole('button', { name: /^Bestätigen/ }).click();
   await dialog(page).getByLabel('Grund oder Hinweis').fill('am Montag');
   await checkA11y(page, 'acknowledge a warning');
@@ -315,7 +315,6 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await expect(page.getByRole('row', { name: /Paketliste veraltet/ }).first()).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'warnings');
-  await page.screenshot({ path: '/tmp/w2.png', fullPage: true });
   await page.getByRole('button', { name: 'Alle auswählen' }).click();
   await page.getByRole('button', { name: 'Ausgewählte stummschalten' }).click();
   await dialog(page).getByRole('button', { name: 'Stummschalten' }).click();
@@ -334,7 +333,6 @@ test('warnings: see, acknowledge, mute, change the thresholds', async ({ page })
   await page.getByRole('link', { name: 'Schwellen für Warnungen' }).click();
   await h1(page, 'Schwellen für Warnungen');
   await checkA11y(page, 'thresholds');
-  await page.screenshot({ path: '/tmp/w3.png', fullPage: true });
   const rule = page.getByRole('row', { name: /^Dateisystem fast voll/ });
   await rule.getByRole('button', { name: /^Bearbeiten/ }).click();
   await dialog(page).getByLabel('Soft').fill('99');
@@ -388,7 +386,6 @@ test('messages: read, done, and how they come', async ({ page }) => {
   const first = page.getByRole('row', { name: /Paketliste veraltet auf ssh1/ }).last();
   await expect(first).toContainText('(ungelesen)');
   await checkA11y(page, 'messages');
-  await page.screenshot({ path: '/tmp/n1.png', fullPage: true });
   await first.getByRole('button', { name: /^Gelesen/ }).click();
   await expect(first).not.toContainText('(ungelesen)');
   await first.getByRole('button', { name: /^Wieder ungelesen/ }).click();
@@ -441,8 +438,8 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await confirm(page, 'Bestätigen');
   await state(page, '✓ Vollständig gelesen');
   await page.reload();
-  await expect(card(page, 'Webseiten und Anwendungen').getByRole('link', { name: 'shop.example.com' })).toBeVisible();
-  await expect(card(page, 'Webseiten und Anwendungen').getByRole('listitem').filter({ hasText: 'WordPress' }).last()).toContainText('Support beendet');
+  await expect(card(page, 'Container, Webseiten und Anwendungen').getByRole('link', { name: 'shop.example.com' })).toBeVisible();
+  await expect(card(page, 'Container, Webseiten und Anwendungen').getByRole('listitem').filter({ hasText: 'WordPress' }).last()).toContainText('Support beendet');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'server with websites');
 
@@ -453,7 +450,6 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(row(/^app\.example\.com/)).toContainText('http://127.0.0.1:3000');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'websites');
-  await page.screenshot({ path: '/tmp/s1.png', fullPage: true });
   await page.getByLabel('Art der Webseite', { exact: true }).selectOption('wordpress');
   await expect(row(/^app\.example\.com/)).toHaveCount(0);
   await page.getByLabel('Version', { exact: true }).selectOption('6.8');
@@ -488,7 +484,6 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(card(page, 'Zuständig')).toContainText('Webteam');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'website');
-  await page.screenshot({ path: '/tmp/s2.png', fullPage: true });
 
   // the applications, and which servers have which version
   await menu(page, 'Anwendungen');
@@ -496,7 +491,6 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(row(/^nginx/).first()).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'applications');
-  await page.screenshot({ path: '/tmp/s3.png', fullPage: true });
   await card(page, 'Alle Versionen').getByRole('row', { name: /^WordPress/ }).getByRole('link').click();
   await h1(page, 'Server');
   await expect(page.getByRole('link', { name: 'ssh3', exact: true })).toBeVisible();
@@ -572,4 +566,91 @@ test('connections on a small screen', async ({ page }) => {
   await page.getByRole('link', { name: 'shop.example.com', exact: true }).click();
   await noOverflow('shop.example.com');
   await checkA11y(page, 'website on a small screen, dark');
+});
+
+test('containers: state, flaws, newer image, what is inside, forget', async ({ page, request }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Container');
+  await h1(page, 'Container');
+  const row = (name) => page.getByRole('row', { name });
+  await expect(row(/^worker/)).toContainText('▲ startet immer wieder neu');
+  await expect(row(/^worker/)).toContainText('Neustarts in 24 Stunden: 12');
+  await expect(row(/^worker/)).toContainText('Alpine Linux v3.25');
+  await expect(async () => { // the lists come from the internet
+    await page.reload();
+    await expect(row(/^web/)).toContainText('mit Korrektur: 1', { timeout: 1000 });
+    await expect(row(/^web/)).toContainText('neueres verfügbar', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(row(/^tool/)).toContainText('nicht verglichen'); // never "none"
+  await expect(row(/^tool/)).toContainText('Stand unbekannt');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'containers');
+  await page.getByLabel('Riskante Einstellungen', { exact: true }).selectOption('any');
+  await expect(row(/^web/)).toHaveCount(0);
+  await expect(row(/^tool/)).toBeVisible();
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByLabel('Sicherheitslücken', { exact: true }).selectOption('fixed');
+  await expect(row(/^tool/)).toHaveCount(0);
+  await expect(page).toHaveURL(/flaws=fixed/);
+
+  // one container
+  await row(/^web/).getByRole('link', { name: 'web', exact: true }).click();
+  await h1(page, 'web');
+  const list = card(page, 'Bekannte Sicherheitslücken');
+  await expect(list.getByRole('row', { name: /^CVE-2099-0001/ })).toContainText('3.5.1-1+deb13u1');
+  await expect(list.getByRole('row', { name: /^CVE-2099-0002/ })).toContainText('noch keine Korrektur');
+  await expect(card(page, 'Angaben')).toContainText('127.0.0.1:8080 → 8080/tcp');
+  await card(page, 'Angaben').getByRole('button', { name: 'Kommentieren zu Image' }).first().click();
+  await dialog(page).getByLabel('Kommentar').fill('wird montags erneuert');
+  await confirm(page);
+  await expect(card(page, 'Angaben')).toContainText('wird montags erneuert');
+  await card(page, 'Zuständig').getByRole('button', { name: 'Zuständige ändern' }).click();
+  await dialog(page).getByRole('button', { name: /hinzufügen/ }).click();
+  await dialog(page).getByRole('combobox').last().selectOption({ label: 'Webteam' });
+  await confirm(page);
+  await expect(card(page, 'Zuständig')).toContainText('Webteam');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'container');
+  await card(page, 'Im Container').getByRole('link', { name: 'nginx' }).click();
+  await h1(page, 'nginx');
+  await expect(card(page, 'Angaben').getByRole('link', { name: 'web', exact: true })).toBeVisible();
+  await card(page, 'Angaben').getByRole('link', { name: 'web', exact: true }).click();
+  await card(page, 'Angaben').getByRole('link', { name: 'shop', exact: true }).click();
+  await expect(page.getByText('Nur aus dem Compose-Projekt shop.')).toBeVisible();
+  await expect(row(/^tool/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Alle zeigen' }).click();
+  await expect(row(/^tool/)).toBeVisible();
+
+  // the server says it too, and warns
+  await row(/^worker/).getByRole('link', { name: 'ssh3' }).click();
+  await expect(card(page, 'Container, Webseiten und Anwendungen').getByRole('listitem').filter({ hasText: 'worker' })).toContainText('startet immer wieder neu');
+  await expect(card(page, 'Warnungen')).toContainText('worker: Neustarts in den letzten 24 Stunden: 12.');
+
+  // what goes stays with its comments until somebody deletes it
+  await request.post('http://127.0.0.1:8094/docker');
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(async () => {
+    await page.goto('/#/containers?gone=true');
+    await page.reload();
+    await expect(row(/^web/)).toContainText('nicht mehr gefunden seit', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await row(/^web/).getByRole('link', { name: 'web', exact: true }).click();
+  await expect(card(page, 'Angaben')).toContainText('wird montags erneuert');
+  await page.getByRole('button', { name: 'Löschen', exact: true }).first().click();
+  await confirm(page, 'Löschen');
+  await h1(page, 'Container');
+  await expect(row(/^tool/)).toBeVisible();
+
+  // small and dark
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(row(/^tool/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await checkA11y(page, 'containers, small and dark');
+  await row(/^tool/).getByRole('link', { name: 'tool', exact: true }).click();
+  await h1(page, 'tool');
+  await expect(card(page, 'Angaben')).toContainText('privilegiert');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await checkA11y(page, 'container, small and dark');
 });

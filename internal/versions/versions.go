@@ -2,11 +2,13 @@
 // long they are supported (endoflife.date), what the files of a WordPress
 // version look like and which versions of its plugins and themes are current
 // (wordpress.org). It asks for whole lists and never tells anybody the name
-// or address of a server. Without an answer a version is "unknown", never
+// or address of a server. For containers it also gets the lists of known flaws
+// (OSV) and asks the registries for the current images. Without an answer a version is "unknown", never
 // "up to date".
 package versions
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,14 +61,16 @@ type Service struct {
 	Pool   *pgxpool.Pool
 	Client *http.Client
 	// EndOfLife and WordPress are the addresses of the sources.
-	EndOfLife, WordPress string
+	EndOfLife, WordPress, OSV string
+	// DockerHub is a mirror to ask instead; "": none.
+	DockerHub string
 	// Every is the pause between two looks for work; 0: 2 seconds.
 	Every time.Duration
 }
 
 // New returns the service with the real sources.
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org"}
+	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org", OSV: "https://osv-vulnerabilities.storage.googleapis.com"}
 }
 
 // Run keeps the lists up to date until ctx ends.
@@ -92,8 +96,8 @@ func (s *Service) Run(ctx context.Context) {
 // Work does what is due. An error is one of the database: what goes wrong
 // outside is written down and tried again later.
 func (s *Service) Work(ctx context.Context) error {
-	var versions, plugins bool
-	if err := s.Pool.QueryRow(ctx, `SELECT online_versions, online_plugins FROM settings`).Scan(&versions, &plugins); err != nil {
+	var versions, plugins, images, flaws bool
+	if err := s.Pool.QueryRow(ctx, `SELECT online_versions, online_plugins, online_images, online_flaws FROM settings`).Scan(&versions, &plugins, &images, &flaws); err != nil {
 		return err
 	}
 	if versions {
@@ -105,7 +109,22 @@ func (s *Service) Work(ctx context.Context) error {
 		}
 	}
 	if plugins {
-		return s.extensions(ctx)
+		if err := s.extensions(ctx); err != nil {
+			return err
+		}
+	}
+	if images {
+		if err := s.images(ctx); err != nil {
+			return err
+		}
+	}
+	if flaws {
+		for _, id := range []string{"flaws-alpine", "flaws-debian"} {
+			if err := s.list(ctx, id, func(ctx context.Context) error { return s.flaws(ctx, id) }); err != nil {
+				return err
+			}
+		}
+		return s.match(ctx)
 	}
 	return nil
 }
@@ -325,11 +344,17 @@ func (s *Service) extensions(ctx context.Context) error {
 type Online struct {
 	Versions   bool       `json:"versions"`
 	Plugins    bool       `json:"plugins"`
+	Images     bool       `json:"images"`
+	Flaws      bool       `json:"flaws"`
 	VersionsAt *time.Time `json:"versions_at"`
 	PluginsAt  *time.Time `json:"plugins_at"`
+	ImagesAt   *time.Time `json:"images_at"`
+	FlawsAt    *time.Time `json:"flaws_at"` // when the older of the lists was fetched
 	// the last try did not work
 	VersionsFailed bool `json:"versions_failed"`
 	PluginsFailed  bool `json:"plugins_failed"`
+	ImagesFailed   bool `json:"images_failed"`
+	FlawsFailed    bool `json:"flaws_failed"`
 }
 
 // Permissions of the settings, declared by package connect.
@@ -347,15 +372,20 @@ func (s *Service) Online(ctx context.Context, p *auth.Principal) (*Online, error
 		return nil, apperr.Forbidden("err.forbidden")
 	}
 	var o Online
-	err := s.Pool.QueryRow(ctx, `SELECT s.online_versions, s.online_plugins, e.fetched_at, w.fetched_at, e.error <> '', w.error <> '' FROM settings s, version_lists e, version_lists w WHERE e.id='endoflife' AND w.id='extensions'`).
-		Scan(&o.Versions, &o.Plugins, &o.VersionsAt, &o.PluginsAt, &o.VersionsFailed, &o.PluginsFailed)
+	err := s.Pool.QueryRow(ctx, `SELECT s.online_versions, s.online_plugins, s.online_images, s.online_flaws, e.fetched_at, w.fetched_at, i.fetched_at, f.fetched_at, e.error <> '', w.error <> '', i.error <> '', f.failed
+		FROM settings s, version_lists e, version_lists w, version_lists i,
+		(SELECT CASE WHEN count(fetched_at) = count(*) THEN min(fetched_at) END AS fetched_at, bool_or(error <> '') AS failed FROM version_lists WHERE starts_with(id, 'flaws-')) f
+		WHERE e.id='endoflife' AND w.id='extensions' AND i.id='images'`).
+		Scan(&o.Versions, &o.Plugins, &o.Images, &o.Flaws, &o.VersionsAt, &o.PluginsAt, &o.ImagesAt, &o.FlawsAt, &o.VersionsFailed, &o.PluginsFailed, &o.ImagesFailed, &o.FlawsFailed)
 	return &o, err
 }
 
 // Choice is what may be fetched.
 type Choice struct {
-	Versions bool `json:"versions"`
-	Plugins  bool `json:"plugins"`
+	Versions bool  `json:"versions"`
+	Plugins  bool  `json:"plugins"`
+	Images   *bool `json:"images,omitempty"` // null: as it is
+	Flaws    *bool `json:"flaws,omitempty"`
 }
 
 // SaveOnline changes what may be fetched. What is known already stays.
@@ -368,10 +398,11 @@ func (s *Service) SaveOnline(ctx context.Context, p *auth.Principal, in Choice) 
 	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
 		var before Choice
-		if err := tx.QueryRow(ctx, `SELECT online_versions, online_plugins FROM settings FOR UPDATE`).Scan(&before.Versions, &before.Plugins); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT online_versions, online_plugins, online_images, online_flaws FROM settings FOR UPDATE`).Scan(&before.Versions, &before.Plugins, &before.Images, &before.Flaws); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE settings SET online_versions=$1, online_plugins=$2`, in.Versions, in.Plugins); err != nil {
+		in.Images, in.Flaws = cmp.Or(in.Images, before.Images), cmp.Or(in.Flaws, before.Flaws)
+		if _, err := tx.Exec(ctx, `UPDATE settings SET online_versions=$1, online_plugins=$2, online_images=$3, online_flaws=$4`, in.Versions, in.Plugins, in.Images, in.Flaws); err != nil {
 			return err
 		}
 		return audit.Log(ctx, tx, p.UserID, "online.save", "settings", 0, before, in)

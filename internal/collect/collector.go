@@ -516,7 +516,13 @@ func (c *Collector) store(ctx context.Context, host int64, m *Module, v Values, 
 	for _, r := range unread {
 		partial = partial || r != "needs_root" && r != "part_root"
 	}
-	now, err := plain(v)
+	shown := maps.Clone(v)
+	for _, f := range m.Fields {
+		if f.Quiet {
+			delete(shown, f.ID)
+		}
+	}
+	now, err := plain(shown)
 	if err != nil {
 		return false, err
 	}
@@ -535,6 +541,9 @@ func (c *Collector) store(ctx context.Context, host int64, m *Module, v Values, 
 		}
 		changed := false
 		for _, f := range m.Fields {
+			if f.Quiet {
+				continue
+			}
 			was, had := old[f.ID]
 			is, have := now[f.ID]
 			if !have && had && unread[f.ID] != "" {

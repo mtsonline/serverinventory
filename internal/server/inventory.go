@@ -47,7 +47,7 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 		h("GET /api/v1/"+kind+"/{id}/access", s.user(s.access(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/access", s.fresh(s.saveAccess(kind)))
 	}
-	for _, kind := range []string{"sites", "apps"} {
+	for _, kind := range []string{"sites", "apps", "containers"} {
 		h("DELETE /api/v1/"+kind+"/{id}", s.user(s.forget(kind)))
 		h("GET /api/v1/"+kind+"/{id}/responsible", s.user(s.itemDuties(kind)))
 	}
@@ -55,6 +55,8 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 	h("GET /api/v1/sites/{id}", s.user(s.website))
 	h("GET /api/v1/site-kinds", s.user(s.siteKinds))
 	h("GET /api/v1/apps", s.user(s.apps))
+	h("GET /api/v1/containers", s.user(s.containers))
+	h("GET /api/v1/containers/{id}", s.user(s.container))
 	h("GET /api/v1/apps/{id}", s.user(s.app))
 	h("GET /api/v1/app-versions", s.user(s.appVersions))
 	h("GET /api/v1/online", s.user(s.online))

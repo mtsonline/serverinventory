@@ -16,7 +16,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/db"
 )
 
-// Item is what websites and applications have in common.
+// Item is what websites, applications and containers have in common.
 type Item struct {
 	ID          int64      `json:"id"`
 	Host        Ref        `json:"host"`
@@ -38,7 +38,8 @@ type Item struct {
 // Site is a website on a server.
 type Site struct {
 	Item
-	Server     string     `json:"server"` // nginx, apache, tomcat
+	Container  *Ref       `json:"container"` // it runs inside; null: directly on the server
+	Server     string     `json:"server"`    // nginx, apache, tomcat
 	Aliases    string     `json:"aliases"`
 	Kind       string     `json:"kind"`
 	Ports      string     `json:"ports"`
@@ -55,9 +56,10 @@ type Site struct {
 // App is an application on a server.
 type App struct {
 	Item
-	Place   string `json:"place"`
-	Source  string `json:"source"` // package, other, '' = not known
-	Account string `json:"account"`
+	Container *Ref   `json:"container"`
+	Place     string `json:"place"`
+	Source    string `json:"source"` // package, other, '' = not known
+	Account   string `json:"account"`
 }
 
 // ItemFilter narrows websites and applications. Empty fields do not filter.
@@ -72,8 +74,14 @@ type ItemFilter struct {
 	Host        int64
 	Network     int64
 	List        int64
-	Contact     int64 // responsible for it or its server; -1: nobody is
-	Gone        bool  // only those no longer found
+	Contact     int64  // responsible for it or its server; -1: nobody is
+	Container   int64  // inside this one
+	State       string // the others: of a container
+	ImageState  string
+	Flaws       string // fixed: with a correction, none, unknown
+	Risk        string // any, none
+	Project     string
+	Gone        bool // only those no longer found
 	Sort        string
 	Page, Limit int
 }
@@ -94,29 +102,31 @@ const siteProduct = `CASE WHEN w.kind IN ('wordpress', 'joomla', 'drupal', 'typo
 
 // core: how the files of the WordPress in the folder of the website compare.
 const core = `CASE WHEN w.kind='wordpress' THEN coalesce((SELECT i->>'core' FROM host_results x, jsonb_array_elements(x.data->'installs') i
-	WHERE x.host_id=w.host_id AND x.module='wordpress' AND i->>'directory'=w.directory LIMIT 1), 'unknown') ELSE '' END`
+	WHERE x.host_id=w.host_id AND w.container_id IS NULL AND x.module='wordpress' AND i->>'directory'=w.directory LIMIT 1), 'unknown') ELSE '' END`
 
 type itemQuery struct {
-	kind, from, release, cols, search string // release joins r, how long the version is supported
-	sorts                             map[string]string
+	kind, from, release, version, cols, search string // release joins r, how long the version is supported
+	sorts                                      map[string]string
 }
 
 var siteQuery = itemQuery{
 	kind:    "sites",
-	from:    `sites w JOIN hosts h ON h.id=w.host_id`,
+	from:    `sites w JOIN hosts h ON h.id=w.host_id LEFT JOIN containers k ON k.id=w.container_id`,
+	version: "w.version",
 	release: ` LEFT JOIN LATERAL release_of(` + siteProduct + `, w.version) r ON true`,
 	cols: `w.name, w.version, ` + `CASE WHEN ` + siteProduct + `='' THEN '' ELSE ` + support(`''`) + ` END, r.ends_on::text, coalesce(r.latest, ''), w.running, w.first_seen, w.last_seen, w.gone_at,
-		w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core,
-	search: `concat_ws(' ', w.name, w.aliases, w.kind, w.version, w.directory, w.target, h.name::text, h.address)`,
+		w.container_id, coalesce(k.label, ''), w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core,
+	search: `concat_ws(' ', w.name, w.aliases, w.kind, w.version, w.directory, w.target, k.label, h.name::text, h.address)`,
 	sorts:  map[string]string{"name": "lower(w.name)", "kind": "w.kind", "version": "w.version", "host": "h.name", "directory": "w.directory", "certificate": "w.cert_until %s NULLS LAST, w.id"},
 }
 
 var appQuery = itemQuery{
 	kind:    "apps",
-	from:    `apps a JOIN hosts h ON h.id=a.host_id`,
+	from:    `apps a JOIN hosts h ON h.id=a.host_id LEFT JOIN containers k ON k.id=a.container_id`,
+	version: "a.version",
 	release: ` LEFT JOIN LATERAL release_of(a.product, a.version) r ON a.source <> 'package'`,
 	cols: `a.name, a.version, ` + support("a.source") + `, r.ends_on::text, coalesce(r.latest, ''), a.running, a.first_seen, a.last_seen, a.gone_at,
-		a.place, a.source, a.account`,
+		a.container_id, coalesce(k.label, ''), a.place, a.source, a.account`,
 	search: `concat_ws(' ', a.name, a.version, a.place, a.account, h.name::text, h.address)`,
 	sorts:  map[string]string{"name": "lower(a.name)", "version": "a.version", "host": "h.name", "support": "r.ends_on %s NULLS LAST, a.id"},
 }
@@ -138,7 +148,7 @@ func (q itemQuery) duty(and string) string {
 func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs, error) {
 	al := q.alias()
 	a := pgx.NamedArgs{"version": f.Version}
-	c := []string{hostsWith(p, PermView), `h.deleted_at IS NULL`, al + `.gone_at IS NULL`, inSeries(al+".version", "@version")}
+	c := []string{hostsWith(p, PermView), `h.deleted_at IS NULL`, al + `.gone_at IS NULL`, inSeries(q.version, "@version")}
 	if f.Gone {
 		c[2] = al + `.gone_at IS NOT NULL`
 	}
@@ -160,9 +170,12 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 	}
 	if f.Support != "" {
 		a["support"] = f.Support
-		if q.kind == "apps" {
+		switch q.kind {
+		case "apps":
 			c = append(c, support("a.source")+` = @support`)
-		} else {
+		case "containers":
+			c = append(c, support("''")+` = @support`)
+		default:
 			c = append(c, siteProduct+` <> ''`, support("''")+` = @support`)
 		}
 	}
@@ -177,6 +190,16 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 	if f.Core != "" && q.kind == "sites" {
 		a["core"] = f.Core
 		c = append(c, core+` = @core`)
+	}
+	if q.kind == "containers" {
+		more, ok := containerWhere(f, a)
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, more...)
+	} else if f.Container != 0 {
+		a["container"] = f.Container
+		c = append(c, al+`.container_id=@container`)
 	}
 	if f.Host != 0 {
 		a["host"] = f.Host
@@ -222,15 +245,31 @@ func (i *Item) into(more ...any) []any {
 	return append([]any{&i.ID, &i.Host.ID, &i.Host.Name, &i.Name, &i.Version, &i.Support, &i.SupportEnds, &i.Latest, &i.Running, &i.First, &i.Last, &i.Gone}, append(more, &i.Comments, &i.Responsible, &i.CanEdit, &i.CanComment)...)
 }
 
+type inContainer struct {
+	id    *int64
+	label string
+}
+
+func (c inContainer) ref() *Ref {
+	if c.id == nil {
+		return nil
+	}
+	return &Ref{ID: *c.id, Name: c.label}
+}
+
 func scanSite(r pgx.CollectableRow) (Site, error) {
 	var s Site
-	err := r.Scan(s.into(&s.Server, &s.Aliases, &s.Kind, &s.Ports, &s.Directory, &s.Target, &s.TLS, &s.CertUntil, &s.CertIssuer, &s.CertNames, &s.Config, &s.Core)...)
+	var in inContainer
+	err := r.Scan(s.into(&in.id, &in.label, &s.Server, &s.Aliases, &s.Kind, &s.Ports, &s.Directory, &s.Target, &s.TLS, &s.CertUntil, &s.CertIssuer, &s.CertNames, &s.Config, &s.Core)...)
+	s.Container = in.ref()
 	return s, err
 }
 
 func scanApp(r pgx.CollectableRow) (App, error) {
 	var a App
-	err := r.Scan(a.into(&a.Place, &a.Source, &a.Account)...)
+	var in inContainer
+	err := r.Scan(a.into(&in.id, &in.label, &a.Place, &a.Source, &a.Account)...)
+	a.Container = in.ref()
 	return a, err
 }
 
@@ -345,7 +384,7 @@ func (s *Service) Site(ctx context.Context, p *auth.Principal, id int64) (*SiteD
 		return nil, err
 	}
 	out := &SiteDetail{Site: *w, Files: []CoreFile{}, Extensions: []Extension{}}
-	if w.Kind != "wordpress" {
+	if w.Kind != "wordpress" || w.Container != nil { // inside of containers files are not compared
 		return out, nil
 	}
 	var files, extensions []byte
@@ -422,7 +461,7 @@ func (s *Service) ItemDuties(ctx context.Context, p *auth.Principal, kind string
 	return d[host], nil
 }
 
-// Forget deletes a website or application that is no longer found, with its
+// Forget deletes a website, application or container that is no longer found, with its
 // comments. One that is there would come back with the next check.
 func (s *Service) Forget(ctx context.Context, p *auth.Principal, kind string, id int64) error {
 	if err := needSomewhere(p, PermEdit); err != nil {
@@ -445,6 +484,15 @@ func (s *Service) Forget(ctx context.Context, p *auth.Principal, kind string, id
 		if err := tx.QueryRow(ctx, `SELECT to_jsonb(o) || jsonb_build_object('comments', (SELECT jsonb_agg(jsonb_build_object('field', c.field, 'body', c.body, 'author_id', c.author_id, 'created_at', c.created_at) ORDER BY c.id) FROM comments c WHERE c.`+k.column+`=o.id),
 			'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.`+k.column+`=o.id)) FROM `+k.table+` o WHERE o.id=$1`, id).Scan(&before); err != nil {
 			return err
+		}
+		if kind == "containers" { // what was found inside goes with it
+			var inside []any
+			if err := tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(to_jsonb(o) || jsonb_build_object('comments', (SELECT jsonb_agg(jsonb_build_object('field', c.field, 'body', c.body, 'author_id', c.author_id, 'created_at', c.created_at) ORDER BY c.id) FROM comments c WHERE c.app_id=o.app OR c.site_id=o.site),
+				'duties', (SELECT jsonb_agg(jsonb_build_object('duty', d.duty, 'contact_id', d.contact_id)) FROM duties d WHERE d.app_id=o.app OR d.site_id=o.site))), '[]')
+				FROM (SELECT id AS app, NULL::bigint AS site, name, version FROM apps WHERE container_id=$1 UNION ALL SELECT NULL, id, name, version FROM sites WHERE container_id=$1) o`, id).Scan(&inside); err != nil {
+				return err
+			}
+			before["inside"] = inside
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM `+k.table+` WHERE id=$1`, id); err != nil {
 			return err

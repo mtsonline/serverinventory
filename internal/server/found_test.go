@@ -54,7 +54,7 @@ func (e *env) internet(asked *[]string, status *int) {
 		mux.ServeHTTP(w, r)
 	}))
 	e.t.Cleanup(srv.Close)
-	e.versions.EndOfLife, e.versions.WordPress = srv.URL, srv.URL
+	e.versions.EndOfLife, e.versions.WordPress, e.versions.OSV, e.versions.DockerHub = srv.URL, srv.URL, srv.URL, srv.URL
 }
 
 func (e *env) fetch() {
@@ -303,7 +303,8 @@ func TestOnline(t *testing.T) {
 		a.must("GET", "/online", nil, &o, 200)
 		return o
 	}
-	a.must("PUT", "/online", versions.Choice{}, nil, 200)
+	off := false
+	a.must("PUT", "/online", versions.Choice{Images: &off, Flaws: &off}, nil, 200)
 	if e.fetch(); len(asked) != 0 || state().Versions || state().VersionsAt != nil {
 		t.Fatalf("switched off, but asked %v", asked)
 	}
