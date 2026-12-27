@@ -49,7 +49,8 @@ Shell richtig erfasst werden und eine Neustart-Schleife warnt.
 - Neustart-Schleife: Zustand `restarting` oder Zahl der Neustarts in 24 Stunden (`restart_marks`), weil Docker nur zählt.
 - Pakete anderer Hersteller (nginx.org, PGDG …) werden nicht mit den Lücken der Distribution verglichen, das Quellpaket `linux` auch nicht.
 - Für Befehle mit wechselnden Werten gibt es sudo-Regeln mit regulärem Ausdruck (`internal/collect/sudo.go`, ab sudo 1.9.10).
-  Mit sudo-rs ist das nicht geprüft.
+  sudo-rs (Standard in Ubuntu ab 25.10) kennt keine regulären Ausdrücke: Dort gelten nur die Regeln ohne Werte. Die
+  Anleitung in der App nennt den Wechsel zu `sudo.ws`; beides prüft `tests/ssh/sudo.sh` mit echtem sudo.
 
 ## Grenzen
 - Images mit rpm: Pakete nicht lesbar. Ubuntu: nicht verglichen, die Liste von OSV ist rund 1 GB groß.
