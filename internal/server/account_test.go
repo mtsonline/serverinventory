@@ -91,14 +91,14 @@ func TestRetention(t *testing.T) {
 	u := e.client()
 	u.login("anna@example.com")
 	u.must("GET", "/retention", nil, nil, 403)
-	u.must("PUT", "/retention", manage.Retention{AuditDays: 30, MailDays: 1}, nil, 403)
-	for _, bad := range []manage.Retention{{AuditDays: 29, MailDays: 1}, {AuditDays: 30, MailDays: 0}, {AuditDays: 3651, MailDays: 1}, {AuditDays: 30, MailDays: 3651}} {
+	u.must("PUT", "/retention", manage.Retention{AuditDays: 30, MailDays: 1, TrashDays: 30}, nil, 403)
+	for _, bad := range []manage.Retention{{AuditDays: 29, MailDays: 1, TrashDays: 30}, {AuditDays: 30, MailDays: 0, TrashDays: 30}, {AuditDays: 3651, MailDays: 1, TrashDays: 30}, {AuditDays: 30, MailDays: 3651, TrashDays: 30}, {AuditDays: 30, MailDays: 1}} {
 		a.must("PUT", "/retention", bad, nil, 400)
 	}
-	a.must("PUT", "/retention", manage.Retention{AuditDays: 30, MailDays: 10}, nil, 200)
+	a.must("PUT", "/retention", manage.Retention{AuditDays: 30, MailDays: 10, TrashDays: 30}, nil, 200)
 	var r manage.Retention
 	a.must("GET", "/retention", nil, &r, 200)
-	if r != (manage.Retention{AuditDays: 30, MailDays: 10}) {
+	if r != (manage.Retention{AuditDays: 30, MailDays: 10, TrashDays: 30}) {
 		t.Fatalf("retention: %+v", r)
 	}
 	e.exec(`DELETE FROM mail_outbox`)

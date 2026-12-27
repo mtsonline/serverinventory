@@ -56,7 +56,7 @@ func (s *Service) Users(ctx context.Context, p *Principal) ([]User, error) {
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT u.id, u.email, u.name, coalesce(u.username, ''), u.kind, u.lang, u.disabled_at IS NOT NULL,
 		coalesce(array(SELECT group_id FROM user_groups g WHERE g.user_id=u.id ORDER BY 1), '{}'),
-		coalesce(array(SELECT role_id FROM role_members m WHERE m.user_id=u.id ORDER BY 1), '{}'), u.created_at, u.confirmed_at IS NOT NULL
+		coalesce(array(SELECT role_id FROM role_members m WHERE m.user_id=u.id AND `+everywhere+` ORDER BY 1), '{}'), u.created_at, u.confirmed_at IS NOT NULL
 		FROM users u ORDER BY u.email LIMIT 5000`)
 	if err != nil {
 		return nil, err
@@ -188,7 +188,7 @@ func (s *Service) Groups(ctx context.Context, p *Principal) ([]Group, error) {
 		return nil, err
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT g.id, g.name, (SELECT count(*) FROM user_groups u WHERE u.group_id=g.id),
-		coalesce(array(SELECT role_id FROM role_members m WHERE m.group_id=g.id ORDER BY 1), '{}'), `+syncedGroup+`, coalesce(g.external_source, '')
+		coalesce(array(SELECT role_id FROM role_members m WHERE m.group_id=g.id AND `+everywhere+` ORDER BY 1), '{}'), `+syncedGroup+`, coalesce(g.external_source, '')
 		FROM groups g ORDER BY lower(g.name) LIMIT 5000`)
 	if err != nil {
 		return nil, err

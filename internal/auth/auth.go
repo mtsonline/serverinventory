@@ -45,10 +45,11 @@ type Principal struct {
 	TimeZone string  `json:"time_zone"`
 	Groups   []int64 `json:"groups"`
 	// How notifications come: by mail, to devices (push), or both.
-	NotifyMail bool `json:"notify_mail"`
-	NotifyPush bool `json:"notify_push"`
-	PushAsked  bool `json:"push_asked"` // the one offer to allow notifications was shown
-	perms      map[string]bool
+	NotifyMail bool            `json:"notify_mail"`
+	NotifyPush bool            `json:"notify_push"`
+	PushAsked  bool            `json:"push_asked"` // the one offer to allow notifications was shown
+	perms      map[string]bool // for everything
+	scoped     map[string]bool // for at least one network, list or host
 	admin      bool
 	fresh      bool
 }
@@ -75,6 +76,23 @@ func (p *Principal) Has(key string) bool {
 		return false
 	}
 	return p.admin || p.perms[key]
+}
+
+// HasSomewhere checks a permission that may also come from a role for one
+// network, list or host. What exactly it covers, the queries decide.
+func (p *Principal) HasSomewhere(key string) bool {
+	return p.Has(key) || p != nil && p.scoped[key]
+}
+
+// Scoped lists the permissions the person has only for some networks, lists or hosts.
+func (p *Principal) Scoped() []string {
+	out := []string{}
+	for _, d := range plugin.Permissions() {
+		if !p.Has(d.Key) && p.HasSomewhere(d.Key) {
+			out = append(out, d.Key)
+		}
+	}
+	return out
 }
 
 // Perms lists the permissions the person has (for the frontend).
@@ -444,7 +462,7 @@ func (s *Service) FromAPIKey(ctx context.Context, token string) (*Principal, err
 
 // Load reads a person with groups and permissions; disabled accounts fail.
 func (s *Service) Load(ctx context.Context, uid int64) (*Principal, error) {
-	p := &Principal{UserID: uid, perms: map[string]bool{}, Groups: []int64{}}
+	p := &Principal{UserID: uid, perms: map[string]bool{}, scoped: map[string]bool{}, Groups: []int64{}}
 	var disabled *time.Time
 	if err := s.Pool.QueryRow(ctx, `SELECT email, name, coalesce(username, ''), lang, time_zone, notify_mail, notify_push, push_asked, disabled_at FROM users WHERE id=$1 AND kind='user'`, uid).
 		Scan(&p.Email, &p.Name, &p.Username, &p.Lang, &p.TimeZone, &p.NotifyMail, &p.NotifyPush, &p.PushAsked, &disabled); err != nil {
@@ -460,17 +478,25 @@ func (s *Service) Load(ctx context.Context, uid int64) (*Principal, error) {
 	if p.Groups, err = pgx.CollectRows(rows, pgx.RowTo[int64]); err != nil {
 		return nil, err
 	}
-	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT unnest(r.perms) FROM roles r WHERE r.builtin='everyone' OR EXISTS (
-		SELECT 1 FROM role_members m WHERE m.role_id=r.id AND (m.user_id=$1 OR m.group_id = ANY($2)))`, uid, p.Groups)
+	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT unnest(r.perms), false FROM roles r WHERE r.builtin='everyone'
+		UNION SELECT unnest(r.perms), num_nonnulls(m.network_id, m.list_id, m.host_id) > 0
+		FROM role_members m JOIN roles r ON r.id=m.role_id WHERE m.user_id=$1 OR m.group_id = ANY($2)`, uid, p.Groups)
 	if err != nil {
 		return nil, err
 	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	keys, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		Key    string
+		Scoped bool
+	}])
 	if err != nil {
 		return nil, err
 	}
 	for _, k := range keys {
-		p.perms[k] = true
+		if !k.Scoped {
+			p.perms[k.Key] = true
+		} else if d, ok := plugin.PermissionDef(k.Key); ok && d.Scoped {
+			p.scoped[k.Key] = true // others (e.g. core.admin) never apply through a role for one area
+		}
 	}
 	p.admin = p.perms["core.admin"]
 	return p, nil

@@ -1,0 +1,13 @@
+{
+  "id": "inventory",
+  "name": { "de": "Inventar", "en": "Inventory" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "inventory.view", "scoped": true, "label": { "de": "Server, Netze und Listen ansehen", "en": "View servers, networks and lists" } },
+    { "key": "inventory.edit", "scoped": true, "label": { "de": "Server, Netze und Listen anlegen, ändern und löschen", "en": "Add, change and delete servers, networks and lists" } },
+    { "key": "inventory.comment", "scoped": true, "label": { "de": "Kommentare schreiben und eigene ändern", "en": "Write comments and change the own ones" } },
+    { "key": "inventory.contacts.read", "scoped": true, "label": { "de": "Zuständige mit Namen und Kontakt sehen", "en": "See who is responsible, with name and contact details" } },
+    { "key": "inventory.contacts.edit", "label": { "de": "Zuständige anlegen, ändern und löschen", "en": "Add, change and delete responsible people" } }
+  ]
+}

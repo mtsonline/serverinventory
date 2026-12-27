@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -19,6 +20,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -34,6 +36,7 @@ import (
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/mail"
 	"github.com/mtsonline/serverinventory/internal/mailtpl"
 	"github.com/mtsonline/serverinventory/internal/manage"
@@ -53,6 +56,7 @@ type env struct {
 	sender *mail.Sender
 	push   *push.Service
 	mails  string
+	inv    *inventory.Service
 	dir    *fakeDir // the directory the sync reads (TestDirectorySync)
 }
 
@@ -105,13 +109,23 @@ func newEnv(t *testing.T) *env {
 	e.manage = &manage.Service{Pool: pool}
 	e.push = push.New(pool, base.String())
 	e.dir = &fakeDir{}
-	s := &server.Server{Auth: e.auth, Manage: e.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: "test", Wake: func() {}, Push: e.push,
+	e.inv = inventory.New(pool)
+	e.inv.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) { // no real DNS in the tests
+		if ip, ok := testNames[name]; ok {
+			return []netip.Addr{netip.MustParseAddr("2001:db8::99"), netip.MustParseAddr(ip)}, nil
+		}
+		return nil, errors.New("no such name")
+	}
+	s := &server.Server{Auth: e.auth, Manage: e.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: "test", Wake: func() {}, Push: e.push, Inventory: e.inv,
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	e.srv.Config.Handler = s.Handler()
 	e.srv.Start()
 	t.Cleanup(e.srv.Close)
 	return e
 }
+
+// testNames is the DNS of the tests.
+var testNames = map[string]string{"web1.example.com": "10.1.0.11", "web2.example.com": "10.1.0.12", "db.example.com": "10.1.5.5", "far.example.com": "192.168.7.7"}
 
 // client is one browser (own cookie jar).
 type client struct {
@@ -307,8 +321,8 @@ func TestAPIKey(t *testing.T) {
 	a.must("POST", "/me/apikeys", map[string]string{"name": "Wiki"}, &k, 201)
 	tool := e.client()
 	tool.bearer = k.Token
-	tool.must("PUT", "/retention", manage.Retention{AuditDays: 400, MailDays: 20}, nil, 200) // no CSRF header needed with a key
-	tool.must("POST", "/me/apikeys", map[string]string{"name": "Noch einer"}, nil, 403)      // a stolen key cannot make itself last
+	tool.must("PUT", "/retention", manage.Retention{AuditDays: 400, MailDays: 20, TrashDays: 30}, nil, 200) // no CSRF header needed with a key
+	tool.must("POST", "/me/apikeys", map[string]string{"name": "Noch einer"}, nil, 403)                     // a stolen key cannot make itself last
 	tool.bearer = "si_wrong"
 	tool.must("GET", "/me/passkeys", nil, nil, 401)
 	tool.must("GET", "/site", nil, nil, 401) // refused, not treated as no login

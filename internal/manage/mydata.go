@@ -24,6 +24,7 @@ type MyData struct {
 	APIKeys    []map[string]any `json:"api_keys"`
 	Devices    []map[string]any `json:"devices"` // devices that get notifications (push service, not the full address)
 	Sessions   []map[string]any `json:"sessions"`
+	Comments   []map[string]any `json:"comments"` // written or changed by the person
 	Activity   []map[string]any `json:"activity"` // own changes from the audit log (newest 10000)
 }
 
@@ -71,7 +72,9 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 		dst *[]map[string]any
 		sql string
 	}{
-		{&d.Roles, `SELECT coalesce(r.builtin, r.name) AS role, g.name AS via_group, r.perms
+		{&d.Roles, `SELECT coalesce(r.builtin, r.name) AS role, g.name AS via_group, r.perms,
+			(SELECT name FROM networks WHERE id=m.network_id) AS only_network, (SELECT name FROM host_lists WHERE id=m.list_id) AS only_list,
+			(SELECT name FROM hosts WHERE id=m.host_id)::text AS only_host
 			FROM role_members m JOIN roles r ON r.id=m.role_id LEFT JOIN groups g ON g.id=m.group_id
 			WHERE m.user_id=$1 OR m.group_id IN (SELECT group_id FROM user_groups WHERE user_id=$1) ORDER BY m.id`},
 		{&d.Passkeys, `SELECT name, created_at, last_used FROM passkeys WHERE user_id=$1 ORDER BY created_at`},
@@ -79,6 +82,9 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 		{&d.APIKeys, `SELECT name, created_at, last_used FROM api_keys WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Devices, `SELECT substring(endpoint from '^https://[^/]+') AS push_service, created_at, last_ok, urgency FROM push_subscriptions WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Sessions, `SELECT created_at, expires_at, oidc_issuer AS oidc_provider FROM sessions WHERE user_id=$1 AND expires_at > now() ORDER BY created_at`},
+		{&d.Comments, `SELECT coalesce(h.name::text, l.name, n.name) AS object, c.field, c.body, c.created_at, c.edited_at
+			FROM comments c LEFT JOIN hosts h ON h.id=c.host_id LEFT JOIN host_lists l ON l.id=c.list_id LEFT JOIN networks n ON n.id=c.network_id
+			WHERE c.author_id=$1 OR c.edited_by=$1 ORDER BY c.id`},
 		{&d.Activity, `SELECT at, action, entity FROM audit_log WHERE actor_id=$1 ORDER BY at DESC, id DESC LIMIT 10000`},
 	}
 	for _, q := range queries {

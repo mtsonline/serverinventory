@@ -28,6 +28,7 @@ type Permission struct {
 	Key     string `json:"key"`
 	Label   Text   `json:"label"`
 	Default bool   `json:"default,omitempty"`
+	Scoped  bool   `json:"scoped,omitempty"` // can also be given for one network, list or host only
 }
 
 type Manifest struct {
