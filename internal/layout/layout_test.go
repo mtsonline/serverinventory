@@ -1,7 +1,9 @@
 package layout
 
 import (
+	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -127,5 +129,17 @@ func TestDue(t *testing.T) {
 		if last, next := c.r.due(at(c.now), zone, -1), c.r.due(at(c.now), zone, 1); !last.Equal(at(c.last)) || !next.Equal(at(c.next)) {
 			t.Errorf("%+v at %s: %s and %s", c.r, c.now, last.UTC(), next.UTC())
 		}
+	}
+}
+
+// TestPages: the form that arranges the menu offers the same pages in the same order.
+func TestPages(t *testing.T) {
+	js, err := os.ReadFile("../../web/public/js/layout/editor.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`PAGES = \[([^\]]*)\]`).FindSubmatch(js)
+	if m == nil || strings.ReplaceAll(string(m[1]), "'", "") != strings.Join(Pages, ", ") {
+		t.Errorf("editor.js: %s\nlayout.go: %s", m, strings.Join(Pages, ", "))
 	}
 }

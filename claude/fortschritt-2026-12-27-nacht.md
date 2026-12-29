@@ -150,7 +150,7 @@ PR 7 ist gemergt.
 - Wer die Anweisung ändert, erhöht `model.Version`, misst mit `tools/modelbench` nach und trägt das Ergebnis in den Plan ein.
 
 ## Als Nächstes
-- Alle Etappen des Plans sind gebaut. Offene Vorschläge an den Projektinhaber: weitere Angaben für das Verzeichnis nach Art. 30 DSGVO.
+- Alle Etappen des Plans sind gebaut. Weiter in `fortschritt-2026-12-29-abend.md`.
 
 ## Browser-Test „watched folders": keine Abmeldung, sondern ein zu früher Klick
 - Die Fehlerseite auf GitHub zeigte „Anmelden". Sie gehörte aber zu einem Fenster, das ein früherer

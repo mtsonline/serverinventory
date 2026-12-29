@@ -15,13 +15,17 @@ func (s *Server) privacyRoutes(h func(pattern string, fn func(w http.ResponseWri
 	h("GET /api/v1/privacy/counts", s.seen(s.privacyCounts))
 	h("GET /api/v1/privacy/areas", s.user(s.privacyAreas))
 	h("GET /api/v1/privacy/export.csv", s.user(s.exportPrivacy))
+	h("GET /api/v1/privacy/register", s.user(s.register))
+	h("GET /api/v1/privacy/register.csv", s.user(s.exportRegister))
+	h("GET /api/v1/privacy/settings", s.user(s.privacySettings))
+	h("PUT /api/v1/privacy/settings", s.user(s.savePrivacySettings))
 	h("GET /api/v1/privacy/{kind}/{id}", s.user(s.privacyDetail))
 	h("POST /api/v1/privacy/{kind}", s.user(s.savePrivacy))
 }
 
 func privacyFilter(r *http.Request) (privacy.Filter, error) {
 	q := r.URL.Query()
-	f := privacy.Filter{Kind: q.Get("kind"), Search: q.Get("q"), Missing: q.Get("missing"), Personal: q.Get("personal"), Data: q.Get("data"), Legal: q.Get("legal"), Review: q.Get("review"), Sort: q.Get("sort")}
+	f := privacy.Filter{Kind: q.Get("kind"), Search: q.Get("q"), Missing: q.Get("missing"), Personal: q.Get("personal"), Data: q.Get("data"), Legal: q.Get("legal"), Subjects: q.Get("subjects"), Transfer: q.Get("transfer"), Activity: q.Get("activity"), Review: q.Get("review"), Sort: q.Get("sort")}
 	var page, limit int64
 	for name, to := range map[string]*int64{"host": &f.Host, "network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)
@@ -87,4 +91,26 @@ func (s *Server) savePrivacy(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return err
 	}
 	return ok(w, s.Privacy.Save(r.Context(), p, kind, in))
+}
+
+func (s *Server) register(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	v, err := s.Privacy.Records(r.Context(), p)
+	return answer(w, v, err)
+}
+
+func (s *Server) exportRegister(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	return s.Privacy.ExportRecords(r.Context(), s.Inventory, p, separator(r), &csvAnswer{w: w, name: "register.csv"})
+}
+
+func (s *Server) privacySettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	v, err := s.Privacy.Settings(r.Context(), p)
+	return answer(w, v, err)
+}
+
+func (s *Server) savePrivacySettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	var in privacy.Settings
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Privacy.SaveSettings(r.Context(), p, in))
 }

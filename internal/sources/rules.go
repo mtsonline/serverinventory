@@ -34,7 +34,7 @@ type Value struct {
 // Found is one statement about a thing and where it stands.
 type Found struct {
 	Thing   *Thing
-	What    string // contact, purpose, legal, retention, processor, comment
+	What    string // see What in suggestions.go
 	Value   Value
 	Line    int // from 1
 	Excerpt string
@@ -133,11 +133,24 @@ var labels = []struct {
 	{"legal", "", `rechtsgrundlage(?: der verarbeitung)?|legal basis|lawful basis`, nil},
 	{"retention", "", `löschfrist(?:en)?|aufbewahrung(?:sfrist|sdauer)?|speicher(?:frist|dauer)|retention(?: period| time)?|storage period`, nil},
 	{"processor", "", `auftragsverarbeiter(?:in)?|auftragsdatenverarbeiter|(?:data )?processors?`, nil},
+	{"subjects", "", `betroffene personen|betroffenengruppen?|kategorien (?:von |der )?betroffene[nr]? personen|personengruppen|(?:categories of )?data subjects`, nil},
+	// "recipient" alone also stands in the settings of mail programs
+	{"recipient", "", `datenempfänger|empfänger (?:der|von) (?:personenbezogenen )?daten|empfängerkategorien|kategorien (?:von |der )?empfängern?|data recipients?|recipients? of (?:the |personal )?data|categories of recipients`, nil},
+	{"measures", "", `technische und organisatorische maßnahmen|toms|(?:schutz|sicherheits)maßnahmen|technical and organi[sz]ational measures|security measures`, nil},
+}
+
+// labelWords are the words of all labels.
+func labelWords() string {
+	var all []string
+	for _, l := range labels {
+		all = append(all, l.words)
+	}
+	return strings.Join(all, "|")
 }
 
 var (
-	label       = regexp.MustCompile(`(?i)(?:^|[^\pL\pN])(?:` + join(labels[0].words, labels[1].words, labels[2].words, labels[3].words, labels[4].words, labels[5].words, labels[6].words) + `)(?:\s*\([^)]*\))?[*_\x60"' ]*[:=|]`)
-	labelLine   = regexp.MustCompile(`(?i)^[\s#*_>+-]*(?:` + join(labels[0].words, labels[1].words, labels[2].words, labels[3].words, labels[4].words, labels[5].words, labels[6].words) + `)[\s*_:#]*$`)
+	label       = regexp.MustCompile(`(?i)(?:^|[^\pL\pN])(?:` + labelWords() + `)(?:\s*\([^)]*\))?[*_\x60"' ]*[:=|]`)
+	labelLine   = regexp.MustCompile(`(?i)^[\s#*_>+-]*(?:` + labelWords() + `)[\s*_:#]*$`)
 	email       = regexp.MustCompile(`[\pL\pN._%+-]+@[\pL\pN-]+(?:\.[\pL\pN-]+)+`)
 	phone       = regexp.MustCompile(`(?:\+|\b00?)[1-9][\d ()/.-]{5,20}\d|\b0\d[\d ()/.-]{4,20}\d`)
 	phoneWord   = regexp.MustCompile(`(?i)\b(tel(efon)?|phone|mobil(e|telefon)?|handy|fax|e-?mail|mail)\b\.?\s*:?`)
@@ -149,8 +162,6 @@ var (
 	link        = regexp.MustCompile(`\[([^\]]*)\]\((?:mailto:)?([^)\s]*)\)`)
 	comment     = regexp.MustCompile(`^\s*(#|//|;|--|<!--|/\*)+\s?`)
 )
-
-func join(words ...string) string { return strings.Join(words, "|") }
 
 // which label is it?
 func which(s string) (what, duty string) {
@@ -553,12 +564,12 @@ func values(what, duty, s string) []Value {
 			return []Value{{Legal: l}}
 		}
 		return nil
-	case "processor":
+	case "processor", "recipient":
 		if first := strings.ToLower(strings.Fields(s)[0]); slices.Contains([]string{"nein", "keine", "keiner", "no", "none"}, first) { // says a person, not a text
 			return nil
 		}
 		return []Value{{Name: cut(s, 200)}}
-	case "retention":
+	case "retention", "subjects":
 		return []Value{{Text: cut(s, 500)}}
 	}
 	return []Value{{Text: cut(s, 1500)}}

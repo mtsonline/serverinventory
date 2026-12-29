@@ -381,3 +381,52 @@ func TestSiteVisit(t *testing.T) {
 	f.a.must("POST", fmt.Sprintf("/sites/%d/visit", two), nil, nil, 200)
 	f.e.wait("the visit asked for", func() bool { return visit(two).State == "ok" })
 }
+
+// TestSuggestedRecords: what the records of processing need is found in texts too, and joins what is entered.
+func TestSuggestedRecords(t *testing.T) {
+	f := newField(t)
+	f.texts = t.TempDir()
+	if err := os.Mkdir(filepath.Join(f.texts, "docs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.texts, "docs", "shop.md"), []byte("# shop.example.com\n\nBetroffene Personen: Kunden und Zusteller\nDatenempfänger: Bank Beispiel\nSchutzmaßnahmen: Sicherung jede Nacht\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	web := f.a.add("/hosts", host("web1", "10.1.0.11"))
+	f.e.exec(`INSERT INTO sites (host_id, server, name) VALUES ($1, 'nginx', 'shop.example.com')`, web)
+	shop := f.e.id(`SELECT id FROM sites WHERE name='shop.example.com'`)
+	f.a.says("sites", map[string]any{"subjects": []string{"customers"}, "disclosure": "some", "recipients": []string{"Zusteller"}, "measures": []string{"backup"}, "measures_other": "Notfallplan"}, 200, shop)
+	f.start()
+	id := f.a.add("/sources", source("Doku", "folder", map[string]any{"path": "docs"}))
+	f.e.wait("the source", func() bool { s := f.a.source(id); return !s.Reading && s.State == "ok" })
+	got, list := f.a.suggested("")
+	if got != "shop.example.com subjects Kunden und Zusteller\nshop.example.com recipient Bank Beispiel\nshop.example.com measures Sicherung jede Nacht" {
+		t.Fatalf("suggestions:\n%s", got)
+	}
+	if list[0].Now != "" || list[1].Now != "Zusteller" || list[2].Now != "Notfallplan" {
+		t.Errorf("entered so far: %q %q %q", list[0].Now, list[1].Now, list[2].Now)
+	}
+	// one recipient more; other measures in words are not replaced without asking
+	if d := f.a.decide("accept", nil, 200, list[0].ID, list[1].ID, list[2].ID); len(d.Done) != 2 || len(d.Left) != 1 || d.Left[0] != list[2].ID {
+		t.Errorf("accepted: %+v", d)
+	}
+	f.a.decide("accept", map[string]any{"replace": true}, 200, list[2].ID)
+	e := f.a.thing("sites", shop).Own
+	if strings.Join(e.Subjects, " ") != "customers" || e.SubjectsOther != "Kunden und Zusteller" || e.Disclosure != "some" || strings.Join(e.Recipients, ", ") != "Bank Beispiel, Zusteller" || strings.Join(e.Measures, " ") != "backup" || e.MeasuresOther != "Sicherung jede Nacht" {
+		t.Errorf("entered: %+v", e)
+	}
+	// what is entered already is not suggested again
+	f.e.exec(`DELETE FROM suggestions`)
+	f.a.must("POST", fmt.Sprintf("/sources/%d/read", id), nil, nil, 200)
+	f.e.wait("the source again", func() bool { s := f.a.source(id); return !s.Reading && s.Read != nil })
+	if got, _ := f.a.suggested(""); got != "" {
+		t.Errorf("suggested although entered: %s", got)
+	}
+	// "none" is something else entered
+	f.a.says("sites", map[string]any{"disclosure": "none", "recipients": []string{}}, 200, shop)
+	f.a.must("POST", fmt.Sprintf("/sources/%d/read", id), nil, nil, 200)
+	f.e.wait("the recipient", func() bool { got, list = f.a.suggested(""); return got == "shop.example.com recipient Bank Beispiel" })
+	if d := f.a.decide("accept", nil, 200, list[0].ID); list[0].Now != "none" || len(d.Left) != 1 {
+		t.Errorf("over none: %q %+v", list[0].Now, d)
+	}
+}

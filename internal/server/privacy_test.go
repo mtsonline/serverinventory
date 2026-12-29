@@ -13,17 +13,16 @@ import (
 
 // says is an entry for all fields named in it.
 func says(more map[string]any) map[string]any {
-	e := map[string]any{"personal": "", "data": []string{}, "data_other": "", "purpose": "", "legal": []string{}, "retention": "", "processing": "", "processors": []any{}, "note": ""}
+	e := map[string]any{"personal": "", "data": []string{}, "data_other": "", "purpose": "", "legal": []string{}, "retention": "", "processing": "", "processors": []any{}, "note": "",
+		"subjects": []string{}, "subjects_other": "", "disclosure": "", "recipients": []string{}, "transfer": "", "transfers": []any{}, "measures": []string{}, "measures_other": ""}
+	part := map[string]string{"data_other": "data", "processors": "processing", "subjects_other": "subjects", "disclosure": "recipients", "transfers": "transfer", "measures_other": "measures"}
 	fields := []string{}
 	for k, v := range more {
 		e[k] = v
-		if k = map[string]string{"data_other": "data", "processors": "processing"}[k]; k == "" {
-			continue
+		if whole := part[k]; whole != "" {
+			k = whole
 		}
-		fields = append(fields, k)
-	}
-	for k := range more {
-		if k != "data_other" && k != "processors" && !slices.Contains(fields, k) {
+		if !slices.Contains(fields, k) {
 			fields = append(fields, k)
 		}
 	}
@@ -266,7 +265,10 @@ func TestPrivacyEntries(t *testing.T) {
 	long := strings.Repeat("ä", 501)
 	for _, x := range []map[string]any{{"personal": "maybe"}, {"data": []string{"x"}}, {"legal": []string{"g"}}, {"retention": long}, {"retention": "a\nb"}, {"purpose": long + long + long + long}, {"processing": "some"},
 		{"processing": "none", "processors": []map[string]string{{"name": "x", "contract": "yes"}}}, {"processing": "some", "processors": []map[string]string{{"name": "", "contract": "yes"}}},
-		{"processing": "some", "processors": []map[string]string{{"name": "x", "contract": ""}}}, {"personal": "no", "data": []string{"contact"}}} {
+		{"processing": "some", "processors": []map[string]string{{"name": "x", "contract": ""}}}, {"personal": "no", "data": []string{"contact"}},
+		{"subjects": []string{"x"}}, {"subjects_other": long}, {"personal": "no", "subjects": []string{"staff"}}, {"measures": []string{"x"}}, {"measures_other": long + long + long + long}, {"disclosure": "maybe"}, {"disclosure": "some"}, {"disclosure": "none", "recipients": []string{"x"}}, {"disclosure": "some", "recipients": []string{""}},
+		{"transfer": "maybe"}, {"transfer": "some"}, {"transfer": "none", "transfers": []map[string]string{{"country": "USA", "basis": "clauses"}}}, {"transfer": "some", "transfers": []map[string]string{{"country": "", "basis": "clauses"}}}, {"transfer": "some", "transfers": []map[string]string{{"country": "USA", "basis": ""}}},
+	} {
 		a.says("sites", x, 400, f.shop)
 	}
 	a.must("POST", "/privacy/sites", map[string]any{"ids": []int64{f.shop}, "fields": []string{"x"}, "entry": map[string]any{}}, nil, 400)

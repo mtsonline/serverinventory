@@ -485,7 +485,11 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, 200, map[string]any{"user": p, "perms": p.Perms(), "scoped": p.Scoped(), "admin": p.Admin(), "layout": l})
+	register, err := s.Privacy.On(r.Context())
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, 200, map[string]any{"user": p, "perms": p.Perms(), "scoped": p.Scoped(), "admin": p.Admin(), "layout": l, "register": register})
 }
 
 // pushKey is the server key the browser needs to allow notifications.

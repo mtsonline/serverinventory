@@ -618,3 +618,106 @@ test('data protection: enter, what applies, what is missing, and the role for it
   });
   await small.close();
 });
+
+test('records of processing: switch on, enter, read, take along and switch off', async ({ page, browser }) => {
+  sql(`DELETE FROM privacy; UPDATE settings SET register=false, register_controller='', register_joint='', register_representative='', register_officer=''`);
+  const site = sql("SELECT id FROM sites WHERE name='www.schau1.example.com'"), nav = page.locator('#nav').getByRole('link', { name: 'Verarbeitungsverzeichnis' });
+  await loginByCommand(page, 'admin@example.com');
+  await expect(nav).toHaveCount(0);
+  await page.goto('/#/register');
+  await expect(page.getByRole('alert')).toContainText('ist ausgeschaltet');
+
+  // switched on by an admin, with who answers for it
+  await page.goto('/#/admin/privacy');
+  await h1(page, 'Datenschutz');
+  await page.getByLabel(/als Verarbeitungsverzeichnis verwenden/).check();
+  await page.getByLabel('Verantwortlicher').fill('Verein Beispiel\nHauptstraße 1');
+  await page.getByLabel('Datenschutzbeauftragte Person').fill('Dora Schutz, dora@example.com');
+  await checkA11y(page, 'settings for data protection');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('link', { name: 'Verarbeitungsverzeichnis öffnen' }).click();
+  await h1(page, 'Verarbeitungsverzeichnis');
+  await expect(page.getByText('Verein Beispiel')).toBeVisible();
+  await expect(page.getByText(/^Noch keine Verarbeitungstätigkeit/)).toBeVisible();
+  await expect(page.locator('dd', { has: page.getByRole('link', { name: /^Webseiten: / }) })).toContainText('Server: ');
+
+  // what Art. 30 asks for, at a website
+  await page.goto(`/#/privacy/sites/${site}`);
+  await h1(page, 'Datenschutz: www.schau1.example.com');
+  await page.getByRole('button', { name: 'Angaben eintragen' }).click();
+  const d = dialog(page);
+  await d.getByLabel(/^Personenbezogene Daten/).selectOption('yes');
+  await d.getByRole('checkbox', { name: 'Kunden' }).check();
+  await d.getByLabel('Weitere Personengruppen').fill('Zusteller');
+  await d.getByRole('checkbox', { name: 'Kontaktdaten' }).check();
+  await d.getByLabel('Zweck').fill('Kurse');
+  await d.getByRole('checkbox', { name: 'Vertrag (lit. b)' }).check();
+  await d.getByLabel('Löschfrist').fill('6 Monate');
+  await d.getByLabel('Auftragsverarbeiter', { exact: true }).selectOption('none');
+  await d.getByLabel('Empfänger', { exact: true }).selectOption('some');
+  await d.getByRole('button', { name: 'Empfänger hinzufügen' }).click();
+  await d.getByRole('group', { name: 'Liste der Empfänger' }).getByLabel('Name oder Art des Empfängers').fill('Bank Beispiel');
+  await d.getByLabel('Übermittlung in ein Drittland').selectOption('some');
+  await d.getByRole('button', { name: 'Übermittlung hinzufügen' }).click();
+  await d.getByLabel('Land oder Organisation').fill('USA');
+  await d.getByRole('checkbox', { name: 'Regelmäßige Updates' }).check();
+  await d.getByLabel('Weitere Maßnahmen').fill('Notfallplan');
+  await checkA11y(page, 'dialog with everything of Art. 30');
+  await confirm(page);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Garantie für Drittland fehlt' })).toBeVisible();
+  for (const text of ['Zusteller', 'Bank Beispiel', 'USA', 'Garantie nicht bekannt', 'Notfallplan']) await expect(page.getByText(text)).toBeVisible();
+  await page.getByRole('button', { name: 'Angaben eintragen' }).click();
+  await expect(d.getByLabel('Land oder Organisation')).toHaveValue('USA');
+  await d.getByLabel('Garantie').selectOption('clauses');
+  await confirm(page);
+  await expect(page.getByText('USA · Standarddatenschutzklauseln (Art. 46)')).toBeVisible();
+
+  // the records: one activity, and its number leads to the website
+  await page.goto('/#/register');
+  await h1(page, 'Verarbeitungsverzeichnis');
+  const activity = page.locator('section', { has: page.getByRole('heading', { name: 'Kurse' }) });
+  for (const text of ['Kunden', 'Zusteller', 'Bank Beispiel', '6 Monate', 'Regelmäßige Updates']) await expect(activity).toContainText(text);
+  await checkA11y(page, 'records of processing');
+  const lines = await csv(page, 'serverinventar-verzeichnis.csv');
+  expect(lines.join('\n')).toContain('USA, Standarddatenschutzklauseln (Art. 46)');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByText(/^Stand:|gedruckt|Gedruckt/i).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Drucken' })).toBeHidden();
+  await page.emulateMedia({ media: null });
+  await activity.getByRole('link', { name: 'Webseiten: 1' }).first().click();
+  await h1(page, 'Datenschutz');
+  await count(page, /^1 Eintr/);
+  await expect(page.getByText('Nur die Tätigkeit „Kurse“.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'www.schau1.example.com', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Alle Tätigkeiten' }).click();
+  await expect(page.getByText('Nur die Tätigkeit „Kurse“.')).toBeHidden();
+  await page.getByRole('combobox', { name: 'Betroffene Personen' }).selectOption('customers');
+  await page.getByRole('combobox', { name: 'Übermittlung in ein Drittland' }).selectOption('some');
+  await count(page, /^1 Eintr/);
+
+  // on a small screen, dark, in English
+  const small = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
+  const en = await small.newPage();
+  await loginByCommand(en, 'admin@example.com');
+  await inEnglish(en, async () => {
+    for (const [at, title] of [['register', 'Records of processing'], ['admin/privacy', 'Data protection'], ['privacy?view=chart&group=transfer', 'Data protection']]) {
+      await en.goto(`/#/${at}`);
+      await h1(en, title);
+      await en.waitForLoadState('networkidle');
+      expect(await en.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} is wider than the screen`).toBeLessThanOrEqual(0);
+      await checkA11y(en, `${at} on a small screen, dark`);
+    }
+  });
+  await small.close();
+
+  // off again: the page is gone, what was entered stays and no longer counts as missing
+  await page.goto('/#/admin/privacy');
+  await page.getByLabel(/als Verarbeitungsverzeichnis verwenden/).uncheck();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('link', { name: 'Verarbeitungsverzeichnis öffnen' })).toBeHidden();
+  await expect(nav).toHaveCount(0);
+  await page.goto(`/#/privacy/sites/${site}`);
+  await h1(page, 'Datenschutz: www.schau1.example.com');
+  await expect(page.getByText('Notfallplan')).toBeVisible();
+  await expect(page.getByText('Schutzmaßnahmen fehlen')).toHaveCount(0);
+});

@@ -39,11 +39,13 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   Dateien, geänderte Rechte und Besitzer, mit Prüfsummen, Ausnahmen und Warnstufe je Verzeichnis. Änderungen bleiben offen, bis
   sie jemand übernimmt. Gelesen wird in Abständen; das ist ein Hinweis und kein Beweis, denn wer root ist, kann auch die Antwort fälschen.
 - **Datenschutz:** je Webseite, Anwendung, Container und Server Zuständige, Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
-  Auftragsverarbeiter, eingetragen von Menschen und auch für ganze Netze und Listen. Die Übersicht zeigt, was fehlt, mit Filtern,
+  Auftragsverarbeiter, betroffene Personen, Empfänger, Drittland und Schutzmaßnahmen, eingetragen von Menschen und auch für ganze Netze und Listen. Die Übersicht zeigt, was fehlt, mit Filtern,
   CSV und Druck, auf Wunsch über eine eigene Rolle ohne technische Einzelheiten. „Nicht bekannt“ zählt nie als „nein“.
+- **Verarbeitungsverzeichnis** nach Art. 30 DSGVO, in der Verwaltung ein- und ausschaltbar: Tätigkeiten nach Zweck mit Verantwortlichen, zum
+  Drucken und als CSV. Es kennt nur, was im Inventar steht, und prüft nicht, ob eine Angabe rechtlich stimmt.
 - **Quellen und Vorschläge:** Git-Repositorys (https oder SSH), Ordner beim Sammler und Ordner auf Servern, in denen Notizen stehen.
-  Daraus liest die App mit festen Regeln, deutsch und englisch, wer zuständig ist, Zweck, Rechtsgrundlage, Löschfrist, Auftragsverarbeiter
-  und Kommentare. Bei Webseiten ohne Zuständige liest sie Impressum und Kontaktseite (abschaltbar). Alles bleibt ein Vorschlag mit
+  Daraus liest die App mit festen Regeln, deutsch und englisch, wer zuständig ist, Zweck, Rechtsgrundlage, Löschfrist, Auftragsverarbeiter,
+  betroffene Personen, Empfänger, Schutzmaßnahmen und Kommentare. Bei Webseiten ohne Zuständige liest sie Impressum und Kontaktseite (abschaltbar). Alles bleibt ein Vorschlag mit
   Fundstelle, bis ihn jemand übernimmt. Zeilen mit Passwörtern und Schlüsseln fallen weg, bevor etwas gespeichert wird.
 - **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
   auf Geräten (Web Push), per Mail sofort oder als Tagesübersicht, je Person und Stufe. Vieles auf einmal kommt gesammelt.

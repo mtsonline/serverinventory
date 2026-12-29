@@ -1,14 +1,14 @@
 // The form in which a person arranges start page, tiles and menu, and admins preset them; both decide the same things.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.15.0';
-import { t } from '../i18n.js?v=0.15.0';
-import { state } from '../state.js?v=0.15.0';
-import { markDirty, rowButton } from '../ui.js?v=0.15.0';
-import { partsOf } from '../lists/kinds.js?v=0.15.0';
-import { KINDS, seesKind, known, findView, refOf, viewName } from './common.js?v=0.15.0';
-import { TYPES, tileName } from './tiles.js?v=0.15.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.16.0';
+import { t } from '../i18n.js?v=0.16.0';
+import { state } from '../state.js?v=0.16.0';
+import { markDirty, rowButton } from '../ui.js?v=0.16.0';
+import { partsOf } from '../lists/kinds.js?v=0.16.0';
+import { KINDS, seesKind, known, findView, refOf, viewName } from './common.js?v=0.16.0';
+import { TYPES, tileName } from './tiles.js?v=0.16.0';
 
 /** The pages a menu can have, in its order; the server knows the same. */
-export const PAGES = ['search', 'notices', 'warnings', 'history', 'hosts', 'sites', 'apps', 'containers', 'updates', 'changes', 'calendar', 'networks', 'lists', 'contacts', 'found', 'connections', 'helpers', 'outposts', 'hostkeys'];
+export const PAGES = ['search', 'notices', 'warnings', 'history', 'hosts', 'sites', 'apps', 'containers', 'updates', 'changes', 'calendar', 'folders', 'privacy', 'register', 'suggestions', 'networks', 'lists', 'contacts', 'found', 'connections', 'helpers', 'outposts', 'hostkeys', 'sources'];
 const LISTS = KINDS.filter(k => !['calendar', 'history'].includes(k)); // those with columns
 
 const option = (value, text, selected) => h('option', { value, selected: value === selected }, text);
@@ -135,7 +135,11 @@ export async function layoutForm({ set, now, preset = false, fixed = [], pages =
     return { el: field(t('layout.start_field'), s), get: () => s.value };
   });
   const tiles = part('tiles', () => tilesEditor(set.tiles || now.tiles, preset));
-  const menu = part('pages', () => boxes(pages, p => t(`nav.${p}`), set.pages || now.pages || pages, t('layout.pages_legend')));
+  const menu = part('pages', () => {
+    const chosen = set.pages || now.pages || pages, x = boxes(pages, p => t(`nav.${p}`), chosen, t('layout.pages_legend'));
+    // what is chosen but cannot be opened at the moment stays chosen
+    return { ...x, get: () => { const l = x.get(); return PAGES.filter(p => l.includes(p) || (chosen.includes(p) && !pages.includes(p))); } };
+  });
   if (!preset) return { el: [start, tiles, menu], get: () => collect() };
 
   const forAll = state.layout.saved.filter(v => v.everyone);
