@@ -5,7 +5,7 @@ import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.16.0';
 import { page, errBox, formError, download } from '../ui.js?v=0.16.0';
 
 /** Areas of the filter: the first part of the action keys (texts audit.area.*). */
-const AUDIT_AREAS = ['access', 'apikey', 'app', 'audit', 'branding', 'collector', 'comment', 'connection', 'contact', 'container', 'credential', 'directory', 'duty', 'export', 'folder', 'found', 'group', 'helper', 'host', 'host_list', 'hostkey', 'login_settings', 'mail_log', 'mailtpl', 'network', 'online', 'outpost', 'passkey', 'preset', 'push_urgency', 'report', 'retention', 'role', 'scan', 'session_days', 'site', 'source', 'user', 'view', 'warning'];
+const AUDIT_AREAS = ['access', 'apikey', 'app', 'audit', 'branding', 'collector', 'comment', 'connection', 'contact', 'container', 'credential', 'directory', 'duty', 'export', 'folder', 'found', 'group', 'helper', 'host', 'host_list', 'hostkey', 'login_settings', 'mail_log', 'mailtpl', 'network', 'online', 'outpost', 'passkey', 'preset', 'privacy', 'push_urgency', 'report', 'retention', 'role', 'scan', 'session_days', 'site', 'source', 'user', 'view', 'warning'];
 
 /** The day of an <input type=date> as the start of that day in the chosen zone (ISO), next = the day after. */
 function dayStart(v, next) {

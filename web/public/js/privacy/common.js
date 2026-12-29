@@ -58,7 +58,7 @@ function editor(name, e) {
   };
   const boxes = (legend, help, ids, chosen, label) => {
     const l = ids.map(v => h('input', { type: 'checkbox', value: v, checked: chosen.includes(v) }));
-    return { el: h('fieldset', { class: 'choices' }, h('legend', {}, legend), help ? h('p', { class: 'help' }, help) : null, l.map(c => field(label(c.value), c))), get: () => l.filter(c => c.checked).map(c => c.value) };
+    return { el: h('fieldset', { class: 'choices few' }, h('legend', {}, legend), help ? h('p', { class: 'help' }, help) : null, l.map(c => field(label(c.value), c))), get: () => l.filter(c => c.checked).map(c => c.value) };
   };
   /** none, or some with rows; key: the statement, rows: the list. */
   const some = (key, state, rows, take) => {

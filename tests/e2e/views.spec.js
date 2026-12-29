@@ -665,7 +665,7 @@ test('records of processing: switch on, enter, read, take along and switch off',
   await checkA11y(page, 'dialog with everything of Art. 30');
   await confirm(page);
   await expect(page.getByRole('listitem').filter({ hasText: 'Garantie für Drittland fehlt' })).toBeVisible();
-  for (const text of ['Zusteller', 'Bank Beispiel', 'USA', 'Garantie nicht bekannt', 'Notfallplan']) await expect(page.getByText(text)).toBeVisible();
+  for (const text of ['Zusteller', 'Bank Beispiel', 'USA', 'Garantie nicht bekannt', 'Notfallplan']) await expect(page.locator('main').getByText(text)).toBeVisible();
   await page.getByRole('button', { name: 'Angaben eintragen' }).click();
   await expect(d.getByLabel('Land oder Organisation')).toHaveValue('USA');
   await d.getByLabel('Garantie').selectOption('clauses');
@@ -681,7 +681,7 @@ test('records of processing: switch on, enter, read, take along and switch off',
   const lines = await csv(page, 'serverinventar-verzeichnis.csv');
   expect(lines.join('\n')).toContain('USA, Standarddatenschutzklauseln (Art. 46)');
   await page.emulateMedia({ media: 'print' });
-  await expect(page.getByText(/^Stand:|gedruckt|Gedruckt/i).first()).toBeVisible();
+  await expect(page.getByText(/^Stand: /)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Drucken' })).toBeHidden();
   await page.emulateMedia({ media: null });
   await activity.getByRole('link', { name: 'Webseiten: 1' }).first().click();

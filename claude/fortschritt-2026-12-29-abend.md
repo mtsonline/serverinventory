@@ -11,4 +11,4 @@
   dort Verzeichnisse, Datenschutz, Vorschläge und Quellen; Vorgaben konnten sie nicht wählen.
 
 ## Offen
-- Nichts. Neues erst mit dem Projektinhaber besprechen.
+- Neues erst mit dem Projektinhaber besprechen.
