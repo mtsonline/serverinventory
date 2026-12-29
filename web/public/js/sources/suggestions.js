@@ -1,17 +1,18 @@
 // Suggestions: what was found in sources and on websites. Nothing of it counts before a person accepts it.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.15.0';
-import { get, post } from '../api.js?v=0.15.0';
-import { t, fmtDate } from '../i18n.js?v=0.15.0';
-import { app } from '../state.js?v=0.15.0';
-import { page, errBox, formError, rowButton } from '../ui.js?v=0.15.0';
-import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.15.0';
-import { DUTIES } from '../inventory/notes.js?v=0.15.0';
-import { LEGAL } from '../privacy/common.js?v=0.15.0';
-import { listHref } from '../lists/list.js?v=0.15.0';
-import { num } from '../lists/shares.js?v=0.15.0';
-import { follow, mark, seesSources } from './common.js?v=0.15.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.16.0';
+import { get, post } from '../api.js?v=0.16.0';
+import { t, fmtDate } from '../i18n.js?v=0.16.0';
+import { app } from '../state.js?v=0.16.0';
+import { page, errBox, formError, rowButton } from '../ui.js?v=0.16.0';
+import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.16.0';
+import { DUTIES } from '../inventory/notes.js?v=0.16.0';
+import { LEGAL } from '../privacy/common.js?v=0.16.0';
+import { listHref } from '../lists/list.js?v=0.16.0';
+import { num } from '../lists/shares.js?v=0.16.0';
+import { follow, mark, seesSources } from './common.js?v=0.16.0';
 
-const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'comment'];
+const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'subjects', 'recipient', 'measures', 'comment'];
+const NAMES = ['processor', 'recipient']; // these are added to what is entered
 const STATES = ['open', 'accepted', 'dismissed'];
 const PER_PAGE = 50;
 
@@ -23,7 +24,7 @@ function said(g) {
   switch (g.what) {
     case 'contact': return joined([[h('strong', {}, v.name || v.email), v.unit ? ` (${t('contact.unit')})` : null], ...(v.email && v.name ? [v.email] : []), ...(v.phone ? [v.phone] : [])]);
     case 'legal': return legal(v.legal);
-    case 'processor': return h('strong', {}, v.name);
+    case 'processor': case 'recipient': return h('strong', {}, v.name);
     default: return h('span', { class: 'description' }, v.text);
   }
 }
@@ -34,7 +35,7 @@ const about = (g) => `${label(g)}, ${g.name}`;
 /** What is entered there so far. */
 function now(g) {
   if (!g.now) return null;
-  const text = g.what === 'legal' ? legal(g.now.split(',')) : g.what === 'processor' && g.now === 'none' ? t('privacy.processing_none') : g.now;
+  const text = g.what === 'legal' ? legal(g.now.split(',')) : NAMES.includes(g.what) && g.now === 'none' ? t(g.what === 'processor' ? 'privacy.processing_none' : 'privacy.recipients_none') : g.now;
   return h('div', { class: 'muted' }, h('p', {}, t('suggestion.now')), text);
 }
 
@@ -75,17 +76,17 @@ async function acceptDialog(g, done, left) {
     const boxes = LEGAL.map(l => h('input', { type: 'checkbox', value: l, checked: v.legal.includes(l) }));
     fields = h('fieldset', { class: 'choices' }, h('legend', {}, t('privacy.legal')), boxes.map(b => field(t(`privacy.legal_${b.value}`), b)));
     take = () => ({ legal: boxes.filter(b => b.checked).map(b => b.value) });
-  } else if (g.what === 'processor') {
+  } else if (NAMES.includes(g.what)) {
     const name = input(v.name, { maxlength: '200' });
-    fields = field(t('privacy.processor'), name, { required: true });
+    fields = field(t(`privacy.${g.what}`), name, { required: true });
     take = () => ({ name: name.value.trim() });
   } else {
-    const text = h('textarea', { rows: '4', maxlength: g.what === 'comment' ? '9000' : '2000' });
+    const text = h('textarea', { rows: '4', maxlength: g.what === 'comment' ? '9000' : ['retention', 'subjects'].includes(g.what) ? '500' : '2000' });
     text.value = v.text;
     fields = field(t(`suggestion.what_${g.what}`), text, { required: true });
     take = () => ({ text: text.value.trim() });
   }
-  const replaces = !contact && g.what !== 'comment' && (left || !!g.now) && !(g.what === 'processor' && g.now !== 'none');
+  const replaces = !contact && g.what !== 'comment' && (left || !!g.now) && !(NAMES.includes(g.what) && g.now !== 'none');
   const err = errBox();
   const dlg = dialog(t('suggestion.accept_title', { name: g.name }), [left && contact ? h('p', { class: 'notice' }, t('suggestion.several')) : null,
     replaces ? h('div', { class: 'notice' }, h('p', {}, h('strong', {}, t('suggestion.replaces'))), now(g)) : null, fields, err], [

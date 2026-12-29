@@ -134,19 +134,24 @@ func known(ctx context.Context, tx pgx.Tx, items []Item) ([]Item, error) {
 	}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `SELECT CASE WHEN host_id IS NULL THEN 'sites' ELSE 'hosts' END, coalesce(host_id, site_id), purpose, legal, retention, ARRAY(SELECT x->>'name' FROM jsonb_array_elements(processors) x)
+	rows, err = tx.Query(ctx, `SELECT CASE WHEN host_id IS NULL THEN 'sites' ELSE 'hosts' END, coalesce(host_id, site_id), purpose, legal, retention, ARRAY(SELECT x->>'name' FROM jsonb_array_elements(processors) x), subjects_other, recipients, measures_other
 		FROM privacy WHERE host_id = ANY($1) OR site_id = ANY($2)`, ids["hosts"], ids["sites"])
 	if err != nil {
 		return nil, err
 	}
-	var purpose, retention string
-	var legal, processors []string
-	if _, err := pgx.ForEachRow(rows, []any{&a.kind, &a.id, &purpose, &legal, &retention, &processors}, func() error {
+	var purpose, retention, subjects, measures string
+	var legal, processors, recipients []string
+	if _, err := pgx.ForEachRow(rows, []any{&a.kind, &a.id, &purpose, &legal, &retention, &processors, &subjects, &recipients, &measures}, func() error {
 		have[at{a.kind, a.id, Value{Text: purpose}.Key("purpose")}] = true
 		have[at{a.kind, a.id, Value{Text: retention}.Key("retention")}] = true
 		have[at{a.kind, a.id, Value{Legal: legal}.Key("legal")}] = true
 		for _, p := range processors {
 			have[at{a.kind, a.id, Value{Name: p}.Key("processor")}] = true
+		}
+		have[at{a.kind, a.id, Value{Text: subjects}.Key("subjects")}] = true
+		have[at{a.kind, a.id, Value{Text: measures}.Key("measures")}] = true
+		for _, x := range recipients {
+			have[at{a.kind, a.id, Value{Name: x}.Key("recipient")}] = true
 		}
 		return nil
 	}); err != nil {

@@ -12072,12 +12072,17 @@
         "none",
         "responsible",
         "personal",
+        "subjects",
         "data",
         "purpose",
         "legal",
         "retention",
         "processing",
-        "contract"
+        "contract",
+        "recipients",
+        "transfer",
+        "safeguard",
+        "measures"
        ]
       },
       "description": "what is not stated; none: complete"
@@ -12139,6 +12144,48 @@
        ]
       },
       "description": "letter of Art. 6 (1) GDPR"
+     },
+     {
+      "name": "subjects",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "customers",
+        "prospects",
+        "visitors",
+        "users",
+        "members",
+        "staff",
+        "applicants",
+        "partners",
+        "patients",
+        "pupils",
+        "minors",
+        "public"
+       ]
+      },
+      "description": "whose data"
+     },
+     {
+      "name": "transfer",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "some",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "to a third country"
+     },
+     {
+      "name": "activity",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{16}$"
+      },
+      "description": "key of a processing activity: personal data with this purpose"
      },
      {
       "name": "contact",
@@ -12278,8 +12325,10 @@
        "enum": [
         "missing",
         "personal",
+        "subjects",
         "data",
         "legal",
+        "transfer",
         "network",
         "list"
        ]
@@ -12317,12 +12366,17 @@
         "none",
         "responsible",
         "personal",
+        "subjects",
         "data",
         "purpose",
         "legal",
         "retention",
         "processing",
-        "contract"
+        "contract",
+        "recipients",
+        "transfer",
+        "safeguard",
+        "measures"
        ]
       },
       "description": "what is not stated; none: complete"
@@ -12384,6 +12438,48 @@
        ]
       },
       "description": "letter of Art. 6 (1) GDPR"
+     },
+     {
+      "name": "subjects",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "customers",
+        "prospects",
+        "visitors",
+        "users",
+        "members",
+        "staff",
+        "applicants",
+        "partners",
+        "patients",
+        "pupils",
+        "minors",
+        "public"
+       ]
+      },
+      "description": "whose data"
+     },
+     {
+      "name": "transfer",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "some",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "to a third country"
+     },
+     {
+      "name": "activity",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{16}$"
+      },
+      "description": "key of a processing activity: personal data with this purpose"
      },
      {
       "name": "contact",
@@ -12491,12 +12587,17 @@
         "none",
         "responsible",
         "personal",
+        "subjects",
         "data",
         "purpose",
         "legal",
         "retention",
         "processing",
-        "contract"
+        "contract",
+        "recipients",
+        "transfer",
+        "safeguard",
+        "measures"
        ]
       },
       "description": "what is not stated; none: complete"
@@ -12560,6 +12661,48 @@
       "description": "letter of Art. 6 (1) GDPR"
      },
      {
+      "name": "subjects",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "customers",
+        "prospects",
+        "visitors",
+        "users",
+        "members",
+        "staff",
+        "applicants",
+        "partners",
+        "patients",
+        "pupils",
+        "minors",
+        "public"
+       ]
+      },
+      "description": "whose data"
+     },
+     {
+      "name": "transfer",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "some",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "to a third country"
+     },
+     {
+      "name": "activity",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{16}$"
+      },
+      "description": "key of a processing activity: personal data with this purpose"
+     },
+     {
       "name": "contact",
       "in": "query",
       "schema": {
@@ -12604,6 +12747,104 @@
       },
       "description": "not reviewed for a year, or never"
      },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/settings": {
+   "get": {
+    "operationId": "getPrivacySettings",
+    "summary": "Whether the overview is used as the records of processing activities, and who answers for them (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivacySettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "savePrivacySettings",
+    "summary": "Change them; switching off deletes nothing (core.admin)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrivacySettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/register": {
+   "get": {
+    "operationId": "privacyRegister",
+    "summary": "Records of processing activities (Art. 30 GDPR) from what the person may see, by purpose; 404 while switched off (privacy.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivacyRegister"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/privacy/register.csv": {
+   "get": {
+    "operationId": "privacyRegisterExport",
+    "summary": "The same as CSV (privacy.view)",
+    "parameters": [
      {
       "name": "sep",
       "in": "query",
@@ -12680,15 +12921,19 @@
           "items": {
            "enum": [
             "personal",
+            "subjects",
             "data",
             "purpose",
             "legal",
             "retention",
             "processing",
+            "recipients",
+            "transfer",
+            "measures",
             "note"
            ]
           },
-          "description": "data also takes data_other, processing also processors"
+          "description": "data, subjects and measures also take …_other, processing also processors, recipients also disclosure, transfer also transfers"
          },
          "entry": {
           "$ref": "#/components/schemas/PrivacyEntry"
@@ -12996,6 +13241,9 @@
         "legal",
         "retention",
         "processor",
+        "subjects",
+        "recipient",
+        "measures",
         "comment"
        ]
       },
@@ -13393,6 +13641,10 @@
      },
      "layout": {
       "$ref": "#/components/schemas/Layout"
+     },
+     "register": {
+      "type": "boolean",
+      "description": "the records of processing activities are switched on"
      }
     }
    },
@@ -19399,6 +19651,29 @@
       ],
       "description": "empty: not known"
      },
+     "subjects": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "customers",
+        "prospects",
+        "visitors",
+        "users",
+        "members",
+        "staff",
+        "applicants",
+        "partners",
+        "patients",
+        "pupils",
+        "minors",
+        "public"
+       ]
+      }
+     },
+     "subjects_other": {
+      "type": "string",
+      "maxLength": 500
+     },
      "data": {
       "type": "array",
       "items": {
@@ -19482,6 +19757,80 @@
         }
        }
       }
+     },
+     "disclosure": {
+      "enum": [
+       "",
+       "none",
+       "some"
+      ],
+      "description": "whether others receive the data"
+     },
+     "recipients": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     "transfer": {
+      "enum": [
+       "",
+       "none",
+       "some"
+      ],
+      "description": "to a third country or an international organisation"
+     },
+     "transfers": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "object",
+       "properties": {
+        "country": {
+         "type": "string",
+         "maxLength": 100
+        },
+        "recipient": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "basis": {
+         "enum": [
+          "adequacy",
+          "clauses",
+          "rules",
+          "other",
+          "exception",
+          "unknown"
+         ],
+         "description": "Art. 45 to 49 GDPR"
+        }
+       }
+      }
+     },
+     "measures": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "access",
+        "login",
+        "transport",
+        "storage",
+        "backup",
+        "updates",
+        "logging",
+        "separation",
+        "pseudonyms",
+        "training"
+       ]
+      },
+      "description": "Art. 32 GDPR"
+     },
+     "measures_other": {
+      "type": "string",
+      "maxLength": 2000
      },
      "note": {
       "type": "string",
@@ -19577,11 +19926,15 @@
       "items": {
        "enum": [
         "personal",
+        "subjects",
         "data",
         "purpose",
         "legal",
         "retention",
-        "processing"
+        "processing",
+        "recipients",
+        "transfer",
+        "measures"
        ]
       },
       "description": "two lists say different things, so neither applies"
@@ -19592,12 +19945,17 @@
        "enum": [
         "responsible",
         "personal",
+        "subjects",
         "data",
         "purpose",
         "legal",
         "retention",
         "processing",
-        "contract"
+        "contract",
+        "recipients",
+        "transfer",
+        "safeguard",
+        "measures"
        ]
       }
      },
@@ -19791,6 +20149,375 @@
        }
       ],
       "description": "null for lists and networks"
+     }
+    }
+   },
+   "PrivacySettings": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "controller": {
+      "type": "string",
+      "maxLength": 1000
+     },
+     "joint": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "joint controllers"
+     },
+     "representative": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "in the EU, of a controller outside it"
+     },
+     "officer": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "data protection officer"
+     }
+    }
+   },
+   "PrivacyActivity": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "responsible": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "duty": {
+         "enum": [
+          "technical",
+          "business",
+          "privacy"
+         ]
+        },
+        "name": {
+         "type": "string",
+         "description": "empty without inventory.contacts.read"
+        }
+       }
+      }
+     },
+     "subjects": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "customers",
+        "prospects",
+        "visitors",
+        "users",
+        "members",
+        "staff",
+        "applicants",
+        "partners",
+        "patients",
+        "pupils",
+        "minors",
+        "public"
+       ]
+      }
+     },
+     "subjects_other": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "identity",
+        "contact",
+        "account",
+        "usage",
+        "content",
+        "payment",
+        "contract",
+        "staff",
+        "applicants",
+        "location",
+        "images",
+        "children",
+        "health",
+        "origin",
+        "politics",
+        "religion",
+        "union",
+        "genetic",
+        "biometric",
+        "sexuality",
+        "offences"
+       ]
+      }
+     },
+     "data_other": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "legal": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f"
+       ]
+      }
+     },
+     "retention": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "processing": {
+      "enum": [
+       "",
+       "none",
+       "some"
+      ],
+      "description": "empty: not stated everywhere"
+     },
+     "processors": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "service": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "contract": {
+         "enum": [
+          "yes",
+          "no",
+          "unknown"
+         ]
+        }
+       }
+      }
+     },
+     "disclosure": {
+      "enum": [
+       "",
+       "none",
+       "some"
+      ],
+      "description": "empty: not stated everywhere"
+     },
+     "recipients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "transfer": {
+      "enum": [
+       "",
+       "none",
+       "some"
+      ],
+      "description": "empty: not stated everywhere"
+     },
+     "transfers": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "country": {
+         "type": "string",
+         "maxLength": 100
+        },
+        "recipient": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "basis": {
+         "enum": [
+          "adequacy",
+          "clauses",
+          "rules",
+          "other",
+          "exception",
+          "unknown"
+         ],
+         "description": "Art. 45 to 49 GDPR"
+        }
+       }
+      }
+     },
+     "measures": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "access",
+        "login",
+        "transport",
+        "storage",
+        "backup",
+        "updates",
+        "logging",
+        "separation",
+        "pseudonyms",
+        "training"
+       ]
+      }
+     },
+     "measures_other": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "special": {
+      "type": "boolean"
+     },
+     "where": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts"
+         ]
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "enum": [
+          "responsible",
+          "personal",
+          "subjects",
+          "data",
+          "purpose",
+          "legal",
+          "retention",
+          "processing",
+          "contract",
+          "recipients",
+          "transfer",
+          "safeguard",
+          "measures"
+         ]
+        },
+        "kind": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts"
+         ]
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      }
+     }
+    }
+   },
+   "PrivacyRegister": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "controller": {
+      "type": "string",
+      "maxLength": 1000
+     },
+     "joint": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "joint controllers"
+     },
+     "representative": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "in the EU, of a controller outside it"
+     },
+     "officer": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "data protection officer"
+     },
+     "activities": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PrivacyActivity"
+      }
+     },
+     "open": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts"
+         ]
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      },
+      "description": "not known whether there is personal data"
+     },
+     "no_purpose": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts"
+         ]
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      },
+      "description": "personal data without a purpose, so in no activity"
      }
     }
    },
@@ -20178,6 +20905,9 @@
        "legal",
        "retention",
        "processor",
+       "subjects",
+       "recipient",
+       "measures",
        "comment"
       ]
      },

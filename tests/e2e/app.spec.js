@@ -341,7 +341,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await expect(page.locator('#nav').getByRole('link', { name: 'Benutzer' })).toBeHidden();
   await adminBtn.click();
   await expect(adminBtn).toHaveAttribute('aria-expanded', 'true');
-  const areas = ['Benutzer', 'Gruppen', 'Rollen', 'Vorgaben für Menü und Startseite', 'Anmeldung', 'Verzeichnis (LDAP)', 'Angemeldet bleiben', 'Aussehen', 'Mailvorlagen', 'Mitteilungen', 'Aufbewahrung', 'Protokoll'];
+  const areas = ['Benutzer', 'Gruppen', 'Rollen', 'Vorgaben für Menü und Startseite', 'Anmeldung', 'Verzeichnis (LDAP)', 'Angemeldet bleiben', 'Aussehen', 'Mailvorlagen', 'Mitteilungen', 'Aufbewahrung', 'Datenschutz', 'Protokoll'];
   await expect(page.locator('#nav-admin a')).toHaveText(['Alle Bereiche', ...areas]);
   await checkA11y(page, 'menu');
   await page.keyboard.press('Escape');
@@ -624,7 +624,7 @@ test('small screens: no horizontal scrolling (WCAG 1.4.10 reflow)', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
   // every page of the administration
   await loginByMail(page, 'admin@example.com');
-  for (const id of ['', '/users', '/groups', '/roles', '/login', '/directory', '/session', '/branding', '/mail', '/push', '/retention', '/audit']) {
+  for (const id of ['', '/users', '/groups', '/roles', '/login', '/directory', '/session', '/branding', '/mail', '/push', '/retention', '/privacy', '/audit']) {
     await page.goto(`/#/admin${id}`);
     await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(/Übersicht|gefunden/);
     await noOverflow(`admin${id}`);

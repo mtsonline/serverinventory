@@ -332,6 +332,10 @@ curl -sf -H "$H" "$B/privacy/hosts" -d "{\"ids\":[$HOST],\"fields\":[\"personal\
 - `fields` sagt, welche Angaben gesetzt werden; alle anderen bleiben. Ohne `fields` wird nur vermerkt, dass jemand geprüft hat.
 - Je Angabe gilt der genaueste Ort: Eintrag, Container, Server, Liste, kleinstes Netz. Sagen zwei Listen Verschiedenes, steht das Feld
   in `conflicts` und in `missing`.
+- Verarbeitungsverzeichnis nach Art. 30 DSGVO: Admins schalten es mit `PUT /privacy/settings` ein oder aus (`on`, dazu `controller`,
+  `joint`, `representative`, `officer`). `GET /privacy/register` und `/privacy/register.csv` fassen zusammen, was denselben `purpose` hat;
+  ausgeschaltet antworten sie mit 404. Der `key` einer Tätigkeit ist der Filter `activity` von `/privacy`.
+- `missing` kennt `subjects`, `recipients`, `transfer`, `safeguard` und `measures` nur, solange das Verzeichnis eingeschaltet ist (`register` in `/me`).
 - Das Recht `privacy.view` reicht ohne `inventory.view`. Namen von Zuständigen gibt es nur mit `inventory.contacts.read`.
 
 ## Quellen und Vorschläge

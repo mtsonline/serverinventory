@@ -168,6 +168,8 @@ thead th { background: var(--surface-2); }
 summary { min-height: 44px; display: list-item; padding-block: .5rem; font-weight: 650; cursor: pointer; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); gap: 0 1rem; max-height: 22rem; overflow-y: auto; }
 .choices .field { margin-block: .35rem; }
+.choices > .help { grid-column: 1 / -1; margin-block: 0 .25rem; }
+.choices.few { max-height: none; } /* a short, fixed list needs no scrolling of its own */
 .count { font-weight: 650; }
 .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; }
 .bulk p { margin: 0; }
@@ -222,6 +224,9 @@ form.search .form-error { flex-basis: 100%; margin: 0; }
 .facts { display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: .6rem 1.25rem; margin-block: .75rem; }
 .facts dt { font-weight: 650; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts dd > ul.plain { margin-block: 0; }
+.facts dd > ul.plain > li:first-child { margin-top: 0; }
+.facts dd > ul.plain > li:last-child { margin-bottom: 0; }
 .fact { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; align-items: start; border-bottom: 1px solid color-mix(in oklab, var(--border) 35%, transparent); padding-bottom: .4rem; }
 /* a table as a value gets the whole width of the card and scrolls inside it */
 .facts:has(.table-wrap) { grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); }

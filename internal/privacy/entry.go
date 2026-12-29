@@ -1,6 +1,7 @@
 // Package privacy keeps what people say about personal data: which kinds, why,
 // on which legal basis, for how long and who processes it for them. It shows
-// for everything that was found what applies to it and what is missing.
+// for everything that was found what applies to it and what is missing, and
+// makes the records of processing activities (Art. 30 GDPR) from it.
 package privacy
 
 import (
@@ -49,8 +50,19 @@ var Legal = []string{"a", "b", "c", "d", "e", "f"}
 // Contracts say whether there is a contract with a processor (Art. 28 GDPR).
 var Contracts = []string{"yes", "no", "unknown"}
 
+// Subjects are the categories of people the data is about.
+var Subjects = []string{"customers", "prospects", "visitors", "users", "members", "staff", "applicants", "partners", "patients", "pupils", "minors", "public"}
+
+// Bases say what makes a transfer to a third country lawful: an adequacy
+// decision (Art. 45 GDPR), standard clauses or other safeguards (Art. 46),
+// binding corporate rules (Art. 47) or an exception (Art. 49).
+var Bases = []string{"adequacy", "clauses", "rules", "other", "exception", "unknown"}
+
+// Measures are the usual technical and organisational ones (Art. 32 GDPR).
+var Measures = []string{"access", "login", "transport", "storage", "backup", "updates", "logging", "separation", "pseudonyms", "training"}
+
 // Fields are what can be entered, each one applies on its own.
-var Fields = []string{"personal", "data", "purpose", "legal", "retention", "processing", "note"}
+var Fields = []string{"personal", "subjects", "data", "purpose", "legal", "retention", "processing", "recipients", "transfer", "measures", "note"}
 
 // Processor processes data on behalf of the controller.
 type Processor struct {
@@ -59,23 +71,56 @@ type Processor struct {
 	Contract string `json:"contract"`
 }
 
+// Transfer brings data to a third country or an international organisation.
+type Transfer struct {
+	Country   string `json:"country"`
+	Recipient string `json:"recipient"`
+	Basis     string `json:"basis"`
+}
+
 // Entry is what is entered at one place. Empty means not stated.
 type Entry struct {
-	Personal   string      `json:"personal"` // yes, no
-	Data       []string    `json:"data"`
-	Other      string      `json:"data_other"`
-	Purpose    string      `json:"purpose"`
-	Legal      []string    `json:"legal"`
-	Retention  string      `json:"retention"`
-	Processing string      `json:"processing"` // none, some
-	Processors []Processor `json:"processors"`
-	Note       string      `json:"note"`
+	Personal      string      `json:"personal"` // yes, no
+	Subjects      []string    `json:"subjects"`
+	SubjectsOther string      `json:"subjects_other"`
+	Data          []string    `json:"data"`
+	Other         string      `json:"data_other"`
+	Purpose       string      `json:"purpose"`
+	Legal         []string    `json:"legal"`
+	Retention     string      `json:"retention"`
+	Processing    string      `json:"processing"` // none, some
+	Processors    []Processor `json:"processors"`
+	Disclosure    string      `json:"disclosure"` // none, some: others who get the data
+	Recipients    []string    `json:"recipients"`
+	Transfer      string      `json:"transfer"` // none, some
+	Transfers     []Transfer  `json:"transfers"`
+	Measures      []string    `json:"measures"`
+	MeasuresOther string      `json:"measures_other"`
+	Note          string      `json:"note"`
+}
+
+// blank states nothing. Its lists are not nil: they are sent as [].
+func blank() Entry {
+	return Entry{Subjects: []string{}, Data: []string{}, Legal: []string{}, Processors: []Processor{}, Recipients: []string{}, Transfers: []Transfer{}, Measures: []string{}}
+}
+
+// fillIn makes empty lists of those that are nil.
+func (e *Entry) fillIn() {
+	for _, l := range []*[]string{&e.Subjects, &e.Data, &e.Legal, &e.Recipients, &e.Measures} {
+		if *l == nil {
+			*l = []string{}
+		}
+	}
+	if e.Processors == nil {
+		e.Processors = []Processor{}
+	}
+	if e.Transfers == nil {
+		e.Transfers = []Transfer{}
+	}
 }
 
 // Empty: nothing is stated.
-func (e Entry) Empty() bool {
-	return reflect.DeepEqual(e, Entry{Data: []string{}, Legal: []string{}, Processors: []Processor{}})
-}
+func (e Entry) Empty() bool { return reflect.DeepEqual(e, blank()) }
 
 // known keeps what is in the list, in its order.
 func known(in, list []string) ([]string, bool) {
@@ -89,17 +134,22 @@ func known(in, list []string) ([]string, bool) {
 }
 
 func (e *Entry) clean() error {
-	var ok [2]bool
+	var ok [4]bool
 	e.Data, ok[0] = known(e.Data, slices.Concat(Data, Special))
 	e.Legal, ok[1] = known(e.Legal, Legal)
-	if !ok[0] || !ok[1] || !slices.Contains([]string{"", "yes", "no"}, e.Personal) || !slices.Contains([]string{"", "none", "some"}, e.Processing) {
+	e.Subjects, ok[2] = known(e.Subjects, Subjects)
+	e.Measures, ok[3] = known(e.Measures, Measures)
+	open := []string{"", "none", "some"}
+	if slices.Contains(ok[:], false) || !slices.Contains([]string{"", "yes", "no"}, e.Personal) || !slices.Contains(open, e.Processing) || !slices.Contains(open, e.Disclosure) || !slices.Contains(open, e.Transfer) {
 		return apperr.BadRequest("err.privacy")
 	}
-	var errs [4]error
+	var errs [6]error
 	e.Other, errs[0] = inventory.Line(e.Other, 500, true, "err.privacy_text")
 	e.Purpose, errs[1] = inventory.Text(e.Purpose, 2000, true, "err.privacy_text")
 	e.Retention, errs[2] = inventory.Line(e.Retention, 500, true, "err.privacy_text")
 	e.Note, errs[3] = inventory.Text(e.Note, 2000, true, "err.privacy_text")
+	e.SubjectsOther, errs[4] = inventory.Line(e.SubjectsOther, 500, true, "err.privacy_text")
+	e.MeasuresOther, errs[5] = inventory.Text(e.MeasuresOther, 2000, true, "err.privacy_text")
 	if err := errors.Join(errs[:]...); err != nil {
 		return err
 	}
@@ -123,9 +173,56 @@ func (e *Entry) clean() error {
 	if e.Processors = list; (e.Processing == "some") != (len(list) > 0) {
 		return apperr.BadRequest("err.privacy_processor")
 	}
-	// "no personal data" next to kinds of data would be nonsense
-	if e.Personal == "no" && (len(e.Data) > 0 || e.Other != "") {
+	if err := e.cleanRecipients(); err != nil {
+		return err
+	}
+	// "no personal data" next to kinds of data or people would be nonsense
+	if e.Personal == "no" && (e.says("data") || e.says("subjects")) {
 		return apperr.BadRequest("err.privacy_none")
+	}
+	return nil
+}
+
+// cleanRecipients checks who else gets the data, and in which countries.
+func (e *Entry) cleanRecipients() error {
+	if len(e.Recipients) > 20 {
+		return apperr.BadRequest("err.privacy_recipient")
+	}
+	list := []string{}
+	for _, x := range e.Recipients {
+		x, err := inventory.Line(x, 200, false, "err.privacy_recipient")
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(list, func(y string) bool { return strings.EqualFold(x, y) }) {
+			list = append(list, x)
+		}
+	}
+	slices.SortStableFunc(list, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	if e.Recipients = list; (e.Disclosure == "some") != (len(list) > 0) {
+		return apperr.BadRequest("err.privacy_recipient")
+	}
+	if len(e.Transfers) > 20 {
+		return apperr.BadRequest("err.privacy_transfer")
+	}
+	to := []Transfer{}
+	for _, x := range e.Transfers {
+		var bad [2]error
+		x.Country, bad[0] = inventory.Line(x.Country, 100, false, "err.privacy_transfer")
+		x.Recipient, bad[1] = inventory.Line(x.Recipient, 200, true, "err.privacy_transfer")
+		if err := errors.Join(bad[:]...); err != nil {
+			return err
+		}
+		if !slices.Contains(Bases, x.Basis) {
+			return apperr.BadRequest("err.privacy_transfer")
+		}
+		to = append(to, x)
+	}
+	slices.SortStableFunc(to, func(a, b Transfer) int {
+		return strings.Compare(strings.ToLower(a.Country+"\n"+a.Recipient), strings.ToLower(b.Country+"\n"+b.Recipient))
+	})
+	if e.Transfers = to; (e.Transfer == "some") != (len(to) > 0) {
+		return apperr.BadRequest("err.privacy_transfer")
 	}
 	return nil
 }
@@ -136,6 +233,8 @@ func (e *Entry) take(from Entry, fields []string) {
 		switch f {
 		case "personal":
 			e.Personal = from.Personal
+		case "subjects":
+			e.Subjects, e.SubjectsOther = from.Subjects, from.SubjectsOther
 		case "data":
 			e.Data, e.Other = from.Data, from.Other
 		case "purpose":
@@ -146,6 +245,12 @@ func (e *Entry) take(from Entry, fields []string) {
 			e.Retention = from.Retention
 		case "processing":
 			e.Processing, e.Processors = from.Processing, from.Processors
+		case "recipients":
+			e.Disclosure, e.Recipients = from.Disclosure, from.Recipients
+		case "transfer":
+			e.Transfer, e.Transfers = from.Transfer, from.Transfers
+		case "measures":
+			e.Measures, e.MeasuresOther = from.Measures, from.MeasuresOther
 		case "note":
 			e.Note = from.Note
 		}
@@ -157,6 +262,8 @@ func (e *Entry) says(field string) bool {
 	switch field {
 	case "personal":
 		return e.Personal != ""
+	case "subjects":
+		return len(e.Subjects) > 0 || e.SubjectsOther != ""
 	case "data":
 		return len(e.Data) > 0 || e.Other != ""
 	case "purpose":
@@ -167,6 +274,12 @@ func (e *Entry) says(field string) bool {
 		return e.Retention != ""
 	case "processing":
 		return e.Processing != ""
+	case "recipients":
+		return e.Disclosure != ""
+	case "transfer":
+		return e.Transfer != ""
+	case "measures":
+		return len(e.Measures) > 0 || e.MeasuresOther != ""
 	}
 	return false // a note is about the place where it stands
 }
@@ -186,13 +299,15 @@ type own struct {
 	by       string
 }
 
-// quickCols are the same without who it was, for reading many; no processors: null.
-const quickCols = `personal, data, data_other, purpose, legal, retention, processing, nullif(processors, '[]'), '', reviewed_at, ''`
+// quickCols are the same without who it was, for reading many: empty lists are
+// null, which is much faster than reading them.
+const quickCols = `personal, nullif(subjects, '{}'), subjects_other, nullif(data, '{}'), data_other, purpose, nullif(legal, '{}'), retention, processing, nullif(processors, '[]'),
+	disclosure, nullif(recipients, '{}'), transfer, nullif(transfers, '[]'), nullif(measures, '{}'), measures_other, '', reviewed_at, ''`
 
-const entryCols = `personal, data, data_other, purpose, legal, retention, processing, processors, note, reviewed_at, coalesce((SELECT name FROM users WHERE id=reviewed_by), '')`
+const entryCols = `personal, subjects, subjects_other, data, data_other, purpose, legal, retention, processing, processors, disclosure, recipients, transfer, transfers, measures, measures_other, note, reviewed_at, coalesce((SELECT name FROM users WHERE id=reviewed_by), '')`
 
 func (o *own) into() []any {
-	return []any{&o.Personal, &o.Data, &o.Other, &o.Purpose, &o.Legal, &o.Retention, &o.Processing, &o.Processors, &o.Note, &o.reviewed, &o.by}
+	return []any{&o.Personal, &o.Subjects, &o.SubjectsOther, &o.Data, &o.Other, &o.Purpose, &o.Legal, &o.Retention, &o.Processing, &o.Processors, &o.Disclosure, &o.Recipients, &o.Transfer, &o.Transfers, &o.Measures, &o.MeasuresOther, &o.Note, &o.reviewed, &o.by}
 }
 
 // may checks the object with the rights of this package: they do not need
@@ -220,7 +335,7 @@ func may(ctx context.Context, q db.Querier, p *auth.Principal, kind string, id i
 }
 
 func read(ctx context.Context, q db.Querier, kind string, id int64) (*own, error) {
-	o := &own{Entry: Entry{Data: []string{}, Legal: []string{}, Processors: []Processor{}}}
+	o := &own{Entry: blank()}
 	err := q.QueryRow(ctx, `SELECT `+entryCols+` FROM privacy WHERE `+inventory.Kinds[kind].Column()+`=$1`, id).Scan(o.into()...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return o, nil
@@ -278,9 +393,11 @@ func (s *Service) Save(ctx context.Context, p *auth.Principal, kind string, in C
 			if len(in.Fields) > 0 && e.Empty() {
 				_, err = tx.Exec(ctx, `DELETE FROM privacy WHERE `+column+`=$1`, id)
 			} else {
-				_, err = tx.Exec(ctx, `INSERT INTO privacy (`+column+`, personal, data, data_other, purpose, legal, retention, processing, processors, note, reviewed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-					ON CONFLICT (`+column+`) DO UPDATE SET personal=$2, data=$3, data_other=$4, purpose=$5, legal=$6, retention=$7, processing=$8, processors=$9, note=$10, reviewed_at=now(), reviewed_by=$11`,
-					id, e.Personal, e.Data, e.Other, e.Purpose, e.Legal, e.Retention, e.Processing, e.Processors, e.Note, p.UserID)
+				_, err = tx.Exec(ctx, `INSERT INTO privacy (`+column+`, personal, data, data_other, purpose, legal, retention, processing, processors, note, reviewed_by, subjects, subjects_other, disclosure, recipients, transfer, transfers, measures, measures_other)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+					ON CONFLICT (`+column+`) DO UPDATE SET personal=$2, data=$3, data_other=$4, purpose=$5, legal=$6, retention=$7, processing=$8, processors=$9, note=$10, reviewed_at=now(), reviewed_by=$11,
+						subjects=$12, subjects_other=$13, disclosure=$14, recipients=$15, transfer=$16, transfers=$17, measures=$18, measures_other=$19`,
+					id, e.Personal, e.Data, e.Other, e.Purpose, e.Legal, e.Retention, e.Processing, e.Processors, e.Note, p.UserID, e.Subjects, e.SubjectsOther, e.Disclosure, e.Recipients, e.Transfer, e.Transfers, e.Measures, e.MeasuresOther)
 			}
 			if err != nil {
 				return err

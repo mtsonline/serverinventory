@@ -1,15 +1,19 @@
 // Data protection: rights, words and the dialog to enter it, shared by the overview and the pages of the inventory.
-import { h, field, announce, dialog } from '../dom.js?v=0.15.0';
-import { get, post } from '../api.js?v=0.15.0';
-import { t, fmtDate } from '../i18n.js?v=0.15.0';
-import { app } from '../state.js?v=0.15.0';
-import { errBox, formError } from '../ui.js?v=0.15.0';
-import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.15.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.16.0';
+import { get, post } from '../api.js?v=0.16.0';
+import { t, fmtDate } from '../i18n.js?v=0.16.0';
+import { app, state } from '../state.js?v=0.16.0';
+import { errBox, formError } from '../ui.js?v=0.16.0';
+import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.16.0';
 
 const VIEW = 'privacy.view', EDIT = 'privacy.edit';
 export const KINDS = ['sites', 'apps', 'containers', 'hosts'];
-export const GAPS = ['responsible', 'personal', 'data', 'purpose', 'legal', 'retention', 'processing', 'contract'];
-export const FIELDS = ['personal', 'data', 'purpose', 'legal', 'retention', 'processing'];
+/** What can be missing; some of it only when the overview is used as the records of processing activities. */
+export const gapNames = () => ['responsible', 'personal', ...(state.register ? ['subjects'] : []), 'data', 'purpose', 'legal', 'retention', 'processing', 'contract', ...(state.register ? ['recipients', 'transfer', 'safeguard', 'measures'] : [])];
+export const FIELDS = ['personal', 'subjects', 'data', 'purpose', 'legal', 'retention', 'processing', 'recipients', 'transfer', 'measures'];
+export const SUBJECTS = ['customers', 'prospects', 'visitors', 'users', 'members', 'staff', 'applicants', 'partners', 'patients', 'pupils', 'minors', 'public'];
+const BASES = ['adequacy', 'clauses', 'rules', 'other', 'exception', 'unknown'];
+const MEASURES = ['access', 'login', 'transport', 'storage', 'backup', 'updates', 'logging', 'separation', 'pseudonyms', 'training'];
 export const DATA = ['identity', 'contact', 'account', 'usage', 'content', 'payment', 'contract', 'staff', 'applicants', 'location', 'images', 'children'];
 export const SPECIAL = ['health', 'origin', 'politics', 'religion', 'union', 'genetic', 'biometric', 'sexuality', 'offences'];
 export const LEGAL = ['a', 'b', 'c', 'd', 'e', 'f'];
@@ -18,10 +22,12 @@ export const seesPrivacy = (who) => canSomewhere(VIEW, who);
 export const editsPrivacy = () => canSomewhere(EDIT);
 export const privacyHref = (x) => `#/privacy/${x.kind}/${x.id}`;
 
+/** Values from a list with their words, and what was written in addition. */
+const named = (l, prefix, other) => (l.length || other ? list([...l.map(v => t(prefix + v)), ...(other ? [h('span', { class: 'description' }, other)] : [])]) : none());
 const none = () => h('span', { class: 'muted' }, t('privacy.not_stated'));
 /** A sign and words, not only a colour. */
 const mark = (look, sign, text) => h('span', { class: `state ${look}` }, h('span', { 'aria-hidden': 'true' }, `${sign} `), text);
-const list = (l) => h('ul', { class: 'plain' }, l.map(x => h('li', {}, x)));
+export const list = (l) => h('ul', { class: 'plain' }, l.map(x => h('li', {}, x)));
 
 /** What is missing, as signs with words; "complete" when nothing is. */
 export const gaps = (missing) => (missing.length ? list(missing.map(g => mark('hard', '▲', t(`privacy.missing_${g}`)))) : mark('good', '✓', t('privacy.missing_none')));
@@ -31,6 +37,11 @@ export function said(e, name) {
   switch (name) {
     case 'personal': return e.personal ? t(`privacy.personal_${e.personal}`) : none();
     case 'data': return e.data.length || e.data_other ? list([...e.data.map(d => (SPECIAL.includes(d) ? mark('soft', '◆', `${t(`privacy.data_${d}`)} (${t('privacy.special')})`) : t(`privacy.data_${d}`))), ...(e.data_other ? [e.data_other] : [])]) : none();
+    case 'subjects': return named(e.subjects, 'privacy.subjects_', e.subjects_other);
+    case 'measures': return named(e.measures, 'privacy.measures_', e.measures_other);
+    case 'recipients': return e.disclosure === 'none' ? t('privacy.recipients_none') : e.recipients.length ? list(e.recipients) : none();
+    case 'transfer': return e.transfer === 'none' ? t('privacy.transfer_none') : e.transfers.length ? list(e.transfers.map(x => [h('strong', {}, x.country), x.recipient ? ` (${x.recipient})` : null, ' · ',
+      x.basis === 'unknown' ? mark('hard', '▲', t('privacy.basis_open')) : t(`privacy.basis_${x.basis}`)])) : none();
     case 'legal': return e.legal.length ? list(e.legal.map(l => t(`privacy.legal_${l}`))) : none();
     case 'processing': return e.processing === 'none' ? t('privacy.processing_none') : e.processors.length ? list(e.processors.map(p => [h('strong', {}, p.name), p.service ? ` (${p.service})` : null, ' · ',
       p.contract === 'yes' ? mark('good', '✓', t('privacy.has_contract')) : mark('hard', '▲', t(p.contract === 'no' ? 'privacy.no_contract' : 'privacy.contract_open'))])) : none();
@@ -47,9 +58,33 @@ function editor(name, e) {
   };
   const boxes = (legend, help, ids, chosen, label) => {
     const l = ids.map(v => h('input', { type: 'checkbox', value: v, checked: chosen.includes(v) }));
-    return { el: h('fieldset', { class: 'choices' }, h('legend', {}, legend), help ? h('p', { class: 'help' }, help) : null, l.map(c => field(label(c.value), c))), get: () => l.filter(c => c.checked).map(c => c.value) };
+    return { el: h('fieldset', { class: 'choices few' }, h('legend', {}, legend), help ? h('p', { class: 'help' }, help) : null, l.map(c => field(label(c.value), c))), get: () => l.filter(c => c.checked).map(c => c.value) };
   };
+  /** none, or some with rows; key: the statement, rows: the list. */
+  const some = (key, state, rows, take) => {
+    const c = h('select', {}, ['', 'none', 'some'].map(v => h('option', { value: v, selected: v === e[state] }, t(v ? `privacy.${key}_${v}` : 'privacy.not_stated'))));
+    const show = () => { rows.el.hidden = c.value !== 'some'; };
+    c.addEventListener('change', show); show();
+    return { el: h('div', {}, field(t(`privacy.${key}`), c, { help: t(`privacy.${key}_help`) }), rows.el), take: (to) => { to[state] = c.value; to[take] = c.value === 'some' ? rows.get() : []; } };
+  };
+  const line = (max, value) => h('input', { type: 'text', maxlength: String(max), autocomplete: 'off', value: value || '' });
   switch (name) {
+    case 'subjects': case 'measures': {
+      const b = boxes(t(`privacy.${name}`), t(`privacy.${name}_help`), name === 'subjects' ? SUBJECTS : MEASURES, e[name], v => t(`privacy.${name}_${v}`));
+      const other = name === 'subjects' ? text('subjects_other', 0, 500, 'privacy.data_other_help') : text('measures_other', 3, 2000, 'privacy.measures_other_help');
+      return { el: h('div', {}, b.el, other.el), take: (to) => { to[name] = b.get(); other.take(to); } };
+    }
+    case 'recipients':
+      return some('recipients', 'disclosure', rowsEditor(t('privacy.recipients_rows'), t('privacy.recipient_add'), (v) => {
+        const who = line(200, v);
+        return { fields: [field(t('privacy.recipient'), who)], get: () => who.value.trim() };
+      }, e.recipients), 'recipients');
+    case 'transfer':
+      return some('transfer', 'transfer', rowsEditor(t('privacy.transfer_rows'), t('privacy.transfer_add'), (v) => {
+        const where = line(100, v?.country), who = line(200, v?.recipient);
+        const basis = h('select', {}, BASES.map(x => h('option', { value: x, selected: x === (v?.basis || 'unknown') }, t(`privacy.basis_${x}`))));
+        return { fields: [field(t('privacy.country'), where), field(t('privacy.recipient'), who), field(t('privacy.basis'), basis)], get: () => (where.value.trim() || who.value.trim() ? { country: where.value, recipient: who.value, basis: basis.value } : null) };
+      }, e.transfers), 'transfers');
     case 'personal': {
       const c = h('select', {}, ['', 'yes', 'no'].map(v => h('option', { value: v, selected: v === e.personal }, t(`privacy.personal_${v || 'unknown'}`))));
       return { el: field(t('privacy.personal'), c, { help: t('privacy.personal_help') }), take: (to) => { to.personal = c.value; } };
@@ -64,24 +99,19 @@ function editor(name, e) {
       const b = boxes(t('privacy.legal'), t('privacy.legal_help'), LEGAL, e.legal, v => t(`privacy.legal_${v}`));
       return { el: b.el, take: (to) => { to.legal = b.get(); } };
     }
-    case 'processing': {
-      const c = h('select', {}, ['', 'none', 'some'].map(v => h('option', { value: v, selected: v === e.processing }, t(v ? `privacy.processing_${v}` : 'privacy.not_stated'))));
-      const rows = rowsEditor(t('privacy.processors'), t('privacy.processor_add'), (v) => {
-        const who = h('input', { type: 'text', maxlength: '200', autocomplete: 'off', value: v?.name || '' }), what = h('input', { type: 'text', maxlength: '200', autocomplete: 'off', value: v?.service || '' });
+    case 'processing':
+      return some('processing', 'processing', rowsEditor(t('privacy.processors'), t('privacy.processor_add'), (v) => {
+        const who = line(200, v?.name), what = line(200, v?.service);
         const contract = h('select', {}, ['unknown', 'yes', 'no'].map(x => h('option', { value: x, selected: x === v?.contract }, t(`privacy.contract_${x}`))));
         return { fields: [field(t('privacy.processor'), who), field(t('privacy.service'), what), field(t('privacy.contract'), contract)], get: () => (who.value.trim() || what.value.trim() ? { name: who.value, service: what.value, contract: contract.value } : null) };
-      }, e.processors);
-      const show = () => { rows.el.hidden = c.value !== 'some'; };
-      c.addEventListener('change', show); show();
-      return { el: h('div', {}, field(t('privacy.processing'), c, { help: t('privacy.processing_help') }), rows.el), take: (to) => { to.processing = c.value; to.processors = c.value === 'some' ? rows.get() : []; } };
-    }
+      }, e.processors), 'processors');
     case 'purpose': return text('purpose', 3, 2000, 'privacy.purpose_help');
     case 'retention': return text('retention', 0, 500, 'privacy.retention_help');
     default: return text('note', 3, 2000, 'privacy.note_help');
   }
 }
 
-const EMPTY = { personal: '', data: [], data_other: '', purpose: '', legal: [], retention: '', processing: '', processors: [], note: '' };
+const EMPTY = { personal: '', subjects: [], subjects_other: '', data: [], data_other: '', purpose: '', legal: [], retention: '', processing: '', processors: [], disclosure: '', recipients: [], transfer: '', transfers: [], measures: [], measures_other: '', note: '' };
 
 /** Sends it and closes the dialog. */
 const saving = (dlg, err, kind, body, done) => async (ev) => {
@@ -134,3 +164,6 @@ export async function privacySection(kind, id) {
   return h('section', { class: 'card' }, h('h2', {}, t('nav.privacy')), d.thing ? gaps(d.thing.missing) : h('p', {}, d.reviewed_at ? t('privacy.entered', { time: fmtDate(d.reviewed_at) }) : t('privacy.nothing_here')),
     h('p', {}, h('a', { class: 'btn', href: privacyHref(d) }, t('privacy.open'))));
 }
+
+/** A purpose can be a long text: its beginning, for headings. */
+export const shorten = (text) => { const s = text.replace(/\s+/g, ' ').trim(); return s.length > 120 ? `${s.slice(0, 119).trimEnd()}…` : s; };

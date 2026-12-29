@@ -21,7 +21,7 @@ import (
 )
 
 // What a suggestion can be about.
-var What = []string{"contact", "purpose", "legal", "retention", "processor", "comment"}
+var What = []string{"contact", "purpose", "legal", "retention", "processor", "subjects", "recipient", "measures", "comment"}
 
 // At is where a suggestion stands.
 type At struct {
@@ -56,7 +56,7 @@ type Suggestion struct {
 const (
 	things = `suggestions g LEFT JOIN sites s ON s.id=g.site_id JOIN hosts h ON h.id=coalesce(g.host_id, s.host_id)`
 	from   = things + ` LEFT JOIN privacy v ON v.site_id=g.site_id OR v.host_id=g.host_id`
-	order  = ` ORDER BY coalesce(s.name, h.name::text), h.name, g.site_id, array_position(ARRAY['contact','purpose','legal','retention','processor','comment'], g.what), g.id`
+	order  = ` ORDER BY coalesce(s.name, h.name::text), h.name, g.site_id, array_position(ARRAY['contact','purpose','legal','retention','processor','subjects','recipient','measures','comment'], g.what), g.id`
 )
 
 // seen: who is responsible is shown only to those who may see contacts.
@@ -74,7 +74,8 @@ func deciding(p *auth.Principal) string {
 func cols(p *auth.Principal) string {
 	return `g.id, CASE WHEN g.site_id IS NULL THEN 'hosts' ELSE 'sites' END, coalesce(g.site_id, g.host_id), coalesce(s.name, h.name::text), h.id, h.name::text, g.what, g.value,
 	CASE WHEN NOT ` + inventory.HostsWith(p, privacy.PermView) + ` THEN '' WHEN g.what='purpose' THEN v.purpose WHEN g.what='retention' THEN v.retention WHEN g.what='legal' THEN array_to_string(v.legal, ',')
-		WHEN g.what='processor' THEN CASE v.processing WHEN 'none' THEN 'none' WHEN 'some' THEN (SELECT string_agg(x->>'name', ', ') FROM jsonb_array_elements(v.processors) x) END END,
+		WHEN g.what='processor' THEN CASE v.processing WHEN 'none' THEN 'none' WHEN 'some' THEN (SELECT string_agg(x->>'name', ', ') FROM jsonb_array_elements(v.processors) x) END
+		WHEN g.what='subjects' THEN v.subjects_other WHEN g.what='measures' THEN v.measures_other WHEN g.what='recipient' THEN CASE v.disclosure WHEN 'none' THEN 'none' WHEN 'some' THEN array_to_string(v.recipients, ', ') END END,
 	g.state, coalesce((SELECT name FROM users WHERE id=g.decided_by), ''), g.decided_at, g.created_at,
 	coalesce((SELECT json_agg(json_build_object('source', coalesce(q.name, ''), 'file', p.file, 'line', p.line, 'excerpt', CASE WHEN ` + inventory.HostsWith(p, inventory.PermContactsRead) + ` THEN p.excerpt ELSE '' END,
 		'verified', p.verified, 'model', p.model, 'seen_at', p.seen_at) ORDER BY q.name NULLS FIRST, p.file, p.line) FROM (SELECT * FROM suggestion_places WHERE suggestion_id=g.id ORDER BY id LIMIT 20) p LEFT JOIN sources q ON q.id=p.source_id), '[]'), ` + deciding(p)
@@ -320,6 +321,15 @@ func (s *Service) enter(ctx context.Context, tx pgx.Tx, p *auth.Principal, g *Su
 		if !slices.ContainsFunc(d.Processors, func(x privacy.Processor) bool { return strings.EqualFold(x.Name, v.Name) }) {
 			c.Entry.Processors = append(slices.Clone(d.Processors), privacy.Processor{Name: v.Name, Contract: "unknown"})
 		}
+	case "recipient": // one more; the same one twice becomes one
+		c.Fields, other = []string{"recipients"}, d.Disclosure == "none"
+		c.Entry.Disclosure, c.Entry.Recipients = "some", append(slices.Clone(d.Recipients), v.Name)
+	case "subjects": // in words, next to what is chosen from the list
+		c.Fields, other = []string{"subjects"}, d.SubjectsOther != "" && d.SubjectsOther != v.Text
+		c.Entry.Subjects, c.Entry.SubjectsOther = d.Subjects, v.Text
+	case "measures":
+		c.Fields, other = []string{"measures"}, d.MeasuresOther != "" && d.MeasuresOther != v.Text
+		c.Entry.Measures, c.Entry.MeasuresOther = d.Measures, v.Text
 	}
 	if other && !in.Replace {
 		return errLeft
