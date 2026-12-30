@@ -133,7 +133,7 @@ func judgeHosts(ctx context.Context, tx pgx.Tx, ids []int64) error {
 
 func loadHosts(ctx context.Context, q db.Querier, ids []int64) ([]*host, error) {
 	rows, err := q.Query(ctx, `SELECT k.host_id, k.state, k.detail, k.failures, k.finished_at, EXISTS (SELECT 1 FROM host_keys t WHERE t.host_id=k.host_id AND t.state='trusted'),
-		s.data, s.unread, s.checked_at, u.data, u.unread, u.checked_at, w.checked_at, p.data, p.unread, p.checked_at, (SELECT online_versions FROM settings), c.unread, c.checked_at, (SELECT online_flaws FROM settings), (SELECT online_images FROM settings) FROM host_checks k
+		s.data, s.unread, s.checked_at, u.data, u.unread, u.checked_at, w.checked_at, p.data, p.unread, p.checked_at, (SELECT online_versions FROM settings), c.unread, c.checked_at, (SELECT online_flaws FROM settings), (SELECT online_images FROM settings), (SELECT backups FROM settings) FROM host_checks k
 		LEFT JOIN host_results s ON s.host_id=k.host_id AND s.module='system' LEFT JOIN host_results u ON u.host_id=k.host_id AND u.module='updates'
 		LEFT JOIN host_results w ON w.host_id=k.host_id AND w.module='web' LEFT JOIN host_results p ON p.host_id=k.host_id AND p.module='wordpress'
 		LEFT JOIN host_results c ON c.host_id=k.host_id AND c.module='containers'
@@ -145,7 +145,7 @@ func loadHosts(ctx context.Context, q db.Querier, ids []int64) ([]*host, error) 
 		var h host
 		err := r.Scan(&h.ID, &h.State, &h.Detail, &h.Failures, &h.Finished, &h.HasKey, &h.System.Data, &h.System.Unread, &h.System.Checked, &h.Updates.Data, &h.Updates.Unread, &h.Updates.Checked,
 			&h.Web.Checked, &h.WordPress.Data, &h.WordPress.Unread, &h.WordPress.Checked, &h.Compare,
-			&h.ContainersRead.Unread, &h.ContainersRead.Checked, &h.Flaws, &h.Images)
+			&h.ContainersRead.Unread, &h.ContainersRead.Checked, &h.Flaws, &h.Images, &h.BackupsOn)
 		return &h, err
 	})
 	if err != nil {

@@ -150,7 +150,7 @@ func TestHelper(t *testing.T) {
 	if d := data(t, s); d["hostname"] != "inside" || !strings.HasPrefix(d["os_name"].(string), "Debian") {
 		t.Fatalf("system: %v", d)
 	}
-	if len(s.Results) != len(probe.Manifests())-3 { // the watched folders, the texts and the places with backups are kept on their own
+	if len(s.Results) != len(probe.Manifests())-4 { // the watched folders, the texts and the places with backups are kept on their own, and backups are switched off
 		t.Fatalf("%d results", len(s.Results))
 	}
 	var of struct{ Helper *remote.Helper }

@@ -662,7 +662,7 @@ test('data protection: enter, what applies, what is missing, and the role for it
 
 test('records of processing: switch on, enter, read, take along and switch off', async ({ page, browser }) => {
   sql(`DELETE FROM privacy; UPDATE sites SET test=NULL; UPDATE hosts SET test=name='schau2'; UPDATE settings SET register=false, register_controller='', register_joint='', register_representative='', register_officer=''`);
-  const site = sql("SELECT id FROM sites WHERE name='www.schau1.example.com'"), nav = page.locator('#nav').getByRole('link', { name: 'Verarbeitungsverzeichnis' });
+  const site = sql("SELECT id FROM sites WHERE name='www.schau1.example.com'"), nav = page.locator('#nav a[href="#/register"]');
   await loginByCommand(page, 'admin@example.com');
   await expect(nav).toHaveCount(0);
   await page.goto('/#/register');

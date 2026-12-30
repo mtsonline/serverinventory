@@ -36,6 +36,17 @@ func (s *Server) backupRoutes(h func(pattern string, fn func(w http.ResponseWrit
 		}
 		return s.Backups.Export(r.Context(), s.Inventory, p, f, separator(r), &csvAnswer{w: w, name: "backups.csv"})
 	}))
+	h("GET /api/v1/backups/settings", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		v, err := s.Backups.Settings(r.Context(), p)
+		return answer(w, v, err)
+	}))
+	h("PUT /api/v1/backups/settings", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		var in backups.Settings
+		if err := readJSON(r, &in); err != nil {
+			return err
+		}
+		return ok(w, s.Backups.SaveSettings(r.Context(), p, in))
+	}))
 	h("DELETE /api/v1/backups/{id}", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
 		id, err := pathID(r, "id")
 		if err != nil {

@@ -143,6 +143,7 @@ type host struct {
 	Suspects       []suspects
 	Doors          []doors
 	Backups        []backup
+	BackupsOn      bool // otherwise they are not looked at, and nothing is said about them
 	// Packages is what is known about flaws in the packages of the server; nil: they were never read.
 	Packages *flawed
 	Plugins  []flawed // of WordPress, one for each folder
@@ -325,6 +326,10 @@ func (h *host) observe() map[string][]finding {
 // backups: what is late or gone, and what nobody could look into.
 func (h *host) backups(out map[string][]finding) {
 	out["backup"], out["backup_failed"], out["backup_unread"] = nil, nil, nil
+	if !h.BackupsOn {
+		out["backup_none"] = nil
+		return
+	}
 	add := func(rule string, f finding) {
 		// the same name on another server: the one that is so for longer
 		if i := slices.IndexFunc(out[rule], func(o finding) bool { return o.Subject == f.Subject }); i < 0 {

@@ -220,6 +220,7 @@ func TestRealServers(t *testing.T) {
 			}
 			// backups: root finds the new one, somebody who may not see all of it does not say that there is none
 			says("mkdir -p /opt/bk/closed; echo a > /opt/bk/a.gz; echo b > /opt/bk/closed/b.gz; touch -t 202001010000 /opt/bk/a.gz; chmod 755 /opt/bk; chmod 700 /opt/bk/closed")
+			f.a.must("PUT", "/backups/settings", map[string]any{"on": true}, nil, 200)
 			f.a.add(fmt.Sprintf("/hosts/%d/backup-places", id), place("files", "/opt/bk", "*.gz", nil))
 			backup := func(account int, want, last string) {
 				t.Helper()

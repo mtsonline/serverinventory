@@ -22,6 +22,7 @@ import (
 func (e *env) landscape() {
 	e.t.Helper()
 	for _, q := range []string{
+		`UPDATE settings SET backups=true`,
 		`INSERT INTO networks (name, cidr) VALUES ('Alles', '10.0.0.0/8'), ('Netz 1', '10.1.0.0/16'), ('Netz 2', '10.2.0.0/16')`,
 		`INSERT INTO host_lists (name) VALUES ('Liste 1'), ('Liste 2')`,
 		`INSERT INTO hosts (name, address, ip, tags) SELECT 'server' || n, 'server' || n || '.example.com', CASE WHEN n % 4 = 3 THEN NULL WHEN n % 4 = 0 THEN '192.0.2.1'::inet + n ELSE ('10.' || n % 4 || '.0.' || n + 1)::inet END, ARRAY['tag' || n % 3] FROM generate_series(1, 60) n`,

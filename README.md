@@ -52,10 +52,11 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   welchem Konto gilt, was cron und systemd zu festen Zeiten starten. Der erste Stand gilt als bekannt, alles Neue wird gemeldet, bis es
   jemand bestätigt. Die Suche nach einem Fingerabdruck zeigt alle Server, auf denen ein Key gilt. Befehle stehen ohne das da, was geheim
   sein könnte. Ohne Rechte von root ist oft nur ein Teil lesbar; dann steht das dabei.
-- **Sicherungen:** Du legst fest, wo sie liegen und wie alt die letzte höchstens sein darf, für alles, ein Netz, eine Liste oder einen Server,
-  auch auf einem Server, der die Sicherungen anderer sammelt. Dienste von systemd, die dem Namen nach sichern, findet die App von selbst und
-  meldet, wenn sie fehlschlagen oder verschwinden. Gelesen werden nur Name, Größe und Zeit, nie der Inhalt. Ob sich eine Sicherung
-  zurückspielen lässt, kann nur eine Probe zeigen; das steht auch in der App.
+- **Sicherungen,** wenn du es einschaltest (Vorgabe: aus, weil viele Server schon zentral gesichert und dort überwacht werden): Du legst fest,
+  wo sie liegen und wie alt die letzte höchstens sein darf, für alles, ein Netz, eine Liste oder einen Server, auch auf einem Server, der
+  die Sicherungen anderer sammelt. Dienste von systemd, die dem Namen nach sichern, findet die App von selbst und meldet, wenn sie
+  fehlschlagen oder verschwinden. Gelesen werden nur Name, Größe und Zeit, nie der Inhalt. Ob sich eine Sicherung zurückspielen lässt,
+  kann nur eine Probe zeigen; das steht auch in der App.
 - **Datenschutz:** je Webseite, Anwendung, Container und Server Zuständige, Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
   Auftragsverarbeiter, betroffene Personen, Empfänger, Drittland und Schutzmaßnahmen, eingetragen von Menschen und auch für ganze Netze und Listen. Die Übersicht zeigt, was fehlt, mit Filtern,
   CSV und Druck, auf Wunsch über eine eigene Rolle ohne technische Einzelheiten. „Nicht bekannt“ zählt nie als „nein“.

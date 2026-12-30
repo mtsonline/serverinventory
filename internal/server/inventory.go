@@ -99,7 +99,7 @@ func number(r *http.Request, name string) (int64, error) {
 	return n, nil
 }
 
-func hostFilter(r *http.Request) (inventory.Filter, error) {
+func (s *Server) hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
 	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), Test: q.Get("test"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), Flaws: q.Get("flaws"), Backup: q.Get("backup"), Flaw: q.Get("flaw"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
 	var page, limit int64
@@ -111,11 +111,14 @@ func hostFilter(r *http.Request) (inventory.Filter, error) {
 		*dst = n
 	}
 	f.Page, f.Limit = int(min(page, 1_000_000)), int(min(limit, 1_000_000))
+	if f.Backup != "" {
+		return f, s.Backups.Needed(r.Context())
+	}
 	return f, nil
 }
 
 func (s *Server) hosts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := hostFilter(r)
+	f, err := s.hostFilter(r)
 	if err != nil {
 		return err
 	}
@@ -192,7 +195,7 @@ func (s *Server) importHosts(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 func (s *Server) exportHosts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := hostFilter(r)
+	f, err := s.hostFilter(r)
 	if err != nil {
 		return err
 	}

@@ -233,7 +233,7 @@ func (s *Server) rows(ctx context.Context, p *auth.Principal, kind string, q url
 	}
 	switch kind {
 	case "hosts":
-		f, err := hostFilter(r)
+		f, err := s.hostFilter(r)
 		if err != nil {
 			return nil, err
 		}

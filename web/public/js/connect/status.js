@@ -1,15 +1,19 @@
 // What the collector found out about one server: result of the check, host key, data, history.
-import { h, announce } from '../dom.js?v=0.25.0';
-import { get, post } from '../api.js?v=0.25.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.25.0';
-import { errBox, formError } from '../ui.js?v=0.25.0';
-import { facts } from '../inventory/notes.js?v=0.25.0';
-import { stateBadge, value, outpostDetail } from './common.js?v=0.25.0';
-import { decideDialog } from './keys.js?v=0.25.0';
+import { h, announce } from '../dom.js?v=0.26.0';
+import { get, post } from '../api.js?v=0.26.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.26.0';
+import { state } from '../state.js?v=0.26.0';
+import { errBox, formError } from '../ui.js?v=0.26.0';
+import { facts } from '../inventory/notes.js?v=0.26.0';
+import { stateBadge, value, outpostDetail } from './common.js?v=0.26.0';
+import { decideDialog } from './keys.js?v=0.26.0';
 
-let modules = null;
+let modules = null, withBackups = false;
 /** What the check modules declare: names of fields, their types, the commands. */
-export const loadModules = async () => (modules ??= await get('/modules'));
+export async function loadModules() {
+  if (withBackups !== state.backups) { modules = null; withBackups = state.backups; } // it has been switched
+  return modules ??= await get('/modules');
+}
 
 /** Names of the fields that have comments of their own on the page of a server. */
 export const fieldKeys = (mods) => mods.flatMap(m => m.fields.map(f => `${m.id}.${f.id}`));

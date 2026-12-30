@@ -1,13 +1,13 @@
 // How the levels of the servers have developed: one small chart for each level, all with the same days, and the numbers as a table.
-import { h, field, uid } from '../dom.js?v=0.25.0';
-import { get } from '../api.js?v=0.25.0';
-import { t } from '../i18n.js?v=0.25.0';
-import { page, errBox, formError, table } from '../ui.js?v=0.25.0';
-import { listHref } from './list.js?v=0.25.0';
-import { num } from './shares.js?v=0.25.0';
-import { areaFields, dayText } from './common.js?v=0.25.0';
-import { WORST, levelBadge } from '../warn/common.js?v=0.25.0';
-import { plain, viewBar } from '../layout/common.js?v=0.25.0';
+import { h, field, uid } from '../dom.js?v=0.26.0';
+import { get } from '../api.js?v=0.26.0';
+import { t } from '../i18n.js?v=0.26.0';
+import { page, errBox, formError, table } from '../ui.js?v=0.26.0';
+import { listHref } from './list.js?v=0.26.0';
+import { num } from './shares.js?v=0.26.0';
+import { areaFields, dayText } from './common.js?v=0.26.0';
+import { WORST, levelBadge } from '../warn/common.js?v=0.26.0';
+import { plain, viewBar } from '../layout/common.js?v=0.26.0';
 
 const W = 600, H = 96; // of a drawing; it is as wide as the page
 
