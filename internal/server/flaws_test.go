@@ -100,7 +100,7 @@ func TestHostFlaws(t *testing.T) {
 	unknown := add("unknown") // which module it is from nobody says
 	e.packages(unknown, "rocky", "9.6", "openssl 1:3.5.1-4.el9_7 openssl 3.5.1-4.el9_7", "nodejs 1:22.11.1-1.module+el9.6.0+1+cc nodejs 22.11.1-1.module+el9.6.0+1+cc")
 	plain := add("plain") // the same package, but not from a module
-	e.packages(plain, "rocky", "9.6", "nodejs 1:16.20.2-8.el9 nodejs 16.20.2-8.el9")
+	e.packages(plain, "rocky", "9.6", "nodejs 1:20.1.0-8.el9 nodejs 20.1.0-8.el9")
 	alma := add("alma")
 	e.packages(alma, "almalinux", "10.1", "openssl-libs 1:3.5.1-3.el10 openssl 3.5.1-3.el10", "openssl-devel 1:3.5.1-3.el10 openssl 3.5.1-3.el10")
 	suse := add("suse")
