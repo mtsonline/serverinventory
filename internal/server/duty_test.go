@@ -328,6 +328,11 @@ func TestMaintenance(t *testing.T) {
 	b.must("POST", "/maintenance", window("hosts", db, nil), nil, 404)
 	b.must("POST", "/maintenance", window("", 0, nil), nil, 403)
 	c.must("POST", "/maintenance", window("hosts", web, nil), nil, 403)
+	d := e.member(a, "dora@example.com", "", "inventory.view", "warnings.view") // sees everything, handles warnings of db only
+	role := a.add("/roles", map[string]any{"name": "db", "perms": []string{"warnings.handle"}})
+	a.must("PUT", fmt.Sprintf("/hosts/%d/access", db), []map[string]any{{"role_id": role, "user_id": e.count(`SELECT id::int FROM users WHERE email='dora@example.com'`)}}, nil, 200)
+	d.must("POST", "/maintenance", window("hosts", web, nil), nil, 403)
+	d.must("DELETE", fmt.Sprintf("/maintenance/%d", d.add("/maintenance", window("hosts", db, nil))), nil, nil, 200)
 	own := b.add("/maintenance", window("hosts", web, nil))
 	hidden := a.add("/maintenance", window("networks", net, map[string]any{"title": "Geheim"}))
 	other := a.add("/maintenance", window("hosts", db, nil))
