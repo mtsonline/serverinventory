@@ -50,6 +50,34 @@ func bring(t *testing.T, name, file, to string) {
 	}
 }
 
+// sudoRules puts the rules on the server that the app shows for its modules.
+func (f *field) sudoRules(t *testing.T, name, account string) {
+	t.Helper()
+	var mods []struct {
+		Commands []struct {
+			Root bool
+			Sudo []string
+		}
+	}
+	f.a.must("GET", "/modules", nil, &mods, 200)
+	lines := []string{"Defaults:" + account + ` secure_path="/usr/sbin:/usr/bin:/sbin:/bin"`}
+	for _, m := range mods {
+		for _, c := range m.Commands {
+			if len(c.Sudo) > 0 {
+				lines = append(lines, account+" ALL=(root) NOPASSWD: "+strings.Join(c.Sudo, ", "))
+			}
+		}
+	}
+	file := filepath.Join(t.TempDir(), "rules")
+	if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bring(t, name, file, "/etc/sudoers.d/app")
+	if out, err := inside(t, name, "chown root:root /etc/sudoers.d/app && chmod 440 /etc/sudoers.d/app && visudo -cf /etc/sudoers.d/app"); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 // TestRealHelper sets the helper up on real systems in Docker, started by
 // tests/helper/run.sh, in the way the app describes it: download, setup with
 // a code, service. No port is open there.
@@ -199,6 +227,7 @@ func TestRealOutpostNetwork(t *testing.T) {
 	}
 	cred := f.credential("sudo", "sudoer", "sudo", nil)
 	must("si-outpost-inside", "cd ~sudoer && mkdir -p .ssh && echo 'restrict "+cred.PublicKey+"' >> .ssh/authorized_keys && chown -R sudoer .ssh && chmod 700 .ssh && chmod 600 .ssh/authorized_keys")
+	f.sudoRules(t, "si-outpost-inside", "sudoer")
 	f.everywhere(cred.ID)
 	const inner = "10.213.0.10"
 	if c, err := net.DialTimeout("tcp", inner+":22", 3*time.Second); err == nil {
