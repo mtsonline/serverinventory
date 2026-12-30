@@ -25,7 +25,11 @@ func place(kind, path, pattern string, more map[string]any) map[string]any {
 func (c *client) backups(q string) []backups.Backup {
 	c.e.t.Helper()
 	var p backups.Page
-	c.must("GET", "/backups"+q, nil, &p, 200)
+	for range 5 { // one may turn up between counting and reading while the collector is at work
+		if c.must("GET", "/backups"+q, nil, &p, 200); p.Total == len(p.Backups) {
+			break
+		}
+	}
 	if p.Total != len(p.Backups) {
 		c.e.t.Fatalf("%d of %d", len(p.Backups), p.Total)
 	}
