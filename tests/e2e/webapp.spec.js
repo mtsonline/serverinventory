@@ -92,8 +92,7 @@ test('without a connection the installed app opens, says so and goes on by itsel
   await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
   await expect(page).toHaveTitle('Fehler – Serverinventar');
   await checkA11y(page, 'start without a connection');
-  await context.setOffline(false);
-  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await context.setOffline(false); // the browser says so with an event of its own
   await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
 });
 
