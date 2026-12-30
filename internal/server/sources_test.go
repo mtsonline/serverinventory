@@ -349,8 +349,10 @@ func TestSiteVisit(t *testing.T) {
 	port := srv.Listener.Addr().String()[strings.LastIndex(srv.Listener.Addr().String(), ":")+1:]
 	f.outside = map[string]string{"10.1.0.11:80": "127.0.0.1:" + port}
 	web := f.a.add("/hosts", host("web1", "10.1.0.11"))
-	f.e.exec(`INSERT INTO sites (host_id, server, name, ports) VALUES ($1, 'nginx', 'one.example.com', '80'), ($1, 'nginx', 'two.example.com', '80'), ($1, 'nginx', '*.example.com', '80'), ($1, 'nginx', 'away.example.com', '8080')`, web)
+	f.e.exec(`INSERT INTO sites (host_id, server, name, ports) VALUES ($1, 'nginx', 'one.example.com', '80'), ($1, 'nginx', 'two.example.com', '80'), ($1, 'nginx', '*.example.com', '80'), ($1, 'nginx', 'try.example.com', '80'), ($1, 'nginx', 'away.example.com', '8080')`, web)
 	one, two, away := f.e.id(`SELECT id FROM sites WHERE name='one.example.com'`), f.e.id(`SELECT id FROM sites WHERE name='two.example.com'`), f.e.id(`SELECT id FROM sites WHERE name='away.example.com'`)
+	try := f.e.id(`SELECT id FROM sites WHERE name='try.example.com'`)
+	f.a.must("POST", "/sites/test", map[string]any{"ids": []int64{try}, "test": true}, nil, 200)
 	max := f.a.add("/contacts", map[string]any{"kind": "person", "name": "Max"})
 	f.a.must("PUT", fmt.Sprintf("/sites/%d/duties", two), []map[string]any{{"duty": "technical", "contact_id": max}}, nil, 200)
 	f.e.exec(`UPDATE connections SET visit=false`)
@@ -366,11 +368,14 @@ func TestSiteVisit(t *testing.T) {
 	}
 	f.a.must("POST", fmt.Sprintf("/sites/%d/visit", one), nil, nil, 409)
 	f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", web), map[string]any{"method": "off"}, nil, 200)
-	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day' WHERE host_id=$1`, web)
+	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day', lease_until=NULL WHERE host_id=$1`, web)
 	f.e.wait("the refusal", func() bool { return visit(one).State == "off" })
+	// a visit that runs right now with the old settings does not count
+	f.e.wait("the other refusal", func() bool { return visit(away).State == "off" })
+	f.e.exec(`UPDATE site_visits SET state='new', lease_until=now() + interval '1 hour', next_at=now() WHERE site_id=$1`, away)
 	// switched on, it does not take days until somebody looks again
 	f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", web), map[string]any{"method": "off", "visit": true}, nil, 200)
-	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day' WHERE host_id=$1`, web)
+	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day', lease_until=NULL WHERE host_id=$1`, web)
 	f.e.wait("the visits", func() bool { return visit(one).State == "ok" && visit(away).State == "unreachable" })
 	if got, l := f.a.suggested(""); got != "one.example.com contact business Muster GmbH one@example.com" || l[0].Places[0].Verified || l[0].Places[0].File != "http://one.example.com/" {
 		t.Errorf("suggestions: %s %+v", got, l)
@@ -378,8 +383,12 @@ func TestSiteVisit(t *testing.T) {
 	if v := visit(two); v.State != "new" || v.Waiting {
 		t.Errorf("somebody is responsible there: %+v", v)
 	}
+	if v := visit(try); v.State != "new" || v.Waiting {
+		t.Errorf("a test system is left alone: %+v", v)
+	}
 	f.a.must("POST", fmt.Sprintf("/sites/%d/visit", two), nil, nil, 200)
-	f.e.wait("the visit asked for", func() bool { return visit(two).State == "ok" })
+	f.a.must("POST", fmt.Sprintf("/sites/%d/visit", try), nil, nil, 200)
+	f.e.wait("the visits asked for", func() bool { return visit(two).State == "ok" && visit(try).State == "ok" })
 }
 
 // TestSuggestedRecords: what the records of processing need is found in texts too, and joins what is entered.

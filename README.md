@@ -41,6 +41,8 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Datenschutz:** je Webseite, Anwendung, Container und Server Zuständige, Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
   Auftragsverarbeiter, betroffene Personen, Empfänger, Drittland und Schutzmaßnahmen, eingetragen von Menschen und auch für ganze Netze und Listen. Die Übersicht zeigt, was fehlt, mit Filtern,
   CSV und Druck, auf Wunsch über eine eigene Rolle ohne technische Einzelheiten. „Nicht bekannt“ zählt nie als „nein“.
+- **Testsysteme:** Server, Webseiten, Anwendungen und Container lassen sich als Test markieren, einzeln oder mehrere zugleich. Was auf einem
+  Testserver läuft, zählt mit, sofern dort nichts anderes steht. Sie fehlen in Datenschutz-Übersicht, Verarbeitungsverzeichnis und Vorschlägen; geprüft und gewarnt wird weiter.
 - **Verarbeitungsverzeichnis** nach Art. 30 DSGVO, in der Verwaltung ein- und ausschaltbar: Tätigkeiten nach Zweck mit Verantwortlichen, zum
   Drucken und als CSV. Es kennt nur, was im Inventar steht, und prüft nicht, ob eine Angabe rechtlich stimmt.
 - **Quellen und Vorschläge:** Git-Repositorys (https oder SSH), Ordner beim Sammler und Ordner auf Servern, in denen Notizen stehen.

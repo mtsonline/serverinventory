@@ -1,15 +1,16 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.16.0';
-import { get, post, del } from '../api.js?v=0.16.0';
-import { t, fmtDate } from '../i18n.js?v=0.16.0';
-import { goto } from '../state.js?v=0.16.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.16.0';
-import { CONTACTS, can, seesContacts, areaName, hostsHref } from './common.js?v=0.16.0';
-import { createList, listHref } from '../lists/list.js?v=0.16.0';
-import { num } from '../lists/shares.js?v=0.16.0';
-import { privacySection } from '../privacy/common.js?v=0.16.0';
-import { suggestionsSection } from '../sources/suggestions.js?v=0.16.0';
-import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.16.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.17.0';
+import { get, post, del } from '../api.js?v=0.17.0';
+import { t, fmtDate } from '../i18n.js?v=0.17.0';
+import { goto } from '../state.js?v=0.17.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.17.0';
+import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.17.0';
+import { createList, listHref } from '../lists/list.js?v=0.17.0';
+import { num } from '../lists/shares.js?v=0.17.0';
+import { privacySection } from '../privacy/common.js?v=0.17.0';
+import { suggestionsSection } from '../sources/suggestions.js?v=0.17.0';
+import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.17.0';
+import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.17.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const LOOK = { soft: ['soft', '◆'], ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
@@ -60,16 +61,16 @@ const COMMON = [
   { id: 'last_seen', label: 'apps.last_seen', cell: (x) => fmtDate(x.last_seen) },
 ];
 const HOST = { id: 'host', label: 'nav.host', sort: 'host' };
-const name = (kind, label) => ({ id: 'name', label, sort: 'name', cell: (x) => [h('a', { href: `#/${kind}/${x.id}` }, x.name), x.aliases ? h('span', { class: 'muted block' }, x.aliases) : null,
+const name = (kind, label) => ({ id: 'name', label, sort: 'name', cell: (x) => [h('a', { href: `#/${kind}/${x.id}` }, x.name), testBadge(x), x.aliases ? h('span', { class: 'muted block' }, x.aliases) : null,
   x.gone_at ? h('span', { class: 'block' }, badge('gone', t('apps.gone_since', { time: fmtDate(x.gone_at) }))) : null] });
-const AREAS = [{ by: 'network', label: 'host.network', name: (v, l) => l }, { by: 'list', label: 'host.lists', name: (v, l) => l }];
+const AREAS = [{ by: 'network', label: 'host.network', name: (v, l) => l }, { by: 'list', label: 'host.lists', name: (v, l) => l }, testGroup];
 const words = (by, label, prefix, order) => ({ by, label, name: (v) => t(prefix + v), order });
 const SUPPORT = ['ended', 'soon', 'unknown', 'ok', 'package'];
 
 const LISTS = {
   containers: {
     text: { back: 'container.back', count: 'container.count', filter: 'container.filter', help: 'container.help', none: 'container.none', none_found: 'container.none_found', file: 'serverinventar-container.csv' },
-    filters: ['q', 'state', 'image_state', 'flaws', 'risk', 'support', 'expires', 'os', 'network', 'list', 'contact', 'host', 'project', 'gone'],
+    filters: ['q', 'state', 'image_state', 'flaws', 'risk', 'support', 'expires', 'os', 'network', 'list', 'contact', 'host', 'project', 'test', 'gone'],
     columns: [name('containers', 'container.name'), { id: 'state', label: 'container.state', sort: 'state', cell: boxState }, { id: 'image', label: 'container.image', sort: 'image', cell: (x) => [h('code', {}, x.image), h('span', { class: 'block' }, image(x))] },
       { id: 'os', label: 'container.os', sort: 'os', cell: (x) => (x.os ? [x.os, x.support === 'unknown' ? null : h('span', { class: 'block' }, support(x))] : none()) }, { id: 'flaws', label: 'container.flaws', sort: 'flaws', cell: flaws }, { ...HOST, cell: hostLink },
       { id: 'version', label: 'container.version', cell: (x) => x.version || none() }, { id: 'project', label: 'container.project', cell: (x) => (x.project ? h('a', { href: itemsHref('containers', { project: x.project }) }, x.project) : none()) },
@@ -79,7 +80,7 @@ const LISTS = {
       words('risk', 'container.risks', 'container.risk_is_'), words('support', 'container.os_support', 'apps.support_', SUPPORT), { by: 'project', label: 'container.project', name: (v) => v }, ...AREAS],
   },
   sites: {
-    text: { back: 'web.back', count: 'web.count', filter: 'web.filter', help: 'web.help', none: 'web.none', none_found: 'web.none_found', file: 'serverinventar-webseiten.csv' }, filters: ['q', 'kind', 'version', 'support', 'certificate', 'expires', 'core', 'network', 'list', 'contact', 'host', 'container', 'gone'],
+    text: { back: 'web.back', count: 'web.count', filter: 'web.filter', help: 'web.help', none: 'web.none', none_found: 'web.none_found', file: 'serverinventar-webseiten.csv' }, filters: ['q', 'kind', 'version', 'support', 'certificate', 'expires', 'core', 'network', 'list', 'contact', 'host', 'container', 'test', 'gone'],
     columns: [name('sites', 'web.name'), { id: 'kind', label: 'web.kind', sort: 'kind', cell: (x) => [kindName(x.kind), x.version ? ` ${x.version}` : null, x.core === 'changed' ? h('span', { class: 'block' }, core(x)) : null] },
       { id: 'support', label: 'apps.support', cell: support }, { ...HOST, cell: (x) => [hostLink(x), inside(x)] }, { id: 'directory', label: 'web.directory', sort: 'directory', cell: (x) => code(x.directory || x.target) },
       { id: 'certificate', label: 'web.certificate', sort: 'certificate', cell: certificate }, { id: 'issuer', label: 'web.issuer', cell: (x) => x.cert_issuer || none() }, { id: 'server', label: 'web.server', cell: (x) => t(`web.server_${x.server}`) },
@@ -88,7 +89,7 @@ const LISTS = {
     groups: [{ by: 'kind', label: 'web.kind', name: (v) => kindName(v) }, { by: 'certificate', label: 'web.certificate', name: (v) => t(`web.is_${v}`), order: ['expired', 'soon', 'unknown', 'ok', 'none'] }, words('support', 'apps.support', 'apps.support_', SUPPORT), words('core', 'web.core', 'web.core_'), ...AREAS],
   },
   apps: {
-    text: { back: 'apps.back', count: 'apps.count', filter: 'apps.filter', help: 'apps.help', none: 'apps.none', none_found: 'apps.none_found', file: 'serverinventar-anwendungen.csv' }, filters: ['q', 'name', 'version', 'support', 'expires', 'network', 'list', 'contact', 'host', 'container', 'gone'],
+    text: { back: 'apps.back', count: 'apps.count', filter: 'apps.filter', help: 'apps.help', none: 'apps.none', none_found: 'apps.none_found', file: 'serverinventar-anwendungen.csv' }, filters: ['q', 'name', 'version', 'support', 'expires', 'network', 'list', 'contact', 'host', 'container', 'test', 'gone'],
     columns: [name('apps', 'apps.name'), { id: 'version', label: 'apps.version', sort: 'version', cell: (x) => x.version || t('apps.version_unknown') }, { id: 'support', label: 'apps.support', sort: 'support', cell: support },
       { ...HOST, cell: (x) => [hostLink(x), inside(x)] }, { id: 'running', label: 'apps.running', cell: running }, { id: 'place', label: 'apps.place', cell: (x) => code(x.place) }, { id: 'account', label: 'apps.account', cell: (x) => x.account || none() }, ...COMMON],
     standard: ['version', 'support', 'host', 'running', 'place'],
@@ -115,8 +116,12 @@ const listView = (kind) => async (query = '') => {
     kind, ...itemParts(kind), filters, unit: t(`nav.${kind}`),
     count: (n) => tt('count', { n: num(n) }), none: (filtered) => tt(filtered ? 'none_found' : 'none'),
     onSet: (key) => { if (key === names) { delete l.f.version; again(); } }, onReset: () => again(),
-    pick: contacts.length && can(CONTACTS) ? { may: (x) => x.can_edit, key: (x) => x.id, name: (x) => (x.host ? `${x.name} (${x.host.name})` : x.name), text: (n) => t('key.chosen', { n }), all: t('host.select_page'), none: t('host.select_none'),
-      actions: (list) => h('button', { type: 'button', class: 'btn small', onclick: () => dutyDialog(kind, list, contacts, () => { l.chosen.clear(); l.load(); }) }, t('duty.change_many')) } : null,
+    pick: canSomewhere(EDIT) ? { may: (x) => x.can_edit, key: (x) => x.id, name: (x) => (x.host ? `${x.name} (${x.host.name})` : x.name), text: (n) => t('key.chosen', { n }), all: t('host.select_page'), none: t('host.select_none'),
+      actions: (list) => {
+        const again = () => { l.chosen.clear(); return l.load(); };
+        return [contacts.length && can(CONTACTS) ? h('button', { type: 'button', class: 'btn small', onclick: () => dutyDialog(kind, list, contacts, again) }, t('duty.change_many')) : null,
+          h('button', { type: 'button', class: 'btn small', onclick: () => testDialog(kind, list, again) }, t('test.change'))];
+      } } : null,
   }, query);
   const { f, select } = l;
 
@@ -144,7 +149,7 @@ const listView = (kind) => async (query = '') => {
   select('support', t('apps.support'), ['ended', 'soon', 'ok', 'unknown', ...(kind === 'apps' ? ['package'] : [])].map(s => [s, t(`apps.support_${s}`)])),
   kind === 'sites' ? [select('certificate', t('web.certificate'), ['expired', 'soon', 'ok', 'unknown', 'none'].map(s => [s, t(`web.is_${s}`)])), select('core', t('web.core'), ['changed', 'unknown', 'ok'].map(s => [s, t(`web.core_${s}`)]))] : null,
   networks.length ? select('network', t('host.network'), networks.map(n => [n.id, areaName(n)])) : null, lists.length ? select('list', t('host.lists'), lists.map(x => [x.id, x.name])) : null,
-  select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), l.check('gone', t('apps.gone'))],
+  select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), select('test', t('test.title'), testFilter()), l.check('gone', t('apps.gone'))],
   after: kind === 'apps' ? versionsCard(counts) : null });
 };
 
@@ -182,8 +187,8 @@ const itemView = (kind) => async (id) => {
   const path = `/${kind}/${id}`;
   const [x, comments, duties, privacy, suggestions] = await Promise.all([get(path), get(`${path}/comments`), get(`${path}/responsible`), privacySection(kind, id), kind === 'sites' ? suggestionsSection(kind, id) : null]);
   const own = kind.slice(0, -1);
-  const common = [['host', t('nav.host'), [hostLink(x), inside(x)]], ['running', t('apps.running'), running(x)]];
-  const rows = kind === 'containers' ? boxRows(x, common[0]) : kind === 'sites' ? [
+  const common = [['host', t('nav.host'), [hostLink(x), inside(x)]], ['running', t('apps.running'), running(x)], testFact(kind, x)];
+  const rows = kind === 'containers' ? [...boxRows(x, common[0]), common[2]] : kind === 'sites' ? [
     ['kind', t('web.kind'), [kindName(x.kind), x.version ? ` ${x.version}` : null]], ...(x.support ? [['support', t('apps.support'), support(x)], ['latest', t('apps.latest'), x.latest || null]] : []),
     ...(x.core ? [['core', t('web.core'), [core(x), x.compared_at ? h('span', { class: 'muted block' }, t('web.compared', { time: fmtDate(x.compared_at) })) : null]]] : []), ...common,
     ['aliases', t('web.aliases'), x.aliases || null], ['directory', t('web.folder'), code(x.directory)], ['target', t('web.target'), code(x.target)], ['server', t('web.server'), t(`web.server_${x.server}`)], ['ports', t('web.ports'), x.ports || null],

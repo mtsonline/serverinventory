@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/model"
 	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/vault"
@@ -213,7 +214,7 @@ func (c *Collector) claimVisits(ctx context.Context) ([]*visit, error) {
 	rows, err := c.Pool.Query(ctx, `WITH due AS (SELECT s.id FROM sites s JOIN hosts h ON h.id=s.host_id JOIN host_checks k ON k.host_id=h.id LEFT JOIN site_visits v ON v.site_id=s.id
 			WHERE h.deleted_at IS NULL AND s.gone_at IS NULL AND s.container_id IS NULL AND s.running IS DISTINCT FROM false AND s.name ~ `+sources.Visitable+` AND k.state IN ('ok', 'partial')
 			AND (v.site_id IS NULL OR v.next_at <= now() AND (v.lease_until IS NULL OR v.lease_until < now()))
-			AND (coalesce(v.asked, false) OR NOT EXISTS (SELECT 1 FROM duties d WHERE d.site_id=s.id) AND NOT `+hostDuty+`)
+			AND (coalesce(v.asked, false) OR NOT EXISTS (SELECT 1 FROM duties d WHERE d.site_id=s.id) AND NOT `+hostDuty+` AND NOT `+inventory.TestSystem("sites", "s")+`)
 			ORDER BY v.asked DESC NULLS LAST, v.next_at NULLS LAST, s.id LIMIT $1),
 		mine AS (INSERT INTO site_visits AS v (site_id, lease_until) SELECT id, now() + $2::interval FROM due
 			ON CONFLICT (site_id) DO UPDATE SET lease_until=excluded.lease_until WHERE v.next_at <= now() AND (v.lease_until IS NULL OR v.lease_until < now()) RETURNING v.site_id, v.asked, v.lease_until)

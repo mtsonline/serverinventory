@@ -142,6 +142,9 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		a["what"] = f.What
 		c = append(c, `g.what=@what`)
 	}
+	if f.Host == 0 && f.Site == 0 { // those for test systems are only on their own page
+		c = append(c, `NOT CASE WHEN g.site_id IS NULL THEN `+inventory.TestSystem("hosts", "h")+` ELSE `+inventory.TestSystem("sites", "s")+` END`)
+	}
 	return strings.Join(c, " AND "), inventory.Args(p, a), nil
 }
 

@@ -137,8 +137,9 @@ func (s *Service) SaveSettings(ctx context.Context, p *auth.Principal, kind stri
 		if _, err := tx.Exec(ctx, `DELETE FROM connections WHERE id=$1 AND num_nonnulls(method, port, route, legacy, visit) = 0 AND NOT own_credentials`, conn); err != nil {
 			return err
 		}
-		// websites that were not to be visited: look again what counts now
-		if _, err := tx.Exec(ctx, `UPDATE site_visits SET next_at=now() WHERE state='off'`); err != nil {
+		// websites that were not to be visited: look again what counts now. What a visit finds that
+		// runs right now with the old settings does not count: without its lease it writes nothing.
+		if _, err := tx.Exec(ctx, `UPDATE site_visits SET next_at=now(), lease_until=NULL WHERE state='off' OR lease_until IS NOT NULL`); err != nil {
 			return err
 		}
 		entity := "settings"

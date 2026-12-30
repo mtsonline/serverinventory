@@ -127,6 +127,14 @@ test('lists: groups, chart, columns, several at once, table to take along', asyn
   for (const kind of ['apps', 'containers']) {
     await page.goto(`/#/${kind}?q=schau1.`);
     await expect(page.locator('main > .count')).toHaveText(/: 1$/);
+    // and what is a test system is said there, too
+    for (const [is, n] of [['yes', 1], ['inherit', 0]]) {
+      await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
+      await page.getByRole('button', { name: 'Testmarkierung ändern' }).click();
+      await dialog(page).getByLabel('Einstufung').selectOption(is);
+      await confirm(page);
+      await expect(page.locator('main tbody').getByText('□ Test')).toHaveCount(n);
+    }
     await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
     await page.getByRole('button', { name: 'Zuständige ändern' }).click();
     await dialog(page).getByLabel(/Person oder Stelle/).selectOption({ label: 'Vera Schau (vera@example.com)' });
@@ -519,7 +527,7 @@ test('all of it on a small screen, dark, in English', async ({ browser }) => {
 });
 
 test('data protection: enter, what applies, what is missing, and the role for it', async ({ page, browser }) => {
-  sql(`DELETE FROM privacy; DELETE FROM users WHERE email='dora@example.com'; DELETE FROM roles WHERE name='Datenschutz'; INSERT INTO users (email, name) VALUES ('dora@example.com', 'Dora Schutz');
+  sql(`DELETE FROM privacy; UPDATE sites SET test=NULL; UPDATE hosts SET test=false; DELETE FROM users WHERE email='dora@example.com'; DELETE FROM roles WHERE name='Datenschutz'; INSERT INTO users (email, name) VALUES ('dora@example.com', 'Dora Schutz');
     INSERT INTO duties (contact_id, duty, host_id) SELECT c.id, 'technical', h.id FROM contacts c, hosts h WHERE c.name='Vera Schau' AND h.name='schau1' ON CONFLICT DO NOTHING;`);
   await loginByCommand(page, 'admin@example.com');
 
@@ -599,6 +607,39 @@ test('data protection: enter, what applies, what is missing, and the role for it
   await checkA11y(dora, 'data protection of a website');
   await dora.goto('/#/privacy?data=special');
   await count(dora, /^1 Eintr/);
+
+  // test systems are left out: one website on its page, then a whole server with all on it
+  await page.goto(`/#/sites/${sql("SELECT id FROM sites WHERE name='www.schau1.example.com'")}`);
+  await h1(page, 'www.schau1.example.com');
+  await page.getByRole('button', { name: 'Testmarkierung ändern' }).click();
+  await expect(dialog(page).getByLabel('Einstufung')).toHaveValue('inherit');
+  await dialog(page).getByLabel('Einstufung').selectOption('yes');
+  await checkA11y(page, 'dialog for a test system');
+  await confirm(page);
+  await expect(page.getByText(/^Als Testsystem markiert/)).toBeVisible();
+  await expect(page.getByText(/Hier sind personenbezogene Daten eingetragen/)).toBeVisible(); // it was said above
+  await top(page);
+  await checkA11y(page, 'a website that is a test system');
+  await page.goto('/#/hosts?q=schau2');
+  await count(page, '1 Server');
+  await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
+  await page.getByRole('button', { name: 'Testmarkierung ändern' }).click();
+  await expect(dialog(page).getByLabel('Einstufung').locator('option')).toHaveCount(2);
+  await dialog(page).getByLabel('Einstufung').selectOption('yes');
+  await confirm(page);
+  await expect(page.getByRole('row', { name: /schau2 Test/ })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Testsystem' }).selectOption('no');
+  await count(page, '0 Server');
+  await dora.goto('/#/privacy?kind=sites&q=schau');
+  await count(dora, /^10 Einträge/);
+  await expect(dora.getByText('Testsysteme, hier nicht enthalten: 2')).toBeVisible();
+  await dora.getByRole('button', { name: 'Testsysteme ansehen' }).click();
+  await count(dora, /^2 Einträge/);
+  await expect(dora.getByRole('button', { name: 'Ohne Testsysteme' })).toBeFocused();
+  await top(dora);
+  await checkA11y(dora, 'the test systems in data protection');
+  await dora.getByRole('button', { name: 'Ohne Testsysteme' }).click();
+  await count(dora, /^10 Einträge/);
   for (const at of ['hosts', 'sites']) expect((await dora.request.get(`/api/v1/${at}`)).status()).toBe(403);
   await context.close();
 
@@ -608,7 +649,7 @@ test('data protection: enter, what applies, what is missing, and the role for it
   await loginByCommand(en, 'admin@example.com');
   await inEnglish(en, async () => {
     const net = sql("SELECT id FROM networks WHERE name='Schau'"), site = sql("SELECT id FROM sites WHERE name='www.schau1.example.com'");
-    for (const at of ['privacy', 'privacy?kind=hosts&view=cards', 'privacy?view=chart&group=missing', `privacy/networks/${net}`, `privacy/sites/${site}`]) {
+    for (const at of ['privacy', 'privacy?kind=hosts&view=cards', 'privacy?view=chart&group=missing', 'privacy?test=yes', `privacy/networks/${net}`, `privacy/sites/${site}`]) {
       await en.goto(`/#/${at}`);
       await expect(en.locator('h1')).toContainText('Data protection');
       await en.waitForLoadState('networkidle');
@@ -620,7 +661,7 @@ test('data protection: enter, what applies, what is missing, and the role for it
 });
 
 test('records of processing: switch on, enter, read, take along and switch off', async ({ page, browser }) => {
-  sql(`DELETE FROM privacy; UPDATE settings SET register=false, register_controller='', register_joint='', register_representative='', register_officer=''`);
+  sql(`DELETE FROM privacy; UPDATE sites SET test=NULL; UPDATE hosts SET test=name='schau2'; UPDATE settings SET register=false, register_controller='', register_joint='', register_representative='', register_officer=''`);
   const site = sql("SELECT id FROM sites WHERE name='www.schau1.example.com'"), nav = page.locator('#nav').getByRole('link', { name: 'Verarbeitungsverzeichnis' });
   await loginByCommand(page, 'admin@example.com');
   await expect(nav).toHaveCount(0);
@@ -684,6 +725,7 @@ test('records of processing: switch on, enter, read, take along and switch off',
   await expect(page.getByText(/^Stand: /)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Drucken' })).toBeHidden();
   await page.emulateMedia({ media: null });
+  await expect(page.locator('main p').filter({ hasText: 'Als Testsystem markiert' })).toContainText('Server: 1');
   await activity.getByRole('link', { name: 'Webseiten: 1' }).first().click();
   await h1(page, 'Datenschutz');
   await count(page, /^1 Eintr/);

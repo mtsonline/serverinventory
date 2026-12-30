@@ -1,10 +1,10 @@
 // Data protection: rights, words and the dialog to enter it, shared by the overview and the pages of the inventory.
-import { h, field, announce, dialog } from '../dom.js?v=0.16.0';
-import { get, post } from '../api.js?v=0.16.0';
-import { t, fmtDate } from '../i18n.js?v=0.16.0';
-import { app, state } from '../state.js?v=0.16.0';
-import { errBox, formError } from '../ui.js?v=0.16.0';
-import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.16.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.17.0';
+import { get, post } from '../api.js?v=0.17.0';
+import { t, fmtDate } from '../i18n.js?v=0.17.0';
+import { app, state } from '../state.js?v=0.17.0';
+import { errBox, formError } from '../ui.js?v=0.17.0';
+import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.17.0';
 
 const VIEW = 'privacy.view', EDIT = 'privacy.edit';
 export const KINDS = ['sites', 'apps', 'containers', 'hosts'];
@@ -156,12 +156,15 @@ export function origin(p, kind) {
 /** The names of those responsible. */
 export const names = (people) => joined([...new Set(people.map(p => p.name || t('privacy.hidden')))]);
 
+/** Why a test system is not in the overview; with personal data that needs a look. */
+export const testNotice = (x) => h('div', { class: 'notice' }, h('p', {}, t('privacy.is_test')), x.applies.personal === 'yes' ? h('p', {}, mark('hard', '▲', t('privacy.is_test_personal'))) : null);
+
 /** For the pages of the inventory: what is missing, and the way to the statements; null without the right. */
 export async function privacySection(kind, id) {
   if (!seesPrivacy()) return null;
   const d = await get(`/privacy/${kind}/${id}`).catch(e => { if (e.status === 403 || e.status === 404) return null; throw e; });
   if (!d) return null;
-  return h('section', { class: 'card' }, h('h2', {}, t('nav.privacy')), d.thing ? gaps(d.thing.missing) : h('p', {}, d.reviewed_at ? t('privacy.entered', { time: fmtDate(d.reviewed_at) }) : t('privacy.nothing_here')),
+  return h('section', { class: 'card' }, h('h2', {}, t('nav.privacy')), d.thing ? d.thing.test ? testNotice(d.thing) : gaps(d.thing.missing) : h('p', {}, d.reviewed_at ? t('privacy.entered', { time: fmtDate(d.reviewed_at) }) : t('privacy.nothing_here')),
     h('p', {}, h('a', { class: 'btn', href: privacyHref(d) }, t('privacy.open'))));
 }
 

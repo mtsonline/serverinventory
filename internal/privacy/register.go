@@ -127,6 +127,7 @@ type Records struct {
 	Activities  []*Activity `json:"activities"`
 	Open        []Count     `json:"open"`       // by kind: not known whether there is personal data
 	Purposeless []Count     `json:"no_purpose"` // by kind: personal data, but no purpose, so it is in no activity
+	Tests       []Count     `json:"tests"`      // by kind: left out as test systems
 }
 
 var keyRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
@@ -259,15 +260,15 @@ func (s *Service) tally(ctx context.Context, p *auth.Principal, kind string) ([]
 	if kind != "containers" {
 		in = k.Alias() + `.container_id`
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT CASE WHEN EXISTS (SELECT 1 FROM privacy x WHERE x.`+k.Column()+`=`+id+`) OR EXISTS (SELECT 1 FROM duties x WHERE x.`+k.Column()+`=`+id+`) THEN `+id+` ELSE 0 END, `+k.Alias()+`.host_id, `+in+`, count(*)
-		FROM `+k.Table()+` WHERE `+k.Alias()+`.gone_at IS NULL AND `+k.Alias()+`.host_id IN (SELECT h.id FROM hosts h WHERE `+visible(p)+`) GROUP BY 1, 2, 3`, inventory.Args(p, pgx.NamedArgs{"only": int64(0)}))
+	rows, err := s.Pool.Query(ctx, `SELECT CASE WHEN EXISTS (SELECT 1 FROM privacy x WHERE x.`+k.Column()+`=`+id+`) OR EXISTS (SELECT 1 FROM duties x WHERE x.`+k.Column()+`=`+id+`) THEN `+id+` ELSE 0 END, `+k.Alias()+`.host_id, `+in+`, `+inventory.TestSystem(kind, k.Alias())+`, count(*)
+		FROM `+k.Table()+` WHERE `+k.Alias()+`.gone_at IS NULL AND `+k.Alias()+`.host_id IN (SELECT h.id FROM hosts h WHERE `+visible(p)+`) GROUP BY 1, 2, 3, 4`, inventory.Args(p, pgx.NamedArgs{"only": int64(0)}))
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (*Thing, error) {
 		t := &Thing{Kind: kind}
 		var in *int64
-		err := r.Scan(&t.ID, &t.on, &in, &t.times)
+		err := r.Scan(&t.ID, &t.on, &in, &t.Test, &t.times)
 		if in != nil {
 			t.Container = &inventory.Ref{ID: *in}
 		}
@@ -287,7 +288,7 @@ func (s *Service) Records(ctx context.Context, p *auth.Principal) (*Records, err
 	if !about.On {
 		return nil, apperr.NotFound("err.register_off")
 	}
-	out := &Records{Settings: about, Activities: []*Activity{}, Open: []Count{}, Purposeless: []Count{}}
+	out := &Records{Settings: about, Activities: []*Activity{}, Open: []Count{}, Purposeless: []Count{}, Tests: []Count{}}
 	var f *facts
 	lists, errs := make([][]*Thing, len(Kinds)), make([]error, len(Kinds)+1)
 	var all sync.WaitGroup
@@ -299,11 +300,19 @@ func (s *Service) Records(ctx context.Context, p *auth.Principal) (*Records, err
 	if err := cmp.Or(errs...); err != nil {
 		return nil, err
 	}
-	for on := range f.hosts {
-		lists[slices.Index(Kinds, "hosts")] = append(lists[slices.Index(Kinds, "hosts")], &Thing{Kind: "hosts", ID: on, on: on, times: 1})
+	for on, h := range f.hosts {
+		lists[slices.Index(Kinds, "hosts")] = append(lists[slices.Index(Kinds, "hosts")], &Thing{Kind: "hosts", ID: on, on: on, Test: h.test, times: 1})
 	}
 	for i := range lists {
-		lists[i] = slices.DeleteFunc(lists[i], func(t *Thing) bool { _, ok := f.hosts[t.on]; return !ok }) // rights may have changed in between
+		lists[i] = slices.DeleteFunc(lists[i], func(t *Thing) bool {
+			if _, ok := f.hosts[t.on]; !ok { // rights may have changed in between
+				return true
+			}
+			if t.Test {
+				out.Tests = count(out.Tests, t.Kind, t.times)
+			}
+			return t.Test
+		})
 	}
 	things := slices.Concat(lists...)
 	f.fillAll(things)
