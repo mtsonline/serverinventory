@@ -150,7 +150,9 @@ func (f *field) state(id int64, want string) connect.Status {
 			return s
 		}
 	}
-	f.e.t.Fatalf("host %d: state %s (%s), want %s", id, s.State, s.Detail, want)
+	var unread string // says which part a host is "partial" for
+	_ = f.e.pool.QueryRow(context.Background(), `SELECT coalesce(string_agg(module || ': ' || unread::text, ', '), '') FROM host_results WHERE host_id=$1 AND unread <> '{}'`, id).Scan(&unread)
+	f.e.t.Fatalf("host %d: state %s (%s), want %s; unread: %s", id, s.State, s.Detail, want, unread)
 	return s
 }
 
