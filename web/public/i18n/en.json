@@ -2406,7 +2406,7 @@
  "suspect.traces": "Traces in the logs",
  "suspect.traces_hidden": "There are traces. Only those who have the right “See traces of suspicious files” may see them.",
  "suspect.traces_no_right": "Only those who have the right to do so see traces.",
- "suspect.traces_none": "None found. Either the logs say nothing about it, or they cannot be read or are too old already. Packed logs and those over 16 MB are not searched.",
+ "suspect.traces_none": "None found. Either the logs say nothing about it, or they cannot be read or are too old already. Packed and very large logs are not searched.",
  "suspect.what": "What",
  "suspect.written": "Date of change of the file",
  "synced.groups_help": "Groups from the directory or from OpenID Connect are set there.",

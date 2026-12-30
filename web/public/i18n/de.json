@@ -2406,7 +2406,7 @@
  "suspect.traces": "Spuren in den Protokollen",
  "suspect.traces_hidden": "Es gibt Spuren. Sehen darf sie nur, wer das Recht „Spuren zu verdächtigen Dateien ansehen“ hat.",
  "suspect.traces_no_right": "Spuren sieht nur, wer das Recht dazu hat.",
- "suspect.traces_none": "Keine gefunden. Entweder steht in den Protokollen nichts dazu, sie sind nicht lesbar oder schon zu alt. Gepackte Protokolle und solche über 16 MB werden nicht durchsucht.",
+ "suspect.traces_none": "Keine gefunden. Entweder steht in den Protokollen nichts dazu, sie sind nicht lesbar oder schon zu alt. Gepackte und sehr große Protokolle werden nicht durchsucht.",
  "suspect.what": "Was",
  "suspect.written": "Änderungsdatum der Datei",
  "synced.groups_help": "Gruppen aus dem Verzeichnis oder von OpenID Connect werden dort festgelegt.",

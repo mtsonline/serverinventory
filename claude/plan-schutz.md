@@ -22,6 +22,6 @@ Nicht dabei: Bewertung verdächtiger Dateien durch das Sprachmodell (später).
   Anfrage steht, wird nie gelesen. Spuren sieht nur, wer `folders.traces` hat; Löschung nach 14 Tagen (1 bis 90).
 - Als verschwunden gilt eine Datei nur, wenn alles gelesen und verglichen wurde. Sonst sagt es ein Mensch mit „Ist entfernt“.
 
-Grenzen, die auch in der App stehen: gepackte Protokolle und solche über 16 MB werden nicht durchsucht; für Themes und gekaufte
+Grenzen, die auch in der App stehen: gepackte Protokolle werden nicht durchsucht, auch keine, in denen mehr als 16 MB an Aufrufen stehen; für Themes und gekaufte
 Plugins gibt es keine offiziellen Prüfsummen; was zur selben Zeit geändert wurde, ist nur 30 Tage zurück bekannt. Wer root ist, kann
 Protokolle und Antworten fälschen.

@@ -137,7 +137,7 @@ func newEnv(t *testing.T) *env {
 	s.Privacy = &privacy.Service{Pool: pool}
 	s.Sources = &sources.Service{Pool: pool, Inventory: e.inv, Privacy: s.Privacy}
 	s.Versions = versions.New(pool)
-	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"
+	s.Versions.EndOfLife, s.Versions.WordPress, s.Versions.Downloads = "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1"
 	s.Versions.OSV, s.Versions.DockerHub = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own
 	e.versions = s.Versions
 	s.Notice = &notice.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
