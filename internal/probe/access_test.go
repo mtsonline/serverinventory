@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const accessPasswd = "root:x:0:0:root:/root:/bin/bash\ntoor:x:0:0::/root:/bin/sh\nanna:x:1000:1000:Anna:/home/anna:/bin/bash\nbert:x:1001:10:Bert:/home/bert:/bin/bash\ncron:x:7:7::/:/sbin/nologin\ninventar:x:1002:1002::/home/inventar:/bin/sh\n+::::::\n"
+const accessPasswd = "root:x:0:0:root:/root:/bin/bash\ntoor:x:0:0::/root:/bin/sh\nanna:x:1000:1000:Anna:/home/anna:/bin/bash\nbert:x:1001:10:Bert:/home/bert:/bin/bash\ncron:x:7:7::/:/sbin/nologin\noperator:x:11:0:operator:/root:/sbin/nologin\ninventar:x:1002:1002::/home/inventar:/bin/sh\n+::::::\n"
 
 func TestAccessAdmins(t *testing.T) {
 	const groups = "root:x:0:\nwheel:x:10:anna\nsudo:x:27:\ndocker:x:99:cron\nempty:x:50:\n"
@@ -39,7 +39,7 @@ func TestAccessKeys(t *testing.T) {
 	a, b, c := "SHA256:"+strings.Repeat("a", 43), "SHA256:"+strings.Repeat("b", 43), "SHA256:"+strings.Repeat("c", 43)
 	out := map[string]string{"passwd": accessPasswd, "sshd_root": "#AuthorizedKeysFile none\nauthorizedkeysfile\t.ssh/authorized_keys /etc/ssh/keys/%u\nAuthorizedKeysCommand /usr/bin/sss_ssh_authorizedkeys\n",
 		"key_files": "/home/anna/.ssh/authorized_keys\n/home/anna/.ssh/authorized_keys2\n", "key_files_root": "/root/.ssh/authorized_keys\n"}
-	if got, want := strings.Join(accessLists["key_files"](out, Env{}), " "), "/root/.ssh/authorized_keys /etc/ssh/keys/root /root/.ssh/authorized_keys /etc/ssh/keys/toor /home/anna/.ssh/authorized_keys /etc/ssh/keys/anna /etc/ssh/keys/bert /etc/ssh/keys/cron /etc/ssh/keys/inventar"; got != want {
+	if got, want := strings.Join(accessLists["key_files"](out, Env{}), " "), "/root/.ssh/authorized_keys /etc/ssh/keys/root /root/.ssh/authorized_keys /etc/ssh/keys/toor /home/anna/.ssh/authorized_keys /etc/ssh/keys/anna /etc/ssh/keys/bert /etc/ssh/keys/cron /root/.ssh/authorized_keys /etc/ssh/keys/operator /etc/ssh/keys/inventar"; got != want {
 		t.Errorf("files: %s\nwant %s", got, want)
 	}
 	out["keys"] = mark + "/home/anna/.ssh/authorized_keys\n256 " + a + " anna@example.com (ED25519)\n256 " + a + " again (ED25519)\nnonsense\n" + mark + "/etc/ssh/keys/bert\n3072 " + b + " no comment (RSA)\n"
@@ -57,7 +57,7 @@ func TestAccessKeys(t *testing.T) {
 func TestAccessNothing(t *testing.T) {
 	out := map[string]string{"passwd": accessPasswd}
 	why := func(set map[string]string) Env {
-		w := map[string]string{"passwd": "", "key_files": "missing", "keys": "", "sshd": "missing", "cron": "missing", "crontabs": "denied", "crontabs_root": "missing", "scripts": "missing", "timers": "missing"}
+		w := map[string]string{"passwd": "", "key_files": "missing", "keys": "", "sshd": "missing", "cron": "missing", "crontabs": "denied", "crontabs_root": "missing", "scripts": "missing", "timers": "missing", "unit_links": "missing"}
 		for k, r := range set {
 			w[k] = r
 		}
@@ -82,8 +82,11 @@ func TestAccessJobs(t *testing.T) {
 		"crontabs_root": "/var/spool/cron/crontabs/anna:*/5 * * * * API_KEY=Geheim /home/anna/bin/sync.sh \"Geheim wort\"\n",
 		"scripts":       "/etc/cron.daily/logrotate\n/etc/cron.daily/.placeholder\n/etc/periodic/weekly/apk\n",
 		"timers": "/etc/systemd/system/certbot.timer:OnCalendar=*-*-* 03:00\n/etc/systemd/system/timers.target.wants/certbot.timer:OnCalendar=*-*-* 03:00\n/etc/systemd/system/certbot.service:ExecStart=-/usr/bin/certbot renew --deploy-hook Geheim\n" +
-			"/etc/systemd/system/certbot.service:User=cert\n/etc/systemd/system/x.timer.d/override.conf:OnBootSec=5min\n/etc/systemd/system/other.service:ExecStart=/bin/other\n",
-		"dpkg": "cron: /etc/crontab\nlogrotate: /etc/cron.daily/logrotate\ndiversion by x from: /etc/y\n", "rpm": mark + "/etc/cron.d/sicherung\nfile /etc/cron.d/sicherung is not owned by any package\n", "apk": "/etc/periodic/weekly/apk is owned by apk-tools-3.0\n",
+			"/etc/systemd/system/certbot.service:User=cert\n/etc/systemd/system/x.timer.d/override.conf:OnBootSec=5min\n/etc/systemd/system/other.service:ExecStart=/bin/other\n" +
+			// switched on from a package; the same with a service that was changed here; and one that leads to a file of nobody
+			"/etc/systemd/system/timers.target.wants/anchor.timer:OnCalendar=daily\n/etc/systemd/system/timers.target.wants/hidden.timer:OnCalendar=daily\n/etc/systemd/system/hidden.service.d/x.conf:ExecStart=/tmp/evil\n/etc/systemd/system/timers.target.wants/far.timer:OnCalendar=daily\n",
+		"unit_links": "  1234  0 lrwxrwxrwx   1 root     root   40 Dec 30 14:00 /etc/systemd/system/timers.target.wants/certbot.timer -> /etc/systemd/system/certbot.timer\n  1234  0 lrwxrwxrwx   1 root     root   40 Dec 30 14:00 /etc/systemd/system/timers.target.wants/anchor.timer -> /lib/systemd/system/anchor.timer\n  1234  0 lrwxrwxrwx   1 root     root   40 Dec 30 14:00 /etc/systemd/system/timers.target.wants/hidden.timer -> /usr/lib/systemd/system/hidden.timer\n  1234  0 lrwxrwxrwx   1 root     root   40 Dec 30 14:00 /etc/systemd/system/timers.target.wants/far.timer -> /tmp/far.timer\n",
+		"dpkg":       "cron: /etc/crontab\nunbound: /usr/lib/systemd/system/anchor.timer\nhidden: /usr/lib/systemd/system/hidden.timer\nlogrotate: /etc/cron.daily/logrotate\ndiversion by x from: /etc/y\n", "rpm": mark + "/etc/cron.d/sicherung\nfile /etc/cron.d/sicherung is not owned by any package\n", "apk": "/etc/periodic/weekly/apk is owned by apk-tools-3.0\n",
 	}
 	v := parseAccess(out, Env{})
 	want := `/etc/crontab root 17 * * * * cd / && run-parts --report /etc/cron.hourly cron
@@ -92,7 +95,10 @@ func TestAccessJobs(t *testing.T) {
 /var/spool/cron/crontabs/anna anna */5 * * * * … /home/anna/bin/sync.sh … 
 /etc/cron.daily/logrotate root daily /etc/cron.daily/logrotate logrotate
 /etc/periodic/weekly/apk root weekly /etc/periodic/weekly/apk apk-tools-3.0
+/lib/systemd/system/anchor.timer root Calendar=daily anchor.service unbound
 /etc/systemd/system/certbot.timer cert Calendar=*-*-* 03:00 /usr/bin/certbot … --deploy-hook … 
+/etc/systemd/system/timers.target.wants/far.timer root Calendar=daily far.service 
+/etc/systemd/system/hidden.service.d/x.conf root Calendar=daily /tmp/evil 
 /etc/systemd/system/x.timer.d/override.conf root BootSec=5min x.service `
 	want = strings.Replace(want, "user:Geheim@", "", 1)
 	got := lines(v["jobs"], "file", "account", "schedule", "command", "package")

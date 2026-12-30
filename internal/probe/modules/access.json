@@ -146,6 +146,12 @@
    "optional": true
   },
   {
+   "id": "unit_links",
+   "run": "find /etc/systemd/system -type l -ls",
+   "system": "Linux",
+   "optional": true
+  },
+  {
    "id": "dpkg",
    "run": "dpkg -S {each}",
    "each": "job_files",
@@ -214,7 +220,8 @@
     "crontabs_root",
     "scripts",
     "scripts_root",
-    "timers"
+    "timers",
+    "unit_links"
    ],
    "volatile": true,
    "label": {
@@ -352,7 +359,8 @@
     "crontabs_root",
     "scripts",
     "scripts_root",
-    "timers"
+    "timers",
+    "unit_links"
    ],
    "label": {
     "de": "Zeitpläne",

@@ -44,6 +44,10 @@ Protokolle und Antworten fälschen.
   dazukommt. Alles Spätere bleibt offen, bis es jemand bestätigt: `admins` und `keys` warnen Hard, `jobs` Soft.
 - Von selbst bekannt: Keys dieser App, und Zeitpläne in einer neuen Datei, die laut Paketverwaltung zu einem Paket gehört. Eine neue
   Zeile in einer schon bekannten Datei wird gemeldet.
+- Schaltet ein Paket seinen eigenen Timer ein, zählt die Datei des Pakets, auf die der Link zeigt. Sobald am Timer oder an seinem Dienst
+  etwas unter `/etc/systemd/system` geschrieben wurde, steht diese Datei dort, und sie gehört zu keinem Paket.
+- Konten ohne Anmeldung (`nologin`), die sich das Home mit einem anderen teilen (operator und root bei Red Hat), zählen nicht als zweiter
+  Zugang mit demselben Key.
 - Wieder offen: was weg war und zurück ist, und ein Konto, das mehr Rechte bekommt. Verschwunden ist etwas nur, wenn alles gelesen wurde.
 - Von Befehlen bleiben nur Programme, Pfade und Namen von Optionen; der Rest steht als „…“ da. Damit eine Änderung darin auffällt,
   gehen 12 Bit einer Prüfsumme in die Kennung ein: zu wenig, um den Inhalt zu erraten.

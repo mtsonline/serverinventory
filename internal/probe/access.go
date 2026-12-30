@@ -18,13 +18,13 @@ import (
 //go:embed modules/access.json
 var accessManifest []byte
 
-type account struct{ name, uid, gid, home string }
+type account struct{ name, uid, gid, home, shell string }
 
 func accounts(out map[string]string) []account {
 	list := []account{}
 	for l := range strings.Lines(out["passwd"]) {
 		if f := strings.Split(strings.TrimSpace(l), ":"); len(f) >= 7 && f[0] != "" && f[0][0] != '#' && f[0][0] != '+' && f[0][0] != '-' {
-			list = append(list, account{f[0], f[2], f[3], path.Clean(first(f[5], "/"))})
+			list = append(list, account{f[0], f[2], f[3], path.Clean(first(f[5], "/")), path.Base(first(f[6], "sh"))})
 		}
 	}
 	return list
@@ -68,11 +68,17 @@ var accessLists = Lists{
 	"job_files": func(out map[string]string, _ Env) []string {
 		list := []string{}
 		for _, r := range jobs(out) {
-			list = append(list, r["file"].(string))
+			f := r["file"].(string)
+			if list = append(list, f); otherName(f) != "" {
+				list = append(list, otherName(f))
+			}
 		}
 		return list
 	},
 }
+
+// noLogin: whoever logs in with this account gets no shell.
+func (a account) noLogin() bool { return a.shell == "nologin" || a.shell == "false" }
 
 type keyFile struct{ file, account string }
 
@@ -192,11 +198,12 @@ func parseAccess(out map[string]string, env Env) Values {
 			v["key_command"] = w[0]
 		}
 	}
-	all := env.whole("cron", "crontabs", "scripts", "timers")
+	all := env.whole("cron", "crontabs", "scripts", "timers", "unit_links")
 	if rows := jobs(out); all || len(rows) > 0 {
 		packages := owners(out)
 		for _, r := range rows {
-			r["package"] = packages[r["file"].(string)]
+			f := r["file"].(string)
+			r["package"] = first(packages[f], packages[otherName(f)])
 		}
 		v["jobs"], v["job_count"] = rows, int64(len(rows))
 	}
@@ -386,13 +393,23 @@ func sudoers(text string, list []account, add func(name, reason string), group f
 
 var keyLine = regexp.MustCompile(`^([0-9]+) (SHA256:[A-Za-z0-9+/]{43}) (.*)\(([A-Z0-9-]+)\)$`)
 
+// keys are the keys with access, for each account. An account without a shell
+// that only shares the home of another one (operator and root on Red Hat) is
+// not a second way in.
 func keys(out map[string]string) []Row {
+	list, mute := keyFiles(out), map[string]bool{}
+	for _, a := range accounts(out) {
+		mute[a.name] = a.noLogin()
+	}
 	found := blocks(out["keys"])
 	for f, s := range blocks(out["keys_root"]) {
 		found[f] = s
 	}
 	rows, seen := []Row{}, map[string]bool{}
-	for _, f := range keyFiles(out) {
+	for _, f := range list {
+		if mute[f.account] && slices.ContainsFunc(list, func(o keyFile) bool { return o.file == f.file && !mute[o.account] }) {
+			continue
+		}
 		for l := range strings.Lines(found[f.file]) {
 			m := keyLine.FindStringSubmatch(strings.TrimSpace(l))
 			if m == nil || seen[f.account+" "+m[2]] {
@@ -456,47 +473,85 @@ func jobs(out map[string]string) []Row {
 		}
 		add(file, "root", strings.TrimPrefix(folder, "cron."), file)
 	}
-	type unit struct {
-		file, starts string
-		times        []string
+	timers(out, add)
+	return rows
+}
+
+// unitLink is a line of find about a link to where the units of packages lie.
+var unitLink = regexp.MustCompile(` (/etc/systemd/system/\S+) -> ((?:/usr)?/lib/systemd/system/[^/\s]+)$`)
+
+// otherName: /lib is a link to /usr/lib nearly everywhere, but dpkg only knows a
+// file by the name in its package, and links may use the other one.
+func otherName(file string) string {
+	switch {
+	case strings.HasPrefix(file, "/lib/systemd/"):
+		return "/usr" + file
+	case strings.HasPrefix(file, "/usr/lib/systemd/"):
+		return strings.TrimPrefix(file, "/usr")
 	}
-	timers, services := map[string]unit{}, map[string][2]string{} // of a service: account and command
-	for l := range strings.Lines(whichever(out, "timers")) {
+	return ""
+}
+
+// timers adds the timers that are switched on or were written on this server.
+// A package that only had its own timer switched on is found by the file the
+// link leads to. As soon as anything about the timer or what it starts was
+// written here, that file stands for it, and it belongs to no package.
+func timers(out map[string]string, add func(file, account, schedule, command string)) {
+	links := map[string]string{}
+	for l := range strings.Lines(out["unit_links"]) {
+		if m := unitLink.FindStringSubmatch(strings.TrimSpace(l)); m != nil {
+			links[m[1]] = m[2]
+		}
+	}
+	type unit struct {
+		file, own, starts, account, command string
+		times                               []string
+	}
+	units := map[string]*unit{}
+	for l := range strings.Lines(out["timers"]) {
 		file, set, ok := strings.Cut(strings.TrimSpace(l), ":")
 		m := timerUnit.FindStringSubmatch(file)
 		name, value, _ := strings.Cut(set, "=")
 		if !ok || m == nil || value == "" {
 			continue
 		}
-		if m[2] == "service" {
-			s := services[m[1]]
-			switch {
-			case name == "User":
-				s[0] = value
-			case name == "ExecStart" && s[1] == "":
-				s[1] = strings.TrimLeft(value, "-@:+!|")
-			}
-			services[m[1]] = s
-			continue
+		u := units[m[1]+"."+m[2]]
+		if u == nil {
+			u = &unit{}
+			units[m[1]+"."+m[2]] = u
 		}
-		u := timers[m[1]]
-		if u.file == "" || len(file) < len(u.file) { // the file itself and not the link that switches it on
-			u.file = file
+		shorter := func(old *string, file string) {
+			if *old == "" || len(file) < len(*old) { // the file itself and not the link that switches it on
+				*old = file
+			}
+		}
+		if to := links[file]; to != "" {
+			shorter(&u.file, to)
+		} else {
+			shorter(&u.own, file)
 		}
 		switch {
+		case name == "User":
+			u.account = value
+		case name == "ExecStart" && u.command == "":
+			u.command = strings.TrimLeft(value, "-@:+!|")
 		case name == "Unit":
 			u.starts = strings.TrimSuffix(value, ".service")
 		case strings.HasPrefix(name, "On") && !slices.Contains(u.times, strings.TrimPrefix(name, "On")+"="+value):
 			u.times = append(u.times, strings.TrimPrefix(name, "On")+"="+value)
 		}
-		timers[m[1]] = u
 	}
-	for _, name := range slices.Sorted(maps.Keys(timers)) {
-		u := timers[name]
-		s := services[first(u.starts, name)]
-		add(u.file, first(s[0], "root"), strings.Join(u.times, ", "), first(s[1], first(u.starts, name)+".service"))
+	for _, id := range slices.Sorted(maps.Keys(units)) {
+		name, ok := strings.CutSuffix(id, ".timer")
+		if !ok {
+			continue
+		}
+		u, s := units[id], &unit{}
+		if x := units[first(u.starts, name)+".service"]; x != nil {
+			s = x
+		}
+		add(first(first(u.own, s.own), u.file), first(s.account, "root"), strings.Join(u.times, ", "), first(s.command, first(u.starts, name)+".service"))
 	}
-	return rows
 }
 
 var (
