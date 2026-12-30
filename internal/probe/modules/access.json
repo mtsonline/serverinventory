@@ -1,0 +1,401 @@
+{
+ "id": "access",
+ "name": {
+  "de": "Konten, Keys und Zeitpläne",
+  "en": "Accounts, keys and schedules"
+ },
+ "version": "1.0.0",
+ "commands": [
+  {
+   "id": "uname",
+   "run": "uname -sr"
+  },
+  {
+   "id": "passwd",
+   "run": "cat /etc/passwd",
+   "system": "Linux"
+  },
+  {
+   "id": "group",
+   "run": "cat /etc/group",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "sudoers",
+   "run": "grep -Rh . /etc/sudoers /etc/sudoers.d",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "sudoers_root",
+   "run": "grep -Rh . /etc/sudoers /etc/sudoers.d",
+   "root": true,
+   "after": "sudoers",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "doas",
+   "run": "cat /etc/doas.conf",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "doas_root",
+   "run": "cat /etc/doas.conf",
+   "root": true,
+   "after": "doas",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "sshd",
+   "run": "grep -Rhi AuthorizedKeys /etc/ssh/sshd_config /etc/ssh/sshd_config.d",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "sshd_root",
+   "run": "grep -Rhi AuthorizedKeys /etc/ssh/sshd_config /etc/ssh/sshd_config.d",
+   "root": true,
+   "after": "sshd",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "key_files",
+   "run": "find {each}/.ssh -maxdepth 1 -name \"authorized_keys*\" -exec grep -lE \"^[^#]*(ssh-|ecdsa-|sk-)\" {} +",
+   "each": "homes",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "key_files_root",
+   "run": "find {each}/.ssh -maxdepth 1 -name \"authorized_keys*\" -exec grep -lE \"^[^#]*(ssh-|ecdsa-|sk-)\" {} +",
+   "root": true,
+   "after": "key_files",
+   "each": "homes",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "keys",
+   "run": "ssh-keygen -lf {each}",
+   "each": "key_files",
+   "single": true,
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "keys_root",
+   "run": "ssh-keygen -lf {each}",
+   "root": true,
+   "after": "keys",
+   "each": "key_files",
+   "single": true,
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "cron",
+   "run": "grep -RH . /etc/crontab /etc/cron.d /etc/crontabs",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "cron_root",
+   "run": "grep -RH . /etc/crontab /etc/cron.d /etc/crontabs",
+   "root": true,
+   "after": "cron",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "crontabs",
+   "run": "grep -RH . /var/spool/cron",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "crontabs_root",
+   "run": "grep -RH . /var/spool/cron",
+   "root": true,
+   "after": "crontabs",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "scripts",
+   "run": "find /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /etc/periodic -mindepth 1 -maxdepth 2 ! -type d",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "scripts_root",
+   "run": "find /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /etc/periodic -mindepth 1 -maxdepth 2 ! -type d",
+   "root": true,
+   "after": "scripts",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "timers",
+   "run": "grep -RHE \"^(On[A-Za-z]+|Unit|ExecStart|User)=\" /etc/systemd/system",
+   "system": "Linux",
+   "optional": true
+  },
+  {
+   "id": "dpkg",
+   "run": "dpkg -S {each}",
+   "each": "job_files",
+   "optional": true,
+   "system": "Linux"
+  },
+  {
+   "id": "rpm",
+   "run": "rpm -qf {each}",
+   "each": "job_files",
+   "single": true,
+   "optional": true,
+   "system": "Linux"
+  },
+  {
+   "id": "apk",
+   "run": "apk --no-network info -W {each}",
+   "each": "job_files",
+   "optional": true,
+   "system": "Linux"
+  }
+ ],
+ "fields": [
+  {
+   "id": "admin_count",
+   "type": "number",
+   "from": [
+    "passwd",
+    "group",
+    "sudoers",
+    "sudoers_root",
+    "doas",
+    "doas_root"
+   ],
+   "volatile": true,
+   "label": {
+    "de": "Konten mit Admin-Rechten",
+    "en": "Accounts with administrator rights"
+   }
+  },
+  {
+   "id": "key_count",
+   "type": "number",
+   "from": [
+    "passwd",
+    "sshd",
+    "sshd_root",
+    "key_files",
+    "key_files_root",
+    "keys",
+    "keys_root"
+   ],
+   "volatile": true,
+   "label": {
+    "de": "SSH-Keys mit Zugang",
+    "en": "SSH keys with access"
+   }
+  },
+  {
+   "id": "job_count",
+   "type": "number",
+   "from": [
+    "cron",
+    "cron_root",
+    "crontabs",
+    "crontabs_root",
+    "scripts",
+    "scripts_root",
+    "timers"
+   ],
+   "volatile": true,
+   "label": {
+    "de": "Zeitpläne",
+    "en": "Scheduled jobs"
+   }
+  },
+  {
+   "id": "key_command",
+   "type": "text",
+   "from": [
+    "sshd",
+    "sshd_root"
+   ],
+   "label": {
+    "de": "Weitere Keys liefert",
+    "en": "More keys come from"
+   }
+  },
+  {
+   "id": "admins",
+   "type": "table",
+   "quiet": true,
+   "from": [
+    "passwd",
+    "group",
+    "sudoers",
+    "sudoers_root",
+    "doas",
+    "doas_root"
+   ],
+   "label": {
+    "de": "Admin-Konten",
+    "en": "Administrator accounts"
+   },
+   "columns": [
+    {
+     "id": "account",
+     "type": "text",
+     "label": {
+      "de": "Konto",
+      "en": "Account"
+     }
+    },
+    {
+     "id": "reasons",
+     "type": "text",
+     "label": {
+      "de": "Wodurch",
+      "en": "Because of"
+     }
+    }
+   ]
+  },
+  {
+   "id": "keys",
+   "type": "table",
+   "quiet": true,
+   "from": [
+    "passwd",
+    "sshd",
+    "sshd_root",
+    "key_files",
+    "key_files_root",
+    "keys",
+    "keys_root"
+   ],
+   "label": {
+    "de": "SSH-Keys",
+    "en": "SSH keys"
+   },
+   "columns": [
+    {
+     "id": "account",
+     "type": "text",
+     "label": {
+      "de": "Konto",
+      "en": "Account"
+     }
+    },
+    {
+     "id": "fingerprint",
+     "type": "text",
+     "label": {
+      "de": "Fingerabdruck",
+      "en": "Fingerprint"
+     }
+    },
+    {
+     "id": "type",
+     "type": "text",
+     "label": {
+      "de": "Art",
+      "en": "Type"
+     }
+    },
+    {
+     "id": "comment",
+     "type": "text",
+     "label": {
+      "de": "Bezeichnung",
+      "en": "Name"
+     }
+    },
+    {
+     "id": "file",
+     "type": "text",
+     "label": {
+      "de": "Datei",
+      "en": "File"
+     }
+    }
+   ]
+  },
+  {
+   "id": "jobs",
+   "type": "table",
+   "quiet": true,
+   "from": [
+    "cron",
+    "cron_root",
+    "crontabs",
+    "crontabs_root",
+    "scripts",
+    "scripts_root",
+    "timers"
+   ],
+   "label": {
+    "de": "Zeitpläne",
+    "en": "Scheduled jobs"
+   },
+   "columns": [
+    {
+     "id": "file",
+     "type": "text",
+     "label": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    {
+     "id": "account",
+     "type": "text",
+     "label": {
+      "de": "Konto",
+      "en": "Account"
+     }
+    },
+    {
+     "id": "schedule",
+     "type": "text",
+     "label": {
+      "de": "Wann",
+      "en": "When"
+     }
+    },
+    {
+     "id": "command",
+     "type": "text",
+     "label": {
+      "de": "Befehl",
+      "en": "Command"
+     }
+    },
+    {
+     "id": "mark",
+     "type": "text",
+     "label": {
+      "de": "Prüfzeichen",
+      "en": "Check mark"
+     }
+    },
+    {
+     "id": "package",
+     "type": "text",
+     "label": {
+      "de": "Paket",
+      "en": "Package"
+     }
+    }
+   ]
+  }
+ ]
+}
