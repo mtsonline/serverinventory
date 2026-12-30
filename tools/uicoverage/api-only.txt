@@ -8,6 +8,7 @@ POST /api/v1/helper/folder -- called by the helper program on a server, never by
 POST /api/v1/helper/report -- called by the helper program on a server, never by the interface
 POST /api/v1/helper/done -- called by the helper program on a server, never by the interface
 GET /api/v1/helper/checksums -- called by the helper program on a server, never by the interface
+GET /api/v1/helper/plugin-checksums -- called by the helper program on a server, never by the interface
 POST /api/v1/helper/leave -- called by the helper program on a server, never by the interface
 GET /api/v1/helper/program/{name} -- fetched on the server with curl or PowerShell; the interface shows the command
 POST /api/v1/outpost/join -- called by the outpost program, never by the interface

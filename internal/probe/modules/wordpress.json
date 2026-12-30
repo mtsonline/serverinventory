@@ -97,7 +97,7 @@
   },
   {
    "id": "patterns",
-   "run": "nice -n 19 find {each} -type f ! -name wp-config.php -iname \"*.[ph][ht][apt]*\" -exec grep -HnoiE '(eval|assert)[[:space:]]*[(][[:space:]@]*(base64_decode|gzinflate|gzuncompress|str_rot13|strrev|rawurldecode|hex2bin)[[:space:]]*[(]|(eval|assert|system|exec|passthru|popen|proc_open|create_function|include|require)(_once)?[[:space:]]*[(]?[[:space:]@]*[$]_(GET|POST|REQUEST|COOKIE)|[$]_(GET|POST|REQUEST|COOKIE)[[][^]]{1,40}[]][[:space:]]*[(]|`[^`\"]{0,60}[$]_(GET|POST|REQUEST|COOKIE)|@include[[:space:](]*\"[^\"]{0,80}(.x[0-9a-f]{2}|[.]ico)|FilesMan|c99shell|r57shell|b374k|weevely|WSOsetcookie|(AddHandler|AddType|SetHandler|ForceType)[^#]{0,60}httpd-[a-z0-9-]*ph' {} +",
+   "run": "nice -n 19 find {each} -type f ! -name wp-config.php -iname \"*.[ph][ht][apt]*\" -exec grep -HnoiE -e '(eval|assert)[[:space:]]*[(][[:space:]@]*(base64_decode|gzinflate|gzuncompress|str_rot13|strrev|rawurldecode|hex2bin)[[:space:]]*[(]' -e '(eval|assert|system|exec|passthru|popen|proc_open|create_function|include|require)(_once)?[[:space:]]*[(]?[[:space:]@]*[$]_(GET|POST|REQUEST|COOKIE)' -e '[$]_(GET|POST|REQUEST|COOKIE)[[][^]]{1,40}[]][[:space:]]*[(]' -e '`[^`\"]{0,60}[$]_(GET|POST|REQUEST|COOKIE)' -e '@include[[:space:](]*\"[^\"]{0,80}(.x[0-9a-f]{2}|[.]ico)' -e 'FilesMan|c99shell|r57shell|b374k|weevely|WSOsetcookie' -e '(AddHandler|AddType|SetHandler|ForceType)[^#]{0,60}httpd-[a-z0-9-]*ph' {} +",
    "optional": true,
    "each": "installs",
    "single": true,
@@ -108,7 +108,7 @@
   },
   {
    "id": "patterns_root",
-   "run": "nice -n 19 find {each} -type f ! -name wp-config.php -iname \"*.[ph][ht][apt]*\" -exec grep -HnoiE '(eval|assert)[[:space:]]*[(][[:space:]@]*(base64_decode|gzinflate|gzuncompress|str_rot13|strrev|rawurldecode|hex2bin)[[:space:]]*[(]|(eval|assert|system|exec|passthru|popen|proc_open|create_function|include|require)(_once)?[[:space:]]*[(]?[[:space:]@]*[$]_(GET|POST|REQUEST|COOKIE)|[$]_(GET|POST|REQUEST|COOKIE)[[][^]]{1,40}[]][[:space:]]*[(]|`[^`\"]{0,60}[$]_(GET|POST|REQUEST|COOKIE)|@include[[:space:](]*\"[^\"]{0,80}(.x[0-9a-f]{2}|[.]ico)|FilesMan|c99shell|r57shell|b374k|weevely|WSOsetcookie|(AddHandler|AddType|SetHandler|ForceType)[^#]{0,60}httpd-[a-z0-9-]*ph' {} +",
+   "run": "nice -n 19 find {each} -type f ! -name wp-config.php -iname \"*.[ph][ht][apt]*\" -exec grep -HnoiE -e '(eval|assert)[[:space:]]*[(][[:space:]@]*(base64_decode|gzinflate|gzuncompress|str_rot13|strrev|rawurldecode|hex2bin)[[:space:]]*[(]' -e '(eval|assert|system|exec|passthru|popen|proc_open|create_function|include|require)(_once)?[[:space:]]*[(]?[[:space:]@]*[$]_(GET|POST|REQUEST|COOKIE)' -e '[$]_(GET|POST|REQUEST|COOKIE)[[][^]]{1,40}[]][[:space:]]*[(]' -e '`[^`\"]{0,60}[$]_(GET|POST|REQUEST|COOKIE)' -e '@include[[:space:](]*\"[^\"]{0,80}(.x[0-9a-f]{2}|[.]ico)' -e 'FilesMan|c99shell|r57shell|b374k|weevely|WSOsetcookie' -e '(AddHandler|AddType|SetHandler|ForceType)[^#]{0,60}httpd-[a-z0-9-]*ph' {} +",
    "optional": true,
    "each": "installs",
    "single": true,
