@@ -1172,7 +1172,7 @@ var traps = []trap{
 		ID: "suspects.seq", About: "a suspicious file is accepted although it has changed since the person looked",
 		File: "internal/folders/suspects.go",
 		Old:  "AND seq <= $6 AND",
-		New:  "AND $6::bigint > 0 AND",
+		New:  "AND $6::bigint IS NOT NULL AND",
 		Pkg:  srv, Tests: "^TestSuspectFiles$",
 	},
 	{

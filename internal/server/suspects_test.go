@@ -183,6 +183,14 @@ func TestSuspectFiles(t *testing.T) {
 	if d = a.suspects(site); d.List[0].ID != x.ID || d.List[0].Gone != nil || d.List[0].Note != "" || d.List[1].Gone != nil {
 		t.Fatalf("while checksums are to come: %+v", d.List)
 	}
+	// wordpress.org has none for that version: all is read, but the plugin is not compared
+	if err := e.versions.Work(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	again()
+	if d = a.suspects(site); len(d.List) != 2 || d.List[0].File != "wp-content/plugins/akismet/class.akismet.php" || d.List[0].Gone != nil || d.List[1].Gone == nil {
+		t.Fatalf("without checksums: %+v", d.List)
+	}
 	h.Lock()
 	shop.Version = "5.4"
 	h.Unlock()
