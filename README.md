@@ -41,6 +41,10 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten und verdächtigen WordPress-Dateien, Lücken in Plugins, neuen Admin-Konten, SSH-Keys und Zeitplänen, alten und fehlenden Sicherungen, Updates, Lücken ohne angebotenes Update,
   Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, überwachten Verzeichnissen, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
+- **Wartungsfenster,** einmalig, täglich, wöchentlich oder monatlich, für alles, ein Netz, eine Liste oder einen Server: Warnungen entstehen
+  weiter, die Meldungen warten bis zum Ende. Gemeldet wird dann nur, was noch offen ist; auf Wunsch kommt Critical trotzdem sofort.
+- **Warnungen per Mail an Zuständige,** auch ohne Konto, je Kontakt ab einer Stufe. Die Adresse muss zuerst zustimmen, jede Mail hat einen
+  Link zum Abbestellen, und das Einschalten braucht ein eigenes Recht, weil die Angaben die App verlassen.
 - **Überwachte Verzeichnisse,** für WordPress von selbst (abschaltbar), sonst freiwillig für alles, ein Netz, eine Liste oder einen Server: neue, geänderte und gelöschte
   Dateien, geänderte Rechte und Besitzer, mit Prüfsummen, Ausnahmen und Warnstufe je Verzeichnis. Änderungen bleiben offen, bis
   sie jemand übernimmt. Gelesen wird in Abständen; das ist ein Hinweis und kein Beweis, denn wer root ist, kann auch die Antwort fälschen.

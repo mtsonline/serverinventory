@@ -172,8 +172,8 @@ func (s *Service) link(b *batch) string {
 	return s.BaseURL + "/#/notices"
 }
 
-func (s *Service) render(ctx context.Context, tx pgx.Tx, p *auth.Principal, key string, b *batch) (subject, body string, err error) {
-	l := speak(p)
+// lines are the notices of a mail, and how many more there are.
+func (l speaker) lines(b *batch) string {
 	var lines []string
 	for _, n := range b.list {
 		line := "- " + l.headline(n)
@@ -188,6 +188,11 @@ func (s *Service) render(ctx context.Context, tx pgx.Tx, p *auth.Principal, key 
 	if more := b.total - len(b.list); more > 0 {
 		lines = append(lines, "- "+l.T("import.more", "n", l.Num(float64(more), 0)))
 	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *Service) render(ctx context.Context, tx pgx.Tx, p *auth.Principal, key string, b *batch) (subject, body string, err error) {
+	l := speak(p)
 	open, err := warn.OpenByLevel(ctx, tx, p)
 	if err != nil {
 		return "", "", err
@@ -196,7 +201,7 @@ func (s *Service) render(ctx context.Context, tx pgx.Tx, p *auth.Principal, key 
 	for n := warn.Critical; n >= warn.Soft; n-- {
 		parts = append(parts, l.T("warn.level_"+levels[n])+" "+l.Num(float64(open[n]), 0))
 	}
-	return mailtpl.Render(ctx, tx, key, l.Lang, p.Email, map[string]string{"title": title(l.Lang, b), "list": strings.Join(lines, "\n"), "open": strings.Join(parts, ", "), "link": s.link(b)})
+	return mailtpl.Render(ctx, tx, key, l.Lang, p.Email, map[string]string{"title": title(l.Lang, b), "list": l.lines(b), "open": strings.Join(parts, ", "), "link": s.link(b)})
 }
 
 // Describe says what a warning of the list is about, like in a mail.

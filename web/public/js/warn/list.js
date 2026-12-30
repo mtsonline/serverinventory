@@ -1,14 +1,14 @@
 // The warnings: list with filter, acknowledging, muting, and the part on the page of a server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.24.0';
-import { get, post } from '../api.js?v=0.24.0';
-import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.24.0';
-import { app } from '../state.js?v=0.24.0';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.24.0';
-import { canSomewhere } from '../inventory/common.js?v=0.24.0';
-import { createList } from '../lists/list.js?v=0.24.0';
-import { areaFields } from '../lists/common.js?v=0.24.0';
-import { num } from '../lists/shares.js?v=0.24.0';
-import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.24.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { get, post } from '../api.js?v=0.25.0';
+import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.25.0';
+import { app } from '../state.js?v=0.25.0';
+import { errBox, formError, table, rowButton } from '../ui.js?v=0.25.0';
+import { canSomewhere } from '../inventory/common.js?v=0.25.0';
+import { createList } from '../lists/list.js?v=0.25.0';
+import { areaFields } from '../lists/common.js?v=0.25.0';
+import { num } from '../lists/shares.js?v=0.25.0';
+import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.25.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
 const RULE_IDS = ['security', 'updates', 'flaws', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'wordpress_files', 'wordpress_flaws', 'admins', 'keys', 'jobs', 'folders', 'backup', 'backup_failed', 'backup_unread', 'backup_none', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
@@ -86,7 +86,7 @@ export async function warningsView(query) {
   fail = l.fail;
   const host = l.f.host ? await get(`/hosts/${l.f.host}`).then(x => x.name, () => t('connection.hidden')) : '';
   await l.open({ title: t('nav.warnings'), label: t('warn.filter'),
-    before: [h('p', { class: 'help' }, t('warn.help')), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/warning-rules' }, t('warn.rules')), h('a', { class: 'btn', href: '#/history' }, t('nav.history')), l.take('serverinventar-warnungen.csv')),
+    before: [h('p', { class: 'help' }, t('warn.help')), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/warning-rules' }, t('warn.rules')), h('a', { class: 'btn', href: '#/maintenance' }, t('nav.maintenance')), h('a', { class: 'btn', href: '#/history' }, t('nav.history')), l.take('serverinventar-warnungen.csv')),
       l.origin('host', t('apps.only_host', { name: host }), t('apps.all_hosts'))],
     fields: [l.select('state', t('warn.state'), STATES.map(s => [s === 'open' ? '' : s, t(`warn.state_${s}`)]), { any: null }),
       l.select('level', t('warn.level'), [...[1, 2].map(n => [String(n), t('warn.level_min', { level: t(`warn.level_${LEVELS[n]}`) })]), ...['critical', 'hard', 'soft'].map(x => [x, t(`warn.level_${x}`)])]),

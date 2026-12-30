@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -216,7 +217,7 @@ func TestFound(t *testing.T) {
 	vera.must("PUT", "/me/notice-settings", map[string]any{"soft": map[string]any{"app": true, "push": false, "mail": "off"}, "hard": map[string]any{"app": true, "push": false, "mail": "off"},
 		"critical": map[string]any{"app": true, "push": false, "mail": "now"}, "digest_hour": 7, "only_mine": true}, nil, 200)
 	e.tell()
-	if got := vera.noticed(""); got != "raised support web 2, raised certificate web 1" && got != "raised certificate web 1, raised support web 2" {
+	if got := strings.Split(vera.noticed(""), ", "); !slices.Equal(slices.Sorted(slices.Values(got)), []string{"raised certificate web 1", "raised support web 2", "raised wordpress_flaws web 2"}) {
 		t.Fatalf("told: %s", got)
 	}
 	h.Lock()

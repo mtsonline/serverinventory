@@ -5834,6 +5834,275 @@
     }
    }
   },
+  "/maintenance": {
+   "get": {
+    "operationId": "maintenance",
+    "summary": "The maintenance windows: those that are on, then the next, then those that are over (warnings.view)",
+    "parameters": [
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only those that hold for this server, also through its lists and networks"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Maintenance"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addMaintenance",
+    "summary": "Plan a maintenance window: messages about warnings wait until it is over (warnings.handle where it holds)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MaintenanceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/maintenance/{id}": {
+   "put": {
+    "operationId": "updateMaintenance",
+    "summary": "Change a maintenance window (warnings.handle where it holds)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MaintenanceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteMaintenance",
+    "summary": "Delete a maintenance window; if it is on, it ends now (warnings.handle where it holds)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/contacts/{id}/mail": {
+   "put": {
+    "operationId": "setContactMail",
+    "summary": "From which level on warnings go to the contact by mail, also without an account; the address is asked first (warnings.duty); 429 within an hour after the last question",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "level",
+         "lang"
+        ],
+        "properties": {
+         "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "0: none"
+         },
+         "lang": {
+          "enum": [
+           "de",
+           "en"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/contact-mail/look": {
+   "post": {
+    "operationId": "contactMail",
+    "summary": "What the link in a mail to somebody responsible is about; changes nothing",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token"
+        ],
+        "properties": {
+         "token": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContactMail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/contact-mail": {
+   "post": {
+    "operationId": "answerContactMail",
+    "summary": "Agree to warnings by mail, decline or stop them, with the link of a mail",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token",
+         "yes"
+        ],
+        "properties": {
+         "token": {
+          "type": "string"
+         },
+         "yes": {
+          "type": "boolean",
+          "description": "true: agree; false: decline or stop"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContactMail"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
   "/hosts/{id}/health": {
    "get": {
     "operationId": "hostHealth",
@@ -16648,6 +16917,13 @@
       },
       "description": "comments the person wrote or changed"
      },
+     "contacts": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "entries as responsible with the person's mail address"
+     },
      "views": {
       "type": "array",
       "items": {
@@ -17763,6 +18039,9 @@
      "used": {
       "type": "integer",
       "description": "places where it is entered as responsible"
+     },
+     "mail": {
+      "$ref": "#/components/schemas/ContactMailState"
      }
     }
    },
@@ -24827,6 +25106,242 @@
      "covers",
      "active",
      "note"
+    ]
+   },
+   "ContactMailState": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "warnings from this level on go to the contact by mail; 0: none"
+     },
+     "lang": {
+      "enum": [
+       "de",
+       "en"
+      ]
+     },
+     "state": {
+      "enum": [
+       "off",
+       "ask",
+       "asked",
+       "on",
+       "stopped"
+      ],
+      "description": "ask: the question goes out in a moment; asked: not agreed yet; stopped: declined or stopped by the contact"
+     },
+     "since": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "it has been so since then"
+     }
+    },
+    "required": [
+     "level",
+     "lang",
+     "state",
+     "since"
+    ]
+   },
+   "ContactMail": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "of the contact"
+     },
+     "email": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "warnings from this level on"
+     },
+     "lang": {
+      "enum": [
+       "de",
+       "en"
+      ]
+     },
+     "state": {
+      "enum": [
+       "ask",
+       "on",
+       "off"
+      ],
+      "description": "ask: this link can agree or decline; on: it can stop the mails"
+     }
+    },
+    "required": [
+     "name",
+     "email",
+     "level",
+     "lang",
+     "state"
+    ]
+   },
+   "MaintenanceInput": {
+    "type": "object",
+    "required": [
+     "title",
+     "starts",
+     "zone",
+     "minutes"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "",
+       "hosts",
+       "lists",
+       "networks"
+      ],
+      "description": "where it holds; empty: every server. Cannot be changed later"
+     },
+     "at": {
+      "type": "integer",
+      "description": "the server, list or network"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "the reason"
+     },
+     "starts": {
+      "type": "string",
+      "description": "date and time in the zone, as 2026-03-10T22:00; the first time if it repeats"
+     },
+     "zone": {
+      "type": "string",
+      "description": "name of the time zone, as Europe/Vienna"
+     },
+     "minutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 20160,
+      "description": "5 minutes to 14 days; daily at most 1200, weekly at most 8640"
+     },
+     "every": {
+      "enum": [
+       "",
+       "day",
+       "week",
+       "month"
+      ],
+      "description": "empty: once; month: the same weekday of the month, e.g. every 2nd Tuesday"
+     },
+     "until": {
+      "type": "string",
+      "description": "the last day it starts, as 2026-12-31; empty: no end"
+     },
+     "critical": {
+      "type": "boolean",
+      "description": "critical is told at once nevertheless"
+     }
+    }
+   },
+   "Maintenance": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "",
+       "hosts",
+       "lists",
+       "networks",
+       "hidden"
+      ],
+      "description": "empty: every server; hidden: one for this server that the person may not see (only with host)"
+     },
+     "at": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string",
+      "description": "of the server, list or network"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "the reason"
+     },
+     "starts": {
+      "type": "string",
+      "description": "date and time in the zone, as 2026-03-10T22:00; the first time if it repeats"
+     },
+     "zone": {
+      "type": "string",
+      "description": "name of the time zone, as Europe/Vienna"
+     },
+     "minutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 20160,
+      "description": "5 minutes to 14 days; daily at most 1200, weekly at most 8640"
+     },
+     "every": {
+      "enum": [
+       "",
+       "day",
+       "week",
+       "month"
+      ],
+      "description": "empty: once; month: the same weekday of the month, e.g. every 2nd Tuesday"
+     },
+     "until": {
+      "type": "string",
+      "description": "the last day it starts, as 2026-12-31; empty: no end"
+     },
+     "critical": {
+      "type": "boolean",
+      "description": "critical is told at once nevertheless"
+     },
+     "running_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "it is on, until then"
+     },
+     "next": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "when it starts again; null: never"
+     },
+     "can_edit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "at",
+     "name",
+     "title",
+     "starts",
+     "zone",
+     "minutes",
+     "every",
+     "until",
+     "critical",
+     "running_until",
+     "next",
+     "can_edit"
     ]
    }
   },

@@ -7,8 +7,8 @@ Vom Projektinhaber am 30. Dezember 2026 freigegeben, alle fünf Punkte in dieser
 | 1. WordPress-Schutz mit Spurensuche | 0.21.0, Migration 0022 | gemergt (PR 22) |
 | 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | gemergt (PR 23) |
 | 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | gemergt (PR 24) |
-| 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | 0.24.0, Migration 0025 | fertig (PR 25) |
-| 5. Warnungen an die Zuständigen, dazu Wartungsfenster | | offen |
+| 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | 0.24.0, Migration 0025 | gemergt (PR 25) |
+| 5. Warnungen an die Zuständigen, dazu Wartungsfenster | 0.25.0, Migration 0026 | fertig (PR 26) |
 
 Nicht dabei: Bewertung verdächtiger Dateien durch das Sprachmodell (später).
 
@@ -66,3 +66,17 @@ Protokolle und Antworten fälschen.
   `backup_none` (Server ohne bekannte Sicherung; von sich aus aus, weil sonst am ersten Tag jeder Server warnt).
 - Grenzen, die auch in der App stehen: Ob sich eine Sicherung zurückspielen lässt, sagt die App nie. Zeitpläne, die nach Sicherung
   aussehen, sind nur ein Hinweis.
+
+## 5. Warnungen an Zuständige und Wartungsfenster
+
+- Kontakte ohne Konto bekommen Warnungen per Mail, wenn es jemand mit dem Recht `warnings.duty` je Kontakt einschaltet (ab einer Stufe,
+  Deutsch oder Englisch) und die Adresse zustimmt. Jede Mail hat einen Link zum Abbestellen. Von den Links bleibt nur die Prüfsumme.
+- Eine neue Adresse muss selbst zustimmen; ändern darf sie bei eingeschalteten Mails nur, wer das Recht hat. Nachgefragt wird höchstens
+  einmal je Stunde.
+- Wer mit derselben Adresse ein Konto hat und die Warnung dort sehen darf, bekommt sie nur so, wie im Profil eingestellt.
+- Es zählt dieselbe Zuständigkeit wie überall: der genaueste Eintrag, dazu Webseiten, Anwendungen und Container. Entwarnung bekommt, wer
+  die Warnung bekommen hat.
+- Wartungsfenster halten Meldungen zurück, nicht Warnungen. Nach dem Ende wird je Warnung höchstens einmal gemeldet, mit der Stufe von dann;
+  was kam und ging, gar nicht. Ein laufendes Fenster steht oben auf der Seite des Servers.
+- Damit nichts dauerhaft still bleibt: täglich höchstens 20 Stunden, wöchentlich höchstens 6 Tage, sonst höchstens 14 Tage.
+- Der Ausfall des Sammlers wird auch während einer Wartung gemeldet.

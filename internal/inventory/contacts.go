@@ -28,6 +28,15 @@ type Contact struct {
 	Created time.Time `json:"created_at"`
 	Updated time.Time `json:"updated_at"`
 	Used    int       `json:"used"` // places where it is entered as responsible
+	Mail    MailTo    `json:"mail"`
+}
+
+// MailTo says whether warnings go to the contact by mail, also without an account.
+type MailTo struct {
+	Level int        `json:"level"` // from this level on; 0: none
+	Lang  string     `json:"lang"`
+	State string     `json:"state"` // off, ask (the question goes out in a moment), asked, on, stopped (by the contact)
+	Since *time.Time `json:"since"` // it has been so since then
 }
 
 // ContactInput is what a person sends for a contact.
@@ -39,7 +48,12 @@ type ContactInput struct {
 	Note  string `json:"note"`
 }
 
-const contactCols = `c.id, c.kind, c.name, c.email, c.phone, c.note, c.created_at, c.updated_at, (SELECT count(*) FROM duties d WHERE d.contact_id=c.id)`
+const contactCols = `c.id, c.kind, c.name, c.email, c.phone, c.note, c.created_at, c.updated_at, (SELECT count(*) FROM duties d WHERE d.contact_id=c.id), c.mail_level, c.mail_lang, c.mail_state, c.mail_since`
+
+// fields are where contactCols go.
+func (c *Contact) fields() []any {
+	return []any{&c.ID, &c.Kind, &c.Name, &c.Email, &c.Phone, &c.Note, &c.Created, &c.Updated, &c.Used, &c.Mail.Level, &c.Mail.Lang, &c.Mail.State, &c.Mail.Since}
+}
 
 // Contacts lists all contacts. With the permission for some areas only, a
 // person sees contacts next to their hosts, not the whole list.
@@ -54,7 +68,10 @@ func (s *Service) Contacts(ctx context.Context, p *auth.Principal) ([]Contact, e
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Contact])
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Contact, error) {
+		var c Contact
+		return c, r.Scan(c.fields()...)
+	})
 	if out == nil {
 		out = []Contact{}
 	}
@@ -90,7 +107,8 @@ func (s *Service) SaveContact(ctx context.Context, p *auth.Principal, id int64, 
 			err = tx.QueryRow(ctx, `INSERT INTO contacts (kind, name, email, phone, note) VALUES ($1,$2,$3,$4,$5) RETURNING id`, in.Kind, in.Name, in.Email, in.Phone, in.Note).Scan(&id)
 		} else {
 			var old ContactInput
-			err := tx.QueryRow(ctx, `SELECT kind, name, email, phone, note FROM contacts WHERE id=$1 FOR UPDATE`, id).Scan(&old.Kind, &old.Name, &old.Email, &old.Phone, &old.Note)
+			var mail string
+			err := tx.QueryRow(ctx, `SELECT kind, name, email, phone, note, mail_state FROM contacts WHERE id=$1 FOR UPDATE`, id).Scan(&old.Kind, &old.Name, &old.Email, &old.Phone, &old.Note, &mail)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.NotFound("err.not_found")
 			}
@@ -98,6 +116,11 @@ func (s *Service) SaveContact(ctx context.Context, p *auth.Principal, id int64, 
 				return err
 			}
 			before = old
+			if mail != "off" && in.Email != old.Email {
+				if err := newAddress(ctx, tx, p, id, in.Email); err != nil {
+					return err
+				}
+			}
 			_, err = tx.Exec(ctx, `UPDATE contacts SET kind=$2, name=$3, email=$4, phone=$5, note=$6, updated_at=now() WHERE id=$1`, id, in.Kind, in.Name, in.Email, in.Phone, in.Note)
 			if err != nil {
 				return err
@@ -225,7 +248,7 @@ func (s *Service) duties(ctx context.Context, p *auth.Principal, where, own stri
 		var list, network *Ref
 		var d Duty
 		var c Contact
-		if err := rows.Scan(&host, &d.Duty, &readable, &d.From, &list, &network, &c.ID, &c.Kind, &c.Name, &c.Email, &c.Phone, &c.Note, &c.Created, &c.Updated, &c.Used); err != nil {
+		if err := rows.Scan(append([]any{&host, &d.Duty, &readable, &d.From, &list, &network}, c.fields()...)...); err != nil {
 			return nil, err
 		}
 		if d.Source = list; list == nil {
@@ -291,7 +314,7 @@ func (s *Service) ObjectDuties(ctx context.Context, p *auth.Principal, kind stri
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Entry, error) {
 		var e Entry
 		c := &e.Contact
-		err := r.Scan(&e.Duty, &e.ContactID, &c.ID, &c.Kind, &c.Name, &c.Email, &c.Phone, &c.Note, &c.Created, &c.Updated, &c.Used)
+		err := r.Scan(append([]any{&e.Duty, &e.ContactID}, c.fields()...)...)
 		return e, err
 	})
 	if out == nil {

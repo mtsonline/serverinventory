@@ -5,4 +5,5 @@
 - Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins (0.22.0) gebaut.
 - Admin-Konten, SSH-Keys und Zeitpläne (0.23.0) gebaut; der Test an echten Servern findet einen gelegten Rückweg und sein Verschwinden.
 - Sicherungen (0.24.0) gebaut: Orte mit höchstem Alter, Dienste von systemd, Warnungen beim gesicherten Server.
-- Als Nächstes: Punkt 5, Warnungen an die Zuständigen und Wartungsfenster.
+- Warnungen an Zuständige und Wartungsfenster (0.25.0) gebaut. Dabei gefunden: Wer nur für eine Webseite zuständig ist, erfuhr nichts von
+  Sicherheitslücken in ihren Plugins; behoben.

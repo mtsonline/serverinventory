@@ -307,6 +307,10 @@ curl -sf -H "$H" $B/me/notices/count                             # ungelesene ei
 curl -sf -H "$H" "$B/me/notices?state=new"
 curl -sf -H "$H" -X POST $B/me/notices -d '{"all":true,"action":"read"}'
 curl -sf -H "$H" $B/me/notice-settings
+curl -sf -H "$H" $B/maintenance -d '{"kind":"hosts","at":'$HOST',"title":"Updates einspielen","starts":"2030-01-08T03:00","zone":"Europe/Vienna","minutes":120,"every":"month","until":"","critical":false}'
+curl -sf -H "$H" "$B/maintenance?host=$HOST"                     # was für diesen Server gilt, auch über Listen und Netze
+FIRMA=$(curl -sf -H "$H" $B/contacts -d '{"kind":"unit","name":"Dienstleister","email":"dienst@example.com"}' | jq .id)
+curl -sf -H "$H" -X PUT $B/contacts/$FIRMA/mail -d '{"level":2,"lang":"de"}'   # Warnungen ab Hard per Mail; die Adresse wird zuerst gefragt
 ```
 
 - Stufen: 1 Soft, 2 Hard, 3 Critical. `level` 0 bei einem Server heißt nur dann „in Ordnung“, wenn `unknown` leer ist.
@@ -316,6 +320,10 @@ curl -sf -H "$H" $B/me/notice-settings
   `null` lässt eine Stufe weg. Eine Regel überschreibt die allgemeinere immer ganz.
 - Eine Meldung nennt die Warnung mit dem Stand von jetzt (`warning`). Verliert jemand das Recht für den Server,
   verschwinden auch die Meldungen dazu.
+- Wartungsfenster: `kind` ist `hosts`, `lists`, `networks` oder leer (alle Server), `starts` die Uhrzeit in `zone`. `every` ist leer (einmalig),
+  `day`, `week` oder `month` (derselbe Wochentag im Monat, hier der 2. Dienstag). `running_until` und `next` rechnet die App aus. `DELETE
+  /maintenance/{id}` beendet ein laufendes Fenster sofort.
+- `mail.state` eines Kontakts ist `off`, `ask` (die Anfrage geht gleich hinaus), `asked`, `on` oder `stopped` (abgelehnt oder abbestellt).
 
 ## Überwachte Verzeichnisse
 

@@ -18,6 +18,45 @@ func (s *Server) warnRoutes(h func(pattern string, fn func(w http.ResponseWriter
 	h("GET /api/v1/warnings/{id}/events", s.user(s.warningEvents))
 	h("POST /api/v1/warnings/handle", s.user(s.handleWarnings))
 	h("GET /api/v1/hosts/{id}/health", s.user(s.hostHealth))
+	h("GET /api/v1/maintenance", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		host, err := number(r, "host")
+		if err != nil {
+			return err
+		}
+		v, err := s.Warn.Windows(r.Context(), p, host)
+		return answer(w, v, err)
+	}))
+	h("POST /api/v1/maintenance", s.user(s.saveWindow))
+	h("PUT /api/v1/maintenance/{id}", s.user(s.saveWindow))
+	h("DELETE /api/v1/maintenance/{id}", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return err
+		}
+		return ok(w, s.Warn.DeleteWindow(r.Context(), p, id))
+	}))
+	h("PUT /api/v1/contacts/{id}/mail", s.user(s.saveContactMail))
+	h("POST /api/v1/contact-mail/look", s.limitedTokens(func(w http.ResponseWriter, r *http.Request) error {
+		var in struct {
+			Token string `json:"token"`
+		}
+		if err := readJSON(r, &in); err != nil {
+			return err
+		}
+		v, err := s.Notice.ContactMail(r.Context(), in.Token)
+		return answer(w, v, err)
+	}))
+	h("POST /api/v1/contact-mail", s.limitedTokens(func(w http.ResponseWriter, r *http.Request) error {
+		var in struct {
+			Token string `json:"token"`
+			Yes   bool   `json:"yes"`
+		}
+		if err := readJSON(r, &in); err != nil {
+			return err
+		}
+		v, err := s.Notice.AnswerContactMail(r.Context(), in.Token, in.Yes)
+		return answer(w, v, err)
+	}))
 	h("GET /api/v1/warning-rules", s.user(s.warningRules("")))
 	h("PUT /api/v1/warning-rules/{rule}", s.user(s.saveWarningRule("")))
 	h("DELETE /api/v1/warning-rules/{rule}", s.user(s.saveWarningRule("")))
@@ -117,4 +156,31 @@ func (s *Server) saveWarningRule(kind string) personFunc {
 		}
 		return ok(w, s.Warn.SaveSetting(r.Context(), p, kind, id, r.PathValue("rule"), in))
 	}
+}
+
+// saveWindow adds a maintenance window (POST) or changes one (PUT).
+func (s *Server) saveWindow(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := optID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in warn.Window
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	id, err = s.Warn.SaveWindow(r.Context(), p, id, in)
+	return answer(w, map[string]int64{"id": id}, err)
+}
+
+// saveContactMail sets from which level on warnings go to a contact by mail.
+func (s *Server) saveContactMail(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in inventory.MailInput
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Inventory.SaveContactMail(r.Context(), p, id, in))
 }
