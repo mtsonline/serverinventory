@@ -1,0 +1,200 @@
+[
+ {
+  "id": "de01",
+  "page": true,
+  "things": [
+   "www.example.com"
+  ],
+  "text": "Personen\nLehrstuhl für Alte Sprachen\nInhaber des Lehrstuhls: Prof. Dr. Emil Espe\nemil.espe@example.com\nAkademische Rätin: Dr. Gerda Glut\ngerda.glut@example.com\nHilfskraft: Hannes Halm\nhannes.halm@example.com\nSekretariat: Ida Igel\nida.igel@example.com",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Lehrstuhl für Alte Sprachen"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Emil Espe"
+   }
+  ]
+ },
+ {
+  "id": "en02",
+  "page": true,
+  "things": [
+   "www.example.com"
+  ],
+  "text": "People\nInstitute of Ancient Languages\nDirector: Prof. Edgar Elm\nedgar.elm@example.com\nSenior lecturer: Dr. Gina Glow\ngina.glow@example.com\nAssistant: Hank Hale\nhank.hale@example.com\nOffice: Ivy Inch\nivy.inch@example.com",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Institute of Ancient Languages"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Edgar Elm"
+   }
+  ]
+ },
+ {
+  "id": "de03",
+  "page": true,
+  "things": [
+   "umwelt.example.com"
+  ],
+  "text": "Ihre Ansprechpartner im Referat Umweltschutz\nAbfall: Jutta Jahn, jutta.jahn@example.com\nLärm: Karl Kiesel, karl.kiesel@example.com\nWasser: Lisa Linde, lisa.linde@example.com\nReferatsleitung: Moritz Moos, moritz.moos@example.com",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Referat Umweltschutz"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Moritz Moos"
+   }
+  ]
+ },
+ {
+  "id": "en04",
+  "page": true,
+  "things": [
+   "environment.example.com"
+  ],
+  "text": "Your contacts in the Environment Department\nWaste: Judy Jay, judy.jay@example.com\nNoise: Karl Kite, karl.kite@example.com\nWater: Lisa Lark, lisa.lark@example.com\nHead of department: Max Marsh, max.marsh@example.com",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Environment Department"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Max Marsh"
+   }
+  ]
+ },
+ {
+  "id": "de05",
+  "page": true,
+  "things": [
+   "verein.example.com"
+  ],
+  "text": "Wer wir sind\nDer Heimatverein Oberfeld pflegt seit 1920 das alte Handwerk. An der Spitze steht Nora Nebel. Um die Webseite kümmert sich Otto Olm.",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Heimatverein Oberfeld"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Nora Nebel"
+   },
+   {
+    "thing": 1,
+    "what": "technical",
+    "quote": "Otto Olm"
+   }
+  ]
+ },
+ {
+  "id": "en06",
+  "page": true,
+  "things": [
+   "society.example.com"
+  ],
+  "text": "Who we are\nThe Upperfield Heritage Society has kept old crafts alive since 1920. It is led by Nora Nash. Otto Oaks takes care of the website.",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Upperfield Heritage Society"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Nora Nash"
+   },
+   {
+    "thing": 1,
+    "what": "technical",
+    "quote": "Otto Oaks"
+   }
+  ]
+ },
+ {
+  "id": "de07",
+  "page": true,
+  "things": [
+   "www.example.com"
+  ],
+  "text": "Veranstaltungen\nPaul Pech liest am Freitag aus seinem neuen Buch. Musik: Trio Quelle.\nKarten an der Abendkasse.",
+  "want": []
+ },
+ {
+  "id": "en08",
+  "page": true,
+  "things": [
+   "www.example.com"
+  ],
+  "text": "Events\nPaula Pike reads from her new book on Friday. Music: Trio Quill.\nTickets at the door.",
+  "want": []
+ },
+ {
+  "id": "de09",
+  "page": true,
+  "things": [
+   "schule.example.com"
+  ],
+  "text": "Unser Team\nVolksschule Unterberg\nDirektorin Rosa Rind\nLehrerin Silke Sand\nLehrer Theo Teich\nSchulwart Udo Uhu\nDatenschutz: Wanda Wurm",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Volksschule Unterberg"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Rosa Rind"
+   },
+   {
+    "thing": 1,
+    "what": "privacy",
+    "quote": "Wanda Wurm"
+   }
+  ]
+ },
+ {
+  "id": "en10",
+  "page": true,
+  "things": [
+   "school.example.com"
+  ],
+  "text": "Our staff\nUnderhill Primary School\nPrincipal Rose Rudd\nTeacher Sylvia Sand\nTeacher Theo Trout\nCaretaker of the building Uri Upton\nData protection: Wanda Wren",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Underhill Primary School"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Rose Rudd"
+   },
+   {
+    "thing": 1,
+    "what": "privacy",
+    "quote": "Wanda Wren"
+   }
+  ]
+ }
+]

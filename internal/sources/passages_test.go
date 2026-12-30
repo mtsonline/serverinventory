@@ -118,7 +118,7 @@ func TestVisitModel(t *testing.T) {
 
 // TestHint: what the model is spared must not be what it is there for.
 func TestHint(t *testing.T) {
-	for _, f := range []string{"examples.json", "control.json"} {
+	for _, f := range []string{"examples.json", "control.json", "pages.json", "pages_control.json"} {
 		b, err := os.ReadFile("../model/testdata/" + f)
 		if err != nil {
 			t.Fatal(err)

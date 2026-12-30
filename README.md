@@ -44,8 +44,9 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Verarbeitungsverzeichnis** nach Art. 30 DSGVO, in der Verwaltung ein- und ausschaltbar: Tätigkeiten nach Zweck mit Verantwortlichen, zum
   Drucken und als CSV. Es kennt nur, was im Inventar steht, und prüft nicht, ob eine Angabe rechtlich stimmt.
 - **Quellen und Vorschläge:** Git-Repositorys (https oder SSH), Ordner beim Sammler und Ordner auf Servern, in denen Notizen stehen.
-  Daraus liest die App mit festen Regeln, deutsch und englisch, wer zuständig ist, Zweck, Rechtsgrundlage, Löschfrist, Auftragsverarbeiter,
-  betroffene Personen, Empfänger, Schutzmaßnahmen und Kommentare. Bei Webseiten ohne Zuständige liest sie Impressum und Kontaktseite (abschaltbar). Alles bleibt ein Vorschlag mit
+  Daraus liest die App mit festen Regeln, deutsch und englisch und in vielen Schreibweisen, wer zuständig ist, Zweck, Rechtsgrundlage, Löschfrist, Auftragsverarbeiter,
+  betroffene Personen, Empfänger, Schutzmaßnahmen, Notizen und Kommentare, seit wann es etwas gibt und wann es zuletzt geändert wurde. Bei Webseiten ohne
+  Zuständige liest sie Impressum, Kontakt und Teamseite und findet auch Institut oder Abteilung (abschaltbar). Alles bleibt ein Vorschlag mit
   Fundstelle, bis ihn jemand übernimmt. Zeilen mit Passwörtern und Schlüsseln fallen weg, bevor etwas gespeichert wird.
 - **Meldungen,** wenn eine Warnung auftritt, steigt oder behoben ist, nicht bei jeder Prüfung: in der App, als Mitteilung
   auf Geräten (Web Push), per Mail sofort oder als Tagesübersicht, je Person und Stufe. Vieles auf einmal kommt gesammelt.
@@ -189,7 +190,8 @@ Schlüssel bleiben gleich.
 Ein kleines Sprachmodell liest in „Quellen“ und beim Besuch von Webseiten auch gewöhnliche Sätze, in denen feste Regeln
 nichts erkennen, deutsch und englisch. Es läuft nur auf dem eigenen Rechner, in einem Container ohne Netz und ohne Zugang
 zur Datenbank, und sieht nur Text, aus dem Zeilen mit Passwörtern und Schlüsseln entfernt sind. Alles, was es findet, ist
-ein Vorschlag mit Fundstelle.
+ein Vorschlag mit Fundstelle. Auf Webseiten wird es gefragt, wenn die Regeln keinen Namen finden, zum Beispiel bei einer
+Teamseite mit vielen Adressen: Dort sucht es Institut oder Abteilung und die Leitung.
 
 - **Einschalten:** `./scripts/setup-server.sh` fragt danach, dann `docker compose up -d`. Beim ersten Mal lädt es das
   Modell (Qwen3.5 mit 4 Milliarden Parametern, Apache 2.0, 2,7 GB) von Docker Hub und prüft die Prüfsumme.

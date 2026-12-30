@@ -260,6 +260,27 @@ func TestSuggestionRights(t *testing.T) {
 	e.client().must("GET", "/suggestions", nil, nil, 401)
 }
 
+// TestSuggestedDates: a date becomes a comment, with the right to comment.
+func TestSuggestedDates(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	a := e.admin()
+	web := a.add("/hosts", host("web1", "10.1.0.11"))
+	var ids []int64
+	for _, w := range []string{"created", "changed"} {
+		ids = append(ids, e.id(`INSERT INTO suggestions (host_id, what, value, key) VALUES ($1, $2, '{"text":"Erstellt am 3.2.2020"}', sha256(convert_to($2, 'UTF8'))) RETURNING id`, web, w))
+	}
+	e.member(a, "edit@example.com", "", "inventory.view", "inventory.edit", "privacy.edit").decide("accept", nil, 403, ids[0])
+	writer := e.member(a, "write@example.com", "", "inventory.view", "inventory.comment")
+	if got, _ := writer.suggested("?what=created"); got != "web1 created Erstellt am 3.2.2020" {
+		t.Errorf("seen: %q", got)
+	}
+	writer.decide("accept", nil, 200, ids...)
+	if n := e.count(`SELECT count(*) FROM comments WHERE host_id=$1 AND body='Erstellt am 3.2.2020'`, web); n != 2 {
+		t.Errorf("%d comments", n)
+	}
+}
+
 func TestSourceForms(t *testing.T) {
 	f := newField(t)
 	f.start()

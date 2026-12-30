@@ -27,8 +27,12 @@ id=$(compose ps -q model)
 
 CGO_ENABLED=0 go build -o "$dir/modelbench" ./tools/modelbench
 chmod 755 "$dir" "$dir/modelbench"
-cp internal/model/testdata/control.json "$dir/control.json"
-chmod 644 "$dir/control.json"
+cp internal/model/testdata/control.json internal/model/testdata/pages_control.json "$dir/"
+chmod 644 "$dir/control.json" "$dir/pages_control.json"
 # wie der Sammler: anderer Container, derselbe Socket, kein Netz nötig
-docker run --rm --network none --user 65532:65532 --cap-drop ALL --read-only -v si-model-test_model-socket:/run/model -v "$dir:/bench:ro" \
-  --entrypoint /bench/modelbench serverinventory:ci -socket /run/model/model.sock -wait 3m -examples /bench/control.json -v -precision 80 -recall 65
+bench() {
+  docker run --rm --network none --user 65532:65532 --cap-drop ALL --read-only -v si-model-test_model-socket:/run/model -v "$dir:/bench:ro" \
+    --entrypoint /bench/modelbench serverinventory:ci -socket /run/model/model.sock -wait 3m -v "$@"
+}
+bench -examples /bench/control.json -precision 80 -recall 65
+bench -examples /bench/pages_control.json -precision 85 -recall 75 # Seiten von Webseiten: wer steht dahinter?

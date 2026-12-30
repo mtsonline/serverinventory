@@ -26,6 +26,7 @@ cat > /tmp/si-e2e-sources/doku/web.md <<'EOF'
 - Zweck: Bestellungen annehmen
 - Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO
 - Auftragsverarbeiter: Hoster Beispiel GmbH
+- In Betrieb seit: März 2021
 
 Admin-Passwort: Kakadu-4711-Sofa
 EOF

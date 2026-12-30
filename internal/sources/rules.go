@@ -38,6 +38,7 @@ type Found struct {
 	Value   Value
 	Line    int // from 1
 	Excerpt string
+	weak    bool // only counts where nothing better stands
 }
 
 // Index finds things by their names.
@@ -94,7 +95,10 @@ func (x Index) in(line string) []*Thing {
 
 // each goes through the names in a line that mean something.
 func (x Index) each(line string, do func(word string, things []*Thing)) {
-	low := strings.ToLower(email.ReplaceAllString(line, " ")) // the domain of an address is no website
+	if strings.Contains(line, "@") { // the domain of an address is no website
+		line = email.ReplaceAllString(line, " ")
+	}
+	low := strings.ToLower(line)
 	for _, m := range name.FindAllStringIndex(low, -1) {
 		w := strings.Trim(low[m[0]:m[1]], "[]-")
 		if a, err := netip.ParseAddr(w); err == nil {
@@ -118,66 +122,37 @@ func (x Index) each(line string, do func(word string, things []*Thing)) {
 	}
 }
 
-// labels before a value, German and English. The longest one counts.
-var labels = []struct {
-	what, duty, words string
-	form              *regexp.Regexp
-}{
-	{"contact", "privacy", `datenschutz(?:beauftragte[rn]?|koordinat(?:or|orin|ion)|kontakt)|dsb|dpo|data protection (?:officer|contact)|privacy (?:officer|contact)`, nil},
-	{"contact", "technical", `technische[rn]?[ -]?(?:ansprech(?:partner(?:in)?|person)|kontakt|betreu(?:er|erin|ung)|verantwortliche[rn]?|zuständige[rn]?|zuständigkeit|leitung)|technisch (?:zuständig|verantwortlich|betreut)|technik|` +
-		`administrator(?:in)?|administration|sysadmin|betreuer(?:in)?|betreuung|betreut (?:von|durch)|gewartet (?:von|durch)|wartung|webmaster|maintainers?|maintained by|technical (?:contact|owner|lead)|operated by|operator|administered by`, nil},
-	{"contact", "business", `fachliche[rn]?[ -]?(?:ansprech(?:partner(?:in)?|person)|kontakt|verantwortliche[rn]?|zuständige[rn]?|zuständigkeit|leitung)|fachlich (?:zuständig|verantwortlich)|fachverantwortliche[rn]?|(?:daten|system|service)?eigentümer(?:in)?|inhaber(?:in)?|` +
-		`ansprech(?:partner(?:in)?|person(?:en)?)|kontakt(?:person)?|zuständige?[rn]?|zuständigkeit|verantwortliche[rn]?|verantwortlich|auftraggeber(?:in)?|medieninhaber(?:in)?(?: und herausgeber(?:in)?)?|herausgeber(?:in)?|betreiber(?:in)?|(?:für den )?inhalt(?:lich)? verantwortlich|` +
-		`(?:business|product|service|system|site|data)?[ -]?owner|contact(?: person)?|responsible(?: person| for (?:the )?content)?|publisher|published by`, nil},
-	{"purpose", "", `(?:verwendungs|verarbeitungs)?zweck(?: der verarbeitung)?|purpose(?: of processing)?`, nil},
-	{"legal", "", `rechtsgrundlage(?: der verarbeitung)?|legal basis|lawful basis`, nil},
-	{"retention", "", `löschfrist(?:en)?|aufbewahrung(?:sfrist|sdauer)?|speicher(?:frist|dauer)|retention(?: period| time)?|storage period`, nil},
-	{"processor", "", `auftragsverarbeiter(?:in)?|auftragsdatenverarbeiter|(?:data )?processors?`, nil},
-	{"subjects", "", `betroffene personen|betroffenengruppen?|kategorien (?:von |der )?betroffene[nr]? personen|personengruppen|(?:categories of )?data subjects`, nil},
-	// "recipient" alone also stands in the settings of mail programs
-	{"recipient", "", `datenempfänger|empfänger (?:der|von) (?:personenbezogenen )?daten|empfängerkategorien|kategorien (?:von |der )?empfängern?|data recipients?|recipients? of (?:the |personal )?data|categories of recipients`, nil},
-	{"measures", "", `technische und organisatorische maßnahmen|toms|(?:schutz|sicherheits)maßnahmen|technical and organi[sz]ational measures|security measures`, nil},
-}
-
-// labelWords are the words of all labels.
-func labelWords() string {
-	var all []string
-	for _, l := range labels {
-		all = append(all, l.words)
-	}
-	return strings.Join(all, "|")
-}
-
 var (
-	label       = regexp.MustCompile(`(?i)(?:^|[^\pL\pN])(?:` + labelWords() + `)(?:\s*\([^)]*\))?[*_\x60"' ]*[:=|]`)
-	labelLine   = regexp.MustCompile(`(?i)^[\s#*_>+-]*(?:` + labelWords() + `)[\s*_:#]*$`)
-	email       = regexp.MustCompile(`[\pL\pN._%+-]+@[\pL\pN-]+(?:\.[\pL\pN-]+)+`)
-	phone       = regexp.MustCompile(`(?:\+|\b00?)[1-9][\d ()/.-]{5,20}\d|\b0\d[\d ()/.-]{4,20}\d`)
-	phoneWord   = regexp.MustCompile(`(?i)\b(tel(efon)?|phone|mobil(e|telefon)?|handy|fax|e-?mail|mail)\b\.?\s*:?`)
-	unit        = regexp.MustCompile(`(?i)\b(team|abteilung|referat|stabsstelle|edv|it|gmbh|ag|kg|og|e\.?\s?v\.?|verein|verband|helpdesk|support|service|institut|amt|gruppe|group|department|office|ltd|inc|llc|stadt|gemeinde|agentur|agency|redaktion)\b`)
+	label = starting(wordsOf(labels), `(?:\s*\([^)]*\))?[*_\x60"' ]*[:=|]`)
+	alone = starting(wordsOf(labels), `(?:\s*\([^)]*\))?[\s*_:#]*$`)
+	// "Admin - Max Muster", only where a line begins
+	dashed    = starting(wordsOf(labels), `(?:\s*\([^)]*\))?[*_\x60"']*(?:\s+[-–—]\s+|\s*(?:->|=>|→|⇒)\s*|\t+)`)
+	email     = regexp.MustCompile(`[\pL\pN._%+-]+@[\pL\pN-]+(?:\.[\pL\pN-]+)+`)
+	phone     = regexp.MustCompile(`(?:\+|\b00?)[1-9][\d ()/.-]{5,20}\d|\b0\d[\d ()/.-]{4,20}\d`)
+	phoneWord = regexp.MustCompile(`(?i)\b(tel(efon)?|phone|mobil(e|telefon)?|handy|fax|e-?mail|mail)\b\.?\s*:?`)
+	unit      = regexp.MustCompile(`(?i:\b(?:edv|gmbh|mbh|gbr|e\.?\s?v\.?|e\.?\s?u\.?|firma|verein|verband|helpdesk|help desk|hotline|support|service|amt|office|ltd|limited|inc|llc|plc|corp|stadt|gemeinde|marktgemeinde|land|bund|agentur|agency|redaktion|sekretariat|secretariat|verwaltung|administration|vorstand|direktion|staff|firm|company|association|society|foundation|union|committee|operations|devops|admins|administrators)(?:$|[^\pL])|` +
+		`(?:^|[^\pL])[\pL-]*(?:team|abteilung|referat|stelle|dezernat|institute?|gruppe|group|department|division|faculty|fakultät|fachbereich|lehrstuhl|bereich|zentrum|zentrale|centre|center|schule|school|universität|university|hochschule|college|bibliothek|library|museum|archiv|ministerium|ministry|magistrat|kanzlei|stiftung|gesellschaft|genossenschaft|initiative|klub|club|verlag|büro|werkstatt|kirche|pfarre|feuerwehr|kammer|praxis|klinik|krankenhaus|hospital|verein|verband|amt)(?:$|[^\pL]))|(?:^|[^\pL])(?:IT|AG|KG|OG|UG|SE|SRE|NOC)(?:$|[^\pL])`)
 	person      = regexp.MustCompile(`^(?:(?:Dr|Mag|DI|Ing|Prof|Dipl|MSc|BSc)\.?(?:-Ing\.?)?\s+)*\p{Lu}[\pL'’.-]*(?:\s+(?:von|van|de|der|zu|da|di))*(?:\s+\p{Lu}[\pL'’.-]*){1,4}(?:,?\s*(?:MSc|BSc|MA|BA|PhD)\.?)*$`)
 	personStart = regexp.MustCompile(`^(?:(?:Dr|Mag|DI|Ing|Prof|Dipl)\.?\s+)*\p{Lu}[\pL'’-]+(?:\s+(?:von|van|de|der|zu|da|di))*(?:\s+\p{Lu}[\pL'’-]+){1,3}(?:\s|$)`)
 	article     = regexp.MustCompile(`(?i)\blit(?:\.|era|t\.)?\s*([a-f])\b|\b6\s*\(1\)\s*\(?([a-f])\)?|\b6\s*\(1\)\([a-f]\)`)
-	markup      = regexp.MustCompile("[*_`]{1,3}")
+	markup      = regexp.MustCompile("[*`]{1,3}|\\b_{1,3}|_{1,3}\\b") // an underscore within a word belongs to it
 	link        = regexp.MustCompile(`\[([^\]]*)\]\((?:mailto:)?([^)\s]*)\)`)
 	comment     = regexp.MustCompile(`^\s*(#|//|;|--|<!--|/\*)+\s?`)
 )
 
-// which label is it?
-func which(s string) (what, duty string) {
-	s = strings.ToLower(strings.TrimFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != ')' }))
-	for _, l := range labels {
-		if l.form.MatchString(s) {
-			return l.what, l.duty
+// which label is it? Without what: none.
+func which(s string) kindOfLabel {
+	text := strings.TrimFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != ')' })
+	s = strings.ToLower(text)
+	for _, list := range [][]kindOfLabel{labels, dated} {
+		for _, l := range list {
+			if l.form.MatchString(s) {
+				l.label = text
+				return l
+			}
 		}
 	}
-	return "", ""
-}
-
-func init() {
-	for i := range labels {
-		labels[i].form = regexp.MustCompile(`^(?:` + labels[i].words + `)(?:\s*\([^)]*\))?$`)
-	}
+	return kindOfLabel{}
 }
 
 // text of a file, line by line, with what each line names.
@@ -186,15 +161,21 @@ type text struct {
 	lines []string // cleaned
 	names [][]*Thing
 	level []int // of headings
+	said  [][]said
+	done  []bool // said is known
 }
 
 func newText(x Index, kind, cleaned string) *text {
 	t := &text{kind: kind, lines: plaintext.Split(cleaned)}
-	t.names, t.level = make([][]*Thing, len(t.lines)), make([]int, len(t.lines))
+	t.names, t.level, t.said, t.done = make([][]*Thing, len(t.lines)), make([]int, len(t.lines)), make([][]said, len(t.lines)), make([]bool, len(t.lines))
 	fenced := false
 	for i, l := range t.lines {
 		if l == plaintext.Gap {
 			continue
+		}
+		if hidden.MatchString(l) {
+			l = unhide(l)
+			t.lines[i] = l
 		}
 		t.names[i] = x.in(l)
 		if plaintext.Fence.MatchString(l) {
@@ -211,91 +192,269 @@ func newText(x Index, kind, cleaned string) *text {
 func Read(x Index, kind, cleaned string, at []*Thing) []Found {
 	t := newText(x, kind, cleaned)
 	var out []Found
-	add := func(line, to int, what string, v Value, things []*Thing) {
+	add := func(line, from, to int, k kindOfLabel, v Value, things []*Thing) {
 		for _, th := range things {
-			f := Found{Thing: th, What: what, Value: v, Line: line + 1, Excerpt: t.excerpt(line, to)}
-			if !slices.ContainsFunc(out, func(o Found) bool { return o.Thing == th && o.What == what && o.Value.Key(what) == v.Key(what) }) {
+			f := Found{Thing: th, What: k.what, Value: v, Line: line + 1, Excerpt: t.excerpt(from, to), weak: k.weak}
+			n := slices.IndexFunc(out, func(o Found) bool { return o.Thing == th && o.What == f.What && o.Value.Key(f.What) == v.Key(f.What) })
+			if n < 0 {
 				out = append(out, f)
+			} else if !f.weak {
+				out[n].weak = false
 			}
 		}
 	}
 	for i := range t.lines {
-		for _, s := range t.says(i) {
-			if things := t.about(i, at); len(things) > 0 {
-				for _, v := range values(s.what, s.duty, s.value) {
-					add(i, s.to, s.what, v, things)
-				}
+		says, dates, phrases := t.says(i), t.dates(i), t.phrases(i)
+		if len(says)+len(dates)+len(phrases) == 0 {
+			continue
+		}
+		things := t.about(i, at)
+		for _, s := range slices.Concat(says, dates, phrases) {
+			for _, v := range values(s.kindOfLabel, s.value) {
+				add(i, i-s.up, s.to, s.kindOfLabel, v, things)
 			}
 		}
 	}
 	for _, r := range t.table() {
-		for _, v := range values(r.what, r.duty, r.value) {
-			add(r.line, r.line, r.what, v, r.things)
+		for _, v := range values(r.kindOfLabel, r.value) {
+			add(r.line, r.line, r.line, r.kindOfLabel, v, r.things)
+		}
+	}
+	if kind == "doc" {
+		for i := range t.lines {
+			if v, ok := t.bare(i); ok {
+				add(i, i, i, kindOfLabel{what: "contact", weak: true}, v, t.about(i, at))
+			}
 		}
 	}
 	if kind != "html" {
 		for _, p := range t.prose() {
-			add(p.from, p.to, "comment", Value{Text: p.text}, p.things)
+			add(p.from, p.from, p.to, kindOfLabel{what: "comment"}, Value{Text: p.text}, p.things)
 		}
 	}
-	return out
+	return latest(settle(out))
 }
 
+const maxWeak = 3 // so many heads and departments say nothing about who it is
+
+// settle drops contacts that only count where nothing better stands, and all
+// of them when they are too many to tell which one is meant.
+func settle(list []Found) []Found {
+	type about struct {
+		kind, duty string
+		id         int64
+	}
+	strong, weak := map[about]bool{}, map[about]int{}
+	of := func(f Found) about { return about{f.Thing.Kind, f.Value.Duty, f.Thing.ID} }
+	for _, f := range list {
+		if f.What == "contact" && f.weak {
+			weak[of(f)]++
+		} else if f.What == "contact" {
+			strong[of(f)] = true
+		}
+	}
+	return slices.DeleteFunc(list, func(f Found) bool { return f.What == "contact" && f.weak && (strong[of(f)] || weak[of(f)] > maxWeak) })
+}
+
+// latest leaves one date of each kind for a thing: the first day it was there
+// and the last day it was changed.
+func latest(list []Found) []Found {
+	return slices.DeleteFunc(slices.Clone(list), func(f Found) bool {
+		if f.What != "created" && f.What != "changed" {
+			return false
+		}
+		day := dayOf(f.Value.Text)
+		return slices.ContainsFunc(list, func(o Found) bool {
+			other := dayOf(o.Value.Text)
+			return *o.Thing.ref() == *f.Thing.ref() && o.What == f.What && (f.What == "created" && other < day || f.What == "changed" && other > day)
+		})
+	})
+}
+
+func (t *Thing) ref() *Ref { return &Ref{Kind: t.Kind, ID: t.ID} }
+
 type said struct {
-	what, duty, value string
-	to                int // last line of the value
+	kindOfLabel
+	value string
+	to    int // last line of the value
+	up    int // so many lines above the label it begins
+}
+
+// denied: what stands before a label turns it around.
+var denied = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:nicht(?: mehr)?|kein[ens]?|früher(?:e[rnms]?)?|ehemals|ehemalige[rnms]?|vormals|vorherige[rnms]?|vorige[rnms]?|bisherige[rnms]?|alte[rnms]?|ex|not|no|no longer|formerly|former|previously|previous|old|past)[ -]+(?:[\pL]+[ -]+)?$`)
+
+const marks = " \t\r#*_>+-"
+
+// isLabel: the line is only a label, its value stands below.
+func isLabel(l string) bool {
+	return len(l) <= 250 && alone.here(strings.TrimLeft(l, marks)) != nil
+}
+
+func hasLabel(l string) bool {
+	return strings.ContainsAny(l, ":=|") && len(label.all(l)) > 0
 }
 
 // says returns the labels of a line with their values.
 func (t *text) says(i int) []said {
+	if !t.done[i] {
+		t.done[i], t.said[i] = true, t.saying(i)
+	}
+	return t.said[i]
+}
+
+func (t *text) saying(i int) []said {
 	l := t.lines[i]
 	if l == plaintext.Gap || strings.Count(l, "|") > 3 { // a row of a table with several columns: see table
 		return nil
 	}
-	if labelLine.MatchString(l) { // the value stands below
-		what, duty := which(l)
-		var value []string
-		j := i + 1
-		for ; j < len(t.lines) && j <= i+8 && t.level[j] == 0; j++ {
-			b := strings.TrimSpace(t.lines[j])
-			if b == "" && len(value) == 0 || plaintext.Underline.MatchString(t.lines[j]) {
-				continue
-			}
-			if b == "" || b == plaintext.Gap || labelLine.MatchString(b) || label.MatchString(b) && !phoneWord.MatchString(b) {
-				break
-			}
-			value = append(value, strings.TrimLeft(b, "-*+#/ \t"))
-		}
-		sep := ", "
-		if what != "contact" {
-			sep = " "
-		}
-		if len(value) == 0 {
-			return nil
-		}
-		return []said{{what, duty, strings.Join(value, sep), j - 1}}
+	if isLabel(l) && len(whoIn(l)) == 0 { // the value stands below
+		return t.below(i)
 	}
-	at := label.FindAllStringIndex(l, -1)
+	var at [][]int
+	if strings.ContainsAny(l, ":=|") {
+		at = label.all(l)
+	}
+	if t.kind != "html" {
+		n := len(l) - len(strings.TrimLeft(l, marks+"/;"))
+		if m := dashed.here(l[n:]); m != nil && (len(at) == 0 || at[0][0] >= n+m[1]) {
+			at = append([][]int{{n, n + m[1]}}, at...)
+		}
+	}
 	var out []said
 	for n, m := range at {
 		end := len(l)
 		if n+1 < len(at) {
 			end = at[n+1][0]
 		}
-		what, duty := which(l[m[0]:m[1]])
-		if value := strings.TrimSpace(l[m[1]:end]); what != "" && value != "" && !strings.HasPrefix(value, "//") {
+		k := which(l[m[0]:m[1]])
+		if value := strings.TrimSpace(l[m[1]:end]); k.what != "" && value != "" && !strings.HasPrefix(value, "//") && !denied.MatchString(l[:m[0]]+" ") {
 			to := i
-			if what == "contact" && n == len(at)-1 {
-				value, to = t.reach(i, value)
+			if n == len(at)-1 {
+				switch k.what {
+				case "contact":
+					value, to = t.reach(i, value)
+				case "comment", "purpose":
+					value, to = t.goesOn(i, value, k.what)
+				}
 			}
-			out = append(out, said{what, duty, value, to})
+			out = append(out, said{k, value, to, 0})
 		}
 	}
 	return out
 }
 
+// below reads the value under a line that is only a label.
+func (t *text) below(i int) []said {
+	k := which(t.lines[i])
+	if k.what == "" || t.kind == "html" && k.what == "contact" && (!k.weak || t.level[i] > 0) && t.many(i) {
+		return nil
+	}
+	if t.kind == "html" && k.weak { // on a card with a photo the name often stands above
+		above, under := t.next(i, -1), t.next(i, 1)
+		if above >= 0 && isPerson(strings.TrimSpace(t.lines[above])) && t.level[i] == 0 {
+			if under >= 0 && isPerson(strings.TrimSpace(t.lines[under])) {
+				return nil // one of them, but which?
+			}
+			value, to := t.reach(i, strings.TrimSpace(t.lines[above]))
+			return []said{{k, value, to, i - above}}
+		}
+	}
+	var value []string
+	j := i + 1
+	for ; j < len(t.lines) && j <= i+8 && t.level[j] == 0; j++ {
+		b := strings.TrimSpace(t.lines[j])
+		if b == "" && len(value) == 0 || plaintext.Underline.MatchString(t.lines[j]) {
+			continue
+		}
+		if b == "" || b == plaintext.Gap || isLabel(b) || hasLabel(b) && !phoneWord.MatchString(b) {
+			break
+		}
+		value = append(value, strings.TrimLeft(b, "-*+#/ \t"))
+	}
+	if len(value) == 0 || k.unit && !isUnit(value[0]) { // below "Team" stand people, not its name
+		return nil
+	}
+	if k.what != "contact" {
+		return []said{{k, strings.Join(value, " "), j - 1, 0}}
+	}
+	all, to := strings.Join(value, ", "), j-1
+	if t.kind == "html" {
+		all, to = t.reach(to, all)
+	}
+	return []said{{k, all, to, 0}}
+}
+
+// next is the nearest line with text above or below, or -1.
+func (t *text) next(i, step int) int {
+	for j := i + step; j >= 0 && j < len(t.lines); j += step {
+		if strings.TrimSpace(t.lines[j]) != "" {
+			return j
+		}
+	}
+	return -1
+}
+
+const maxPeople = 3 // addresses of people below one heading: a list of staff
+
+// many: below this line stand the addresses of so many people that none of
+// them can be meant.
+func (t *text) many(i int) bool {
+	var people []string
+	for j := i + 1; j < len(t.lines) && (t.level[i] == 0 || t.level[j] == 0 || t.level[j] > t.level[i]); j++ {
+		for _, m := range email.FindAllString(strings.ToLower(t.lines[j]), -1) {
+			if mailbox(m) == "" && !slices.Contains(people, m) {
+				people = append(people, m)
+			}
+		}
+	}
+	return len(people) >= maxPeople
+}
+
+var folded = regexp.MustCompile(`^[>|][+-]?$`)
+
+// goesOn adds the lines a comment or a purpose is continued on.
+func (t *text) goesOn(i int, value, what string) (string, int) {
+	to := i
+	if t.kind == "config" && folded.MatchString(value) { // YAML: the text stands below, indented further
+		var body []string
+		for j := i + 1; j < len(t.lines) && j <= i+20 && strings.TrimSpace(t.lines[j]) != "" && plaintext.Indent(t.lines[j]) > plaintext.Indent(t.lines[i]); j++ {
+			if l := strings.TrimSpace(t.lines[j]); l != plaintext.Gap {
+				body, to = append(body, l), j
+			}
+		}
+		return strings.Join(body, " "), to
+	}
+	if letters(value) == 0 {
+		return value, to
+	}
+	mark := func(j int) string { return strings.TrimSpace(comment.FindString(t.lines[j])) }
+	for j := i + 1; j < len(t.lines) && j <= i+20 && t.level[j] == 0; j++ {
+		l := strings.TrimSpace(t.lines[j])
+		if t.kind == "config" {
+			if mark(i) == "" || mark(j) != mark(i) {
+				break
+			}
+			l = strings.TrimSpace(t.lines[j][len(comment.FindString(t.lines[j])):])
+		}
+		first, _ := utf8.DecodeRuneInString(l)
+		if l == "" || l == plaintext.Gap || strings.Contains(l, "|") || !unicode.IsLetter(first) && !unicode.IsDigit(first) && !strings.ContainsRune("(„\"", first) || plaintext.Indent(t.lines[j]) < plaintext.Indent(t.lines[i]) ||
+			hasLabel(l) || isLabel(l) || otherLine.MatchString(l) || what == "purpose" && !unicode.IsLower(first) {
+			break
+		}
+		value, to = value+" "+l, j
+	}
+	return value, to
+}
+
+// read: rules make something of the labels of this line. Comments and dates
+// may say more than the rules understand, so they do not count.
+func (t *text) read(i int) bool {
+	return slices.ContainsFunc(t.says(i), func(s said) bool { return s.what != "comment" && len(values(s.kindOfLabel, s.value)) > 0 })
+}
+
 var (
 	reachLine = regexp.MustCompile(`(?i)^[\s*_+#/>-]*(?:tel(?:efon)?|phone|mobil(?:e|telefon)?|handy|e-?mail|mail)\b`)
+	onlyMail  = regexp.MustCompile(`^` + email.String() + `$`)
 	otherLine = regexp.MustCompile(`^[\s*_+#/>-]*\pL[\pL\pN ()./&-]{1,40}:`)
 	register  = regexp.MustCompile(`(?i)^\W*(?:fax|uid|ust|umsatzsteuer|steuernummer|firmenbuch|fn\b|zvr|hrb|handelsregister|register|vat|company|sitz|adresse|anschrift|address|rechtsform|gerichtsstand|behörde|aufsicht|kammer|web(?:site|seite)?\b|internet|www)`)
 )
@@ -309,13 +468,13 @@ func (t *text) reach(i int, value string) (string, int) {
 	to := i
 	for j := i + 1; j < len(t.lines) && j <= i+maxReach && t.level[j] == 0; j++ {
 		l := strings.TrimSpace(t.lines[j])
-		if reachLine.MatchString(l) && plaintext.Indent(t.lines[j]) >= plaintext.Indent(t.lines[i]) {
+		if (reachLine.MatchString(l) || t.kind == "html" && onlyMail.MatchString(l)) && plaintext.Indent(t.lines[j]) >= plaintext.Indent(t.lines[i]) {
 			if email.MatchString(l) && !email.MatchString(value) || phone.MatchString(l) && !phone.MatchString(value) {
 				value, to = value+", "+l, j
 			}
 			continue
 		}
-		if t.kind != "html" || l == plaintext.Gap || labelLine.MatchString(l) || otherLine.MatchString(l) && !register.MatchString(l) {
+		if t.kind != "html" || l == plaintext.Gap || isPerson(l) || isLabel(l) || otherLine.MatchString(l) && !register.MatchString(l) {
 			break
 		}
 	}
@@ -421,8 +580,7 @@ func (t *text) table() []cell {
 		c := cells(l)
 		if head == nil {
 			for _, x := range c {
-				what, duty := which(markup.ReplaceAllString(x, ""))
-				head = append(head, said{what: what, duty: duty})
+				head = append(head, said{kindOfLabel: which(markup.ReplaceAllString(x, "")), value: plain(x)})
 			}
 			continue
 		}
@@ -431,7 +589,10 @@ func (t *text) table() []cell {
 		}
 		for n, x := range c {
 			if n < len(head) && head[n].what != "" && x != "" {
-				out = append(out, cell{said{head[n].what, head[n].duty, x, i}, i, few(t.names[i])})
+				if head[n].what == "created" || head[n].what == "changed" { // the date alone does not say what it is
+					x = head[n].value + ": " + plain(x)
+				}
+				out = append(out, cell{said{head[n].kindOfLabel, x, i, 0}, i, few(t.names[i])})
 			}
 		}
 	}
@@ -458,11 +619,16 @@ func (t *text) prose() []prose {
 		i = to
 		var body []string
 		var named [][]*Thing
-		letters := 0
+		letters, skip := 0, -1
 		for j := from; j <= to; j++ {
 			l := t.lines[j]
 			if len(t.names[j]) > 0 {
 				named = append(named, t.names[j])
+			}
+			for _, s := range t.says(j) {
+				if s.what == "comment" || s.what == "purpose" { // with the lines it goes on
+					skip = max(skip, s.to)
+				}
 			}
 			if t.kind == "config" {
 				m := comment.FindString(l)
@@ -471,7 +637,7 @@ func (t *text) prose() []prose {
 				}
 				l = l[len(m):]
 			}
-			if l == plaintext.Gap || strings.Count(l, "|") > 1 || len(t.says(j)) > 0 || plaintext.Fence.MatchString(l) {
+			if l == plaintext.Gap || strings.Count(l, "|") > 1 || len(t.says(j)) > 0 || j <= skip || plaintext.Fence.MatchString(l) {
 				continue
 			}
 			rest := name.ReplaceAllStringFunc(l, func(w string) string {
@@ -538,6 +704,9 @@ func plain(s string) string {
 }
 
 func unmarked(s string) string {
+	if !strings.ContainsAny(s, "*_`[") && !strings.Contains(s, "-->") {
+		return strings.TrimSpace(s)
+	}
 	s = link.ReplaceAllStringFunc(s, func(m string) string {
 		p := link.FindStringSubmatch(m)
 		if email.MatchString(p[2]) && !strings.Contains(p[1], p[2]) {
@@ -551,14 +720,27 @@ func unmarked(s string) string {
 var nothing = regexp.MustCompile(`(?i)^(\W*|n/?a|tbd|todo|unbekannt|unknown|offen|\?+|siehe .*|see .*|null|~|true|false)$`)
 
 // values reads a value: several people may stand in one line.
-func values(what, duty, s string) []Value {
+func values(k kindOfLabel, s string) []Value {
 	s = plain(s)
 	if nothing.MatchString(s) || strings.Contains(s, plaintext.Gap) {
 		return nil
 	}
-	switch what {
+	switch k.what {
 	case "contact":
-		return contacts(duty, s)
+		return contacts(k, s)
+	case "created", "changed":
+		if dayOf(s) == "" {
+			return nil
+		}
+		return []Value{{Text: cut(s, 200)}}
+	case "comment":
+		if len(strings.Fields(s)) < 2 || letters(s) < 8 {
+			return nil
+		}
+	case "purpose":
+		if letters(s) < 3 {
+			return nil
+		}
 	case "legal":
 		if l := legal(s); len(l) > 0 {
 			return []Value{{Legal: l}}
@@ -568,6 +750,9 @@ func values(what, duty, s string) []Value {
 		if first := strings.ToLower(strings.Fields(s)[0]); slices.Contains([]string{"nein", "keine", "keiner", "no", "none"}, first) { // says a person, not a text
 			return nil
 		}
+		if k.what == "processor" && !looksNamed(s) { // "provider = aws" in a configuration
+			return nil
+		}
 		return []Value{{Name: cut(s, 200)}}
 	case "retention", "subjects":
 		return []Value{{Text: cut(s, 500)}}
@@ -575,14 +760,39 @@ func values(what, duty, s string) []Value {
 	return []Value{{Text: cut(s, 1500)}}
 }
 
-func contacts(duty, s string) []Value {
-	parts := regexp.MustCompile(`\s*(?:;|\s/\s|\s&\s|\s+und\s+|\s+and\s+)\s*`).Split(s, -1)
+func letters(s string) int {
+	n := 0
+	for _, r := range s {
+		if unicode.IsLetter(r) {
+			n++
+		}
+	}
+	return n
+}
+
+// noName: words that begin with a capital letter and are not part of a name.
+var noName = regexp.MustCompile(`(?i)(?:^|[\s-])(?:montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|januar|jänner|februar|märz|april|juni|juli|august|september|oktober|november|dezember|january|february|march|june|july|october|december|` +
+	`jede[rnms]?|every|each|täglich|daily|wöchentlich|weekly|monatlich|monthly|jährlich|yearly|uhr|siehe|see|kein[er]?|none|nur|only|nach|after|bei|bitte|please|noch|alle|all|everyone|intern|extern|internal|external|unbekannt|unknown|the|this|our|your|unser[e]?|ihr[e]?|diese[rs]?|` +
+	`linux|debian|ubuntu|windows|centos|rocky|alma|suse|fedora|freebsd|macos|server|apache|nginx|tomcat|java|php|python|mysql|mariadb|postgresql|oracle|docker|kubernetes|ansible|puppet|terraform|vmware|proxmox|wordpress|typo3|drupal|joomla|red hat|cloud|online|shop|seite|webseite|website|homepage|startseite|home|page|` +
+	`telefon|telephone|phone|adresse|address|kontakt|contact|formular|form|impressum|datenschutz|privacy|öffnungszeiten|straße|gasse|platz|street|road|avenue)(?:$|[\s,.-])`)
+
+func isPerson(s string) bool { return person.MatchString(s) && !noName.MatchString(s) }
+
+var turned = regexp.MustCompile(`^(\p{Lu}[\pL'’-]+),\s*((?:\p{Lu}[\pL'’-]+\s?){1,2})(?:$|[,<(;])`) // "Muster, Max"
+
+var several = regexp.MustCompile(`\s*(?:;|\s/\s|\s&\s|\s+und\s+|\s+and\s+)\s*`)
+
+func contacts(k kindOfLabel, s string) []Value {
+	parts := several.Split(s, -1)
 	if n := len(email.FindAllString(s, -1)); n > 1 && len(parts) == 1 {
 		parts = strings.Split(s, ",")
 	}
+	if m := turned.FindStringSubmatch(s); m != nil && !unit.MatchString(m[0]) && isPerson(strings.TrimSpace(m[2])+" "+m[1]) {
+		parts = []string{strings.TrimSpace(m[2]) + " " + m[1] + ", " + s[len(m[0]):]}
+	}
 	var out []Value
 	for _, p := range parts {
-		v := Value{Duty: duty, Email: strings.ToLower(email.FindString(p))}
+		v := Value{Duty: k.duty, Email: strings.ToLower(email.FindString(p))}
 		rest := strings.Replace(p, email.FindString(p), "", 1)
 		if v.Phone = strings.TrimSpace(phone.FindString(rest)); v.Phone != "" {
 			rest = strings.Replace(rest, v.Phone, "", 1)
@@ -590,11 +800,11 @@ func contacts(duty, s string) []Value {
 		rest = phoneWord.ReplaceAllString(rest, "")
 		for _, x := range strings.FieldsFunc(rest, func(r rune) bool { return strings.ContainsRune(",()<>[]|", r) }) {
 			x = strings.Join(strings.Fields(strings.Trim(x, " .:-–")), " ")
-			if person.MatchString(x) || unit.MatchString(x) && len(x) <= 100 {
-				v.Name, v.Unit = x, unit.MatchString(x)
+			if isUnit(x) || isPerson(x) {
+				v.Name, v.Unit = x, isUnit(x)
 				break
 			}
-			if n := strings.TrimSpace(personStart.FindString(x)); n != "" && v.Email != "" { // "Eva Beispiel write a mail": the address says that it is somebody
+			if n := strings.TrimSpace(personStart.FindString(x)); n != "" && v.Email != "" && isPerson(n) { // "Eva Beispiel write a mail": the address says that it is somebody
 				v.Name = n
 				break
 			}
@@ -607,7 +817,15 @@ func contacts(duty, s string) []Value {
 		}
 		out = append(out, v)
 	}
+	if word := cut(s, 80); len(out) == 0 && k.unit && !strings.ContainsAny(k.label, " (") && looksNamed(word) && letters(word) > 2 && !noName.MatchString(word) && !strings.ContainsAny(word, ".,:;/") { // "Abteilung: Einkauf"
+		first, size := utf8.DecodeRuneInString(k.label)
+		out = append(out, Value{Duty: k.duty, Name: string(unicode.ToUpper(first)) + k.label[size:] + " " + word, Unit: true})
+	}
 	return out
+}
+
+func isUnit(s string) bool {
+	return unit.MatchString(s) && len(s) <= 100 && len(strings.Fields(s)) <= 9
 }
 
 func legal(s string) []string {

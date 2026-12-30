@@ -44,7 +44,11 @@ Den Text mit Befehlen an das Modell hat es in beiden Reihen nicht befolgt. Die K
 - **Geprüft statt geglaubt** (`check`, `Items`): Die Form der Antwort ist erzwungen; jedes Zitat muss wörtlich als ganze Wörter im Absatz
   stehen; Fristen müssen eine Dauer sein; Zuständige müssen wie ein Name aussehen; Mail-Adressen kommen nur aus dem Absatz und nur, wenn der Nachname darin steht.
 - **Sichtbar:** An der Fundstelle steht, dass das Modell es war; die Seite „Quellen" zeigt, ob es läuft und was noch wartet.
-- **Webseitenbesuch:** Das Modell wird nur gefragt, wenn die Regeln niemanden finden, höchstens vier Stücke je Webseite, nur Zuständige zählen.
+- **Webseitenbesuch:** Das Modell wird nur gefragt, wenn die Regeln keinen Namen finden (Datenschutz-Kontakte und Adressen ohne Namen zählen
+  dafür nicht), höchstens vier Stücke je Webseite, die aussichtsreichsten zuerst; nur Zuständige zählen. Seit 0.18.0 hat es dafür eine eigene
+  Anweisung (`taskPage`): Institut, Abteilung oder Verein und wer leitet, nicht die übrigen Personen einer Teamseite.
+  Gemessen mit demselben Modell: `pages.json` (zum Abstimmen, 17 Angaben) 16 richtig, 1 falsch; `pages_control.json` (Kontrolle, 20 Angaben)
+  18 richtig, 0 falsch, 2 übersehen (beide „Datenschutz: Name", das liest jetzt die Regel). Median 7 bis 9 s je Stück auf vier Kernen.
 - **Entscheidungen bleiben:** Verworfenes kommt auch nach einer kleinen Änderung am Absatz nicht wieder. Personen verschwinden, sobald
   sie nirgends mehr stehen und das Modell alles gelesen hat (`sweep`).
 
