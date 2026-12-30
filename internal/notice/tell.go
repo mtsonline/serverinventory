@@ -74,12 +74,32 @@ func (s *Settings) channels(a pgx.NamedArgs) pgx.NamedArgs {
 
 const chosen = ` JOIN unnest(@app::bool[], @push::bool[], @mail::text[]) WITH ORDINALITY c(app, push, mail, level) ON c.level=x.level AND (c.app OR c.push OR c.mail <> 'off')`
 
+const events = ` FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id `
+
+// news are the events worth a message, and highest is the level that decides
+// who hears of them: at the end of a warning the highest it had, after
+// waiting for the end of a maintenance the one it has now.
+const (
+	news    = `e.id = ANY(@events) AND e.kind IN ('raised', 'higher', 'more', 'unmuted', 'resolved') AND NOT e.silent`
+	highest = ` CROSS JOIN LATERAL (SELECT CASE WHEN e.kind='resolved' THEN (SELECT max(o.level) FROM warning_events o WHERE o.warning_id=w.id) WHEN e.held THEN least(e.level, w.level) ELSE e.level END AS level) x`
+)
+
 // Tell turns what happened to warnings into notices for everybody who may
-// see the warning. A lower level is no news; the end of a warning is, for
-// those who were told about its highest level.
+// see the warning, and for contacts that get mails. A lower level is no
+// news; the end of a warning is, for those who were told about its highest
+// level. While a maintenance is on, all of this waits.
 func (s *Service) Tell(ctx context.Context) error {
+	windows, err := warn.Running(ctx, s.Pool)
+	if err != nil {
+		return err
+	}
+	if len(windows) > 0 {
+		if _, err := s.Pool.Exec(ctx, `UPDATE warning_events SET held=true WHERE id IN (SELECT e.id`+events+`WHERE e.told_at IS NULL AND NOT e.held AND `+warn.Held+`)`, pgx.NamedArgs{"windows": windows}); err != nil {
+			return err
+		}
+	}
 	var due bool
-	if err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM warning_events WHERE told_at IS NULL AND at < now() - $1::interval)`, together).Scan(&due); err != nil || !due {
+	if err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1`+events+`WHERE e.told_at IS NULL AND e.at < now() - @together::interval AND NOT `+warn.Held+`)`, pgx.NamedArgs{"together": together, "windows": windows}).Scan(&due); err != nil || !due {
 		return err
 	}
 	people, err := s.people(ctx)
@@ -87,12 +107,15 @@ func (s *Service) Tell(ctx context.Context) error {
 		return err
 	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id FROM warning_events WHERE told_at IS NULL ORDER BY id LIMIT 5000 FOR UPDATE SKIP LOCKED`)
+		rows, err := tx.Query(ctx, `SELECT e.id`+events+`WHERE e.told_at IS NULL AND NOT `+warn.Held+` ORDER BY e.id LIMIT 5000 FOR UPDATE OF e SKIP LOCKED`, pgx.NamedArgs{"windows": windows})
 		if err != nil {
 			return err
 		}
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 		if err != nil || len(ids) == 0 {
+			return err
+		}
+		if err := afterMaintenance(ctx, tx, ids); err != nil {
 			return err
 		}
 		for _, p := range people {
@@ -105,19 +128,41 @@ func (s *Service) Tell(ctx context.Context) error {
 			}
 			own := ""
 			if set.OnlyMine {
-				own = ` AND (` + inventory.Responsible + ` OR ` + inventory.ResponsibleItem + `)`
+				own = ` AND ` + inventory.Responsible
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO notices (user_id, event_id, level, app, push, mail)
-				SELECT @person, e.id, x.level, c.app, c.push, c.mail FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id
-				CROSS JOIN LATERAL (SELECT CASE WHEN e.kind='resolved' THEN (SELECT max(o.level) FROM warning_events o WHERE o.warning_id=w.id) ELSE e.level END AS level) x`+chosen+`
-				WHERE e.id = ANY(@events) AND e.kind IN ('raised', 'higher', 'more', 'unmuted', 'resolved') AND NOT e.silent AND `+warn.Seeable(p)+own+`
+				SELECT @person, e.id, x.level, c.app, c.push, c.mail`+events+highest+chosen+`
+				WHERE `+news+` AND `+warn.Seeable(p)+own+`
 				ORDER BY e.id ON CONFLICT DO NOTHING`, mine(p, set.channels(pgx.NamedArgs{"events": ids}))); err != nil {
 				return err
 			}
 		}
+		if err := tellContacts(ctx, tx, people, ids); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `UPDATE warning_events SET told_at=now() WHERE id = ANY($1)`, ids)
 		return err
 	})
+}
+
+// afterMaintenance silences what is no news any more once a maintenance is
+// over: warnings that came and went meanwhile, and all steps but the last of
+// those that are still open.
+func afterMaintenance(ctx context.Context, tx pgx.Tx, ids []int64) error {
+	_, err := tx.Exec(ctx, `WITH held AS (
+			SELECT e.warning_id, max(e.id) FILTER (WHERE e.kind IN ('raised', 'higher')) AS step, max(e.id) FILTER (WHERE e.kind='more') AS more
+			FROM warning_events e WHERE e.id = ANY($1) AND e.held AND NOT e.silent GROUP BY e.warning_id),
+		told AS (
+			SELECT o.warning_id, max(o.level) AS level FROM warning_events o JOIN held USING (warning_id)
+			WHERE o.told_at IS NOT NULL AND NOT o.silent AND o.kind IN ('raised', 'higher', 'more', 'unmuted') GROUP BY o.warning_id)
+		UPDATE warning_events e SET silent=true FROM held JOIN warnings w ON w.id=held.warning_id LEFT JOIN told ON told.warning_id=held.warning_id
+		WHERE e.warning_id=held.warning_id AND e.id = ANY($1) AND e.held AND CASE
+			WHEN e.kind='resolved' THEN told.level IS NULL
+			WHEN w.resolved_at IS NOT NULL OR w.muted_until > now() THEN true
+			WHEN e.kind IN ('raised', 'higher') THEN e.id < held.step OR told.level >= least(e.level, w.level)
+			WHEN e.kind='more' THEN e.id < held.more OR told.level IS NULL AND held.step IS NOT NULL
+			ELSE false END`, ids)
+	return err
 }
 
 // watch tells those who look after the connections that the collector
@@ -199,7 +244,11 @@ func (s *Service) Send(ctx context.Context) error {
 			slog.Error("notices", "person", id, "err", err) // the others still get theirs
 		}
 	}
-	if sent && s.Wake != nil {
+	ok, err := s.sendContacts(ctx)
+	if err != nil {
+		return err
+	}
+	if (sent || ok) && s.Wake != nil {
 		s.Wake()
 	}
 	return ctx.Err()
@@ -213,6 +262,15 @@ func lastDigest(now time.Time, hour int, zone string) time.Time {
 		at = time.Date(l.Year(), l.Month(), l.Day()-1, hour, 0, 0, 0, l.Location())
 	}
 	return at
+}
+
+// due: something of this level may go out again after the last time.
+func due(now time.Time, level int, last *time.Time) bool {
+	wait := pause
+	if level == warn.Critical {
+		wait = pauseCritical
+	}
+	return level > 0 && (last == nil || now.Sub(*last) >= wait)
 }
 
 func (s *Service) sendTo(ctx context.Context, tx pgx.Tx, p *auth.Principal) (sent bool, err error) {
@@ -234,14 +292,7 @@ func (s *Service) sendTo(ctx context.Context, tx pgx.Tx, p *auth.Principal) (sen
 		p.UserID).Scan(&push3, &mail3, &first); err != nil {
 		return false, err
 	}
-	due := func(level int, last *time.Time) bool {
-		wait := pause
-		if level == warn.Critical {
-			wait = pauseCritical
-		}
-		return level > 0 && (last == nil || now.Sub(*last) >= wait)
-	}
-	if due(push3, pushed) {
+	if due(now, push3, pushed) {
 		b, err := s.pending(ctx, tx, p, `n.push`)
 		if err != nil {
 			return false, err
@@ -256,7 +307,7 @@ func (s *Service) sendTo(ctx context.Context, tx pgx.Tx, p *auth.Principal) (sen
 			return false, err
 		}
 	}
-	if due(mail3, mailed) {
+	if due(now, mail3, mailed) {
 		ok, err := s.byMail(ctx, tx, p, "warnings", mailNow)
 		if err != nil {
 			return false, err

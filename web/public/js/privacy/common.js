@@ -1,10 +1,10 @@
 // Data protection: rights, words and the dialog to enter it, shared by the overview and the pages of the inventory.
-import { h, field, announce, dialog } from '../dom.js?v=0.24.0';
-import { get, post } from '../api.js?v=0.24.0';
-import { t, fmtDate } from '../i18n.js?v=0.24.0';
-import { app, state } from '../state.js?v=0.24.0';
-import { errBox, formError } from '../ui.js?v=0.24.0';
-import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.24.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.25.0';
+import { get, post } from '../api.js?v=0.25.0';
+import { t, fmtDate } from '../i18n.js?v=0.25.0';
+import { app, state } from '../state.js?v=0.25.0';
+import { errBox, formError } from '../ui.js?v=0.25.0';
+import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.25.0';
 
 const VIEW = 'privacy.view', EDIT = 'privacy.edit';
 export const KINDS = ['sites', 'apps', 'containers', 'hosts'];

@@ -58,6 +58,14 @@ var Kinds = []Kind{
 		"de": {"{{site}}, Tagesübersicht: {{title}}", "Hallo,\n\nseit der letzten Übersicht:\n\n{{list}}\n\nAnsehen: {{link}}\n\nOffene Warnungen: {{open}}.\n\nWelche Meldungen du bekommst, stellst du in der App im Profil unter „Mitteilungen“ ein.\n"},
 		"en": {"{{site}}, daily summary: {{title}}", "Hello,\n\nsince the last summary:\n\n{{list}}\n\nHave a look: {{link}}\n\nOpen warnings: {{open}}.\n\nYou choose in the app which messages you get: in the profile, under \"Notifications\".\n"},
 	}},
+	{Key: "duty_ask", Vars: []string{"contact", "level", "expires", "link"}, Default: map[string]Text{
+		"de": {"{{site}}: Warnungen per Mail an {{email}}?", "Hallo,\n\n{{contact}} ist bei {{site}} als zuständig eingetragen, mit der Adresse {{email}}. Dorthin sollen in Zukunft Warnungen zu den Servern und Webseiten kommen, ab der Stufe {{level}}.\n\nDas beginnt erst, wenn du auf dieser Seite zustimmst:\n\n{{link}}\n\nDort kannst du es auch ablehnen. Der Link gilt bis {{expires}}. Du brauchst dafür kein Konto. Wenn du nichts tust, kommt nichts.\n"},
+		"en": {"{{site}}: warnings by mail to {{email}}?", "Hello,\n\n{{contact}} is entered at {{site}} as responsible, with the address {{email}}. Warnings about the servers and websites are to be sent there from now on, starting at the level {{level}}.\n\nThis only begins once you agree on this page:\n\n{{link}}\n\nYou can decline there as well. The link works until {{expires}}. You need no account for it. If you do nothing, nothing will come.\n"},
+	}},
+	{Key: "duty", Vars: []string{"contact", "title", "list", "link"}, Default: map[string]Text{
+		"de": {"{{site}}: {{title}}", "Hallo,\n\n{{list}}\n\nDu bekommst diese Mail, weil {{contact}} bei {{site}} als zuständig eingetragen ist und zugestimmt hat. Hier bestellst du sie ab, ein Konto brauchst du dafür nicht:\n\n{{link}}\n"},
+		"en": {"{{site}}: {{title}}", "Hello,\n\n{{list}}\n\nYou get this mail because {{contact}} is entered at {{site}} as responsible and has agreed. Here you unsubscribe, you need no account for it:\n\n{{link}}\n"},
+	}},
 	{Key: "report", Vars: []string{"title", "count", "list", "time", "link"}, Default: map[string]Text{
 		"de": {"{{site}}: {{title}} ({{count}})", "Hallo,\n\n„{{title}}“, Stand {{time}}. Einträge: {{count}}.\n\n{{list}}\n\nIn der App ansehen: {{link}}\n\nWann dieser Bericht kommt, stellst du in der App unter „Berichte“ ein.\n"},
 		"en": {"{{site}}: {{title}} ({{count}})", "Hello,\n\n“{{title}}” as of {{time}}. Entries: {{count}}.\n\n{{list}}\n\nHave a look in the app: {{link}}\n\nYou choose in the app when this report comes: under “Reports”.\n"},

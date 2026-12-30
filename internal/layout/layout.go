@@ -45,7 +45,7 @@ var (
 )
 
 // Pages are the pages of the menu that can be left out of it.
-var Pages = []string{"search", "notices", "warnings", "history", "hosts", "sites", "apps", "containers", "updates", "changes", "calendar", "folders", "doors", "backups", "privacy", "register", "suggestions", "networks", "lists", "contacts", "found", "connections", "helpers", "outposts", "hostkeys", "sources"}
+var Pages = []string{"search", "notices", "warnings", "maintenance", "history", "hosts", "sites", "apps", "containers", "updates", "changes", "calendar", "folders", "doors", "backups", "privacy", "register", "suggestions", "networks", "lists", "contacts", "found", "connections", "helpers", "outposts", "hostkeys", "sources"}
 
 // Supplied is a view that comes with the app; its name is the text view.std_<key>.
 type Supplied struct {

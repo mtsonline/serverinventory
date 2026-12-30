@@ -1,9 +1,9 @@
 // Shared by the pages of the inventory: rights, links, tags, editing in rows.
-import { h, field, announce } from '../dom.js?v=0.24.0';
-import { t } from '../i18n.js?v=0.24.0';
-import { state } from '../state.js?v=0.24.0';
+import { h, field, announce } from '../dom.js?v=0.25.0';
+import { t } from '../i18n.js?v=0.25.0';
+import { state } from '../state.js?v=0.25.0';
 
-export const VIEW = 'inventory.view', EDIT = 'inventory.edit', CONTACTS = 'inventory.contacts.read', CONTACTS_EDIT = 'inventory.contacts.edit';
+export const VIEW = 'inventory.view', EDIT = 'inventory.edit', CONTACTS = 'inventory.contacts.read', CONTACTS_EDIT = 'inventory.contacts.edit', CONTACT_MAIL = 'warnings.duty';
 
 /** The person has the permission for everything. who: somebody else, when an admin looks at what they see. */
 export const can = (perm, who = state) => who.perms.includes(perm);

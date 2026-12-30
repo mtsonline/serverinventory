@@ -31,6 +31,7 @@ type MyData struct {
 	Reports        []map[string]any `json:"reports"`  // by mail
 	Notices        []map[string]any `json:"notices"`  // newest 10000
 	Comments       []map[string]any `json:"comments"` // written or changed by the person
+	Contacts       []map[string]any `json:"contacts"` // entries as responsible with the person's mail address
 	Activity       []map[string]any `json:"activity"` // own changes from the audit log (newest 10000)
 }
 
@@ -92,6 +93,11 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 			FROM comments c LEFT JOIN hosts h ON h.id=c.host_id LEFT JOIN host_lists l ON l.id=c.list_id LEFT JOIN networks n ON n.id=c.network_id
 			LEFT JOIN sites s ON s.id=c.site_id LEFT JOIN apps a ON a.id=c.app_id LEFT JOIN containers k ON k.id=c.container_id
 			WHERE c.author_id=$1 OR c.edited_by=$1 ORDER BY c.id`},
+		{&d.Contacts, `SELECT c.kind, c.name, c.email, c.phone, c.note, c.created_at, c.updated_at, c.mail_level, c.mail_state, c.mail_since, c.mailed_at,
+			(SELECT coalesce(jsonb_agg(jsonb_build_object('duty', d.duty, 'object', coalesce(h.name::text, l.name, n.name, s.name, a.name, k.name)) ORDER BY d.id), '[]') FROM duties d
+				LEFT JOIN hosts h ON h.id=d.host_id LEFT JOIN host_lists l ON l.id=d.list_id LEFT JOIN networks n ON n.id=d.network_id
+				LEFT JOIN sites s ON s.id=d.site_id LEFT JOIN apps a ON a.id=d.app_id LEFT JOIN containers k ON k.id=d.container_id WHERE d.contact_id=c.id) AS responsible_for
+			FROM contacts c JOIN users u ON lower(u.email)=lower(c.email) WHERE u.id=$1 AND c.email <> '' ORDER BY c.id`},
 		{&d.NoticeSettings, `SELECT l.level, l.app, l.push, l.mail FROM notice_levels l WHERE l.user_id=$1 ORDER BY l.level`},
 		{&d.NoticeTimes, `SELECT only_mine, digest_hour, pushed_at, mailed_at FROM notice_people WHERE user_id=$1`},
 		{&d.Views, `SELECT name, kind, query, shared, created_at, updated_at FROM views WHERE owner_id=$1 ORDER BY id`},

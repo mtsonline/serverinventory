@@ -251,10 +251,19 @@ func (s *Service) Mark(ctx context.Context, p *auth.Principal, in Marking) error
 }
 
 // Purge removes what has been done, or what was never meant for the list,
-// after 90 days. The history of the warnings stays.
+// after 90 days. The history of the warnings stays. What a contact was told
+// stays until 90 days after the end of the warning, or its end would not be told.
 func (s *Service) Purge(ctx context.Context) error {
-	_, err := s.Pool.Exec(ctx, `DELETE FROM notices WHERE NOT push AND mail='off' AND (done_at < now() - interval '90 days' OR NOT app AND at < now() - interval '90 days')`)
-	return err
+	for _, sql := range []string{
+		`DELETE FROM notices WHERE NOT push AND mail='off' AND (done_at < now() - interval '90 days' OR NOT app AND at < now() - interval '90 days')`,
+		`DELETE FROM contact_notices n USING warning_events e, warnings w WHERE e.id=n.event_id AND w.id=e.warning_id AND n.sent_at < now() - interval '90 days' AND w.resolved_at < now() - interval '90 days'`,
+		`DELETE FROM contact_links WHERE expires_at < now()`,
+	} {
+		if _, err := s.Pool.Exec(ctx, sql); err != nil {
+			return err
+		}
+	}
+	return warn.PurgeWindows(ctx, s.Pool)
 }
 
 // Run tells people until ctx ends.

@@ -1,7 +1,7 @@
 // Shared by the pages about backups: rights and states.
-import { h } from '../dom.js?v=0.24.0';
-import { t } from '../i18n.js?v=0.24.0';
-import { canSomewhere } from '../inventory/common.js?v=0.24.0';
+import { h } from '../dom.js?v=0.25.0';
+import { t } from '../i18n.js?v=0.25.0';
+import { canSomewhere } from '../inventory/common.js?v=0.25.0';
 
 export const SEE_BACKUPS = 'backups.view', EDIT_BACKUPS = 'backups.edit';
 export const seesBackups = (who) => canSomewhere(SEE_BACKUPS, who);

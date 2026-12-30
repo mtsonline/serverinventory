@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { loginByCommand, checkA11y, menu, sql, track, writeRequests } from './helpers.js';
+import { loginByCommand, checkA11y, mailLink, menu, sql, track, writeRequests } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(({ context }) => { track(context); });
@@ -428,6 +428,103 @@ test('messages: read, done, and how they come', async ({ page }) => {
   await expect(soft.getByLabel('Per Mail')).toHaveValue('daily');
   await expect(box.getByLabel('Uhrzeit der Tagesübersicht')).toHaveValue('6');
   await expect(box.getByLabel('Nur für das, wofür ich zuständig bin')).toBeChecked();
+});
+
+test('maintenance windows, and warnings to somebody without an account', async ({ page, browser }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await menu(page, 'Wartungsfenster');
+  await h1(page, 'Wartungsfenster');
+  await expect(page.getByText('Es ist kein Wartungsfenster geplant.')).toBeVisible();
+  await page.getByRole('button', { name: 'Wartung planen' }).click();
+  await checkA11y(page, 'plan maintenance');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Bitte gib einen Anlass an');
+  await dialog(page).getByLabel('Anlass').fill('Patchday');
+  await dialog(page).getByLabel('Gilt für').selectOption('networks');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('wofür das Wartungsfenster gilt');
+  await dialog(page).getByLabel('Gilt für').selectOption({ label: 'Alle Server' });
+  await expect(dialog(page).getByLabel('Letzter Tag')).toBeHidden();
+  await dialog(page).getByLabel('Beginn').fill('2030-01-08T03:00');
+  await dialog(page).getByLabel('Wiederholung').selectOption('month');
+  await dialog(page).getByLabel('Letzter Tag').fill('2031-12-31');
+  await dialog(page).getByLabel('Dauer in Stunden').fill('1.5');
+  await confirm(page);
+  const patch = page.getByRole('row', { name: /^Patchday/ });
+  await expect(patch).toContainText('jeden 2. Dienstag im Monat um 03:00, 90 Minuten lang');
+  await expect(patch).toContainText('beginnt am 08.01.2030');
+  await patch.getByRole('button', { name: /^Bearbeiten/ }).click();
+  await expect(dialog(page).getByLabel('Dauer in Stunden')).toHaveValue('1.5');
+  await dialog(page).getByLabel('Critical trotzdem sofort melden').check();
+  await confirm(page);
+  await expect(patch).toContainText('Critical trotzdem sofort melden');
+
+  // on one server, right now
+  await page.goto('/#/hosts?q=ssh1');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+  const box = card(page, 'Wartungsfenster');
+  await expect(box.getByRole('row', { name: /^Patchday/ })).toContainText('Alle Server');
+  await box.getByRole('button', { name: 'Wartung planen' }).click();
+  await dialog(page).getByLabel('Anlass').fill('Umbau');
+  await dialog(page).getByLabel('Beginn').fill('2020-01-01T03:00');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('schon vorbei');
+  await dialog(page).getByLabel('Beginn').fill(await page.evaluate(() => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 - 36e5).toISOString().slice(0, 16)));
+  await confirm(page);
+  await expect(page.getByText(/^Wartung bis .*: Umbau\. Meldungen zu diesem Server warten so lange\./)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'server in maintenance');
+  await page.goto('/#/maintenance');
+  await expect(page.getByRole('row', { name: /^Umbau/ })).toContainText('läuft bis');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await checkA11y(page, 'maintenance windows on a small screen');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: /^Beenden Umbau/ }).click();
+  await confirm(page, 'Beenden');
+  await expect(page.getByRole('row', { name: /^Umbau/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Löschen Patchday/ }).click();
+  await confirm(page, 'Löschen');
+  await expect(page.getByText('Es ist kein Wartungsfenster geplant.')).toBeVisible();
+
+  // somebody responsible without an account is asked first
+  await menu(page, 'Zuständige');
+  await page.getByRole('button', { name: 'Person oder Stelle anlegen' }).click();
+  await dialog(page).getByLabel('Name').fill('Dienstleister');
+  await dialog(page).getByLabel('E-Mail-Adresse').fill('dienst@example.org');
+  await confirm(page);
+  const firm = page.getByRole('row', { name: /^Dienstleister/ });
+  await firm.getByRole('button', { name: /^Warnungen per Mail/ }).click();
+  await checkA11y(page, 'warnings by mail to a contact');
+  await dialog(page).getByLabel('Welche Warnungen').selectOption('2');
+  await confirm(page);
+  await expect(firm).toContainText('ab Hard');
+  const token = await mailLink('dienst@example.org', 0, /#\/contact-mail\/([\w-]+)/);
+  const visitor = await browser.newContext();
+  track(visitor);
+  const other = await visitor.newPage();
+  await other.goto(`/#/contact-mail/${token}`);
+  await h1(other, 'Warnungen per Mail');
+  await expect(other.locator('main')).toContainText('Sollen Warnungen zu den Servern und Webseiten an dienst@example.org gehen, ab der Stufe Hard?');
+  await other.setViewportSize({ width: 320, height: 700 });
+  await checkA11y(other, 'question to somebody responsible');
+  await other.getByRole('button', { name: 'Ja, Warnungen schicken' }).click();
+  await expect(other.getByText('Danke, die Warnungen sind eingeschaltet.')).toBeVisible();
+  await page.reload();
+  await expect(firm).toContainText('zugestimmt am');
+  await other.getByRole('button', { name: 'Abbestellen' }).click();
+  await expect(other.getByText('An dienst@example.org gehen keine Warnungen.')).toBeVisible();
+  await checkA11y(other, 'mails stopped');
+  await other.goto('/#/contact-mail/nonsense');
+  await expect(other.getByRole('alert')).toContainText('ungültig oder abgelaufen');
+  await visitor.close();
+  await page.reload();
+  await expect(firm).toContainText('abgelehnt oder abbestellt am');
+  await checkA11y(page, 'people responsible with mails');
+  await firm.getByRole('button', { name: /^Löschen/ }).click();
+  await confirm(page, 'Löschen');
+  await expect(firm).toHaveCount(0);
 });
 
 test('watched folders: set up, changes, accept, history', async ({ page, request }) => {

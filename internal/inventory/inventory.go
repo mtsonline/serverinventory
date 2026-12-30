@@ -32,6 +32,7 @@ const (
 	PermComment      = "inventory.comment"
 	PermContactsRead = "inventory.contacts.read"
 	PermContactsEdit = "inventory.contacts.edit"
+	PermContactMail  = "warnings.duty" // of package warn: warnings by mail to contacts
 )
 
 // Service reads and changes the inventory.
@@ -221,24 +222,30 @@ func ListsWith(p *auth.Principal, perm string) string { return listsWith(p, perm
 // NetworksWith is the same for the network with the table alias n.
 func NetworksWith(p *auth.Principal, perm string) string { return networksWith(p, perm) }
 
-// Responsible is the condition that the person @person is responsible for the
-// host h: a contact with the same mail address is the most precise entry for
-// one of the duties (host, then list, then the smallest network, as shown).
-const Responsible = `EXISTS (SELECT 1 FROM (
-	SELECT d.contact_id, rank() OVER (PARTITION BY d.duty ORDER BY CASE WHEN d.host_id IS NOT NULL THEN 1000 WHEN d.list_id IS NOT NULL THEN 500 ELSE masklen(dn.cidr) END DESC) AS r
+// nearest are the contacts responsible for the host h: per duty the most
+// precise entry (host, then list, then the smallest network, as shown).
+const nearest = `(SELECT d.contact_id, rank() OVER (PARTITION BY d.duty ORDER BY CASE WHEN d.host_id IS NOT NULL THEN 1000 WHEN d.list_id IS NOT NULL THEN 500 ELSE masklen(dn.cidr) END DESC) AS r
 	FROM duties d LEFT JOIN networks dn ON dn.id=d.network_id
-	WHERE d.host_id=h.id OR d.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=h.id) OR h.ip <<= dn.cidr) o
-	JOIN contacts oc ON oc.id=o.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email) WHERE o.r=1 AND ou.id=@person)`
+	WHERE d.host_id=h.id OR d.list_id IN (SELECT list_id FROM host_list_members WHERE host_id=h.id) OR h.ip <<= dn.cidr) o`
 
-// ResponsibleItem is the condition that @person is responsible for the website,
-// application or container the warning w of the host h is about.
-const ResponsibleItem = `EXISTS (SELECT 1 FROM duties d JOIN contacts oc ON oc.id=d.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email)
-	LEFT JOIN sites s ON s.id=d.site_id LEFT JOIN apps a ON a.id=d.app_id LEFT JOIN containers ct ON ct.id=d.container_id
-	WHERE ou.id=@person AND coalesce(s.host_id, a.host_id, ct.host_id)=h.id AND CASE
+// aboutItem is the condition that the warning w of the host h is about the
+// website, application or container of the duty d.
+const aboutItem = `coalesce(s.host_id, a.host_id, ct.host_id)=h.id AND CASE
 		WHEN starts_with(w.rule, 'container_') THEN ct.label=w.subject
 		WHEN w.rule='certificate' THEN s.name=w.subject
-		WHEN w.rule IN ('wordpress', 'wordpress_files') THEN coalesce(s.directory, a.place)=w.subject
-		WHEN w.rule='support' THEN ct.label=w.detail->>'place' OR w.subject IN (rtrim(a.name || ' ' || a.place), a.name || ' ' || a.place) OR (s.kind IN ('wordpress', 'joomla', 'drupal', 'typo3', 'nextcloud', 'mediawiki', 'moodle') AND s.directory=w.detail->>'place') END)`
+		WHEN w.rule IN ('wordpress', 'wordpress_files', 'wordpress_flaws') THEN coalesce(s.directory, a.place)=w.subject
+		WHEN w.rule='support' THEN ct.label=w.detail->>'place' OR w.subject IN (rtrim(a.name || ' ' || a.place), a.name || ' ' || a.place) OR (s.kind IN ('wordpress', 'joomla', 'drupal', 'typo3', 'nextcloud', 'mediawiki', 'moodle') AND s.directory=w.detail->>'place') END`
+
+const itemsOf = ` LEFT JOIN sites s ON s.id=d.site_id LEFT JOIN apps a ON a.id=d.app_id LEFT JOIN containers ct ON ct.id=d.container_id WHERE `
+
+// Responsible is the condition that the person @person is responsible for the
+// host h or for what the warning w of it is about: a contact with the same
+// mail address is entered there.
+const Responsible = `(EXISTS (SELECT 1 FROM ` + nearest + ` JOIN contacts oc ON oc.id=o.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email) WHERE o.r=1 AND ou.id=@person)
+	OR EXISTS (SELECT 1 FROM duties d JOIN contacts oc ON oc.id=d.contact_id JOIN users ou ON lower(oc.email)=lower(ou.email)` + itemsOf + `ou.id=@person AND ` + aboutItem + `))`
+
+// ContactResponsible is the same for the contact c.
+const ContactResponsible = `(EXISTS (SELECT 1 FROM ` + nearest + ` WHERE o.r=1 AND o.contact_id=c.id) OR EXISTS (SELECT 1 FROM duties d` + itemsOf + `d.contact_id=c.id AND ` + aboutItem + `))`
 
 // May checks that the object ("hosts", "lists", "networks") exists, is
 // visible and the person has the permission for it.
