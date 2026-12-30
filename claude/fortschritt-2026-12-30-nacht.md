@@ -2,7 +2,7 @@
 
 Auftrag von Martin: den ganzen Code noch einmal durchgehen (zu kompliziert? zusammenfassbar?) und danach
 Barrierefreiheit und Funktion von allem noch einmal sicherstellen, besonders als installierte Webapp.
-Gebaut, noch nicht gemergt; kommt nach den Sicherungen als Option (0.26.0) und dem Logo.
+Version 0.27.0, nach den Sicherungen als Option (0.26.0) und dem Logo (0.26.1).
 
 ## Zusammengefasst
 - Server: Routen entstehen aus Bausteinen in `internal/server/routes.go`, die Zeilen für Berichte stehen in

@@ -1,11 +1,11 @@
 // The own messages about warnings: the sign at the top, the list, and how they come (in the profile).
-import { h, field, announce, uid } from '../dom.js?v=0.26.0';
-import { get, post, put } from '../api.js?v=0.26.0';
-import { t, fmtDate } from '../i18n.js?v=0.26.0';
-import { state, app, goto } from '../state.js?v=0.26.0';
-import { page, errBox, formError, table, rowButton, confirmDialog, fold } from '../ui.js?v=0.26.0';
-import { seesConnections } from '../connect/common.js?v=0.26.0';
-import { LEVELS, levelBadge, describe, seesWarnings } from './common.js?v=0.26.0';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { state, app, goto } from '../state.js?v=0.27.0';
+import { page, errBox, formError, table, rowButton, confirmDialog, fold } from '../ui.js?v=0.27.0';
+import { seesConnections } from '../connect/common.js?v=0.27.0';
+import { LEVELS, levelBadge, describe, seesWarnings } from './common.js?v=0.27.0';
 
 export const seesNotices = (who) => seesWarnings(who) || seesConnections(who);
 

@@ -1,15 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
  <title>Serverinventar</title>
  <rect width="512" height="512" rx="112" fill="#2f2a8f"/>
- <g>
-  <rect x="96" y="112" width="320" height="80" rx="20" fill="#fff"/>
-  <circle cx="148" cy="152" r="17" fill="#2fb56a"/>
-  <path d="M212 152H372" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
-  <rect x="96" y="216" width="320" height="80" rx="20" fill="#fff"/>
-  <path d="M148 237l19 33h-38z" fill="#ffc845" stroke="#ffc845" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M212 256H340" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
-  <rect x="96" y="320" width="320" height="80" rx="20" fill="#fff"/>
-  <rect x="132" y="344" width="32" height="32" rx="5" fill="#ff7a59"/>
-  <path d="M212 360H356" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
+ <path d="M323.2 97.7A172 172 0 0 1 414.3 188.8 M331.2 49.3A220 220 0 0 1 462.7 180.8 M414.3 323.2A172 172 0 0 1 323.2 414.3 M462.7 331.2A220 220 0 0 1 331.2 462.7 M188.8 414.3A172 172 0 0 1 97.7 323.2 M180.8 462.7A220 220 0 0 1 49.3 331.2 M97.7 188.8A172 172 0 0 1 188.8 97.7 M49.3 180.8A220 220 0 0 1 180.8 49.3" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/>
+ <g transform="translate(256 254) scale(1.12)" stroke="#2b2350" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-62 108H-26V132H-62Z M26 108H62V132H26Z" fill="#c9c4dc"/>
+  <rect x="-92" y="-124" width="184" height="236" rx="24" fill="#ffc845"/>
+  <rect x="-64" y="-98" width="128" height="36" rx="9" fill="#fffaf0"/>
+  <circle cx="42" cy="-80" r="9" fill="#1f8f4e" stroke="none"/>
+  <path d="M-46 82H46" fill="none" stroke-width="14"/>
+  <g transform="translate(0 -2) scale(1.2)" stroke="none">
+   <ellipse cx="-25" cy="-14" rx="19" ry="25" fill="#2b2350"/>
+   <ellipse cx="25" cy="-14" rx="19" ry="25" fill="#2b2350"/>
+   <circle cx="-17" cy="-24" r="8.5" fill="#fff"/>
+   <circle cx="33" cy="-24" r="8.5" fill="#fff"/>
+   <ellipse cx="-45" cy="28" rx="11" ry="7" fill="#ff8fab"/>
+   <ellipse cx="45" cy="28" rx="11" ry="7" fill="#ff8fab"/>
+   <path d="M-19 20Q0 44 19 20Z" fill="#c2405e" stroke="#2b2350" stroke-width="6" stroke-linejoin="round"/>
+  </g>
  </g>
 </svg>

@@ -1,10 +1,10 @@
 // How servers are reached: settings for one server, a list, a network or everywhere.
-import { h, field, uid } from '../dom.js?v=0.26.0';
-import { get, put } from '../api.js?v=0.26.0';
-import { t } from '../i18n.js?v=0.26.0';
-import { showError, formDialog } from '../ui.js?v=0.26.0';
-import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.26.0';
-import { CHANGE, SEE } from './common.js?v=0.26.0';
+import { h, field, uid } from '../dom.js?v=0.27.0';
+import { get, put } from '../api.js?v=0.27.0';
+import { t } from '../i18n.js?v=0.27.0';
+import { showError, formDialog } from '../ui.js?v=0.27.0';
+import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.27.0';
+import { CHANGE, SEE } from './common.js?v=0.27.0';
 
 /** A credential in a choice or a list: its name, its user and the outpost it belongs to. */
 const credentialText = (c) => `${c.name} (${c.username})${c.outpost ? `, ${t('credential.for_outpost', { name: c.outpost })}` : ''}`;

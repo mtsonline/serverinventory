@@ -1,6 +1,6 @@
 // A distribution: one row for each value with its number, its share and a bar. Table and chart are the same thing.
-import { h, uid } from '../dom.js?v=0.26.0';
-import { t, lang, num } from '../i18n.js?v=0.26.0';
+import { h, uid } from '../dom.js?v=0.27.0';
+import { t, lang, num } from '../i18n.js?v=0.27.0';
 
 
 /** What has to be said about counts: values left out, entries that count more than once or not at all. */

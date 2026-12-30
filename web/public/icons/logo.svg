@@ -1,14 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 96 352 320">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
  <title>Serverinventar</title>
- <g>
-  <rect x="96" y="112" width="320" height="80" rx="20" fill="#2f2a8f" stroke="#fff" stroke-width="8"/>
-  <circle cx="148" cy="152" r="17" fill="#2fb56a"/>
-  <path d="M212 152H372" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
-  <rect x="96" y="216" width="320" height="80" rx="20" fill="#2f2a8f" stroke="#fff" stroke-width="8"/>
-  <path d="M148 237l19 33h-38z" fill="#ffc845" stroke="#ffc845" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M212 256H340" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
-  <rect x="96" y="320" width="320" height="80" rx="20" fill="#2f2a8f" stroke="#fff" stroke-width="8"/>
-  <rect x="132" y="344" width="32" height="32" rx="5" fill="#ff7a59"/>
-  <path d="M212 360H356" fill="none" stroke="#b7aee0" stroke-width="18" stroke-linecap="round"/>
+ <defs>
+  <filter id="sticker" x="-10%" y="-10%" width="120%" height="120%">
+   <feMorphology in="SourceAlpha" operator="dilate" radius="7" result="d"/>
+   <feFlood flood-color="#fff"/>
+   <feComposite in2="d" operator="in"/>
+   <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+ </defs>
+ <g fill="none" stroke-linecap="round">
+  <path d="M322.8 112.8A158 158 0 0 1 399.2 189.2 M330.2 72.4A198 198 0 0 1 439.6 181.8 M337.4 32.4A238 238 0 0 1 479.6 174.6 M399.2 322.8A158 158 0 0 1 322.8 399.2 M439.6 330.2A198 198 0 0 1 330.2 439.6 M479.6 337.4A238 238 0 0 1 337.4 479.6 M189.2 399.2A158 158 0 0 1 112.8 322.8 M181.8 439.6A198 198 0 0 1 72.4 330.2 M174.6 479.6A238 238 0 0 1 32.4 337.4 M112.8 189.2A158 158 0 0 1 189.2 112.8 M72.4 181.8A198 198 0 0 1 181.8 72.4 M32.4 174.6A238 238 0 0 1 174.6 32.4" stroke="#fff" stroke-width="32"/>
+  <path d="M322.8 112.8A158 158 0 0 1 399.2 189.2 M330.2 72.4A198 198 0 0 1 439.6 181.8 M337.4 32.4A238 238 0 0 1 479.6 174.6 M399.2 322.8A158 158 0 0 1 322.8 399.2 M439.6 330.2A198 198 0 0 1 330.2 439.6 M479.6 337.4A238 238 0 0 1 337.4 479.6 M189.2 399.2A158 158 0 0 1 112.8 322.8 M181.8 439.6A198 198 0 0 1 72.4 330.2 M174.6 479.6A238 238 0 0 1 32.4 337.4 M112.8 189.2A158 158 0 0 1 189.2 112.8 M72.4 181.8A198 198 0 0 1 181.8 72.4 M32.4 174.6A238 238 0 0 1 174.6 32.4" stroke="#5a50d6" stroke-width="18"/>
+ </g>
+ <g filter="url(#sticker)">
+  <g transform="translate(256 256) rotate(-5) scale(1.08)" stroke="#2b2350" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-62 108H-26V132H-62Z M26 108H62V132H26Z" fill="#c9c4dc"/>
+  <rect x="-92" y="-124" width="184" height="236" rx="24" fill="#ffc845"/>
+  <rect x="-64" y="-98" width="128" height="32" rx="9" fill="#fffaf0"/>
+  <path d="M-42 -82H8" fill="none" stroke-width="7"/>
+  <circle cx="42" cy="-82" r="7" fill="#1f8f4e" stroke="none"/>
+  <path d="M-48 70H48M-48 90H48" fill="none" stroke-width="8"/>
+  <g transform="translate(0 -2) scale(1.12)" stroke="none">
+   <ellipse cx="-25" cy="-14" rx="19" ry="25" fill="#2b2350"/>
+   <ellipse cx="25" cy="-14" rx="19" ry="25" fill="#2b2350"/>
+   <circle cx="-17" cy="-24" r="8.5" fill="#fff"/>
+   <circle cx="33" cy="-24" r="8.5" fill="#fff"/>
+   <ellipse cx="-45" cy="28" rx="11" ry="7" fill="#ff8fab"/>
+   <ellipse cx="45" cy="28" rx="11" ry="7" fill="#ff8fab"/>
+   <path d="M-19 20Q0 44 19 20Z" fill="#c2405e" stroke="#2b2350" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  </g>
  </g>
 </svg>

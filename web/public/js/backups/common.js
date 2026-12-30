@@ -1,8 +1,8 @@
 // Shared by the pages about backups: rights and states.
-import { h } from '../dom.js?v=0.26.0';
-import { t } from '../i18n.js?v=0.26.0';
-import { state } from '../state.js?v=0.26.0';
-import { canSomewhere } from '../inventory/common.js?v=0.26.0';
+import { h } from '../dom.js?v=0.27.0';
+import { t } from '../i18n.js?v=0.27.0';
+import { state } from '../state.js?v=0.27.0';
+import { canSomewhere } from '../inventory/common.js?v=0.27.0';
 
 export const SEE_BACKUPS = 'backups.view', EDIT_BACKUPS = 'backups.edit';
 /** Only while an administrator has switched them on. */
