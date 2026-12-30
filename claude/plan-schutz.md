@@ -5,8 +5,8 @@ Vom Projektinhaber am 30. Dezember 2026 freigegeben, alle fünf Punkte in dieser
 | Punkt | Version | Stand |
 | --- | --- | --- |
 | 1. WordPress-Schutz mit Spurensuche | 0.21.0, Migration 0022 | gemergt (PR 22) |
-| 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | fertig (PR 23) |
-| 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | | offen |
+| 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | gemergt (PR 23) |
+| 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | fertig (PR 24) |
 | 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | | offen |
 | 5. Warnungen an die Zuständigen, dazu Wartungsfenster | | offen |
 
@@ -37,3 +37,19 @@ Protokolle und Antworten fälschen.
 - Die Regel `flaws` warnt nur bei Lücken, deren Korrektur der Server nicht anbietet (nach 7 Tagen Soft, 30 Tagen Hard): Angebotene
   Sicherheitsupdates meldet schon `security`. `wordpress_flaws` warnt sofort (Hard, nach 14 Tagen Critical).
 - WordPress selbst steht kaum in den Listen; dort zählen Supportende und neueste Version.
+
+## 3. Admin-Konten, SSH-Keys und Zeitpläne
+
+- Modul `access`, nur Linux. Was beim ersten Lesen da ist, gilt als bekannt, ebenso, was beim ersten vollständigen Lesen (mit root)
+  dazukommt. Alles Spätere bleibt offen, bis es jemand bestätigt: `admins` und `keys` warnen Hard, `jobs` Soft.
+- Von selbst bekannt: Keys dieser App, und Zeitpläne in einer neuen Datei, die laut Paketverwaltung zu einem Paket gehört. Eine neue
+  Zeile in einer schon bekannten Datei wird gemeldet.
+- Schaltet ein Paket seinen eigenen Timer ein, zählt die Datei des Pakets, auf die der Link zeigt. Sobald am Timer oder an seinem Dienst
+  etwas unter `/etc/systemd/system` geschrieben wurde, steht diese Datei dort, und sie gehört zu keinem Paket.
+- Konten ohne Anmeldung (`nologin`), die sich das Home mit einem anderen teilen (operator und root bei Red Hat), zählen nicht als zweiter
+  Zugang mit demselben Key.
+- Wieder offen: was weg war und zurück ist, und ein Konto, das mehr Rechte bekommt. Verschwunden ist etwas nur, wenn alles gelesen wurde.
+- Von Befehlen bleiben nur Programme, Pfade und Namen von Optionen; der Rest steht als „…“ da. Damit eine Änderung darin auffällt,
+  gehen 12 Bit einer Prüfsumme in die Kennung ein: zu wenig, um den Inhalt zu erraten.
+- Grenzen, die auch in der App stehen: keine Konten aus Verzeichnisdiensten, keine Jobs von `at`, keine Timer einzelner Personen, von
+  systemd nur `/etc/systemd/system`. `AuthorizedKeysCommand` steht als Hinweis beim Server.

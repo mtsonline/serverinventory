@@ -38,6 +38,9 @@ func (p *playedRunner) Run(_ context.Context, o probe.Order) (probe.Answer, erro
 	}
 	a, ok := p.commands[o.Command().Run]
 	if !ok {
+		a, ok = new(sshtest.Doors).Answer(o.Command().Run, true)
+	}
+	if !ok {
 		a = sshtest.Answer{Err: "sh: not found", Exit: 127}
 	}
 	return probe.Judge(o.Command(), a.Out, a.Err, int(a.Exit)), nil

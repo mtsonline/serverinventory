@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/doors"
 )
 
 // installedPackages counts what is installed.
@@ -88,6 +89,7 @@ func TestRealServers(t *testing.T) {
 			serial := says("cat /sys/class/dmi/id/product_serial")
 			check := func(what string, cred int64, root bool, reason string) {
 				t.Helper()
+				a0 := map[string]string{"sudo with password": "sudopw", "root": "root"}[what]
 				f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", id), map[string]any{"credentials": []int64{cred}}, nil, 200)
 				f.check(id)
 				s := f.settled(id)
@@ -147,6 +149,28 @@ func TestRealServers(t *testing.T) {
 				if want := says(installedPackages[manager]); fmt.Sprint(d["count"]) != want {
 					t.Errorf("%s: %v packages (%v), the server says %s", what, d["count"], unread, want)
 				}
+				// who gets in: the accounts of setup.sh, and the keys this test has put there
+				doorsHere := f.a.doors(fmt.Sprintf("?host=%d&limit=250", id))
+				got := map[string]string{}
+				for _, d := range doorsHere {
+					if d.Kind == "admin" && d.State != "gone" {
+						got[d.Account] = strings.Join(d.Reasons, " ")
+					}
+				}
+				if !strings.Contains(got["root"], "uid0") || got["plain"] != "" || (a0 == "sudopw" || a0 == "root") && (!strings.Contains(got["sudopw"], "sudo") || got["sudoer"] != "sudo_some") {
+					t.Errorf("%s: administrators %v", what, got)
+				}
+				if a0 == "sudopw" || a0 == "root" {
+					for _, c := range creds {
+						if c.Kind == "key" && !slices.ContainsFunc(doorsHere, func(d doors.Door) bool { return d.Kind == "key" && d.Account == c.Username && d.What == c.Fingerprint }) {
+							t.Errorf("%s: without the key of %s: %+v", what, c.Username, doorsHere)
+						}
+					}
+					var here doors.OfHost
+					if f.a.must("GET", fmt.Sprintf("/hosts/%d/doors", id), nil, &here, 200); len(here.Reads) != 3 || slices.ContainsFunc(here.Reads, func(r doors.Read) bool { return !r.Whole }) || len(here.Open) != 0 {
+						t.Errorf("%s: read %+v, open %+v", what, here.Reads, here.Open)
+					}
+				}
 				// the SSH server itself: its port, and its version from the package manager
 				d, unread = result(t, s, "services")
 				t.Logf("%s: ports %v, programs %v, not readable %v", what, d["ports"], d["programs"], unread)
@@ -159,6 +183,19 @@ func TestRealServers(t *testing.T) {
 			}
 			for i, a := range accounts {
 				check(a.name, creds[i].ID, a.root, "needs_root")
+			}
+			// somebody leaves a way back
+			says("mkdir -p /etc/cron.d; echo '* * * * * root /usr/bin/id --password=geheim' > /etc/cron.d/si; echo 'plain ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/si; chmod 440 /etc/sudoers.d/si; ssh-keygen -q -t ed25519 -N '' -C evil@example.com -f /tmp/si; cat /tmp/si.pub >> ~root/.ssh/authorized_keys")
+			f.check(id)
+			f.settled(id)
+			if got := told(f.a.doors(fmt.Sprintf("?host=%d&state=open", id))); got != "/usr/bin/id …:open:new evil@example.com:open:new plain:open:new" {
+				t.Errorf("a way back: %s", got)
+			}
+			says("rm /etc/cron.d/si /etc/sudoers.d/si; sed -i /evil@example.com/d ~root/.ssh/authorized_keys")
+			f.check(id)
+			f.settled(id)
+			if n, m := len(f.a.doors(fmt.Sprintf("?host=%d&state=gone", id))), len(f.a.doors(fmt.Sprintf("?host=%d&state=open", id))); n != 3 || m != 0 {
+				t.Errorf("the way back is gone: %d gone, %d open", n, m)
 			}
 			check("sudo without the right", refused.ID, false, "denied")
 			// a watched folder: read by root, changed, and then read by somebody who may not see all of it

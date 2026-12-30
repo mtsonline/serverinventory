@@ -79,6 +79,10 @@ func (c Check) Do(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		env.Why = map[string]string{}
+		for id, a := range answers {
+			env.Why[id] = a.Reason
+		}
 		v := m.check(m.parse(worked(answers), env))
 		found[m.ID] = v
 		if os, _ := v["os_name"].(string); m.ID == "system" && os == "" {
@@ -130,6 +134,8 @@ type Env struct {
 	Sums func(version, locale string) map[string]string
 	// Plugins are the same for plugins (nil: not asked).
 	Plugins func([]Plugin) map[Plugin]PluginFiles
+	// Why is the reason for each command that ran, "" if it worked.
+	Why map[string]string
 }
 
 // Answer of one command.

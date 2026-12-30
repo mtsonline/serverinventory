@@ -342,6 +342,23 @@ curl -sf -H "$H" -X DELETE "$B/hosts/$HOST/watches/$WATCH"
   entfernt (`"as":"removed"`) ist, mit `seq` wie beim Übernehmen. `GET /sites?suspects=open` findet die betroffenen Seiten.
 - `state` `partly`, `unread` und `new` heißen: Es ist nicht (ganz) bekannt, ob sich etwas geändert hat.
 
+## Admin-Konten, SSH-Keys und Zeitpläne
+
+```sh
+curl -sf -H "$H" "$B/doors?state=open"                            # neu und noch von niemandem bestätigt
+curl -sf -H "$H" "$B/doors?kind=key&q=SHA256:..."                 # auf welchen Servern ein Key gilt
+curl -sf -H "$H" "$B/doors/counts?by=kind"                        # wie viele von jeder Art; by=state, account, network, list
+curl -sf -H "$H" "$B/hosts/$HOST/doors"                           # Stand eines Servers und was dort offen ist
+curl -sf -H "$H" "$B/doors/export.csv?kind=admin"                 # alle Admin-Konten
+```
+
+- `kind` ist `admin`, `key` oder `job`. `what` ist beim Key der Fingerabdruck, beim Zeitplan die Zeit; `name` ist die Bezeichnung des Keys
+  oder der Befehl ohne das, was geheim sein könnte.
+- `POST /doors/look` mit `{"ids":[…],"seq":…,"as":"fine","note":"…"}` bestätigt Einträge, `"as":"removed"` hält fest, dass sie am Server
+  gelöscht sind, `"as":"open"` lässt sie wieder melden. `seq` ist der höchste Stand davon, den man gesehen hat; hat sich seither etwas
+  geändert, antwortet die API mit 409 und ändert nichts.
+- `whole` `false` bei `GET /hosts/{id}/doors` heißt: Nicht alles war lesbar, es kann mehr geben. Dann gilt auch nichts als verschwunden.
+
 ## Datenschutz
 
 ```sh

@@ -38,6 +38,7 @@ import (
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/doors"
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/layout"
@@ -135,6 +136,7 @@ func newEnv(t *testing.T) *env {
 	s.Helpers = os.Getenv("SI_HELPER_DIR")
 	s.Warn = &warn.Service{Pool: pool}
 	s.Folders = &folders.Service{Pool: pool}
+	s.Doors = &doors.Service{Pool: pool}
 	s.Privacy = &privacy.Service{Pool: pool}
 	s.Sources = &sources.Service{Pool: pool, Inventory: e.inv, Privacy: s.Privacy}
 	s.Versions = versions.New(pool)

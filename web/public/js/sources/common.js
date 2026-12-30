@@ -1,7 +1,7 @@
 // Sources and suggestions: rights and the states of reading, shared by their pages.
-import { h } from '../dom.js?v=0.22.0';
-import { t } from '../i18n.js?v=0.22.0';
-import { can } from '../inventory/common.js?v=0.22.0';
+import { h } from '../dom.js?v=0.23.0';
+import { t } from '../i18n.js?v=0.23.0';
+import { can } from '../inventory/common.js?v=0.23.0';
 
 export const seesSources = (who) => can('sources.edit', who);
 

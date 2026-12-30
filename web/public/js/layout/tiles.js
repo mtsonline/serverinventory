@@ -1,22 +1,22 @@
 // The tiles of the start page. Each loads by itself: a slow or broken one keeps none of the others waiting.
-import { h, uid } from '../dom.js?v=0.22.0';
-import { ApiError, get } from '../api.js?v=0.22.0';
-import { t, errText } from '../i18n.js?v=0.22.0';
-import { state } from '../state.js?v=0.22.0';
-import { VIEW, canSomewhere, hostsHref } from '../inventory/common.js?v=0.22.0';
-import { mayTrust, mayScan, seesConnections } from '../connect/common.js?v=0.22.0';
-import { WORST, seesWarnings, levelBadge } from '../warn/common.js?v=0.22.0';
-import { shareTable, num } from '../lists/shares.js?v=0.22.0';
-import { historyChart } from '../lists/history.js?v=0.22.0';
-import { listHref } from '../lists/list.js?v=0.22.0';
-import { partsOf } from '../lists/kinds.js?v=0.22.0';
-import { KINDS, seesKind, findView, known, viewName, viewHref, params, plain } from './common.js?v=0.22.0';
+import { h, uid } from '../dom.js?v=0.23.0';
+import { ApiError, get } from '../api.js?v=0.23.0';
+import { t, errText } from '../i18n.js?v=0.23.0';
+import { state } from '../state.js?v=0.23.0';
+import { VIEW, canSomewhere, hostsHref } from '../inventory/common.js?v=0.23.0';
+import { mayTrust, mayScan, seesConnections } from '../connect/common.js?v=0.23.0';
+import { WORST, seesWarnings, levelBadge } from '../warn/common.js?v=0.23.0';
+import { shareTable, num } from '../lists/shares.js?v=0.23.0';
+import { historyChart } from '../lists/history.js?v=0.23.0';
+import { listHref } from '../lists/list.js?v=0.23.0';
+import { partsOf } from '../lists/kinds.js?v=0.23.0';
+import { KINDS, seesKind, findView, known, viewName, viewHref, params, plain } from './common.js?v=0.23.0';
 
 /** What a tile can show, and of which lists. */
 export const TYPES = {
-  number: ['hosts', 'sites', 'apps', 'containers', 'warnings', 'updates', 'folders', 'privacy'],
+  number: ['hosts', 'sites', 'apps', 'containers', 'warnings', 'updates', 'folders', 'doors', 'privacy'],
   list: KINDS.filter(k => k !== 'history'),
-  share: ['hosts', 'sites', 'apps', 'containers', 'warnings', 'folders', 'privacy'],
+  share: ['hosts', 'sites', 'apps', 'containers', 'warnings', 'folders', 'doors', 'privacy'],
   history: ['history'], levels: null, tasks: null,
 };
 
@@ -25,7 +25,7 @@ export const SUPPLIED = [{ type: 'levels', wide: true }, { type: 'tasks', wide: 
   { type: 'list', view: 'calendar', rows: 5 }, { type: 'list', view: 'changes', rows: 5 }];
 
 /** What a narrow tile says about an entry, besides its name. */
-const BRIEF = { hosts: ['level', 'os'], sites: ['kind', 'host'], apps: ['version', 'host'], containers: ['state', 'host'], warnings: ['level', 'host', 'raised'], updates: ['hosts', 'security'], changes: ['host', 'at', 'new'], calendar: ['day'], folders: ['state', 'host'], privacy: ['host', 'missing'] };
+const BRIEF = { hosts: ['level', 'os'], sites: ['kind', 'host'], apps: ['version', 'host'], containers: ['state', 'host'], warnings: ['level', 'host', 'raised'], updates: ['hosts', 'security'], changes: ['host', 'at', 'new'], calendar: ['day'], folders: ['state', 'host'], doors: ['kind', 'host'], privacy: ['host', 'missing'] };
 
 /** The person may see what the tile shows; a view that is not at hand is asked for when the tile loads. */
 export function allowed(x, who = state) {

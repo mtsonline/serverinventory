@@ -21,6 +21,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/branding"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/doors"
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/layout"
@@ -57,6 +58,7 @@ type Server struct {
 	Remote     *remote.Service
 	Warn       *warn.Service
 	Folders    *folders.Service
+	Doors      *doors.Service
 	Privacy    *privacy.Service
 	Sources    *sources.Service
 	Notice     *notice.Service
@@ -175,6 +177,7 @@ func (s *Server) Handler() http.Handler {
 	s.outpostRoutes(h)
 	s.warnRoutes(h)
 	s.folderRoutes(h)
+	s.doorRoutes(h)
 	s.privacyRoutes(h)
 	s.sourcesRoutes(h)
 	s.figuresRoutes(h)

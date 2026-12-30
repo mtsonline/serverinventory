@@ -238,6 +238,7 @@ func init() {
 	register(systemManifest, parseSystem, nil)
 	register(updatesManifest, parseUpdates, nil)
 	register(packagesManifest, parsePackages, nil)
+	register(accessManifest, parseAccess, accessLists)
 	register(servicesManifest, parseServices, nil)
 	register(webManifest, parseWeb, webLists)
 	register(wordpressManifest, parseWordPress, wordpressLists)

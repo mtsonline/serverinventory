@@ -226,6 +226,9 @@ func (h *Host) answer(line string, in io.Reader) Answer {
 	}
 	a, ok := h.Commands[line]
 	if !ok {
+		if a, ok := new(Doors).Answer(line, root); ok {
+			return a
+		}
 		return Answer{Err: "sh: not found\n", Exit: 127}
 	}
 	return a
