@@ -52,7 +52,8 @@ type Site struct {
 	CertIssuer string     `json:"cert_issuer"`
 	CertNames  string     `json:"cert_names"`
 	Config     string     `json:"config"`
-	Core       string     `json:"core"` // WordPress: ok, changed, unknown; '' = no WordPress
+	Core       string     `json:"core"`     // WordPress: ok, changed, unknown; '' = no WordPress
+	Suspects   int        `json:"suspects"` // suspicious files of the WordPress nobody has looked at
 }
 
 // App is an application on a server.
@@ -73,6 +74,7 @@ type ItemFilter struct {
 	Support     string
 	Certificate string // expired, soon (30 days), ok, unknown
 	Core        string
+	Suspects    string // open, none: suspicious files of a WordPress
 	Expires     string // day on which the certificate of a website ends, or the support of the others
 	OS          string // of a container
 	Host        int64
@@ -112,6 +114,10 @@ const siteProduct = `CASE WHEN w.kind IN ('wordpress', 'joomla', 'drupal', 'typo
 const core = `CASE WHEN w.kind='wordpress' THEN coalesce((SELECT i->>'core' FROM host_results x, jsonb_array_elements(x.data->'installs') i
 	WHERE x.host_id=w.host_id AND w.container_id IS NULL AND x.module='wordpress' AND i->>'directory'=w.directory LIMIT 1), 'unknown') ELSE '' END`
 
+// suspects counts the suspicious files nobody has looked at.
+const suspects = `CASE WHEN w.kind='wordpress' AND w.container_id IS NULL THEN (SELECT count(*) FROM wordpress_suspects x WHERE x.host_id=w.host_id AND x.directory=w.directory
+	AND x.gone_at IS NULL AND x.accepted_at IS NULL) ELSE 0 END`
+
 type itemQuery struct {
 	kind, from, release, version, cols, search string // release joins r, how long the version is supported
 	sorts                                      map[string]string
@@ -123,7 +129,7 @@ var siteQuery = itemQuery{
 	version: "w.version",
 	release: ` LEFT JOIN LATERAL release_of(` + siteProduct + `, w.version) r ON true`,
 	cols: `w.name, w.version, ` + `CASE WHEN ` + siteProduct + `='' THEN '' ELSE ` + support(`''`) + ` END, r.ends_on::text, coalesce(r.latest, ''), w.running, w.first_seen, w.last_seen, w.gone_at,
-		w.container_id, coalesce(k.label, ''), w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core,
+		w.container_id, coalesce(k.label, ''), w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core + `, ` + suspects,
 	search: `concat_ws(' ', w.name, w.aliases, w.kind, w.version, w.directory, w.target, k.label, h.name::text, h.address)`,
 	sorts:  map[string]string{"name": "lower(w.name)", "kind": "w.kind", "version": "w.version", "host": "h.name", "directory": "w.directory", "certificate": "w.cert_until %s NULLS LAST, w.id"},
 }
@@ -215,6 +221,13 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 		a["core"] = f.Core
 		c = append(c, core+` = @core`)
 	}
+	if f.Suspects != "" && q.kind == "sites" {
+		cond, ok := map[string]string{"open": ` > 0`, "none": ` = 0`}[f.Suspects]
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, `w.kind='wordpress'`, suspects+cond)
+	}
 	if q.kind == "containers" {
 		more, ok := containerWhere(f, a)
 		if !ok {
@@ -289,7 +302,7 @@ func (c inContainer) ref() *Ref {
 func scanSite(r pgx.CollectableRow) (Site, error) {
 	var s Site
 	var in inContainer
-	err := r.Scan(s.into(&in.id, &in.label, &s.Server, &s.Aliases, &s.Kind, &s.Ports, &s.Directory, &s.Target, &s.TLS, &s.CertUntil, &s.CertIssuer, &s.CertNames, &s.Config, &s.Core)...)
+	err := r.Scan(s.into(&in.id, &in.label, &s.Server, &s.Aliases, &s.Kind, &s.Ports, &s.Directory, &s.Target, &s.TLS, &s.CertUntil, &s.CertIssuer, &s.CertNames, &s.Config, &s.Core, &s.Suspects)...)
 	s.Container = in.ref()
 	return s, err
 }
@@ -387,6 +400,7 @@ type Extension struct {
 	Kind    string `json:"kind"`
 	Name    string `json:"name"`
 	Slug    string `json:"slug"`
+	Files   string `json:"files"` // of a plugin: ok, missing, changed, other, unknown
 	Version string `json:"version"`
 	Latest  string `json:"latest"` // at wordpress.org, '' = not known
 	Known   *bool  `json:"known"`  // false: not, or no longer, at wordpress.org; null: not asked

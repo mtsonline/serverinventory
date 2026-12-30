@@ -101,6 +101,7 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 				b.Queue(`INSERT INTO wordpress_extensions (kind, slug) VALUES ($1,$2) ON CONFLICT DO NOTHING`, text(r, "kind"), slug)
 			}
 		}
+		suspicious(b, host, v, text)
 	}
 	if b.Len() == 0 {
 		return nil

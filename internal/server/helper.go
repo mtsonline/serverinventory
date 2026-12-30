@@ -40,6 +40,7 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("POST "+textsPath, s.token(helperScheme, s.helperTexts))
 	h("POST /api/v1/helper/done", s.token(helperScheme, s.helperDone))
 	h("GET /api/v1/helper/checksums", s.token(helperScheme, s.helperChecksums))
+	h("GET /api/v1/helper/plugin-checksums", s.token(helperScheme, s.helperPluginChecksums))
 	h("POST /api/v1/helper/leave", s.token(helperScheme, s.helperLeave))
 }
 
@@ -167,6 +168,11 @@ func (s *Server) helperDone(w http.ResponseWriter, r *http.Request, token string
 
 func (s *Server) helperChecksums(w http.ResponseWriter, r *http.Request, token string) error {
 	v, err := s.Remote.Checksums(r.Context(), token, r.URL.Query().Get("version"), r.URL.Query().Get("locale"))
+	return answer(w, v, err)
+}
+
+func (s *Server) helperPluginChecksums(w http.ResponseWriter, r *http.Request, token string) error {
+	v, err := s.Remote.PluginChecksums(r.Context(), token, probe.Plugin{Slug: r.URL.Query().Get("slug"), Version: r.URL.Query().Get("version")})
 	return answer(w, v, err)
 }
 

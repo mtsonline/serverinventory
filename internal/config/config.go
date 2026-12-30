@@ -27,6 +27,7 @@ type Config struct {
 	LDAPPassword string // SI_LDAP_BIND_PASSWORD: password of the directory service account (wins over the one in the settings)
 	EndOfLife    string // SI_ENDOFLIFE_URL: a mirror of endoflife.date
 	WordPress    string // SI_WORDPRESS_URL: a mirror of api.wordpress.org
+	Downloads    string // SI_WORDPRESS_DOWNLOADS_URL: a mirror of downloads.wordpress.org
 	OSV          string // SI_OSV_URL: a mirror of the lists of known flaws
 	DockerHub    string // SI_DOCKERHUB_URL: a mirror of registry-1.docker.io
 	Helpers      string // SI_HELPER_DIR: folder with the helper programs to download, default /helpers
@@ -76,7 +77,7 @@ func Load() (*Config, error) {
 	if c.SecretKeyOld, err = keyFrom("SI_SECRET_KEY_OLD"); err != nil {
 		errs = append(errs, err)
 	}
-	for name, to := range map[string]*string{"SI_ENDOFLIFE_URL": &c.EndOfLife, "SI_WORDPRESS_URL": &c.WordPress, "SI_OSV_URL": &c.OSV, "SI_DOCKERHUB_URL": &c.DockerHub} {
+	for name, to := range map[string]*string{"SI_ENDOFLIFE_URL": &c.EndOfLife, "SI_WORDPRESS_URL": &c.WordPress, "SI_WORDPRESS_DOWNLOADS_URL": &c.Downloads, "SI_OSV_URL": &c.OSV, "SI_DOCKERHUB_URL": &c.DockerHub} {
 		*to = strings.TrimRight(os.Getenv(name), "/")
 		if u, err := url.Parse(*to); *to != "" && (err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http")) {
 			errs = append(errs, fmt.Errorf("%s must be an address with https://, without a password", name))

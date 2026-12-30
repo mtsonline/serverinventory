@@ -62,6 +62,8 @@ type Service struct {
 	Client *http.Client
 	// EndOfLife and WordPress are the addresses of the sources.
 	EndOfLife, WordPress, OSV string
+	// Downloads is where wordpress.org has the checksums of the plugins.
+	Downloads string
 	// DockerHub is a mirror to ask instead; "": none.
 	DockerHub string
 	// Every is the pause between two looks for work; 0: 2 seconds.
@@ -70,7 +72,7 @@ type Service struct {
 
 // New returns the service with the real sources.
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org", OSV: "https://osv-vulnerabilities.storage.googleapis.com"}
+	return &Service{Pool: pool, Client: &http.Client{Timeout: time.Minute}, EndOfLife: "https://endoflife.date", WordPress: "https://api.wordpress.org", Downloads: "https://downloads.wordpress.org", OSV: "https://osv-vulnerabilities.storage.googleapis.com"}
 }
 
 // Run keeps the lists up to date until ctx ends.
@@ -109,6 +111,9 @@ func (s *Service) Work(ctx context.Context) error {
 		}
 	}
 	if plugins {
+		if err := s.pluginSums(ctx); err != nil {
+			return err
+		}
 		if err := s.extensions(ctx); err != nil {
 			return err
 		}
@@ -295,6 +300,81 @@ func (s *Service) sums(ctx context.Context, version, locale string) (map[string]
 		}
 	}
 	return files, nil
+}
+
+// pluginSums gets the checksums of plugins the checks have asked for. Those
+// that wordpress.org does not have are asked for again after a week.
+func (s *Service) pluginSums(ctx context.Context) error {
+	for range 100 {
+		var slug, version string
+		err := s.Pool.QueryRow(ctx, `UPDATE wordpress_plugin_sums SET tried_at=now(), failed=false WHERE (slug, version) = (SELECT slug, version FROM wordpress_plugin_sums
+			WHERE files IS NULL AND (tried_at IS NULL OR tried_at < now() - CASE WHEN known IS NULL THEN `+again+` ELSE interval '7 days' END) ORDER BY asked_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING slug, version`).Scan(&slug, &version)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		files, err := s.pluginFiles(ctx, slug, version)
+		switch {
+		case err == nil:
+			_, err = s.Pool.Exec(ctx, `UPDATE wordpress_plugin_sums SET files=$3, known=true WHERE slug=$1 AND version=$2`, slug, version, files)
+		case errors.Is(err, errUnknown):
+			_, err = s.Pool.Exec(ctx, `UPDATE wordpress_plugin_sums SET known=false WHERE slug=$1 AND version=$2`, slug, version)
+		case ctx.Err() != nil:
+			return nil
+		default:
+			slog.Warn("checksums of a WordPress plugin", "plugin", slug, "version", version, "err", err)
+			// all others would fail, too: they come again in an hour
+			_, err = s.Pool.Exec(ctx, `UPDATE wordpress_plugin_sums SET tried_at=now(), failed=true WHERE files IS NULL AND known IS NULL`)
+			return err
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+var sha256Sum = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// oneOrMore is a text or a list of them: a file may have been published twice under one version.
+type oneOrMore []string
+
+func (o *oneOrMore) UnmarshalJSON(b []byte) error {
+	var one string
+	if json.Unmarshal(b, &one) == nil {
+		*o = oneOrMore{one}
+		return nil
+	}
+	return json.Unmarshal(b, (*[]string)(o))
+}
+
+func (s *Service) pluginFiles(ctx context.Context, slug, version string) (map[string][]string, error) {
+	var in struct {
+		Files map[string]struct {
+			SHA256 oneOrMore `json:"sha256"`
+		} `json:"files"`
+	}
+	if err := s.get(ctx, s.Downloads+"/plugin-checksums/"+url.PathEscape(slug)+"/"+url.PathEscape(version)+".json", 20<<20, &in); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for name, f := range in.Files {
+		if len(name) > 500 || len(f.SHA256) == 0 || len(f.SHA256) > 20 {
+			return nil, errors.New("unexpected answer")
+		}
+		for _, sum := range f.SHA256 {
+			if !sha256Sum.MatchString(sum) {
+				return nil, errors.New("unexpected answer")
+			}
+		}
+		out[name] = f.SHA256
+	}
+	if len(out) == 0 {
+		return nil, errUnknown
+	}
+	return out, nil
 }
 
 // extensions asks for the current version of plugins and themes that were

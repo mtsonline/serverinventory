@@ -1,14 +1,17 @@
 package sshtest
 
 import (
+	"cmp"
 	"crypto/ed25519"
 	"crypto/md5" // #nosec G501 -- wordpress.org publishes MD5
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"maps"
 	"math/big"
 	"net/http"
@@ -24,11 +27,16 @@ type Shop struct {
 	Files map[string]string // of WordPress, by name
 	Gone  bool              // app.example.com is no longer there
 	Lock  bool              // a part of the configuration is not readable
+	// Plugin are the files of the plugin akismet, version 5.4 when nothing else is said.
+	Plugin  map[string]string
+	Version string
+	Hacked  time.Time // since then there is a program among the pictures; zero: there is none
+	Dark    bool      // the search for suspicious files cannot read everything
 }
 
 // NewShop has everything in order for a year.
 func NewShop() *Shop {
-	return &Shop{Until: time.Now().AddDate(1, 0, 0), Files: Published()}
+	return &Shop{Until: time.Now().AddDate(1, 0, 0), Files: Published(), Plugin: Akismet()}
 }
 
 // Published are the files of the played WordPress 6.8.1.
@@ -36,14 +44,64 @@ func Published() map[string]string {
 	return map[string]string{"wp-login.php": "login", "index.php": "index", "wp-includes/version.php": "version", "wp-admin/about.php": "about"}
 }
 
+// Akismet are the files of version 5.4 of the played plugin, as wordpress.org has them.
+func Akismet() map[string]string {
+	return map[string]string{"akismet.php": "akismet", "class.akismet.php": "class", "readme.txt": "readme"}
+}
+
 const root = "/srv/www/shop"
+
+// Backdoor is the program that comes with Hacked.
+const Backdoor = "wp-content/uploads/2026/12/x.php"
 
 // Answer finds the answer to a command about websites; set it as Host.More.
 func (s *Shop) Answer(line string) (Answer, bool) {
 	has := func(l ...string) bool {
 		return !slices.ContainsFunc(l, func(x string) bool { return !strings.Contains(line, x) })
 	}
+	plugins, bad := root+"/wp-content/plugins", root+"/"+Backdoor
+	hacked := !s.Hacked.IsZero()
+	quiet := Answer{}
+	if s.Dark {
+		quiet = Answer{Err: "find: '" + root + "/private': Permission denied\n", Exit: 1}
+	}
 	switch {
+	case has("sudo") || has("doas"): // the rights of root are not needed for any of it
+	case has("find -H " + root + " -xdev"): // it is watched by itself
+		return Answer{Out: Folder(root, "wp-config.php:1", "index.php:1")}, true
+	case has("find "+plugins+" ", "sha256sum"):
+		out := ""
+		for _, f := range slices.Sorted(maps.Keys(s.Plugin)) {
+			out += sum256(s.Plugin[f]) + "  " + plugins + "/akismet/" + f + "\n"
+		}
+		return Answer{Out: out + sum256("own") + "  " + plugins + "/own-shop/own-shop.php\n"}, true
+	case has("*/uploads/*", root):
+		if hacked {
+			quiet.Out = sum256("x") + "  " + bad + "\n"
+		}
+		return quiet, true
+	case has("base64_decode", root):
+		if hacked {
+			quiet.Out = bad + ":1:eval($_POST\n"
+		} else if !s.Dark {
+			quiet.Exit = 1
+		}
+		return quiet, true
+	case hacked && has("sha256sum -- "+bad):
+		return Answer{Out: sum256("x") + "  " + bad + "\n"}, true
+	case hacked && has("stat -c", "%Y %Z", bad):
+		return Answer{Out: fmt.Sprintf("1577836800 %d 1234 www-data %s\n", s.Hacked.Unix(), bad)}, true
+	case hacked && has("-ctime -30", root):
+		return Answer{Out: fmt.Sprintf("%d %s\n%d %s/wp-content/languages/de.mo\n%d %s/index.php\n", s.Hacked.Unix(), bad, s.Hacked.Unix()+30, root, s.Hacked.Unix()-86400, root)}, true
+	case hacked && has("access_log", "/etc/nginx"):
+		return Answer{Out: "    access_log /var/log/nginx/shop.example.com.log;\n"}, true
+	case hacked && has("find -H /var/log/nginx"):
+		return Answer{Out: "/var/log/nginx/shop.example.com.log\n"}, true
+	case hacked && strings.HasSuffix(line, " /var/log/nginx/shop.example.com.log"):
+		at := func(d time.Duration) string { return s.Hacked.Add(d).UTC().Format("02/Jan/2006:15:04:05 -0700") }
+		return Answer{Out: `198.51.100.7 - - [` + at(-time.Minute) + `] "POST /wp-admin/admin-ajax.php` + "\n" + `198.51.100.7 - - [` + at(time.Minute) + `] "GET /` + Backdoor + "\n"}, true
+	case hacked && has("journalctl", "/var/log/journal"):
+		return Answer{Out: fmt.Sprintf("%d.5 web sshd[7]: Accepted publickey for deploy from 192.0.2.7 port 50022 ssh2: ED25519 SHA256:x\n", s.Hacked.Unix()-600)}, true
 	case line == "ps -eo pid=,comm=":
 		return Answer{Out: "  1 systemd\n 20 nginx\n 21 sshd\n"}, true
 	case has("grep -RHE", "/etc/nginx"):
@@ -76,10 +134,15 @@ func (s *Shop) Answer(line string) (Answer, bool) {
 		}
 		return Answer{Out: out}, true
 	case has("Plugin Name", root):
-		return Answer{Out: root + "/wp-content/plugins/akismet/akismet.php: * Plugin Name: Akismet\n" + root + "/wp-content/plugins/akismet/akismet.php: * Version: 5.4\n" +
+		return Answer{Out: root + "/wp-content/plugins/akismet/akismet.php: * Plugin Name: Akismet\n" + root + "/wp-content/plugins/akismet/akismet.php: * Version: " + cmp.Or(s.Version, "5.4") + "\n" +
 			root + "/wp-content/plugins/own-shop/own-shop.php: * Plugin Name: Own shop\n" + root + "/wp-content/plugins/own-shop/own-shop.php: * Version: 1.0\n"}, true
 	}
 	return Answer{}, false
+}
+
+func sum256(s string) string {
+	b := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(b[:])
 }
 
 func sum(s string) string {
@@ -134,6 +197,22 @@ func Internet() http.Handler {
 			return
 		}
 		answer(w, o{"slug": "akismet", "version": "5.5"})
+	})
+	mux.HandleFunc("GET /plugin-checksums/akismet/{file}", func(w http.ResponseWriter, r *http.Request) {
+		files := map[string]string{"5.4.json": "", "5.5.json": " 5.5"}
+		suffix, ok := files[r.PathValue("file")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		out := o{}
+		for f, s := range Akismet() {
+			out[f] = o{"md5": sum(s + suffix), "sha256": sum256(s + suffix)}
+		}
+		if suffix != "" { // published twice, and with one file more
+			out["new.php"] = o{"sha256": []string{sum256("first"), sum256("new")}}
+		}
+		answer(w, o{"plugin": "akismet", "files": out})
 	})
 	registry(mux)
 	return mux

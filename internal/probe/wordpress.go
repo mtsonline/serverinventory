@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"cmp"
 	_ "embed"
 	"math/rand/v2"
 	"path"
@@ -26,11 +27,39 @@ func installs(env Env) []string {
 	return list
 }
 
-var wordpressLists = Lists{"installs": func(_ map[string]string, env Env) []string {
-	list := installs(env)
+var wordpressLists = Lists{
+	"installs": func(_ map[string]string, env Env) []string { return shuffled(installs(env)) },
+	// only where there are plugins with a version
+	"compared": func(out map[string]string, env Env) []string {
+		return shuffled(slices.DeleteFunc(installs(env), func(dir string) bool { return len(pluginsOf(out, dir)) == 0 }))
+	},
+	"suspects": func(out map[string]string, env Env) []string {
+		list := []string{}
+		for _, s := range allSuspects(out, env) {
+			list = append(list, s.path())
+		}
+		return list
+	},
+	"suspected": func(out map[string]string, env Env) []string {
+		list := []string{}
+		for _, s := range recentSuspects(out, env) {
+			if !slices.Contains(list, s.dir) {
+				list = append(list, s.dir)
+			}
+		}
+		return list
+	},
+	"log_config":  ifRecent("/etc/nginx", "/etc/apache2", "/etc/httpd"),
+	"log_folders": ifRecent(logFolders...),
+	"logs":        accessLogs,
+	"journals":    ifRecent(journals...),
+	"transfers":   ifRecent(transfers...),
+}
+
+func shuffled(list []string) []string {
 	rand.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] }) // #nosec G404 -- no secret
 	return list
-}}
+}
 
 // edition is version and language of an installation.
 type edition struct{ version, locale string }
@@ -136,6 +165,7 @@ func parseWordPress(out map[string]string, env Env) Values {
 	for dir, text := range blocks(out["extensions_root"]) {
 		extensions[dir] = text
 	}
+	checked := both(out, "plugins")
 	list, changed, plugins := []Row{}, []Row{}, []Row{}
 	for _, dir := range dirs {
 		e := known[dir]
@@ -160,10 +190,25 @@ func parseWordPress(out map[string]string, env Env) Values {
 			changed = append(changed, found[:min(len(found), maxFindings)]...)
 		}
 		list = append(list, row)
-		plugins = append(plugins, extensionsOf(dir, extensions[dir])...)
+		states := map[string]string{}
+		for l := range strings.Lines(checked[dir]) {
+			if f := strings.Fields(l); len(f) == 3 && f[0] == "plugin" {
+				states[f[2]] = f[1]
+			}
+		}
+		for _, x := range extensionsOf(dir, extensions[dir]) {
+			if x["kind"] == "plugin" {
+				slug, _ := x["slug"].(string)
+				if x["files"] = cmp.Or(states[slug], "unknown"); x["files"] == waiting {
+					x["files"] = "unknown"
+				}
+			}
+			plugins = append(plugins, x)
+		}
 	}
 	if _, ok := env.Found["web"]["sites"]; ok {
 		v["installs"], v["files"], v["extensions"] = list, changed, plugins
+		parseTraces(v, out, env)
 	}
 	return v
 }

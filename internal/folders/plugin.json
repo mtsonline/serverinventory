@@ -1,11 +1,12 @@
 {
   "id": "folders",
   "name": { "de": "Überwachte Verzeichnisse", "en": "Watched folders" },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "kinds": ["inventory"],
   "permissions": [
     { "key": "folders.view", "scoped": true, "label": { "de": "Überwachte Verzeichnisse und ihre Änderungen ansehen", "en": "See watched folders and their changes" } },
     { "key": "folders.accept", "scoped": true, "label": { "de": "Änderungen in Verzeichnissen als gewollt übernehmen", "en": "Accept changes in folders as intended" } },
+    { "key": "folders.traces", "scoped": true, "label": { "de": "Spuren zu verdächtigen Dateien ansehen (IP-Adressen und Konten aus den Protokollen)", "en": "See traces of suspicious files (IP addresses and accounts from the logs)" } },
     { "key": "folders.edit", "scoped": true, "label": { "de": "Festlegen, welche Verzeichnisse überwacht werden", "en": "Choose which folders are watched" } }
   ]
 }

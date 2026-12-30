@@ -4,7 +4,7 @@
   "de": "WordPress",
   "en": "WordPress"
  },
- "version": "1.0.0",
+ "version": "2.0.0",
  "hours": 24,
  "commands": [
   {
@@ -52,6 +52,217 @@
    "single": true,
    "root": true,
    "after": "core"
+  },
+  {
+   "id": "plugins",
+   "run": "nice -n 19 find {each}/wp-content/plugins -type f -exec sha256sum {} +",
+   "optional": true,
+   "each": "compared",
+   "single": true,
+   "large": true,
+   "minutes": 2
+  },
+  {
+   "id": "plugins_root",
+   "run": "nice -n 19 find {each}/wp-content/plugins -type f -exec sha256sum {} +",
+   "optional": true,
+   "each": "compared",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "root": true,
+   "after": "plugins",
+   "extra": true
+  },
+  {
+   "id": "uploads",
+   "run": "nice -n 19 find {each} -type f -path \"*/uploads/*\" -iname \"*.ph[apt]*\" -exec sha256sum {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true,
+   "large": true,
+   "minutes": 2
+  },
+  {
+   "id": "uploads_root",
+   "run": "nice -n 19 find {each} -type f -path \"*/uploads/*\" -iname \"*.ph[apt]*\" -exec sha256sum {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "root": true,
+   "after": "uploads",
+   "extra": true
+  },
+  {
+   "id": "patterns",
+   "run": "nice -n 19 find {each} -type f ! -name wp-config.php -iname \"*.[ph][ht][apt]*\" -exec grep -HnoiE '(eval|assert)[[:space:]]*[(][[:space:]@]*(base64_decode|gzinflate|gzuncompress|str_rot13|strrev|rawurldecode|hex2bin)[[:space:]]*[(]|(eval|assert|system|exec|passthru|popen|proc_open|create_function|include|require)(_once)?[[:space:]]*[(]?[[:space:]@]*[$]_(GET|POST|REQUEST|COOKIE)|[$]_(GET|POST|REQUEST|COOKIE)[[][^]]{1,40}[]][[:space:]]*[(]|`[^`\"]{0,60}[$]_(GET|POST|REQUEST|COOKIE)|@include[[:space:](]*\"[^\"]{0,80}(.x[0-9a-f]{2}|[.]ico)|FilesMan|c99shell|r57shell|b374k|weevely|WSOsetcookie|(AddHandler|AddType|SetHandler|ForceType)[^#]{0,60}httpd-[a-z0-9-]*ph' {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "strict": true,
+   "nothing": 1
+  },
+  {
+   "id": "patterns_root",
+   "run": "nice -n 19 find {each} -type f ! -name wp-config.php -iname \"*.[ph][ht][apt]*\" -exec grep -HnoiE '(eval|assert)[[:space:]]*[(][[:space:]@]*(base64_decode|gzinflate|gzuncompress|str_rot13|strrev|rawurldecode|hex2bin)[[:space:]]*[(]|(eval|assert|system|exec|passthru|popen|proc_open|create_function|include|require)(_once)?[[:space:]]*[(]?[[:space:]@]*[$]_(GET|POST|REQUEST|COOKIE)|[$]_(GET|POST|REQUEST|COOKIE)[[][^]]{1,40}[]][[:space:]]*[(]|`[^`\"]{0,60}[$]_(GET|POST|REQUEST|COOKIE)|@include[[:space:](]*\"[^\"]{0,80}(.x[0-9a-f]{2}|[.]ico)|FilesMan|c99shell|r57shell|b374k|weevely|WSOsetcookie|(AddHandler|AddType|SetHandler|ForceType)[^#]{0,60}httpd-[a-z0-9-]*ph' {} +",
+   "optional": true,
+   "each": "installs",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "strict": true,
+   "nothing": 1,
+   "root": true,
+   "after": "patterns",
+   "extra": true
+  },
+  {
+   "id": "suspect_sums",
+   "run": "sha256sum -- {each}",
+   "optional": true,
+   "each": "suspects"
+  },
+  {
+   "id": "suspect_sums_root",
+   "run": "sha256sum -- {each}",
+   "optional": true,
+   "each": "suspects",
+   "root": true,
+   "after": "suspect_sums",
+   "extra": true
+  },
+  {
+   "id": "suspect_times",
+   "run": "stat -c \"%Y %Z %s %U %n\" {each}",
+   "optional": true,
+   "each": "suspects"
+  },
+  {
+   "id": "suspect_times_root",
+   "run": "stat -c \"%Y %Z %s %U %n\" {each}",
+   "optional": true,
+   "each": "suspects",
+   "root": true,
+   "after": "suspect_times",
+   "extra": true
+  },
+  {
+   "id": "recent",
+   "run": "nice -n 19 find {each} -type f -ctime -30 -exec stat -c \"%Z %n\" {} +",
+   "optional": true,
+   "each": "suspected",
+   "single": true,
+   "large": true,
+   "minutes": 2
+  },
+  {
+   "id": "recent_root",
+   "run": "nice -n 19 find {each} -type f -ctime -30 -exec stat -c \"%Z %n\" {} +",
+   "optional": true,
+   "each": "suspected",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "root": true,
+   "after": "recent",
+   "extra": true
+  },
+  {
+   "id": "log_config",
+   "run": "grep -RhoiE \"^[[:space:]]*(access_log|CustomLog|TransferLog)[[:space:]]+[^[:space:]|]+\" {each}",
+   "optional": true,
+   "each": "log_config"
+  },
+  {
+   "id": "log_config_root",
+   "run": "grep -RhoiE \"^[[:space:]]*(access_log|CustomLog|TransferLog)[[:space:]]+[^[:space:]|]+\" {each}",
+   "optional": true,
+   "each": "log_config",
+   "root": true,
+   "after": "log_config",
+   "extra": true
+  },
+  {
+   "id": "log_names",
+   "run": "find -H {each} -maxdepth 2 -type f -name \"*access*\" -mtime -35",
+   "optional": true,
+   "each": "log_folders"
+  },
+  {
+   "id": "log_names_root",
+   "run": "find -H {each} -maxdepth 2 -type f -name \"*access*\" -mtime -35",
+   "optional": true,
+   "each": "log_folders",
+   "root": true,
+   "after": "log_names",
+   "extra": true
+  },
+  {
+   "id": "requests",
+   "run": "nice -n 19 grep -hoE '^([^ ]+ )?[0-9a-fA-F.:]+ [^ ]+ [^ ]+ [[][^]]+[]] \"((POST|PUT) [^ ?\"]+|GET [^ ?\"]+[.]ph[apt][^ ?\"]*)' {each}",
+   "optional": true,
+   "each": "logs",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "strict": true,
+   "nothing": 1
+  },
+  {
+   "id": "requests_root",
+   "run": "nice -n 19 grep -hoE '^([^ ]+ )?[0-9a-fA-F.:]+ [^ ]+ [^ ]+ [[][^]]+[]] \"((POST|PUT) [^ ?\"]+|GET [^ ?\"]+[.]ph[apt][^ ?\"]*)' {each}",
+   "optional": true,
+   "each": "logs",
+   "single": true,
+   "large": true,
+   "minutes": 2,
+   "strict": true,
+   "nothing": 1,
+   "root": true,
+   "after": "requests",
+   "extra": true
+  },
+  {
+   "id": "logins",
+   "run": "nice -n 19 journalctl -q --no-pager -o short-unix -t sshd -t sshd-session -g Accepted -S -30d -D {each}",
+   "optional": true,
+   "each": "journals",
+   "single": true,
+   "large": true,
+   "strict": true,
+   "nothing": 1
+  },
+  {
+   "id": "logins_root",
+   "run": "nice -n 19 journalctl -q --no-pager -o short-unix -t sshd -t sshd-session -g Accepted -S -30d -D {each}",
+   "optional": true,
+   "each": "journals",
+   "single": true,
+   "large": true,
+   "strict": true,
+   "nothing": 1,
+   "root": true,
+   "after": "logins",
+   "extra": true
+  },
+  {
+   "id": "transfers",
+   "run": "grep -hE \" i [agr] \" {each}",
+   "optional": true,
+   "each": "transfers"
+  },
+  {
+   "id": "transfers_root",
+   "run": "grep -hE \" i [agr] \" {each}",
+   "optional": true,
+   "each": "transfers",
+   "root": true,
+   "after": "transfers",
+   "extra": true
   }
  ],
  "fields": [
@@ -260,6 +471,380 @@
      "label": {
       "de": "Version",
       "en": "Version"
+     }
+    },
+    {
+     "id": "files",
+     "type": "choice",
+     "label": {
+      "de": "Dateien",
+      "en": "Files"
+     },
+     "volatile": true,
+     "options": [
+      {
+       "id": "ok",
+       "label": {
+        "de": "wie das Original",
+        "en": "as published"
+       }
+      },
+      {
+       "id": "missing",
+       "label": {
+        "de": "einige fehlen",
+        "en": "some are missing"
+       }
+      },
+      {
+       "id": "changed",
+       "label": {
+        "de": "verändert",
+        "en": "changed"
+       }
+      },
+      {
+       "id": "other",
+       "label": {
+        "de": "weicht stark ab",
+        "en": "very different"
+       }
+      },
+      {
+       "id": "unknown",
+       "label": {
+        "de": "nicht verglichen",
+        "en": "not compared"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scans",
+   "label": {
+    "de": "Auf verdächtige Dateien durchsucht",
+    "en": "Searched for suspicious files"
+   },
+   "type": "table",
+   "from": [
+    "patterns"
+   ],
+   "quiet": true,
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "whole",
+     "type": "choice",
+     "label": {
+      "de": "Vollständig",
+      "en": "Complete"
+     },
+     "options": [
+      {
+       "id": "yes",
+       "label": {
+        "de": "ja",
+        "en": "yes"
+       }
+      },
+      {
+       "id": "no",
+       "label": {
+        "de": "nein",
+        "en": "no"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "open",
+   "label": {
+    "de": "Nicht mit dem Original verglichen",
+    "en": "Not compared with the original"
+   },
+   "type": "table",
+   "from": [
+    "patterns"
+   ],
+   "quiet": true,
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "part",
+     "type": "text",
+     "label": {
+      "de": "Teil",
+      "en": "Part"
+     }
+    }
+   ]
+  },
+  {
+   "id": "suspects",
+   "label": {
+    "de": "Verdächtige Dateien",
+    "en": "Suspicious files"
+   },
+   "type": "table",
+   "from": [
+    "patterns",
+    "uploads",
+    "plugins"
+   ],
+   "quiet": true,
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "file",
+     "type": "text",
+     "label": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    {
+     "id": "reasons",
+     "type": "text",
+     "label": {
+      "de": "Gründe",
+      "en": "Reasons"
+     }
+    },
+    {
+     "id": "sum",
+     "type": "text",
+     "label": {
+      "de": "Prüfsumme",
+      "en": "Checksum"
+     }
+    },
+    {
+     "id": "size",
+     "type": "bytes",
+     "label": {
+      "de": "Größe",
+      "en": "Size"
+     }
+    },
+    {
+     "id": "written",
+     "type": "time",
+     "label": {
+      "de": "Geändert",
+      "en": "Changed"
+     }
+    },
+    {
+     "id": "placed",
+     "type": "time",
+     "label": {
+      "de": "Im Dateisystem seit",
+      "en": "In the file system since"
+     }
+    },
+    {
+     "id": "owner",
+     "type": "text",
+     "label": {
+      "de": "Besitzer",
+      "en": "Owner"
+     }
+    },
+    {
+     "id": "near",
+     "type": "number",
+     "label": {
+      "de": "Zur selben Zeit geändert",
+      "en": "Changed at the same time"
+     }
+    }
+   ]
+  },
+  {
+   "id": "near",
+   "label": {
+    "de": "Zur selben Zeit geänderte Dateien",
+    "en": "Files changed at the same time"
+   },
+   "type": "table",
+   "from": [
+    "recent"
+   ],
+   "quiet": true,
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "file",
+     "type": "text",
+     "label": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    {
+     "id": "name",
+     "type": "text",
+     "label": {
+      "de": "Andere Datei",
+      "en": "Other file"
+     }
+    },
+    {
+     "id": "at",
+     "type": "time",
+     "label": {
+      "de": "Zeit",
+      "en": "Time"
+     }
+    }
+   ]
+  },
+  {
+   "id": "traces",
+   "label": {
+    "de": "Spuren in den Protokollen",
+    "en": "Traces in the logs"
+   },
+   "type": "table",
+   "from": [
+    "requests",
+    "logins",
+    "transfers"
+   ],
+   "quiet": true,
+   "columns": [
+    {
+     "id": "directory",
+     "type": "text",
+     "label": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    {
+     "id": "file",
+     "type": "text",
+     "label": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    {
+     "id": "kind",
+     "type": "choice",
+     "label": {
+      "de": "Art",
+      "en": "Kind"
+     },
+     "options": [
+      {
+       "id": "call",
+       "label": {
+        "de": "Aufruf der Datei",
+        "en": "Call of the file"
+       }
+      },
+      {
+       "id": "request",
+       "label": {
+        "de": "Anfrage kurz davor",
+        "en": "Request shortly before"
+       }
+      },
+      {
+       "id": "login",
+       "label": {
+        "de": "Anmeldung über SSH",
+        "en": "Login over SSH"
+       }
+      },
+      {
+       "id": "transfer",
+       "label": {
+        "de": "Übertragung mit FTP",
+        "en": "Transfer with FTP"
+       }
+      }
+     ]
+    },
+    {
+     "id": "first",
+     "type": "time",
+     "label": {
+      "de": "Zuerst",
+      "en": "First"
+     }
+    },
+    {
+     "id": "last",
+     "type": "time",
+     "label": {
+      "de": "Zuletzt",
+      "en": "Last"
+     }
+    },
+    {
+     "id": "count",
+     "type": "number",
+     "label": {
+      "de": "Anzahl",
+      "en": "Count"
+     }
+    },
+    {
+     "id": "address",
+     "type": "text",
+     "label": {
+      "de": "Adresse",
+      "en": "Address"
+     }
+    },
+    {
+     "id": "what",
+     "type": "text",
+     "label": {
+      "de": "Was",
+      "en": "What"
+     }
+    },
+    {
+     "id": "log",
+     "type": "text",
+     "label": {
+      "de": "Protokoll",
+      "en": "Log"
      }
     }
    ]

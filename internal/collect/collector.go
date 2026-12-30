@@ -30,8 +30,8 @@ import (
 )
 
 const (
-	checkTime = 15 * time.Minute // one check at most
-	leaseTime = 17 * time.Minute // after that another collector may take it over
+	checkTime = 25 * time.Minute // one check at most
+	leaseTime = 27 * time.Minute // after that another collector may take it over
 	maxChain  = 5                // jump hosts one after the other
 )
 
@@ -54,6 +54,8 @@ type Collector struct {
 	sumsMu sync.Mutex
 	sums   map[string]map[string]string // checksums by version and language
 	noSums map[string]time.Time         // when waiting for them was in vain
+	// PluginTime replaces how long to wait for the checksums of plugins in tests.
+	PluginTime time.Duration
 }
 
 // target is a host to check.
@@ -323,6 +325,7 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 		KeepTexts:  func(x probe.Texts) error { return sources.KeepFolder(ctx, c.Pool, t.ID, x) },
 		KeepFolder: func(f probe.Folder) error { _, err := folders.Keep(ctx, c.Pool, t.ID, f); return err },
 		Sums:       func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
+		Plugins:    c.plugins(ctx),
 		Rests:      func(m *probe.Module) bool { return rests(m.Manifest, rested) },
 		Keep: func(r probe.Result) error {
 			if r.Module == "system" {
@@ -347,9 +350,11 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 }
 
 // rested says when the modules last read a host, without those that have to
-// run again: somebody asked for a check, or it is due.
+// run again: somebody asked for a check, or it is due. New programs in the
+// folder of a WordPress are a reason to look at all of it again, too.
 func rested(ctx context.Context, pool *pgxpool.Pool, host int64) (map[string]time.Time, error) {
-	rows, err := pool.Query(ctx, `SELECT r.module, r.checked_at FROM host_results r JOIN host_checks k ON k.host_id=r.host_id WHERE r.host_id=$1 AND k.asked_at IS NULL`, host)
+	rows, err := pool.Query(ctx, `SELECT r.module, r.checked_at FROM host_results r JOIN host_checks k ON k.host_id=r.host_id WHERE r.host_id=$1 AND k.asked_at IS NULL
+		AND NOT (r.module = 'wordpress' AND EXISTS (SELECT 1 FROM host_folders f JOIN folder_changes c ON c.folder_id=f.id WHERE f.host_id=$1 AND f.automatic AND f.watched AND c.settled_at IS NULL AND c.found_at > r.checked_at AND c.path ~* '[.]ph[^/]*$'))`, host)
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +390,7 @@ func Store(ctx context.Context, pool *pgxpool.Pool, host int64, r probe.Result) 
 	if err != nil {
 		return err
 	}
-	return db.Tx(ctx, pool, func(tx pgx.Tx) error {
+	err = db.Tx(ctx, pool, func(tx pgx.Tx) error {
 		var raw []byte
 		err := tx.QueryRow(ctx, `SELECT data FROM host_results WHERE host_id=$1 AND module=$2 FOR UPDATE`, host, m.ID).Scan(&raw)
 		first := errors.Is(err, pgx.ErrNoRows)
@@ -425,6 +430,10 @@ func Store(ctx context.Context, pool *pgxpool.Pool, host int64, r probe.Result) 
 		}
 		return found(ctx, tx, host, m.ID, v, unread)
 	})
+	if err != nil || m.ID != "wordpress" {
+		return err
+	}
+	return folders.Official(ctx, pool, host)
 }
 
 func jsonb(v any, have bool) []byte {

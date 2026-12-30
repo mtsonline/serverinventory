@@ -11,7 +11,7 @@ export SI_SECRET_KEY="${SI_SECRET_KEY:-$(head -c 32 /dev/urandom | base64)}"
 export SI_DATABASE_URL="$DB_URL" SI_BASE_URL="http://localhost:8091" SI_LISTEN="localhost:8091" \
   SI_SMTP_URL="file://${SI_E2E_MAILDIR:-/tmp/si-e2e-mail}" SI_MAIL_FROM="Serverinventar <noreply@example.com>"
 # what is fetched from the internet comes from fakessh, too
-export SI_ENDOFLIFE_URL="http://127.0.0.1:8094" SI_WORDPRESS_URL="http://127.0.0.1:8094" SI_OSV_URL="http://127.0.0.1:8094" SI_DOCKERHUB_URL="http://127.0.0.1:8094"
+export SI_ENDOFLIFE_URL="http://127.0.0.1:8094" SI_WORDPRESS_URL="http://127.0.0.1:8094" SI_WORDPRESS_DOWNLOADS_URL="http://127.0.0.1:8094" SI_OSV_URL="http://127.0.0.1:8094" SI_DOCKERHUB_URL="http://127.0.0.1:8094"
 go build -o /tmp/serverinventory-e2e ./cmd/serverinventory
 scripts/build-helpers.sh /tmp/si-helpers e2e linux/amd64 windows/amd64
 export SI_HELPER_DIR=/tmp/si-helpers

@@ -40,9 +40,10 @@ func Keep(ctx context.Context, pool *pgxpool.Pool, host int64, f probe.Folder) (
 	watched := true
 	err := db.Tx(ctx, pool, func(tx pgx.Tx) error {
 		var id, count int64
+		var automatic bool
 		w := probe.Watch{Path: f.Path}
 		var rawBase, rawLatest []byte
-		err := tx.QueryRow(ctx, `SELECT id, excludes, base, latest, added + changed + gone FROM host_folders WHERE host_id=$1 AND path=$2 AND watched FOR UPDATE`, host, f.Path).Scan(&id, &w.Excludes, &rawBase, &rawLatest, &count)
+		err := tx.QueryRow(ctx, `SELECT id, excludes, base, latest, added + changed + gone, automatic FROM host_folders WHERE host_id=$1 AND path=$2 AND watched FOR UPDATE`, host, f.Path).Scan(&id, &w.Excludes, &rawBase, &rawLatest, &count, &automatic)
 		if errors.Is(err, pgx.ErrNoRows) {
 			watched = false
 			return nil
@@ -98,8 +99,13 @@ func Keep(ctx context.Context, pool *pgxpool.Pool, host int64, f probe.Folder) (
 		if err != nil {
 			return err
 		}
-		diff := compare(base.without(w), now)
-		if base.learn(now) {
+		diff, taken := compare(base.without(w), now), false
+		if automatic {
+			if diff, taken, err = official(ctx, tx, host, id, f.Path, base, diff); err != nil {
+				return err
+			}
+		}
+		if base.learn(now) || taken {
 			if rawBase, err = base.pack(); err != nil {
 				return err
 			}

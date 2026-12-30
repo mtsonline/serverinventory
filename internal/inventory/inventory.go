@@ -236,7 +236,7 @@ const ResponsibleItem = `EXISTS (SELECT 1 FROM duties d JOIN contacts oc ON oc.i
 	WHERE ou.id=@person AND coalesce(s.host_id, a.host_id, ct.host_id)=h.id AND CASE
 		WHEN starts_with(w.rule, 'container_') THEN ct.label=w.subject
 		WHEN w.rule='certificate' THEN s.name=w.subject
-		WHEN w.rule='wordpress' THEN coalesce(s.directory, a.place)=w.subject
+		WHEN w.rule IN ('wordpress', 'wordpress_files') THEN coalesce(s.directory, a.place)=w.subject
 		WHEN w.rule='support' THEN ct.label=w.detail->>'place' OR w.subject IN (rtrim(a.name || ' ' || a.place), a.name || ' ' || a.place) OR (s.kind IN ('wordpress', 'joomla', 'drupal', 'typo3', 'nextcloud', 'mediawiki', 'moodle') AND s.directory=w.detail->>'place') END)`
 
 // May checks that the object ("hosts", "lists", "networks") exists, is

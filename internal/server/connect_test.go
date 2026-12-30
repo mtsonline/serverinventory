@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -36,9 +37,11 @@ type field struct {
 	behind map[string]*sshtest.Host
 	stop   func()
 	key    *vault.PrivateKey
-	real   bool          // hosts are real servers, not played ones
-	texts  string        // folder with sources
-	model  *model.Client // nil: none
+	real   bool   // hosts are real servers, not played ones
+	texts  string // folder with sources
+	// how long to wait for the checksums of plugins; 0: not at all
+	plugins time.Duration
+	model   *model.Client // nil: none
 	// other servers by the address they have here
 	outside map[string]string
 	names   map[string]string // DNS for the targets of websites
@@ -77,7 +80,7 @@ func (f *field) dial(_ context.Context, address, port string) (net.Conn, netip.A
 func (f *field) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup, Sources: f.texts, Model: f.model,
+	c := &collect.Collector{Pool: f.e.pool, Key: f.key, Version: "test", App: f.e.srv.URL, Dial: f.dial, Every: 20 * time.Millisecond, Lookup: f.lookup, Sources: f.texts, Model: f.model, PluginTime: cmp.Or(f.plugins, time.Nanosecond),
 		Names: func(_ context.Context, name string) ([]netip.Addr, error) {
 			ip, err := netip.ParseAddr(f.names[name])
 			return []netip.Addr{ip}, err

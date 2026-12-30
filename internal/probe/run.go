@@ -13,6 +13,7 @@ import (
 const (
 	askTime  = 3 * time.Minute // one module at most, without the commands for many values
 	eachTime = 5 * time.Minute // such a command at most
+	allTime  = 9 * time.Minute // all commands for many values of a module
 
 	// CommandTime is how long one command may take.
 	CommandTime = 30 * time.Second
@@ -47,6 +48,8 @@ type Check struct {
 	Clock func() time.Time
 	// Sums returns the official checksums of a WordPress version, nil if they are not known.
 	Sums func(version, locale string) map[string]string
+	// Plugins returns those of the plugins of wordpress.org that are known.
+	Plugins func([]Plugin) map[Plugin]PluginFiles
 	// Rests: this module read not long ago and has a break.
 	Rests func(*Module) bool
 	// Keep gets every result as soon as it is there.
@@ -72,7 +75,7 @@ func (c Check) Do(ctx context.Context) error {
 		if m.Hours > 0 && c.Rests(m) {
 			continue
 		}
-		answers, env, err := m.ask(ctx, c.Runner, c.Clock, Env{Found: found, Sums: c.Sums})
+		answers, env, err := m.ask(ctx, c.Runner, c.Clock, Env{Found: found, Sums: c.Sums, Plugins: c.Plugins})
 		if err != nil {
 			return err
 		}
@@ -125,6 +128,8 @@ type Env struct {
 	Found map[string]Values
 	// Sums are the official checksums of a WordPress version (nil: not known).
 	Sums func(version, locale string) map[string]string
+	// Plugins are the same for plugins (nil: not asked).
+	Plugins func([]Plugin) map[Plugin]PluginFiles
 }
 
 // Answer of one command.
@@ -137,7 +142,7 @@ type Answer struct {
 func (m *Module) ask(ctx context.Context, r Runner, clock func() time.Time, env Env) (map[string]Answer, Env, error) {
 	out := map[string]Answer{}
 	env.Now, env.At = clock(), map[string]time.Time{}
-	end := time.Now().Add(askTime)
+	end, last := time.Now().Add(askTime), time.Now().Add(allTime)
 	system, skipped := "", map[string]bool{}
 	for _, cmd := range m.Commands {
 		if cmd.System != "" && cmd.System != system {
@@ -162,7 +167,7 @@ func (m *Module) ask(ctx context.Context, r Runner, clock func() time.Time, env 
 			if d := m.digest[cmd.ID]; d != nil {
 				digest = func(value, text string, complete bool) string { return d(have, env, value, text, complete) }
 			}
-			a, err = m.runEach(ctx, r, cmd, m.lists[cmd.Each](have, env), digest)
+			a, err = m.runEach(ctx, r, cmd, m.lists[cmd.Each](have, env), digest, last)
 		case time.Now().Before(end):
 			a, err = m.run(ctx, r, cmd.ID)
 		}
@@ -223,7 +228,7 @@ func (m *Module) run(ctx context.Context, r Runner, id string, values ...string)
 
 // runEach runs a command for a list of values. What worked for some of them
 // is kept; the rest makes the answer incomplete.
-func (m *Module) runEach(ctx context.Context, r Runner, cmd Command, values []string, digest func(value, text string, complete bool) string) (Answer, error) {
+func (m *Module) runEach(ctx context.Context, r Runner, cmd Command, values []string, digest func(value, text string, complete bool) string, last time.Time) (Answer, error) {
 	size, total := perRun, 0
 	if cmd.Single {
 		size = 1
@@ -239,6 +244,9 @@ func (m *Module) runEach(ctx context.Context, r Runner, cmd Command, values []st
 		values, bad = values[:maxValues], "too_large"
 	}
 	end := time.Now().Add(eachTime)
+	if last.Before(end) {
+		end = last
+	}
 	for group := range slices.Chunk(values, size) {
 		if time.Now().After(end) {
 			bad = "timeout"

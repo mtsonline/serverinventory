@@ -69,7 +69,7 @@ func main() {
 	http.HandleFunc("POST /shop", func(http.ResponseWriter, *http.Request) {
 		hosts[2].Lock()
 		defer hosts[2].Unlock()
-		shop.Files["wp-login.php"], shop.Gone = "stolen", true
+		shop.Files["wp-login.php"], shop.Gone, shop.Hacked = "stolen", true, time.Now().Add(-20*time.Minute)
 		packages := []string{}
 		for l := range strings.Lines(hosts[2].Commands["dpkg -l"].Out) {
 			if !strings.Contains(l, "redis") {

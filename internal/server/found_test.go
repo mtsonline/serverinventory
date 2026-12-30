@@ -54,7 +54,7 @@ func (e *env) internet(asked *[]string, status *int) {
 		mux.ServeHTTP(w, r)
 	}))
 	e.t.Cleanup(srv.Close)
-	e.versions.EndOfLife, e.versions.WordPress, e.versions.OSV, e.versions.DockerHub = srv.URL, srv.URL, srv.URL, srv.URL
+	e.versions.EndOfLife, e.versions.WordPress, e.versions.Downloads, e.versions.OSV, e.versions.DockerHub = srv.URL, srv.URL, srv.URL, srv.URL, srv.URL
 }
 
 func (e *env) fetch() {
@@ -132,7 +132,7 @@ func TestFound(t *testing.T) {
 	if x := one.Extensions; x[0].Latest != "5.5" || !*x[0].Known || *x[1].Known || x[1].Latest != "" {
 		t.Fatalf("%+v", x)
 	}
-	if s := strings.Join(asked, " "); len(asked) != 2 || strings.Contains(s, "example") || !strings.Contains(s, "akismet") {
+	if s := strings.Join(asked, " "); len(asked) != 4 || !strings.Contains(s, "/plugin-checksums/akismet/5.4.json") || strings.Contains(s, "example") || !strings.Contains(s, "akismet") {
 		t.Fatalf("asked: %s", s)
 	}
 	asked = nil
