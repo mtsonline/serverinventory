@@ -61,6 +61,10 @@ server {
 CONF
 # a locked file in between, so the way with the rights of root is needed, too
 cp /etc/ssl/test/shop.key /etc/nginx/test.key && chmod 600 /etc/nginx/test.key
+# a group only root may read
+hidden="$(dirname "$nginx")/hidden.conf"; [ "$(dirname "$nginx")" != /etc/nginx/sites-enabled ] || hidden=/etc/nginx/conf.d/hidden.conf
+printf 'upstream hidden {\n    server 127.0.0.1:3000;\n    server 127.0.0.1:3002;\n}\n' > "$hidden"; chmod 600 "$hidden"
+printf 'server {\n    listen 80;\n    server_name hidden.example.com;\n    location / { proxy_pass http://hidden; }\n}\n' >> "$nginx"
 cat > "$apache" <<'CONF'
 <VirtualHost *:8080>
     ServerName static.example.com

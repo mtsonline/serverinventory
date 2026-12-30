@@ -1637,4 +1637,11 @@ var traps = []trap{
 		New:  "if !known || len(root) > 0 {",
 		Pkg:  "./internal/probe/", Tests: "^TestGroups$",
 	},
+	{
+		ID: "groups.options", About: "the voluntary command shows the password for a server behind Apache",
+		File: "internal/probe/modules/web.json",
+		Old:  "([[:space:]]+[^[:space:]=]+([[:space:]]|$))?)' {each}",
+		New:  "([[:space:]]+[^[:space:]]+([[:space:]]|$))?)' {each}",
+		Pkg:  "./internal/probe/", Tests: "^TestGroupLines$",
+	},
 }

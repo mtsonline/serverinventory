@@ -28,3 +28,8 @@ So umgesetzt (eigenes Netz und Ziele, Version 0.19.0), Annahmen von Claude:
   Nachbaradressen (169.254.0.0/16, fe80::/10) und Ports von Diensten ohne Webseiten.
 - Ein unbekannter Server hinter einem Ziel kommt unter „Neu gefunden“; aufgenommen wird er erst von einem Menschen.
 - Helfer melden sich selbst und bleiben unberührt. Git-Quellen und Versionslisten aus dem Internet ebenso.
+
+Vom Projektinhaber entschieden (Version 0.20.0):
+
+- Eine zusätzliche sudo-Regel für die Server hinter Lastverteilern kommt als freiwillige Option. Ihr Nachteil steht in der App dabei:
+  Der Pfad ist in der Regel nicht festgelegt.

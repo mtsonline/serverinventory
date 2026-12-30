@@ -51,6 +51,14 @@
    "after": "nginx"
   },
   {
+   "id": "nginx_groups",
+   "run": "grep -HoE '^[[:space:]]*(upstream|server)[[:space:]]+[^[:space:];]+' {each}",
+   "optional": true,
+   "each": "nginx_groups",
+   "root": true,
+   "extra": true
+  },
+  {
    "id": "apache",
    "run": "grep -RHiE \"^[[:space:]]*(.?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|BalancerMember|ScriptAlias|Define|Include)\" {each}",
    "optional": true,
@@ -69,6 +77,14 @@
    "each": "apache",
    "root": true,
    "after": "apache"
+  },
+  {
+   "id": "apache_groups",
+   "run": "grep -HoiE '^[[:space:]]*(</?Proxy[^>]*|BalancerMember[[:space:]]+[^[:space:]]+([[:space:]]+[^[:space:]=]+([[:space:]]|$))?)' {each}",
+   "optional": true,
+   "each": "apache_groups",
+   "root": true,
+   "extra": true
   },
   {
    "id": "web_options",

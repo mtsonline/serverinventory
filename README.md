@@ -62,6 +62,7 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   Jump-Hosts und Außenstellen; Server außerhalb sind so gekennzeichnet. Vor dem Speichern zeigt die App, was außerhalb liegen würde.
 - **Ziele von Weiterleitungen und Proxys:** Die App zeigt, wohin eine Webseite führt, welcher Server das ist, was dort läuft und was er
   antwortet, und am Zielserver umgekehrt, welche Webseiten zu ihm führen. Abgefragt wird nur die Startseite und nur im eigenen Netz.
+  Auch Lastverteiler (nginx `upstream`, Apache `balancer://`); darf nur root deren Datei lesen, hilft eine freiwillige sudo-Regel.
 - **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
   normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
   Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.

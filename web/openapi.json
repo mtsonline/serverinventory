@@ -16027,6 +16027,10 @@
         "errors": {
          "type": "boolean",
          "description": "the answer comes from the error output"
+        },
+        "extra": {
+         "type": "boolean",
+         "description": "voluntary: only asked for when something is missing otherwise, and without the rights for it nothing is reported"
         }
        }
       }

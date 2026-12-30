@@ -946,6 +946,10 @@ test('connections on a small screen', async ({ page }) => {
   for (const name of ['Verbindungen', 'Host-Keys', 'Neu gefunden', 'Warnungen', 'Meldungen', 'Webseiten', 'Anwendungen', 'Überwachte Verzeichnisse', 'Vorschläge', 'Quellen']) { await menu(page, name); await noOverflow(name); await checkA11y(page, `${name} on a small screen, dark`); }
   await page.goto('/#/modules');
   await noOverflow('commands');
+  await expect(page.getByRole('heading', { level: 3, name: 'Freiwillig: Server hinter Lastverteilern' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Freiwillige sudo-Regeln' })).toContainText('BalancerMember');
+  await expect(page.getByRole('region', { name: 'Zusätzliche sudo-Regeln' })).not.toContainText('BalancerMember');
+  await checkA11y(page, 'commands on a small screen, dark');
   await page.goto('/#/hosts?q=ssh1');
   await page.getByRole('link', { name: 'ssh1' }).click();
   await noOverflow('ssh1');

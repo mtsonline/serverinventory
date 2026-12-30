@@ -53,6 +53,7 @@ func TestRealWebsites(t *testing.T) {
 	f.start()
 	plain := f.credential("plain", "plain", "none", nil)
 	root := f.credential("root", "root", "root", nil)
+	sudo := f.credential("sudo", "sudopw", "sudo_password", map[string]any{"sudo_password": "sudo-pw"})
 	f.everywhere(plain.ID)
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
@@ -62,7 +63,7 @@ func TestRealWebsites(t *testing.T) {
 				log, _ := exec.CommandContext(t.Context(), "docker", "logs", name).CombinedOutput() // #nosec G204 -- names of web.sh
 				t.Fatalf("does not run: %s", log)
 			}
-			for user, key := range map[string]string{"plain": plain.PublicKey, "root": root.PublicKey} {
+			for user, key := range map[string]string{"plain": plain.PublicKey, "root": root.PublicKey, "sudopw": sudo.PublicKey} {
 				says(name, "cd ~"+user+" && mkdir -p .ssh && echo 'restrict "+key+"' >> .ssh/authorized_keys && chown -R "+user+" .ssh && chmod 700 .ssh && chmod 600 .ssh/authorized_keys")
 			}
 			id := f.a.add("/hosts", host(name, address))
@@ -106,6 +107,14 @@ func TestRealWebsites(t *testing.T) {
 				"private.example.com": "apache unknown", "cgi.example.com": "apache cgi", "old.example.com": "apache redirect"})
 			if u := sites["shop.example.com"].CertUntil; u == nil || time.Until(*u) < 18*24*time.Hour || time.Until(*u) > 20*24*time.Hour {
 				t.Errorf("certificate until %v", u)
+			}
+			if got := sites["hidden.example.com"].Target; got != "http://hidden" {
+				t.Errorf("a group only root may read: %q", got)
+			}
+			sites = check(sudo.ID)
+			compare("sudo", sites, map[string]string{"shop.example.com": "nginx wordpress " + version, "private.example.com": "apache php"})
+			if got := sites["hidden.example.com"].Target; got != "http://127.0.0.1:3000, http://127.0.0.1:3002" {
+				t.Errorf("a group read with sudo: %q", got)
 			}
 			sites = check(root.ID)
 			compare("root", sites, map[string]string{"shop.example.com": "nginx wordpress " + version, "private.example.com": "apache php", "*:8081": "tomcat java", "*:8081/manager": "tomcat java"})
