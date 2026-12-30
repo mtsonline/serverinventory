@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+ <title>Serverinventar</title>
+ <mask id="face">
+  <rect width="512" height="512" fill="#fff"/>
+  <g fill="#000">
+   <rect x="184" y="146" width="144" height="36" rx="10"/>
+   <ellipse cx="222" cy="244" rx="21" ry="29"/>
+   <ellipse cx="290" cy="244" rx="21" ry="29"/>
+   <path d="M226 296Q256 336 286 296Z"/>
+  </g>
+ </mask>
+ <path d="M323.2 97.7A172 172 0 0 1 414.3 188.8 M331.2 49.3A220 220 0 0 1 462.7 180.8 M414.3 323.2A172 172 0 0 1 323.2 414.3 M462.7 331.2A220 220 0 0 1 331.2 462.7 M188.8 414.3A172 172 0 0 1 97.7 323.2 M180.8 462.7A220 220 0 0 1 49.3 331.2 M97.7 188.8A172 172 0 0 1 188.8 97.7 M49.3 180.8A220 220 0 0 1 180.8 49.3" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/>
+ <rect x="138" y="100" width="236" height="296" rx="50" fill="#fff" mask="url(#face)"/>
+</svg>

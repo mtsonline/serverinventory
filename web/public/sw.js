@@ -128,7 +128,7 @@ self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { /* ignore */ }
   e.waitUntil(self.registration.showNotification(m.title || 'Serverinventar', {
-    body: m.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './' },
+    body: m.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { url: m.url || './' },
   }));
 });
 
