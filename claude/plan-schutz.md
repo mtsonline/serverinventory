@@ -5,10 +5,10 @@ Vom Projektinhaber am 30. Dezember 2026 freigegeben, alle fünf Punkte in dieser
 | Punkt | Version | Stand |
 | --- | --- | --- |
 | 1. WordPress-Schutz mit Spurensuche | 0.21.0, Migration 0022 | gemergt (PR 22) |
-| 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | fertig (PR 23) |
-| 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | gebaut, in Prüfung |
-| 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | 0.24.0, Migration 0025 | gebaut, in Prüfung |
-| 5. Warnungen an die Zuständigen, dazu Wartungsfenster | 0.25.0, Migration 0026 | gebaut, in Prüfung |
+| 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | gemergt (PR 23) |
+| 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | gemergt (PR 24) |
+| 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | 0.24.0, Migration 0025 | gemergt (PR 25) |
+| 5. Warnungen an die Zuständigen, dazu Wartungsfenster | 0.25.0, Migration 0026 | fertig (PR 26) |
 
 Nicht dabei: Bewertung verdächtiger Dateien durch das Sprachmodell (später).
 
