@@ -368,11 +368,14 @@ func TestSiteVisit(t *testing.T) {
 	}
 	f.a.must("POST", fmt.Sprintf("/sites/%d/visit", one), nil, nil, 409)
 	f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", web), map[string]any{"method": "off"}, nil, 200)
-	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day' WHERE host_id=$1`, web)
+	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day', lease_until=NULL WHERE host_id=$1`, web)
 	f.e.wait("the refusal", func() bool { return visit(one).State == "off" })
+	// a visit that runs right now with the old settings does not count
+	f.e.wait("the other refusal", func() bool { return visit(away).State == "off" })
+	f.e.exec(`UPDATE site_visits SET state='new', lease_until=now() + interval '1 hour', next_at=now() WHERE site_id=$1`, away)
 	// switched on, it does not take days until somebody looks again
 	f.a.must("PUT", fmt.Sprintf("/hosts/%d/connection", web), map[string]any{"method": "off", "visit": true}, nil, 200)
-	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day' WHERE host_id=$1`, web)
+	f.e.exec(`UPDATE host_checks SET state='ok', next_at=now() + interval '1 day', lease_until=NULL WHERE host_id=$1`, web)
 	f.e.wait("the visits", func() bool { return visit(one).State == "ok" && visit(away).State == "unreachable" })
 	if got, l := f.a.suggested(""); got != "one.example.com contact business Muster GmbH one@example.com" || l[0].Places[0].Verified || l[0].Places[0].File != "http://one.example.com/" {
 		t.Errorf("suggestions: %s %+v", got, l)
