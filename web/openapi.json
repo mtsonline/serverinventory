@@ -5171,6 +5171,7 @@
         "container_image",
         "container_restarts",
         "container_stopped",
+        "wordpress_files",
         "folders"
        ]
       },
@@ -5321,6 +5322,7 @@
         "container_image",
         "container_restarts",
         "container_stopped",
+        "wordpress_files",
         "folders"
        ]
       },
@@ -5496,6 +5498,7 @@
         "container_image",
         "container_restarts",
         "container_stopped",
+        "wordpress_files",
         "folders"
        ]
       },
@@ -17307,6 +17310,7 @@
        "container_image",
        "container_restarts",
        "container_stopped",
+       "wordpress_files",
        "folders"
       ]
      },
@@ -17430,6 +17434,7 @@
        "container_image",
        "container_restarts",
        "container_stopped",
+       "wordpress_files",
        "folders"
       ]
      },
@@ -17681,6 +17686,7 @@
          "container_image",
          "container_restarts",
          "container_stopped",
+         "wordpress_files",
          "folders"
         ]
        },
