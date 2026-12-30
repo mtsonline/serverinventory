@@ -44,6 +44,8 @@ type Command struct {
 	Nothing  int    `json:"nothing"`           // exit code for "nothing found"
 	Strict   bool   `json:"strict,omitempty"`  // only a missing file counts as missing
 	Minutes  int    `json:"minutes,omitempty"` // how long it may take (0: CommandTime)
+	// Extra: nice to have. Without the rights for it nothing is reported as missing, and its rule for sudo is shown apart.
+	Extra bool `json:"extra,omitempty"`
 	// Sudo are the rules for sudoers that allow exactly this command. Not in a manifest.
 	Sudo []string `json:"sudo,omitempty"`
 }

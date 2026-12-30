@@ -215,6 +215,7 @@ type nginx struct {
 	// hidden: a server that only sends visitors on from inside an "if"
 	maybe map[*site]string
 	pools map[string][]string // servers by the name of their upstream
+	found map[string]string   // the file of each upstream
 }
 
 // tokens splits a line of nginx: words, "{", "}" and ";".
@@ -277,6 +278,9 @@ func (n *nginx) read(file string) {
 				if len(n.stack) > 0 {
 					top := n.stack[len(n.stack)-1]
 					b.site, b.root = top.site, top.root
+				}
+				if b.word == "upstream" && len(b.args) > 0 {
+					n.found[b.args[0]] = file
 				}
 				if b.word == "server" && b.site == nil && !slices.ContainsFunc(n.stack, func(o block) bool { return o.word == "stream" || o.word == "mail" }) {
 					b.site = &site{server: "nginx", dir: b.root, config: file}
@@ -385,6 +389,45 @@ func (n *nginx) statement(word string, args []string) {
 	}
 }
 
+// group is the name between "://" and the next "/": of a group, or of a server.
+func group(target string) string {
+	_, rest, _ := strings.Cut(target, "://")
+	name, _, _ := strings.Cut(rest, "/")
+	return name
+}
+
+// complete adds the servers of the groups that only root could read. What is
+// known already stays as it is.
+func complete(pools, more map[string][]string) {
+	for name, list := range more {
+		if len(pools[name]) == 0 {
+			pools[name] = list
+		}
+	}
+}
+
+// nginxGroups reads "upstream app" and the lines "server 10.0.0.5:8080" after it.
+func nginxGroups(answer string) map[string][]string {
+	out := map[string][]string{}
+	order, lines := files(answer)
+	for _, file := range order {
+		name := ""
+		for _, l := range lines[file] {
+			w := tokens(l)
+			switch {
+			case len(w) < 2:
+			case w[0] == "upstream":
+				name = w[1]
+			case w[1] == "{": // a website
+				name = ""
+			case name != "":
+				out[name] = append(out[name], w[1])
+			}
+		}
+	}
+	return out
+}
+
 // members puts the servers of a group in the place of its name: "http://app" -> "http://10.0.0.5:3000, http://10.0.0.6:3000".
 func members(target string, pools map[string][]string) string {
 	scheme, rest, ok := strings.Cut(target, "://")
@@ -406,20 +449,25 @@ func members(target string, pools map[string][]string) string {
 	return strings.Join(out, ", ")
 }
 
-// nginxSites reads the configuration of nginx.
-func nginxSites(out map[string]string) (sites []*site, missing []string) {
+// nginxSites reads the configuration of nginx. locked are the files with a
+// group whose servers are not known.
+func nginxSites(out map[string]string) (sites []*site, missing, locked []string) {
 	order, lines := configuration(out, "nginx")
 	for main, base := range nginxMain {
 		if lines[main] == nil {
 			continue
 		}
-		n := &nginx{reader: reader{lines: lines, order: order, base: base}, maybe: map[*site]string{}, pools: map[string][]string{}}
+		n := &nginx{reader: reader{lines: lines, order: order, base: base}, maybe: map[*site]string{}, pools: map[string][]string{}, found: map[string]string{}}
 		n.read(main)
+		complete(n.pools, nginxGroups(out["nginx_groups"]))
 		for _, s := range n.sites {
 			if s.dir == "" && s.target == "" && n.maybe[s] != "" {
 				s.redirect, s.target = true, n.maybe[s]
 			}
 			if !s.redirect {
+				if g := group(s.target); n.found[g] != "" && len(n.pools[g]) == 0 {
+					locked = append(locked, n.found[g])
+				}
 				s.target = members(s.target, n.pools)
 			}
 			if len(s.listens) == 0 {
@@ -431,7 +479,7 @@ func nginxSites(out map[string]string) (sites []*site, missing []string) {
 		}
 		sites, missing = append(sites, n.sites...), append(missing, n.missing...)
 	}
-	return sites, missing
+	return sites, missing, locked
 }
 
 // ---- Apache ----
@@ -445,6 +493,7 @@ type apache struct {
 	sites   []*site
 	pool    string              // the group of the <Proxy> block
 	pools   map[string][]string // servers by the name of their group
+	found   map[string]string   // the file with the <Proxy> block of each group
 }
 
 var defined = regexp.MustCompile(`\$\{([A-Za-z0-9_]+)\}`)
@@ -498,6 +547,7 @@ func (a *apache) read(file string) {
 			default:
 				if a.blocks = append(a.blocks, word); word == "proxy" && len(w) > 1 {
 					a.pool = strings.TrimPrefix(w[1], "balancer://")
+					a.found[a.pool] = file
 				}
 			}
 			continue
@@ -598,14 +648,26 @@ func (a *apache) read(file string) {
 	a.depth--
 }
 
-func apacheSites(out map[string]string) (sites []*site, missing []string) {
+// groups reads the same lines of Apache with the rights of root.
+func (a *apache) groups(answer string) map[string][]string {
+	order, lines := files(answer)
+	g := &apache{reader: reader{lines: lines}, defined: a.defined, pools: map[string][]string{}, found: map[string]string{}, main: &site{}}
+	for _, file := range order {
+		g.pool, g.blocks = "", nil
+		g.read(file)
+	}
+	return g.pools
+}
+
+func apacheSites(out map[string]string) (sites []*site, missing, locked []string) {
 	order, lines := configuration(out, "apache")
 	for main, base := range apacheMain {
 		if lines[main] == nil {
 			continue
 		}
-		a := &apache{reader: reader{lines: lines, order: order, base: base}, defined: map[string]string{}, pools: map[string][]string{}, main: &site{server: "apache", config: main}}
+		a := &apache{reader: reader{lines: lines, order: order, base: base}, defined: map[string]string{}, pools: map[string][]string{}, found: map[string]string{}, main: &site{server: "apache", config: main}}
 		a.read(main)
+		complete(a.pools, a.groups(out["apache_groups"]))
 		covered := map[int]bool{}
 		for _, s := range a.sites {
 			for i, l := range s.listens {
@@ -624,6 +686,11 @@ func apacheSites(out map[string]string) (sites []*site, missing []string) {
 				s.dir = a.main.dir
 			}
 			if !s.redirect && strings.HasPrefix(s.target, "balancer://") {
+				if g := group(s.target); len(a.pools[g]) == 0 {
+					if locked = append(locked, s.config); a.found[g] != "" {
+						locked = append(locked, a.found[g])
+					}
+				}
 				s.target = members(s.target, a.pools)
 			}
 			// "to https" with a condition next to files of its own
@@ -639,7 +706,7 @@ func apacheSites(out map[string]string) (sites []*site, missing []string) {
 		}
 		sites, missing = append(sites, a.sites...), append(missing, a.missing...)
 	}
-	return sites, missing
+	return sites, missing, locked
 }
 
 // ---- Tomcat ----
@@ -893,8 +960,8 @@ func rank(s *site) int {
 
 // allSites is what the web servers are set up for.
 func allSites(out map[string]string) []*site {
-	a, _ := nginxSites(out)
-	b, _ := apacheSites(out)
+	a, _, _ := nginxSites(out)
+	b, _, _ := apacheSites(out)
 	list := append(joined(a), joined(b)...)
 	for _, g := range gateways {
 		sites, _ := g.read(out)
@@ -1008,12 +1075,20 @@ var webLists = Lists{
 	"nginx":  func(map[string]string, Env) []string { return nginxDirs },
 	"apache": func(map[string]string, Env) []string { return apacheDirs },
 	"nginx_more": func(out map[string]string, _ Env) []string {
-		_, missing := nginxSites(out)
+		_, missing, _ := nginxSites(out)
 		return elsewhere(missing, nginxDirs)
 	},
+	"nginx_groups": func(out map[string]string, _ Env) []string {
+		_, _, locked := nginxSites(out)
+		return locked
+	},
 	"apache_more": func(out map[string]string, _ Env) []string {
-		_, missing := apacheSites(out)
+		_, missing, _ := apacheSites(out)
 		return elsewhere(missing, apacheDirs)
+	},
+	"apache_groups": func(out map[string]string, _ Env) []string {
+		_, _, locked := apacheSites(out)
+		return locked
 	},
 	"caddy": func(out map[string]string, _ Env) []string {
 		return append(slices.DeleteFunc(given(options(out["web_options"])["caddy"], "--config"), isJSON), caddyDirs...)

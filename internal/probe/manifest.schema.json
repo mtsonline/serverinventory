@@ -52,6 +52,7 @@
           "large": { "type": "boolean", "description": "the answer may be larger than usual, for whole files of a container" },
           "strict": { "type": "boolean", "description": "with optional: only a missing file is no problem, everything else that goes wrong is one" },
           "minutes": { "type": "integer", "minimum": 1, "maximum": 5, "description": "it may take so long; otherwise half a minute" },
+          "extra": { "type": "boolean", "description": "nice to have: without the rights for it nothing counts as missing, and its rule for sudo is voluntary" },
           "nothing": { "type": "integer", "minimum": 1, "maximum": 255, "description": "exit code without any text that means: nothing found" },
           "optional": { "type": "boolean", "description": "a missing file or command is no problem" }
         }

@@ -10,6 +10,9 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -335,6 +338,51 @@ func (b byID) Run(_ context.Context, o Order) (Answer, error) {
 	return Answer{Reason: "missing"}, nil
 }
 
+// watching notes the files the command for groups is asked for.
+type watching struct {
+	byID
+	files *string
+}
+
+func (w watching) Run(ctx context.Context, o Order) (Answer, error) {
+	if o.cmd.Extra {
+		*w.files += strings.Join(o.values, " ")
+	}
+	return w.byID.Run(ctx, o)
+}
+
+// TestGroupLines: what the voluntary commands show, with a real grep. No
+// options of a server: a password for it may be among them.
+func TestGroupLines(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "a.conf")
+	for id, x := range map[string]struct{ conf, want string }{
+		"nginx_groups": {"upstream app {\n  zone a 64k;\n  server 10.0.0.5:8080 weight=2 route=GEHEIM;\n  server b.example.com;\n  # server GEHEIM;\n}\nserver {\n  server_name GEHEIM;\n  auth_basic GEHEIM;\n}\n",
+			"upstream app|  server 10.0.0.5:8080|  server b.example.com|server {"},
+		"apache_groups": {"<Proxy balancer://app>\n  BalancerMember ajp://10.0.0.5:8009 secret=GEHEIM route=a\n  BalancerMember http://10.0.0.6\n  ProxySet secret=GEHEIM\n  #ProxySet secret=GEHEIM\n</Proxy>\nBalancerMember balancer://b http://10.0.0.7\nBalancerMember balancer://b http://10.0.0.8 secret=GEHEIM\n  ProxyPass / ajp://x secret=GEHEIM\n",
+			"<Proxy balancer://app|  BalancerMember ajp://10.0.0.5:8009|  BalancerMember http://10.0.0.6|</Proxy|BalancerMember balancer://b http://10.0.0.7|BalancerMember balancer://b http://10.0.0.8"},
+	} {
+		if err := os.WriteFile(file, []byte(x.conf), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		o, err := Find("web").order(id, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", o.cmd.Run).Output() // #nosec G204 -- a command of the manifest
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		_, lines := files(string(out))
+		got := []string{}
+		for _, l := range lines[file] {
+			got = append(got, strings.TrimRight(l, " "))
+		}
+		if strings.Join(got, "|") != x.want {
+			t.Errorf("%s:\n got %s\nwant %s", id, strings.Join(got, "|"), x.want)
+		}
+	}
+}
+
 // TestGroups: the rules for sudo do not let the command for root show the servers
 // of a group. What the login itself could read of them is kept.
 func TestGroups(t *testing.T) {
@@ -361,8 +409,21 @@ func TestGroups(t *testing.T) {
 		"the login reads everything":     {byID{"nginx": {Out: named(main, mainText) + named(group, full) + named(site, siteText)}}, known},
 		"Apache": {byID{"apache": part(named(conf, balancer+"BalancerMember http://10.0.0.5:8080\nBalancerMember http://10.0.0.6:8080\n</Proxy>\n")),
 			"apache_root": {Out: named(conf, balancer+"</Proxy>\n")}}, known},
+		// the voluntary way: only the files with a group that is not known
+		"root reads the group": {byID{"nginx": part(named(main, mainText) + named(site, siteText)), "nginx_root": {Out: root},
+			"nginx_groups": {Out: named(group, "upstream app\n    server 10.0.0.5:8080\n    server 10.0.0.6:8080\nserver {\nupstream other\n server 10.0.0.9\n")}}, known},
+		"without the rule for it": {byID{"nginx": part(named(main, mainText) + named(site, siteText)), "nginx_root": {Out: root}, "nginx_groups": {Reason: "denied"}}, unknown},
+		"Apache, root reads the group": {byID{"apache": {Reason: "denied"}, "apache_root": {Out: named(conf, balancer+"</Proxy>\n")},
+			"apache_groups": {Out: named(conf, "<Proxy balancer://app\n    BalancerMember http://10.0.0.5:8080\n    BalancerMember http://10.0.0.6:8080 \n</Proxy\nBalancerMember balancer://b http://10.0.0.9:80 \n")}}, known},
 	} {
-		got, env, err := modules[i].ask(t.Context(), x.answers, time.Now, Env{Found: map[string]Values{}})
+		asked := ""
+		got, env, err := modules[i].ask(t.Context(), watching{x.answers, &asked}, time.Now, Env{Found: map[string]Values{}})
+		if want := map[string]string{"root reads the group": group, "the group is locked": group, "without the rule for it": group, "Apache, root reads the group": conf}[name]; asked != want {
+			t.Errorf("%s: asked for the group in %q", name, asked)
+		}
+		if got["nginx_groups"].Reason == "denied" && len(modules[i].unread(Values{}, map[string]Answer{"nginx_groups": got["nginx_groups"]})) > 0 {
+			t.Error("a voluntary command is reported as not readable")
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

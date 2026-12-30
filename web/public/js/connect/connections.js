@@ -1,14 +1,14 @@
 // Connections: the collector, the settings for everywhere, the credentials, and what runs on the servers.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.19.1';
-import { get, post, put, del } from '../api.js?v=0.19.1';
-import { t, tx, fmtDate } from '../i18n.js?v=0.19.1';
-import { app, state } from '../state.js?v=0.19.1';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.19.1';
-import { can, areaName, hostsHref } from '../inventory/common.js?v=0.19.1';
-import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.19.1';
-import { connectionSection } from './settings.js?v=0.19.1';
-import { loadModules } from './status.js?v=0.19.1';
-import { ownNetCard } from './ownnet.js?v=0.19.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.20.0';
+import { get, post, put, del } from '../api.js?v=0.20.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.20.0';
+import { app, state } from '../state.js?v=0.20.0';
+import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.20.0';
+import { can, areaName, hostsHref } from '../inventory/common.js?v=0.20.0';
+import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.20.0';
+import { connectionSection } from './settings.js?v=0.20.0';
+import { loadModules } from './status.js?v=0.20.0';
+import { ownNetCard } from './ownnet.js?v=0.20.0';
 
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 
@@ -159,11 +159,13 @@ export async function modulesView() {
     return h('section', { class: 'card' }, h('h2', { id }, `${tx(m.name)} ${m.version}`),
       h('p', {}, m.fields.length ? `${t('modules.fields')} ${m.fields.map(f => tx(f.label)).join(', ')}` : t('modules.folders')),
       table(id, [t('modules.command'), t('modules.rights'), t('modules.when')], m.commands.map(c => h('tr', {}, h('th', { scope: 'row' }, h('code', {}, c.run)), h('td', {}, t(c.root ? 'modules.root' : 'modules.normal')),
-        h('td', {}, [m.hours ? t('modules.hours', { n: m.hours }) : null, c.each ? t(c.single ? 'modules.each_single' : 'modules.each') : null, c.system ? t('modules.system', { name: c.system }) : null, c.after ? t('modules.after', { command: m.commands.find(o => o.id === c.after).run }) : null, c.with ? t('modules.with', { command: m.commands.find(o => o.id === c.with).run }) : null].filter(Boolean).join(', ') || t('modules.always'))))));
+        h('td', {}, [c.extra ? t('modules.extra') : null, m.hours ? t('modules.hours', { n: m.hours }) : null, c.each ? t(c.single ? 'modules.each_single' : 'modules.each') : null, c.system ? t('modules.system', { name: c.system }) : null, c.after ? t('modules.after', { command: m.commands.find(o => o.id === c.after).run }) : null, c.with ? t('modules.with', { command: m.commands.find(o => o.id === c.with).run }) : null].filter(Boolean).join(', ') || t('modules.always'))))));
   }), h('section', { class: 'card' }, h('h2', {}, t('modules.sudo_title')), h('p', {}, t('modules.sudo_help')),
     copyBox(t('modules.sudo_rule'), rule(root.filter(c => !c.each).flatMap(c => c.sudo))),
     h('h3', {}, t('modules.sudo_each_title')), h('p', {}, t('modules.sudo_each_help')),
-    copyBox(t('modules.sudo_each_rule'), [SECURE_PATH, ...root.filter(c => c.each).map(c => rule(c.sudo))].join('\n')),
+    copyBox(t('modules.sudo_each_rule'), [SECURE_PATH, ...root.filter(c => c.each && !c.extra).map(c => rule(c.sudo))].join('\n')),
+    h('h3', {}, t('modules.sudo_extra_title')), h('p', {}, t('modules.sudo_extra_help')),
+    copyBox(t('modules.sudo_extra_rule'), root.filter(c => c.extra).map(c => rule(c.sudo)).join('\n')),
     h('p', {}, t('modules.docker_group'))),
   h('p', {}, h('a', { class: 'btn', href: '#/hosts' }, t('host.back'))));
 }

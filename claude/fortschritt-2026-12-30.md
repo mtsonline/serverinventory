@@ -19,6 +19,7 @@
   `internal/inventory/targets.go` und `web/public/js/inventory/targets.js`.
 - nginx `upstream` und Apache `BalancerMember`: Die Befehle mit root stehen wörtlich in den sudo-Regeln der Server und dürfen sich nicht
   ändern, sie liefern die Server der Gruppe daher nicht. Seit 0.19.1 bleibt dafür erhalten, was die Anmeldung selbst lesen konnte
-  (`configuration` in `internal/probe/web.go`). Offen, erst nach Martins Freigabe: ein zusätzlicher Befehl mit eigener, freiwilliger
-  sudo-Regel für Dateien, die nur root lesen darf. Bis dahin steht dort der Name der Gruppe.
+  (`configuration` in `internal/probe/web.go`). Für Dateien, die nur root
+  lesen darf, gibt es seit 0.20.0 `nginx_groups` und `apache_groups` mit eigenen, freiwilligen sudo-Regeln (`"extra": true` im
+  Manifest): Sie laufen nur, wenn Server fehlen, fragen nur die Dateien mit der Gruppe, und fehlende Rechte werden nicht gemeldet.
 - Fallen `own.*` und `target.*`. Im Browser-Test ist alles diese Maschine, darum fragt dort niemand ein Ziel ab; das prüft `TestTargets`.
