@@ -113,6 +113,11 @@ func TestTestSystems(t *testing.T) {
 		}
 	}
 
+	// who may change only one server changes nothing on another, not even together with their own
+	olga := f.member(a, "olga@example.com", fmt.Sprintf("/hosts/%d", f.db), "inventory.view", "inventory.edit")
+	olga.must("POST", "/hosts/test", map[string]any{"ids": []int64{f.db, f.web}, "test": false}, nil, 404)
+	olga.must("POST", "/sites/test", map[string]any{"ids": []int64{f.blog}, "test": true}, nil, 404)
+	olga.must("POST", "/apps/test", map[string]any{"ids": []int64{f.app}, "test": true}, nil, 200)
 	// rights, all or none, and the change log
 	mark("hosts", nil, 400, f.web)
 	mark("sites", true, 400)
@@ -122,11 +127,6 @@ func TestTestSystems(t *testing.T) {
 	}
 	see := f.member(a, "sieht@example.com", "", "inventory.view", "privacy.view", "privacy.edit")
 	see.must("POST", "/sites/test", map[string]any{"ids": []int64{f.blog}, "test": true}, nil, 403)
-	// who may change only one server changes nothing on another, not even together with their own
-	olga := f.member(a, "olga@example.com", fmt.Sprintf("/hosts/%d", f.db), "inventory.view", "inventory.edit")
-	olga.must("POST", "/hosts/test", map[string]any{"ids": []int64{f.db, f.web}, "test": false}, nil, 404)
-	olga.must("POST", "/sites/test", map[string]any{"ids": []int64{f.blog}, "test": true}, nil, 404)
-	olga.must("POST", "/apps/test", map[string]any{"ids": []int64{f.app}, "test": true}, nil, 200)
 	n := f.count(`SELECT count(*) FROM audit_log WHERE action='test.save'`)
 	mark("sites", false, 200, f.blog) // as it is
 	if f.count(`SELECT count(*) FROM audit_log WHERE action='test.save'`) != n || n != 9 {
