@@ -72,6 +72,7 @@ type Thing struct {
 	Reviewed    *time.Time     `json:"reviewed_at"` // here, or the oldest of the places it comes from
 	Gone        *time.Time     `json:"gone_at"`     // no longer found on the server; only its own page still shows it
 	CanEdit     bool           `json:"can_edit"`
+	Test        bool           `json:"test"` // a test system: only shown when asked for
 	lists, nets []int64
 	on          int64  // the server
 	low, lowOn  string // the names to sort by
@@ -101,6 +102,7 @@ type host struct {
 	ip       *netip.Addr
 	contacts bool // the person may see who is responsible
 	edit     bool
+	test     bool
 }
 
 type area struct {
@@ -140,10 +142,10 @@ func (s *Service) load(ctx context.Context, p *auth.Principal, kind string, only
 	f := &facts{hosts: map[int64]host{}, entries: map[key]*own{}, duties: map[key][]Person{}, lists: map[int64]string{}, members: map[int64][]int64{}, nets: map[netip.Prefix]area{}, netName: map[int64]string{}}
 	a := inventory.Args(p, pgx.NamedArgs{"only": only})
 	b := &pgx.Batch{}
-	collect(b, `SELECT h.id, h.name::text, h.ip, `+inventory.HostsWith(p, inventory.PermContactsRead)+`, `+inventory.HostsWith(p, PermEdit)+` FROM hosts h WHERE `+visible(p), a, func(r pgx.Rows) error {
+	collect(b, `SELECT h.id, h.name::text, h.ip, `+inventory.HostsWith(p, inventory.PermContactsRead)+`, `+inventory.HostsWith(p, PermEdit)+`, h.test FROM hosts h WHERE `+visible(p), a, func(r pgx.Rows) error {
 		var id int64
 		var h host
-		err := r.Scan(&id, &h.name, &h.ip, &h.contacts, &h.edit)
+		err := r.Scan(&id, &h.name, &h.ip, &h.contacts, &h.edit, &h.test)
 		f.hosts[id] = h
 		return err
 	})
@@ -458,7 +460,7 @@ func (s *Service) things(ctx context.Context, p *auth.Principal, kind string, on
 	}
 	if kind == "hosts" {
 		for on, h := range f.hosts {
-			list = append(list, &Thing{Kind: kind, ID: on, Name: h.name, on: on})
+			list = append(list, &Thing{Kind: kind, ID: on, Name: h.name, on: on, Test: h.test})
 		}
 	}
 	list = slices.DeleteFunc(list, func(t *Thing) bool { _, ok := f.hosts[t.on]; return !ok }) // rights may have changed in between
@@ -511,7 +513,7 @@ func (s *Service) read(ctx context.Context, p *auth.Principal, kind string, only
 	if id != 0 {
 		which = k.Alias() + `.id=@id`
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+k.Alias()+`.id, `+k.Alias()+`.host_id, `+k.Alias()+`.gone_at, `+cols+` FROM `+k.Table()+join+` WHERE `+which+
+	rows, err := s.Pool.Query(ctx, `SELECT `+k.Alias()+`.id, `+k.Alias()+`.host_id, `+k.Alias()+`.gone_at, `+inventory.TestSystem(kind, k.Alias())+`, `+cols+` FROM `+k.Table()+join+` WHERE `+which+
 		` AND `+k.Alias()+`.host_id IN (SELECT h.id FROM hosts h WHERE `+visible(p)+`)`, inventory.Args(p, pgx.NamedArgs{"only": only, "id": id}))
 	if err != nil {
 		return nil, err
@@ -526,7 +528,7 @@ func (s *Service) read(ctx context.Context, p *auth.Principal, kind string, only
 		block, t.Kind = block[1:], kind
 		var in *int64
 		var label *string
-		if err := rows.Scan(&t.ID, &t.on, &t.Gone, &t.Name, &t.What, &in, &label); err != nil {
+		if err := rows.Scan(&t.ID, &t.on, &t.Gone, &t.Test, &t.Name, &t.What, &in, &label); err != nil {
 			return nil, err
 		}
 		if in != nil {
@@ -556,6 +558,7 @@ type Filter struct {
 	Review              string // old: not looked at for a year, or never
 	Contact             int64  // responsible; -1: nobody is
 	Network, List, Host int64
+	Test                string // yes: only the test systems, which are left out otherwise
 	Sort                string
 	Page, Limit         int
 }
@@ -569,7 +572,7 @@ func (f *Filter) check(p *auth.Principal) error {
 	}
 	ok := func(v string, list ...string) bool { return v == "" || slices.Contains(list, v) }
 	if !slices.Contains(Kinds, f.Kind) || !ok(f.Missing, append([]string{"any", "none"}, Gaps...)...) || !ok(f.Personal, "yes", "no", "unknown") ||
-		!ok(f.Data, append(slices.Concat(Data, Special), "special")...) || !ok(f.Legal, Legal...) || !ok(f.Review, "old") ||
+		!ok(f.Data, append(slices.Concat(Data, Special), "special")...) || !ok(f.Legal, Legal...) || !ok(f.Review, "old") || !ok(f.Test, "yes") ||
 		!ok(f.Subjects, Subjects...) || !ok(f.Transfer, "some", "none", "unknown") || f.Activity != "" && !keyRE.MatchString(f.Activity) {
 		return apperr.BadRequest("err.filter")
 	}
@@ -621,6 +624,7 @@ func (f *Filter) fits(t *Thing) bool {
 	return !slices.ContainsFunc(strings.Fields(strings.ToLower(f.Search)), func(w string) bool { return !strings.Contains(all, w) })
 }
 
+// find leaves out the test systems, unless they are what is asked for.
 func (s *Service) find(ctx context.Context, p *auth.Principal, f *Filter) ([]*Thing, error) {
 	if err := f.check(p); err != nil {
 		return nil, err
@@ -629,7 +633,7 @@ func (s *Service) find(ctx context.Context, p *auth.Principal, f *Filter) ([]*Th
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(list, func(t *Thing) bool { return !f.fits(t) }), nil
+	return slices.DeleteFunc(list, func(t *Thing) bool { return t.Test != (f.Test == "yes") || !f.fits(t) }), nil
 }
 
 // Page of the overview.

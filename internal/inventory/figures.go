@@ -54,6 +54,7 @@ func areaProperties(p *auth.Principal) map[string]property {
 
 func hostProperties(p *auth.Principal) map[string]property {
 	m := areaProperties(p)
+	m["test"] = testProperty("hosts", "h")
 	checks := ` JOIN host_checks k ON k.host_id=h.id`
 	m["level"] = property{join: ` JOIN host_health x ON x.host_id=h.id`, value: `CASE x.level WHEN 1 THEN 'soft' WHEN 2 THEN 'hard' WHEN 3 THEN 'critical' ELSE CASE WHEN x.unknown='{}' THEN 'ok' ELSE 'unknown' END END`, where: hostsWith(p, permWarnings)}
 	m["state"] = property{join: checks, value: `k.state`}
@@ -76,6 +77,7 @@ func memberProperties(p *auth.Principal) map[string]property {
 
 func (q itemQuery) properties(p *auth.Principal) map[string]property {
 	m := memberProperties(p)
+	m["test"] = testProperty(q.kind, q.alias())
 	switch q.kind {
 	case "sites":
 		m["support"] = property{value: support(`''`), where: siteProduct + ` <> ''`, released: true}

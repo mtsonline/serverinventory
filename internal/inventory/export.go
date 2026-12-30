@@ -85,14 +85,14 @@ func (s *Service) ExportItems(ctx context.Context, p *auth.Principal, kind strin
 			return err
 		}
 		table = append(table, []string{l.T("web.name"), l.T("web.aliases"), l.T("web.kind"), l.T("apps.version"), l.T("apps.support"), l.T("apps.support_until"), l.T("nav.host"), l.T("container.in"), l.T("apps.running"),
-			l.T("web.folder"), l.T("web.target"), l.T("web.ports"), l.T("web.cert_day"), l.T("web.issuer"), l.T("web.core"), l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col")})
+			l.T("web.folder"), l.T("web.target"), l.T("web.ports"), l.T("web.cert_day"), l.T("web.issuer"), l.T("web.core"), l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col"), l.T("test.title")})
 		for _, x := range d.Items {
 			support, ends := supported(x.Item)
 			core := ""
 			if x.Core != "" {
 				core = l.T("web.core_" + x.Core)
 			}
-			table = append(table, []string{x.Name, x.Aliases, either(l.T("web.kind_"+x.Kind), x.Kind), x.Version, support, ends, x.Host.Name, x.Container.name(), yesNo(l, x.Running), x.Directory, x.Target, x.Ports, Stamp(p, x.CertUntil), x.CertIssuer, core, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone)})
+			table = append(table, []string{x.Name, x.Aliases, either(l.T("web.kind_"+x.Kind), x.Kind), x.Version, support, ends, x.Host.Name, x.Container.name(), yesNo(l, x.Running), x.Directory, x.Target, x.Ports, Stamp(p, x.CertUntil), x.CertIssuer, core, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone), yesNo(l, &x.Test)})
 		}
 	case "apps":
 		d, err := s.Apps(ctx, p, f)
@@ -100,14 +100,14 @@ func (s *Service) ExportItems(ctx context.Context, p *auth.Principal, kind strin
 			return err
 		}
 		table = append(table, []string{l.T("apps.name"), l.T("apps.version"), l.T("apps.support"), l.T("apps.support_until"), l.T("nav.host"), l.T("container.in"), l.T("apps.running"), l.T("apps.source"), l.T("apps.account"), l.T("apps.place"),
-			l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col")})
+			l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col"), l.T("test.title")})
 		for _, x := range d.Items {
 			support, ends := supported(x.Item)
 			source := ""
 			if x.Source != "" {
 				source = l.T("apps.source_" + x.Source)
 			}
-			table = append(table, []string{x.Name, x.Version, support, ends, x.Host.Name, x.Container.name(), yesNo(l, x.Running), source, x.Account, x.Place, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone)})
+			table = append(table, []string{x.Name, x.Version, support, ends, x.Host.Name, x.Container.name(), yesNo(l, x.Running), source, x.Account, x.Place, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone), yesNo(l, &x.Test)})
 		}
 	default:
 		d, err := s.Containers(ctx, p, f)
@@ -115,7 +115,7 @@ func (s *Service) ExportItems(ctx context.Context, p *auth.Principal, kind strin
 			return err
 		}
 		table = append(table, []string{l.T("container.name"), l.T("container.state"), l.T("container.health"), l.T("container.image"), l.T("container.version"), l.T("container.image_age"), l.T("container.os"), l.T("apps.support"), l.T("apps.support_until"),
-			l.T("container.flaws"), l.T("container.risks"), l.T("container.project"), l.T("nav.host"), l.T("container.ports"), l.T("container.mounts"), l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col")})
+			l.T("container.flaws"), l.T("container.risks"), l.T("container.project"), l.T("nav.host"), l.T("container.ports"), l.T("container.mounts"), l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col"), l.T("test.title")})
 		for _, x := range d.Items {
 			support, ends := supported(x.Item)
 			health, risks := "", []string{}
@@ -128,7 +128,7 @@ func (s *Service) ExportItems(ctx context.Context, p *auth.Principal, kind strin
 				}
 			}
 			table = append(table, []string{x.Name, either(l.T("container.state_"+x.State), x.State), health, x.Image, x.Version, l.T("container.image_" + x.ImageState), x.OS, support, ends, count(x.Flaws), strings.Join(risks, ", "), x.Project,
-				x.Host.Name, x.Ports, x.Mounts, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone)})
+				x.Host.Name, x.Ports, x.Mounts, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone), yesNo(l, &x.Test)})
 		}
 	}
 	if err := s.Exported(ctx, p, kind, len(table)-1); err != nil {

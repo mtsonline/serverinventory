@@ -47,6 +47,9 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 		h("GET /api/v1/"+kind+"/{id}/access", s.user(s.access(kind)))
 		h("PUT /api/v1/"+kind+"/{id}/access", s.fresh(s.saveAccess(kind)))
 	}
+	for _, kind := range []string{"hosts", "sites", "apps", "containers"} {
+		h("POST /api/v1/"+kind+"/test", s.user(s.changeTests(kind)))
+	}
 	for _, kind := range []string{"sites", "apps", "containers"} {
 		h("DELETE /api/v1/"+kind+"/{id}", s.user(s.forget(kind)))
 		h("GET /api/v1/"+kind+"/{id}/responsible", s.user(s.itemDuties(kind)))
@@ -97,7 +100,7 @@ func number(r *http.Request, name string) (int64, error) {
 
 func hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
-	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
+	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), Test: q.Get("test"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
 	var page, limit int64
 	for name, dst := range map[string]*int64{"network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)
@@ -156,6 +159,17 @@ func (s *Server) changeHosts(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return err
 	}
 	return ok(w, s.Inventory.ChangeHosts(r.Context(), p, in))
+}
+
+// changeTests marks test systems.
+func (s *Server) changeTests(kind string) personFunc {
+	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		var in inventory.TestChange
+		if err := readJSON(r, &in); err != nil {
+			return err
+		}
+		return ok(w, s.Inventory.ChangeTests(r.Context(), p, kind, in))
+	}
 }
 
 func (s *Server) importHosts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

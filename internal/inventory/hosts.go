@@ -17,6 +17,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/audit"
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/db"
+	"github.com/mtsonline/serverinventory/internal/words"
 )
 
 // Host is one server of the inventory.
@@ -45,6 +46,7 @@ type Host struct {
 	Unknown     []string   `json:"unknown"`  // why it does not count as in order although there is no warning
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
+	Test        bool       `json:"test"` // a test system: does not count for data protection
 }
 
 // HostInput is what a person sends to create or change a host.
@@ -130,6 +132,7 @@ type Filter struct {
 	Site        string // has a website of this kind
 	Level       string // ok, soft, hard, critical, unknown; "warning": any of the three
 	Contact     int64  // this contact is responsible; -1: nobody is
+	Test        string // yes, no
 	Trash       bool
 	Sort        string // name (default), address, created, updated; with a leading "-" descending
 	Page, Limit int
@@ -228,6 +231,11 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		a["tag"] = strings.ToLower(f.Tag)
 		c = append(c, `h.tags @> ARRAY[@tag::text]`)
 	}
+	if cond, err := testWhere(f.Test, "hosts", "h"); err != nil {
+		return "", nil, err
+	} else if cond != "" {
+		c = append(c, cond)
+	}
 	if f.State == "trouble" {
 		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE state NOT IN ('ok', 'partial', 'new', 'off'))`)
 	} else if f.State != "" {
@@ -302,13 +310,13 @@ func hostCols(p *auth.Principal) string {
 		(SELECT updates FROM host_checks WHERE host_id=h.id), (SELECT security FROM host_checks WHERE host_id=h.id),
 		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT level FROM host_health WHERE host_id=h.id) END,
 		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT unknown FROM host_health WHERE host_id=h.id) ELSE '{}' END,
-		` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment)
+		` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment) + `, h.test`
 }
 
 func scanHost(r pgx.CollectableRow) (Host, error) {
 	var h Host
 	err := r.Scan(&h.ID, &h.Name, &h.Address, &h.IP, &h.Description, &h.Tags, &h.Created, &h.Updated, &h.Deleted, &h.Lists, &h.Network,
-		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Support, &h.SupportEnds, &h.Updates, &h.Security, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment)
+		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Support, &h.SupportEnds, &h.Updates, &h.Security, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment, &h.Test)
 	return h, err
 }
 
@@ -680,8 +688,8 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 		return err
 	}
 	head := map[string][]string{
-		"de": {"Name", "Adresse", "IP", "Netz", "Listen", "Schlagworte", "Beschreibung", "Betriebssystem", "Support bis", "Fehlende Updates", "Davon für die Sicherheit", "Zuletzt geprüft", "Technisch zuständig", "Fachlich zuständig", "Datenschutz"},
-		"en": {"Name", "Address", "IP", "Network", "Lists", "Tags", "Description", "Operating system", "Supported until", "Missing updates", "Of these for security", "Last checked", "Technically responsible", "Business owner", "Privacy"},
+		"de": {"Name", "Adresse", "IP", "Netz", "Listen", "Schlagworte", "Beschreibung", "Betriebssystem", "Support bis", "Fehlende Updates", "Davon für die Sicherheit", "Zuletzt geprüft", "Technisch zuständig", "Fachlich zuständig", "Datenschutz", "Test"},
+		"en": {"Name", "Address", "IP", "Network", "Lists", "Tags", "Description", "Operating system", "Supported until", "Missing updates", "Of these for security", "Last checked", "Technically responsible", "Business owner", "Privacy", "Test"},
 	}[p.Lang]
 	table := [][]string{head}
 	for _, h := range hosts {
@@ -708,7 +716,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 			}
 			rec = append(rec, strings.Join(who, ", "))
 		}
-		table = append(table, rec)
+		table = append(table, append(rec, yesNo(words.For(p.Lang, p.TimeZone), &h.Test)))
 	}
 	return WriteCSV(w, sep, table)
 }

@@ -25,7 +25,7 @@ func (s *Server) privacyRoutes(h func(pattern string, fn func(w http.ResponseWri
 
 func privacyFilter(r *http.Request) (privacy.Filter, error) {
 	q := r.URL.Query()
-	f := privacy.Filter{Kind: q.Get("kind"), Search: q.Get("q"), Missing: q.Get("missing"), Personal: q.Get("personal"), Data: q.Get("data"), Legal: q.Get("legal"), Subjects: q.Get("subjects"), Transfer: q.Get("transfer"), Activity: q.Get("activity"), Review: q.Get("review"), Sort: q.Get("sort")}
+	f := privacy.Filter{Kind: q.Get("kind"), Search: q.Get("q"), Missing: q.Get("missing"), Personal: q.Get("personal"), Data: q.Get("data"), Legal: q.Get("legal"), Subjects: q.Get("subjects"), Transfer: q.Get("transfer"), Activity: q.Get("activity"), Review: q.Get("review"), Test: q.Get("test"), Sort: q.Get("sort")}
 	var page, limit int64
 	for name, to := range map[string]*int64{"host": &f.Host, "network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)

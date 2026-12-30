@@ -1,13 +1,13 @@
 // The records of processing activities (Art. 30 GDPR), made from what the overview knows: one section for each purpose.
-import { h, announce } from '../dom.js?v=0.16.0';
-import { get } from '../api.js?v=0.16.0';
-import { t, fmtDate } from '../i18n.js?v=0.16.0';
-import { state } from '../state.js?v=0.16.0';
-import { page, download, errBox, formError } from '../ui.js?v=0.16.0';
-import { DUTIES } from '../inventory/notes.js?v=0.16.0';
-import { listHref } from '../lists/list.js?v=0.16.0';
-import { num } from '../lists/shares.js?v=0.16.0';
-import { list, said, shorten } from './common.js?v=0.16.0';
+import { h, announce } from '../dom.js?v=0.17.0';
+import { get } from '../api.js?v=0.17.0';
+import { t, fmtDate } from '../i18n.js?v=0.17.0';
+import { state } from '../state.js?v=0.17.0';
+import { page, download, errBox, formError } from '../ui.js?v=0.17.0';
+import { DUTIES } from '../inventory/notes.js?v=0.17.0';
+import { listHref } from '../lists/list.js?v=0.17.0';
+import { num } from '../lists/shares.js?v=0.17.0';
+import { list, said, shorten } from './common.js?v=0.17.0';
 
 const muted = (key) => h('span', { class: 'muted' }, t(key));
 const row = (label, content) => [h('dt', {}, label), h('dd', {}, content)];
@@ -46,6 +46,7 @@ export async function registerView() {
     r.open.length || r.no_purpose.length ? h('section', { class: 'card' }, h('h2', {}, t('register.outside')), h('p', {}, t('register.outside_text')), h('dl', { class: 'facts' },
       r.open.length ? row(t('privacy.missing_personal'), counts(byKind(r.open), { personal: 'unknown' })) : null,
       r.no_purpose.length ? row(t('privacy.missing_purpose'), counts(byKind(r.no_purpose), { personal: 'yes', missing: 'purpose' })) : null)) : null,
+    r.tests.length ? h('p', {}, `${t('register.tests')} (`, counts(byKind(r.tests), { test: 'yes' }), ')') : null,
     h('p', { class: 'count' }, r.activities.length ? t(r.activities.length === 1 ? 'register.count_one' : 'register.count', { n: num(r.activities.length) }) : t('register.none')),
     r.activities.map(activity));
 }

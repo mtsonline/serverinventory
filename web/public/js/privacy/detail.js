@@ -1,20 +1,20 @@
 // One place: what applies to it, where that comes from, and what is entered here.
-import { h } from '../dom.js?v=0.16.0';
-import { get } from '../api.js?v=0.16.0';
-import { t, fmtDate } from '../i18n.js?v=0.16.0';
-import { app } from '../state.js?v=0.16.0';
-import { page, showError } from '../ui.js?v=0.16.0';
-import { VIEW, canSomewhere } from '../inventory/common.js?v=0.16.0';
-import { DUTIES, contactInfo } from '../inventory/notes.js?v=0.16.0';
-import { listHref } from '../lists/list.js?v=0.16.0';
-import { FIELDS, gaps, origin, privacyDialog, privacyHref, reviewed, said } from './common.js?v=0.16.0';
+import { h } from '../dom.js?v=0.17.0';
+import { get } from '../api.js?v=0.17.0';
+import { t, fmtDate } from '../i18n.js?v=0.17.0';
+import { app } from '../state.js?v=0.17.0';
+import { page, showError } from '../ui.js?v=0.17.0';
+import { VIEW, canSomewhere } from '../inventory/common.js?v=0.17.0';
+import { DUTIES, contactInfo } from '../inventory/notes.js?v=0.17.0';
+import { listHref } from '../lists/list.js?v=0.17.0';
+import { FIELDS, gaps, origin, privacyDialog, privacyHref, reviewed, said, testNotice } from './common.js?v=0.17.0';
 
 const row = (label, content, from) => [h('dt', {}, label), h('dd', {}, content, from ? h('span', { class: 'muted block' }, from) : null)];
 
 export async function privacyPlaceView(kind, id) {
   const d = await get(`/privacy/${kind}/${id}`), x = d.thing;
   const button = (text, onclick, cls = 'btn') => h('button', { type: 'button', class: cls, onclick }, text);
-  page(`${t('nav.privacy')}: ${d.name}`, x?.gone_at ? h('p', { class: 'notice' }, t('privacy.gone', { time: fmtDate(x.gone_at) })) : null,
+  page(`${t('nav.privacy')}: ${d.name}`, x?.gone_at ? h('p', { class: 'notice' }, t('privacy.gone', { time: fmtDate(x.gone_at) })) : null, x?.test ? testNotice(x) : null,
     h('div', { class: 'actions' }, d.can_edit ? [button(t('privacy.edit'), () => privacyDialog(d), 'btn primary'), button(t('privacy.review'), () => reviewed(kind, [d.id]).then(() => app.route()).catch(showError))] : null,
       h('a', { class: 'btn', href: listHref('privacy', x && kind !== 'sites' ? { kind } : {}) }, t('privacy.back')), canSomewhere(VIEW) ? h('a', { class: 'btn', href: `#/${kind}/${d.id}` }, t('privacy.technical')) : null),
     x ? [

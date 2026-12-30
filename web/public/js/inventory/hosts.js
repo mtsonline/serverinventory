@@ -1,22 +1,23 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.16.0';
-import { get, post, put } from '../api.js?v=0.16.0';
-import { t, fmtDate } from '../i18n.js?v=0.16.0';
-import { app, goto } from '../state.js?v=0.16.0';
-import { errBox, formError, confirmDialog } from '../ui.js?v=0.16.0';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.16.0';
-import { kindName, badge, support, day } from './items.js?v=0.16.0';
-import { createList } from '../lists/list.js?v=0.16.0';
-import { num } from '../lists/shares.js?v=0.16.0';
-import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.16.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.16.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.17.0';
+import { get, post, put } from '../api.js?v=0.17.0';
+import { t, fmtDate } from '../i18n.js?v=0.17.0';
+import { app, goto } from '../state.js?v=0.17.0';
+import { errBox, formError, confirmDialog } from '../ui.js?v=0.17.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.17.0';
+import { kindName, badge, support, day } from './items.js?v=0.17.0';
+import { createList } from '../lists/list.js?v=0.17.0';
+import { num } from '../lists/shares.js?v=0.17.0';
+import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.17.0';
+import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.17.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.17.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** Missing updates; "not known" is never "none". */
 const missing = (n) => (n === null ? badge('unknown', t('host.updates_unknown')) : n ? badge('soft', num(n)) : badge('ok', t('host.updates_none')));
 /** The columns after the name; sort: key of the API. */
 const columns = () => [
-  { id: 'name', label: t('host.name'), sort: 'name', cell: (x) => h('a', { href: `#/hosts/${x.id}` }, x.name) },
+  { id: 'name', label: t('host.name'), sort: 'name', cell: (x) => [h('a', { href: `#/hosts/${x.id}` }, x.name), testBadge(x)] },
   { id: 'level', sort: 'level', first: '-level', cell: (x) => (x.level === null ? none() : levelBadge(healthOf(x.level, x.unknown))) },
   { id: 'state', cell: (x) => stateBadge(x.state) },
   { id: 'os', sort: 'os', cell: (x) => (x.os ? [x.os, ['soon', 'ended'].includes(x.support) ? h('span', { class: 'block' }, support(x)) : null] : none()) },
@@ -33,7 +34,7 @@ const columns = () => [
   { id: 'updated', sort: 'updated', first: '-updated', cell: (x) => fmtDate(x.updated_at) },
 ].map(c => ({ label: t(`host.${c.id}`), ...c }));
 const STANDARD = ['level', 'state', 'os', 'updates', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
-const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'support', 'expires', 'updates', 'update', 'app', 'app_version', 'site', 'trash'];
+const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'support', 'expires', 'updates', 'update', 'app', 'app_version', 'site', 'test', 'trash'];
 const UPDATES = ['any', 'security', 'normal', 'none', 'unknown'];
 const SUPPORT = ['ended', 'soon', 'unknown', 'ok'];
 
@@ -47,6 +48,7 @@ const groups = (warnings) => [
   { by: 'network', label: t('host.network'), name: (v, l) => l || t('host.no_network') },
   { by: 'list', label: t('host.lists'), name: (v, l) => l || t('host.no_list') },
   { by: 'tag', label: t('host.tag'), name: (v) => v },
+  { ...testGroup, label: t(testGroup.label) },
 ];
 
 /** What the list of servers and a tile with it have in common. */
@@ -83,6 +85,7 @@ export async function hostsView(query = '') {
     !f.trash && list.every(x => x.can_edit) ? [
       h('button', { type: 'button', class: 'btn small', onclick: () => tagsDialog(n, [...new Set(list.flatMap(x => x.tags))].sort(), change) }, t('host.change_tags')),
       lists.some(x => x.can_edit) ? h('button', { type: 'button', class: 'btn small', onclick: () => listsDialog(n, lists, change) }, t('host.change_lists')) : null,
+      h('button', { type: 'button', class: 'btn small', onclick: () => testDialog('hosts', list, () => { l.chosen.clear(); return app.route(); }) }, t('test.change')),
       h('button', { type: 'button', class: 'btn small danger', onclick: () => trashDialog(n, () => change({ trash: true })) }, t('host.to_trash'))] : null,
     f.trash ? h('button', { type: 'button', class: 'btn small', onclick: async () => { try { await change({ restore: true }); } catch (e) { l.fail(e); } } }, t('host.restore')) : null];
   }
@@ -99,7 +102,7 @@ export async function hostsView(query = '') {
       select('updates', t('host.updates'), UPDATES.map(x => [x, t(`host.updates_is_${x}`)])),
       systems.length ? [select('os', t('host.os'), [...systems.map(x => [x.os, `${x.os} (${x.hosts})`]), ['none', t('host.os_none')]]), select('support', t('host.os_support'), SUPPORT.map(x => [x, t(`apps.support_${x}`)]))] : null,
       apps.length ? [program, version] : null, kinds.length ? select('site', t('web.kind'), [...new Set(kinds.map(x => x.name))].map(k => [k, kindName(k)])) : null,
-      select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), edit ? l.check('trash', t('host.trash'), () => l.chosen.clear()) : null] });
+      select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), select('test', t('test.title'), testFilter()), edit ? l.check('trash', t('host.trash'), () => l.chosen.clear()) : null] });
 }
 
 function tagsDialog(n, present, change) {
