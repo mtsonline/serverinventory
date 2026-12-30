@@ -101,6 +101,20 @@ func TestRealSudo(t *testing.T) {
 		if c.Single {
 			values = values[:1]
 		}
+		if strings.Contains(c.Run, "{name}") { // a place with backups
+			for _, l := range []backupLook{{Backup{c.Each, values[0], "", 26, 1}, false}, {Backup{c.Each, values[0], "db-*.sql.gz", 9000, 1_000_000}, true}, {Backup{c.Each, values[0], "x@y+z", 1, 1}, c.Each == "files"}} {
+				o, err := Find("backup_files").orderBackup(c, l)
+				if err != nil || !allowed(rootWords(o.cmd.Run)) {
+					t.Errorf("not allowed: %v, %s", err, o.cmd.Run)
+				}
+			}
+			for _, bad := range []string{"-delete", "-name x -delete", "-name 'a b'", "-exec id ;", "-name -delete -delete"} {
+				if allowed(rootWords(strings.NewReplacer("{each}", values[0], "{name}", bad, "{newer} ", "", "{bytes}", "1").Replace(c.Run))) {
+					t.Errorf("allowed with %s: %s", bad, c.Run)
+				}
+			}
+			c.Run = strings.NewReplacer("{name} ", "", "{newer} ", "", "{bytes}", "5").Replace(c.Run)
+		}
 		args := rootWords(fill(c.Run, values))
 		if strings.Contains(c.Run, "{skip}") { // a watched folder, with and without exclusions
 			for _, x := range [][]string{nil, {"/cache"}, {"*.log", "/a/*/b", "x@y"}} {

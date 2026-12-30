@@ -1,0 +1,209 @@
+{
+  "id": "backup_files",
+  "name": {
+    "de": "Orte mit Sicherungen",
+    "en": "Places with backups"
+  },
+  "version": "1.0.0",
+  "commands": [
+    {
+      "id": "uname",
+      "run": "uname -sr"
+    },
+    {
+      "id": "linux_files",
+      "run": "nice -n 19 find -H {each} -xdev -type f {name} {newer} -size +{bytes}c -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} +",
+      "system": "Linux",
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true
+    },
+    {
+      "id": "linux_files_root",
+      "run": "nice -n 19 find -H {each} -xdev -type f {name} {newer} -size +{bytes}c -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} +",
+      "system": "Linux",
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true,
+      "root": true,
+      "after": "linux_files"
+    },
+    {
+      "id": "linux_folders",
+      "run": "nice -n 19 find -H {each} -mindepth 1 -maxdepth 1 -type d {name} -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} +",
+      "system": "Linux",
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true
+    },
+    {
+      "id": "linux_folders_root",
+      "run": "nice -n 19 find -H {each} -mindepth 1 -maxdepth 1 -type d {name} -exec stat -c \"%f %u:%g %s %Y %U:%G %n\" {} +",
+      "system": "Linux",
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true,
+      "root": true,
+      "after": "linux_folders"
+    },
+    {
+      "id": "freebsd_files",
+      "run": "nice -n 19 find -H {each} -xdev -type f {name} {newer} -size +{bytes}c -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "FreeBSD",
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true
+    },
+    {
+      "id": "freebsd_files_root",
+      "run": "nice -n 19 find -H {each} -xdev -type f {name} {newer} -size +{bytes}c -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "FreeBSD",
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true,
+      "root": true,
+      "after": "freebsd_files"
+    },
+    {
+      "id": "freebsd_folders",
+      "run": "nice -n 19 find -H {each} -mindepth 1 -maxdepth 1 -type d {name} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "FreeBSD",
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true
+    },
+    {
+      "id": "freebsd_folders_root",
+      "run": "nice -n 19 find -H {each} -mindepth 1 -maxdepth 1 -type d {name} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "FreeBSD",
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true,
+      "root": true,
+      "after": "freebsd_folders"
+    },
+    {
+      "id": "mac_files",
+      "run": "nice -n 19 find -H {each} -xdev -type f {name} {newer} -size +{bytes}c -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "Darwin",
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true
+    },
+    {
+      "id": "mac_files_root",
+      "run": "nice -n 19 find -H {each} -xdev -type f {name} {newer} -size +{bytes}c -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "Darwin",
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true,
+      "root": true,
+      "after": "mac_files"
+    },
+    {
+      "id": "mac_folders",
+      "run": "nice -n 19 find -H {each} -mindepth 1 -maxdepth 1 -type d {name} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "Darwin",
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true
+    },
+    {
+      "id": "mac_folders_root",
+      "run": "nice -n 19 find -H {each} -mindepth 1 -maxdepth 1 -type d {name} -exec stat -f \"%Xp %u:%g %z %m %Su:%Sg %N\" {} +",
+      "system": "Darwin",
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "large": true,
+      "minutes": 3,
+      "strict": true,
+      "root": true,
+      "after": "mac_folders"
+    },
+    {
+      "id": "win_files",
+      "run": "$r='{each}'; $t=[string][char]9; if (-not (Test-Path -LiteralPath $r)) { exit 3 }; $z=[DateTime]::UtcNow.AddDays(1); $n=0; $b=$null; $e=@(); Get-ChildItem -LiteralPath $r -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable e | Where-Object { -not $_.PSIsContainer -and $_.Length -gt {bytes} -and $_.Name -like '{name}' -and $_.LastWriteTimeUtc -lt $z } | ForEach-Object { $n++; if ($null -eq $b -or $_.LastWriteTimeUtc -gt $b.LastWriteTimeUtc) { $b=$_ } }; if ($e.Count) { '!' }; if ($n) { [string]::Join($t, @($n, ([DateTimeOffset]$b.LastWriteTimeUtc).ToUnixTimeSeconds(), $b.Length, $b.FullName)) }; '.'",
+      "system": "Windows",
+      "root": true,
+      "optional": true,
+      "each": "files",
+      "single": true,
+      "minutes": 3,
+      "strict": true,
+      "nothing": 3
+    },
+    {
+      "id": "win_folders",
+      "run": "$r='{each}'; $t=[string][char]9; if (-not (Test-Path -LiteralPath $r)) { exit 3 }; $z=[DateTime]::UtcNow.AddDays(1); $n=0; $b=$null; $e=@(); Get-ChildItem -LiteralPath $r -Force -ErrorAction SilentlyContinue -ErrorVariable e | Where-Object { $_.PSIsContainer -and $_.Name -like '{name}' -and $_.LastWriteTimeUtc -lt $z } | ForEach-Object { $n++; if ($null -eq $b -or $_.LastWriteTimeUtc -gt $b.LastWriteTimeUtc) { $b=$_ } }; if ($e.Count) { '!' }; if ($n) { [string]::Join($t, @($n, ([DateTimeOffset]$b.LastWriteTimeUtc).ToUnixTimeSeconds(), 0, $b.FullName)) }; '.'",
+      "system": "Windows",
+      "root": true,
+      "optional": true,
+      "each": "folders",
+      "single": true,
+      "minutes": 3,
+      "strict": true,
+      "nothing": 3
+    }
+  ],
+  "fields": [
+    {
+      "id": "places",
+      "label": {
+        "de": "Sicherungen",
+        "en": "Backups"
+      },
+      "type": "number",
+      "from": [
+        "linux_files",
+        "linux_files_root",
+        "linux_folders",
+        "linux_folders_root",
+        "freebsd_files",
+        "freebsd_files_root",
+        "freebsd_folders",
+        "freebsd_folders_root",
+        "mac_files",
+        "mac_files_root",
+        "mac_folders",
+        "mac_folders_root",
+        "win_files",
+        "win_folders"
+      ],
+      "quiet": true
+    }
+  ]
+}

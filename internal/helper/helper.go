@@ -265,11 +265,12 @@ func (h *Helper) Leave(ctx context.Context) error {
 }
 
 type task struct {
-	Waiting bool          `json:"waiting"`
-	Check   bool          `json:"check"`
-	Rest    []string      `json:"rest"`
-	Watches []probe.Watch `json:"watches"`
-	Texts   []string      `json:"texts"`
+	Waiting bool           `json:"waiting"`
+	Check   bool           `json:"check"`
+	Rest    []string       `json:"rest"`
+	Watches []probe.Watch  `json:"watches"`
+	Texts   []string       `json:"texts"`
+	Backups []probe.Backup `json:"backups"`
 }
 
 // Run asks and reports until ctx ends or the server throws the helper out.
@@ -349,6 +350,8 @@ func (h *Helper) check(ctx context.Context, t task) error {
 		KeepFolder: func(f probe.Folder) error { return h.call(run, "POST", "folder", f, nil) },
 		Texts:      slices.DeleteFunc(t.Texts, func(s string) bool { return !probe.GoodTextFolder(s) }),
 		KeepTexts:  func(x probe.Texts) error { return h.call(run, "POST", "texts", x, nil) },
+		Backups:    slices.DeleteFunc(t.Backups, func(b probe.Backup) bool { return !b.Good() }),
+		KeepBackup: func(b probe.Backed) error { return h.call(run, "POST", "backup", b, nil) },
 	}.Do(run)
 	problem := ""
 	if err != nil {

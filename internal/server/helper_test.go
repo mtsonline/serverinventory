@@ -25,6 +25,7 @@ import (
 type playedRunner struct {
 	sync.Mutex
 	commands map[string]sshtest.Answer
+	backups  sshtest.Backups
 	broken   error
 	ran      int
 }
@@ -39,6 +40,9 @@ func (p *playedRunner) Run(_ context.Context, o probe.Order) (probe.Answer, erro
 	a, ok := p.commands[o.Command().Run]
 	if !ok {
 		a, ok = new(sshtest.Doors).Answer(o.Command().Run, true)
+	}
+	if !ok {
+		a, ok = p.backups.Answer(o.Command().Run, true)
 	}
 	if !ok {
 		a = sshtest.Answer{Err: "sh: not found", Exit: 127}
@@ -146,7 +150,7 @@ func TestHelper(t *testing.T) {
 	if d := data(t, s); d["hostname"] != "inside" || !strings.HasPrefix(d["os_name"].(string), "Debian") {
 		t.Fatalf("system: %v", d)
 	}
-	if len(s.Results) != len(probe.Manifests())-2 { // the watched folders and the texts are kept on their own
+	if len(s.Results) != len(probe.Manifests())-3 { // the watched folders, the texts and the places with backups are kept on their own
 		t.Fatalf("%d results", len(s.Results))
 	}
 	var of struct{ Helper *remote.Helper }

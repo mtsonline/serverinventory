@@ -218,6 +218,18 @@ func TestRealServers(t *testing.T) {
 			if l := f.a.folders(fmt.Sprintf("?host=%d", folder(0, "changed", 4))); len(l) > 0 && l[0].Reason != "part_root" {
 				t.Errorf("%+v", l[0])
 			}
+			// backups: root finds the new one, somebody who may not see all of it does not say that there is none
+			says("mkdir -p /opt/bk/closed; echo a > /opt/bk/a.gz; echo b > /opt/bk/closed/b.gz; touch -t 202001010000 /opt/bk/a.gz; chmod 755 /opt/bk; chmod 700 /opt/bk/closed")
+			f.a.add(fmt.Sprintf("/hosts/%d/backup-places", id), place("files", "/opt/bk", "*.gz", nil))
+			backup := func(account int, want, last string) {
+				t.Helper()
+				check(accounts[account].name, creds[account].ID, accounts[account].root, "needs_root")
+				if l := f.a.backups(fmt.Sprintf("?kind=files&host=%d", id)); len(l) != 1 || l[0].State+" "+l[0].Reason != want || l[0].LastName != last {
+					t.Errorf("%s: %+v", accounts[account].name, l)
+				}
+			}
+			backup(4, "ok ", "closed/b.gz")
+			backup(0, "unread part_root", "a.gz")
 			// a message for the missing updates, exactly one although the host has been checked several times
 			told := func() string {
 				t.Helper()

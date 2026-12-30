@@ -1,8 +1,8 @@
 // Shared by the pages about warnings: rights, levels, the text of a warning.
-import { h } from '../dom.js?v=0.23.0';
-import { t, lang, fmtDate } from '../i18n.js?v=0.23.0';
-import { canSomewhere } from '../inventory/common.js?v=0.23.0';
-import { bytes } from '../connect/common.js?v=0.23.0';
+import { h } from '../dom.js?v=0.24.0';
+import { t, lang, fmtDate } from '../i18n.js?v=0.24.0';
+import { canSomewhere } from '../inventory/common.js?v=0.24.0';
+import { bytes } from '../connect/common.js?v=0.24.0';
 
 export const WARN = 'warnings.view', HANDLE = 'warnings.handle', RULES = 'warnings.rules';
 export const seesWarnings = (who) => canSomewhere(WARN, who);
@@ -39,6 +39,13 @@ export function describe(w) {
     case 'wordpress': case 'wordpress_files': return t(`warn.text_${w.rule}`, { name: w.subject, n: num(w.detail.count), files: w.detail.files.join(', ') });
     case 'admins': case 'keys': case 'jobs': return t(`warn.text_${w.rule}`, { n: num(w.detail.count), names: w.detail.names.join(', ') });
     case 'folders': return t('warn.text_folders', { name: w.subject, n: num(w.detail.count), files: w.detail.files.join(', ') });
+    case 'backup': {
+      const { state, last, hours } = w.detail;
+      return t(state !== 'late' ? `warn.text_backup_${state}` : last ? 'warn.text_backup_last' : 'warn.text_backup_late', { name: w.subject, n: num(hours), last: last ? fmtDate(last * 1000) : '' });
+    }
+    case 'backup_failed': return t(w.detail.state === 'gone' ? 'warn.text_backup_gone' : 'warn.text_backup_failed', { name: w.subject, reason: w.detail.reason });
+    case 'backup_unread': return t('warn.text_backup_unread', { name: w.subject });
+    case 'backup_none': return t('warn.text_backup_nothing');
     case 'container_restarts': return t('warn.text_container_restarts', { name: w.subject, n: num(w.value) });
     case 'container_health': return t('warn.text_container_health', { name: w.subject });
     case 'container_stopped': return t(w.detail.memory ? 'warn.text_container_memory' : 'warn.text_container_stopped', { name: w.subject, n: w.detail.exit });

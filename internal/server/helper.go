@@ -37,6 +37,7 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("POST /api/v1/helper/next", s.token(helperScheme, s.helperNext))
 	h("POST "+reportPath, s.token(helperScheme, s.helperReport))
 	h("POST "+folderPath, s.token(helperScheme, s.helperFolder))
+	h("POST /api/v1/helper/backup", s.token(helperScheme, s.helperBackup))
 	h("POST "+textsPath, s.token(helperScheme, s.helperTexts))
 	h("POST /api/v1/helper/done", s.token(helperScheme, s.helperDone))
 	h("GET /api/v1/helper/checksums", s.token(helperScheme, s.helperChecksums))

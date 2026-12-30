@@ -1,0 +1,17 @@
+// Shared by the pages about backups: rights and states.
+import { h } from '../dom.js?v=0.24.0';
+import { t } from '../i18n.js?v=0.24.0';
+import { canSomewhere } from '../inventory/common.js?v=0.24.0';
+
+export const SEE_BACKUPS = 'backups.view', EDIT_BACKUPS = 'backups.edit';
+export const seesBackups = (who) => canSomewhere(SEE_BACKUPS, who);
+
+/** The states of a backup, those that need somebody first. */
+export const BACKUP_STATES = ['failed', 'missing', 'none', 'late', 'gone', 'unread', 'new', 'ok', 'stated'];
+export const BACKUP_KINDS = ['files', 'folders', 'job', 'stated'];
+const LOOK = { ok: ['good', '✓'], unread: ['none', '○'], new: ['none', '○'], stated: ['none', '○'] };
+
+export const backupBadge = (s) => {
+  const [cls, sign] = LOOK[s] || ['soft', '◆'];
+  return h('span', { class: `state ${cls}` }, h('span', { 'aria-hidden': 'true' }, `${sign} `), t(`backup.state_${s}`));
+};

@@ -257,6 +257,18 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 	}); err != nil {
 		return err
 	}
+	rows, err = q.Query(ctx, `SELECT b.covers_id, b.kind, b.path, b.pattern, backup_state(b), CASE WHEN backup_state(b) <> b.state THEN 'stale' ELSE b.reason END, b.hours,
+		CASE WHEN backup_state(b) <> b.state THEN b.read_at ELSE b.since END, b.last_at FROM host_backups b WHERE b.covers_id = ANY($1) ORDER BY b.id`, ids)
+	if err != nil {
+		return err
+	}
+	var copied backup
+	if _, err = pgx.ForEachRow(rows, []any{&id, &copied.Kind, &copied.Path, &copied.Pattern, &copied.State, &copied.Reason, &copied.Hours, &copied.Since, &copied.Last}, func() error {
+		at[id].Backups = append(at[id].Backups, copied)
+		return nil
+	}); err != nil {
+		return err
+	}
 	rows, err = q.Query(ctx, `SELECT f.host_id, f.path, f.level, f.state, f.added + f.changed + f.gone, f.since, f.seq,
 		CASE WHEN f.since IS NULL THEN '{}' ELSE ARRAY(SELECT CASE WHEN c.path='' THEN f.path ELSE c.path END FROM folder_changes c WHERE c.folder_id=f.id AND c.settled_at IS NULL ORDER BY c.found_at DESC, c.path LIMIT 3) END, f.automatic
 		FROM host_folders f WHERE f.host_id = ANY($1) AND f.watched ORDER BY f.id`, ids)

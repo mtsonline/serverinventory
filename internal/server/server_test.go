@@ -34,6 +34,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
@@ -137,6 +138,7 @@ func newEnv(t *testing.T) *env {
 	s.Warn = &warn.Service{Pool: pool}
 	s.Folders = &folders.Service{Pool: pool}
 	s.Doors = &doors.Service{Pool: pool}
+	s.Backups = &backups.Service{Pool: pool}
 	s.Privacy = &privacy.Service{Pool: pool}
 	s.Sources = &sources.Service{Pool: pool, Inventory: e.inv, Privacy: s.Privacy}
 	s.Versions = versions.New(pool)

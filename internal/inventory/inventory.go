@@ -27,6 +27,7 @@ func init() { plugin.Register(manifest, nil) }
 // Permissions of plugin.json.
 const (
 	PermView         = "inventory.view"
+	PermBackups      = "backups.view" // of package backups, for a filter of the hosts
 	PermEdit         = "inventory.edit"
 	PermComment      = "inventory.comment"
 	PermContactsRead = "inventory.contacts.read"

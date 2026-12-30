@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mtsonline/serverinventory/internal/audit"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/folders"
@@ -321,7 +322,12 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 	if err != nil {
 		return "", 0, false, err
 	}
-	err = probe.Check{Runner: l, Watches: watches, Texts: folder,
+	places, err := backups.Due(ctx, c.Pool, t.ID)
+	if err != nil {
+		return "", 0, false, err
+	}
+	err = probe.Check{Runner: l, Watches: watches, Texts: folder, Backups: places,
+		KeepBackup: func(b probe.Backed) error { return backups.Keep(ctx, c.Pool, t.ID, b) },
 		KeepTexts:  func(x probe.Texts) error { return sources.KeepFolder(ctx, c.Pool, t.ID, x) },
 		KeepFolder: func(f probe.Folder) error { _, err := folders.Keep(ctx, c.Pool, t.ID, f); return err },
 		Sums:       func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },

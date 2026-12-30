@@ -56,6 +56,10 @@ var Rules = []Rule{
 	{"admins", "yes", 1, Thresholds{true, nil, at(1), nil}},
 	{"keys", "yes", 1, Thresholds{true, nil, at(1), nil}},
 	{"jobs", "yes", 1, Thresholds{true, at(1), nil, nil}},
+	{"backup", "days", 3650, Thresholds{true, at(0), at(2), nil}},
+	{"backup_failed", "yes", 1, Thresholds{true, nil, at(1), nil}},
+	{"backup_unread", "days", 3650, Thresholds{true, at(1), at(7), nil}},
+	{"backup_none", "yes", 1, Thresholds{false, at(1), nil, nil}},             // for those who want it so
 	{"folders", "own", 3, Thresholds{true, at(Soft), at(Hard), at(Critical)}}, // the level is set with each folder
 	{"container_restarts", "times", 100_000, Thresholds{true, at(3), at(10), nil}},
 	{"container_health", "yes", 1, Thresholds{true, nil, at(1), nil}},
@@ -138,9 +142,18 @@ type host struct {
 	Folders        []folder
 	Suspects       []suspects
 	Doors          []doors
+	Backups        []backup
 	// Packages is what is known about flaws in the packages of the server; nil: they were never read.
 	Packages *flawed
 	Plugins  []flawed // of WordPress, one for each folder
+}
+
+// backup is one way the server is backed up.
+type backup struct {
+	Kind, Path, Pattern, State, Reason string
+	Hours                              int
+	Since                              time.Time
+	Last                               *time.Time
 }
 
 // doors are new accounts, keys or jobs nobody has looked at yet.
@@ -297,6 +310,7 @@ func (h *host) observe() map[string][]finding {
 	h.containers(out)
 	h.flaws(out)
 	h.folders(out)
+	h.backups(out)
 	out["admins"], out["keys"], out["jobs"] = nil, nil, nil
 	for _, d := range h.Doors {
 		out[d.Rule] = []finding{{Value: 1, Since: &d.Since, Seq: d.Seq, Detail: map[string]any{"count": d.Count, "names": d.Names}}}
@@ -306,6 +320,53 @@ func (h *host) observe() map[string][]finding {
 		out["wordpress_files"] = append(out["wordpress_files"], finding{Subject: s.Directory, Value: 1, Since: &s.Since, Seq: s.Seq, Detail: map[string]any{"count": s.Count, "files": s.Files}})
 	}
 	return out
+}
+
+// backups: what is late or gone, and what nobody could look into.
+func (h *host) backups(out map[string][]finding) {
+	out["backup"], out["backup_failed"], out["backup_unread"] = nil, nil, nil
+	add := func(rule string, f finding) {
+		// the same name on another server: the one that is so for longer
+		if i := slices.IndexFunc(out[rule], func(o finding) bool { return o.Subject == f.Subject }); i < 0 {
+			out[rule] = append(out[rule], f)
+		} else if o := out[rule][i]; o.Unsure || !f.Unsure && f.Since.Before(*o.Since) {
+			out[rule][i] = f
+		}
+	}
+	for _, b := range h.Backups {
+		f := finding{Subject: b.Path, Since: &b.Since, Detail: map[string]any{"state": b.State, "hours": b.Hours}}
+		if b.Pattern != "" {
+			f.Subject += " (" + b.Pattern + ")"
+		}
+		if b.Last != nil {
+			f.Detail["last"] = b.Last.Unix()
+		}
+		switch b.State {
+		case "late", "none", "missing":
+			f.Days = true
+			add("backup", f)
+		case "failed", "gone":
+			f.Value, f.Detail["reason"] = 1, b.Reason
+			add("backup_failed", f)
+		case "new", "unread":
+			if b.Kind == "job" && b.State == "new" { // it has not run yet
+				continue
+			}
+			rule := "backup"
+			if b.Kind == "job" {
+				rule = "backup_failed"
+			}
+			add(rule, finding{Subject: f.Subject, Unsure: true})
+			f.Days, f.Detail["reason"] = true, b.Reason
+			add("backup_unread", f)
+		}
+	}
+	if h.System.Checked != nil {
+		out["backup_none"] = nil
+		if len(h.Backups) == 0 {
+			out["backup_none"] = []finding{{Value: 1}}
+		}
+	}
 }
 
 func (h *host) folders(out map[string][]finding) {

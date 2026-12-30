@@ -2062,6 +2062,20 @@
       "description": "known flaws in the packages; fixed = there are some with a correction"
      },
      {
+      "name": "backup",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "bad",
+        "unread",
+        "ok",
+        "stated",
+        "none"
+       ]
+      },
+      "description": "what is known about the backup (needs backups.view)"
+     },
+     {
       "name": "flaw",
       "in": "query",
       "schema": {
@@ -2418,6 +2432,20 @@
        ]
       },
       "description": "known flaws in the packages; fixed = there are some with a correction"
+     },
+     {
+      "name": "backup",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "bad",
+        "unread",
+        "ok",
+        "stated",
+        "none"
+       ]
+      },
+      "description": "what is known about the backup (needs backups.view)"
      },
      {
       "name": "flaw",
@@ -2909,6 +2937,20 @@
        ]
       },
       "description": "known flaws in the packages; fixed = there are some with a correction"
+     },
+     {
+      "name": "backup",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "bad",
+        "unread",
+        "ok",
+        "stated",
+        "none"
+       ]
+      },
+      "description": "what is known about the backup (needs backups.view)"
      },
      {
       "name": "flaw",
@@ -5242,7 +5284,11 @@
         "admins",
         "keys",
         "jobs",
-        "folders"
+        "folders",
+        "backup",
+        "backup_failed",
+        "backup_unread",
+        "backup_none"
        ]
       },
       "description": "only this rule"
@@ -5398,7 +5444,11 @@
         "admins",
         "keys",
         "jobs",
-        "folders"
+        "folders",
+        "backup",
+        "backup_failed",
+        "backup_unread",
+        "backup_none"
        ]
       },
       "description": "only this rule"
@@ -5579,7 +5629,11 @@
         "admins",
         "keys",
         "jobs",
-        "folders"
+        "folders",
+        "backup",
+        "backup_failed",
+        "backup_unread",
+        "backup_none"
        ]
       },
       "description": "only this rule"
@@ -5928,6 +5982,78 @@
           "reads",
           "open",
           "can_accept"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/backups": {
+   "get": {
+    "operationId": "hostBackups",
+    "summary": "How a server is backed up, at most 50 (backups.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "backups": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Backup"
+           }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "hints": {
+           "type": "array",
+           "description": "scheduled jobs that look like backups, only as long as none is checked and with the right doors.view",
+           "items": {
+            "type": "object",
+            "properties": {
+             "command": {
+              "type": "string"
+             },
+             "schedule": {
+              "type": "string"
+             },
+             "file": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "command",
+             "schedule",
+             "file"
+            ]
+           }
+          }
+         },
+         "required": [
+          "backups",
+          "total",
+          "hints"
          ]
         }
        }
@@ -10311,6 +10437,30 @@
              }
             }
            }
+          },
+          "backups": {
+           "type": "array",
+           "description": "places to look into for the last backup",
+           "items": {
+            "type": "object",
+            "properties": {
+             "kind": {
+              "type": "string"
+             },
+             "path": {
+              "type": "string"
+             },
+             "pattern": {
+              "type": "string"
+             },
+             "hours": {
+              "type": "integer"
+             },
+             "bytes": {
+              "type": "integer"
+             }
+            }
+           }
           }
          }
         }
@@ -12552,6 +12702,83 @@
     }
    }
   },
+  "/helper/backup": {
+   "post": {
+    "operationId": "helperBackup",
+    "summary": "For the helper program: what it found in a place with backups",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "kind",
+         "path",
+         "hours",
+         "bytes",
+         "state"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "pattern": {
+          "type": "string"
+         },
+         "hours": {
+          "type": "integer"
+         },
+         "bytes": {
+          "type": "integer"
+         },
+         "state": {
+          "enum": [
+           "ok",
+           "late",
+           "none",
+           "missing",
+           "unread"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "why it is unread"
+         },
+         "time": {
+          "type": "integer",
+          "description": "of the last one; 0: not known"
+         },
+         "name": {
+          "type": "string",
+          "description": "inside of the folder"
+         },
+         "size": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/privacy": {
    "get": {
     "operationId": "privacy",
@@ -14737,6 +14964,1011 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/backups": {
+   "get": {
+    "operationId": "backups",
+    "summary": "How the servers are backed up and how old the last backup is, those that need somebody first (backups.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in path, name, note, server name or address"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "files",
+        "folders",
+        "job",
+        "stated"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "bad",
+        "failed",
+        "missing",
+        "none",
+        "late",
+        "gone",
+        "unread",
+        "new",
+        "ok",
+        "stated"
+       ]
+      },
+      "description": "bad: all that need somebody"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "state",
+        "path",
+        "host",
+        "last",
+        "size",
+        "kind",
+        "-state",
+        "-path",
+        "-host",
+        "-last",
+        "-size",
+        "-kind"
+       ]
+      },
+      "description": "default state: those that need somebody first"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ]
+      },
+      "description": "default 50"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "backups": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Backup"
+           }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "page": {
+           "type": "integer"
+          },
+          "limit": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "backups",
+          "total",
+          "page",
+          "limit"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/backups/counts": {
+   "get": {
+    "operationId": "backupCounts",
+    "summary": "How many backups of a filter have which value (backups.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "state",
+        "kind",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in path, name, note, server name or address"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "files",
+        "folders",
+        "job",
+        "stated"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "bad",
+        "failed",
+        "missing",
+        "none",
+        "late",
+        "gone",
+        "unread",
+        "new",
+        "ok",
+        "stated"
+       ]
+      },
+      "description": "bad: all that need somebody"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/backups/export.csv": {
+   "get": {
+    "operationId": "backupExport",
+    "summary": "The backups of a filter as CSV, at most 100,000 (backups.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in path, name, note, server name or address"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "files",
+        "folders",
+        "job",
+        "stated"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "bad",
+        "failed",
+        "missing",
+        "none",
+        "late",
+        "gone",
+        "unread",
+        "new",
+        "ok",
+        "stated"
+       ]
+      },
+      "description": "bad: all that need somebody"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/backups/{id}": {
+   "delete": {
+    "operationId": "forgetBackup",
+    "summary": "Say that a service that makes backups is gone on purpose (backups.edit); 409 if it is there",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/backup-places": {
+   "get": {
+    "operationId": "backupPlaces",
+    "summary": "Where backups are everywhere (backups.view)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BackupPlace"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addBackupPlace",
+    "summary": "Set a place with backups everywhere (backups.edit)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/backup-places/{place}": {
+   "put": {
+    "operationId": "saveBackupPlace",
+    "summary": "Change a place with backups everywhere (backups.edit)",
+    "parameters": [
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteBackupPlace",
+    "summary": "Delete a place with backups everywhere (backups.edit)",
+    "parameters": [
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/backup-places": {
+   "get": {
+    "operationId": "backupPlacesHost",
+    "summary": "Where backups are for a server (backups.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BackupPlace"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addBackupPlaceHost",
+    "summary": "Set a place with backups for a server (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/backup-places/{place}": {
+   "put": {
+    "operationId": "saveBackupPlaceHost",
+    "summary": "Change a place with backups for a server (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteBackupPlaceHost",
+    "summary": "Delete a place with backups for a server (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/backup-places": {
+   "get": {
+    "operationId": "backupPlacesList",
+    "summary": "Where backups are for a list (backups.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BackupPlace"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addBackupPlaceList",
+    "summary": "Set a place with backups for a list (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/lists/{id}/backup-places/{place}": {
+   "put": {
+    "operationId": "saveBackupPlaceList",
+    "summary": "Change a place with backups for a list (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteBackupPlaceList",
+    "summary": "Delete a place with backups for a list (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/backup-places": {
+   "get": {
+    "operationId": "backupPlacesNetwork",
+    "summary": "Where backups are for a network (backups.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BackupPlace"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addBackupPlaceNetwork",
+    "summary": "Set a place with backups for a network (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/networks/{id}/backup-places/{place}": {
+   "put": {
+    "operationId": "saveBackupPlaceNetwork",
+    "summary": "Change a place with backups for a network (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupPlaceInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedID"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteBackupPlaceNetwork",
+    "summary": "Delete a place with backups for a network (backups.edit)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "place",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
     "responses": {
      "200": {
       "description": "OK"
@@ -17995,7 +19227,11 @@
        "admins",
        "keys",
        "jobs",
-       "folders"
+       "folders",
+       "backup",
+       "backup_failed",
+       "backup_unread",
+       "backup_none"
       ]
      },
      "unit": {
@@ -18124,7 +19360,11 @@
        "admins",
        "keys",
        "jobs",
-       "folders"
+       "folders",
+       "backup",
+       "backup_failed",
+       "backup_unread",
+       "backup_none"
       ]
      },
      "subject": {
@@ -18381,7 +19621,11 @@
          "admins",
          "keys",
          "jobs",
-         "folders"
+         "folders",
+         "backup",
+         "backup_failed",
+         "backup_unread",
+         "backup_none"
         ]
        },
        "subject": {
@@ -20449,6 +21693,7 @@
        "calendar",
        "folders",
        "doors",
+       "backups",
        "privacy",
        "history"
       ]
@@ -20500,6 +21745,7 @@
        "calendar",
        "folders",
        "doors",
+       "backups",
        "privacy",
        "history"
       ]
@@ -20536,6 +21782,7 @@
        "calendar",
        "folders",
        "doors",
+       "backups",
        "privacy",
        "history"
       ]
@@ -23325,6 +24572,261 @@
      "accepted_by",
      "note",
      "can_accept"
+    ]
+   },
+   "Backup": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "elsewhere": {
+      "type": "boolean",
+      "description": "the backup is on another server"
+     },
+     "at": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "that server, if the person may see it"
+     },
+     "kind": {
+      "enum": [
+       "files",
+       "folders",
+       "job",
+       "stated"
+      ],
+      "description": "files, folders = a place where a new one has to turn up; job = service of systemd; stated = somebody says so, nobody checks it"
+     },
+     "path": {
+      "type": "string",
+      "description": "folder or file; with job the name of the service"
+     },
+     "pattern": {
+      "type": "string",
+      "description": "of the names, * for any characters; empty: any"
+     },
+     "hours": {
+      "type": "integer",
+      "description": "the last one may be this old; 0: not known how often"
+     },
+     "bytes": {
+      "type": "integer",
+      "description": "smaller files do not count"
+     },
+     "note": {
+      "type": "string",
+      "description": "with job the description of the service"
+     },
+     "state": {
+      "enum": [
+       "failed",
+       "missing",
+       "none",
+       "late",
+       "gone",
+       "unread",
+       "new",
+       "ok",
+       "stated"
+      ],
+      "description": "missing = there is no such place, none = nothing matches there, late = the last one is too old, gone = the service has disappeared, unread = nobody could look, or not for a long time"
+     },
+     "reason": {
+      "type": "string",
+      "description": "why it is unread; with failed what systemd says"
+     },
+     "since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "since when it is like this; with late since when a new one is overdue"
+     },
+     "last_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "the last backup that is known"
+     },
+     "last_name": {
+      "type": "string"
+     },
+     "last_size": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "running_since": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "read_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "can_forget": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "elsewhere",
+     "at",
+     "kind",
+     "path",
+     "pattern",
+     "hours",
+     "bytes",
+     "note",
+     "state",
+     "reason",
+     "since",
+     "last_at",
+     "last_name",
+     "last_size",
+     "running_since",
+     "read_at",
+     "can_forget"
+    ]
+   },
+   "BackupPlaceInput": {
+    "type": "object",
+    "required": [
+     "kind",
+     "hours",
+     "bytes",
+     "active"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "files",
+       "folders",
+       "stated"
+      ],
+      "description": "files at any depth, folders right inside, or only a statement in the note"
+     },
+     "path": {
+      "type": "string",
+      "description": "absolute, as /var/backups or D:\\Backup; with files also a single file"
+     },
+     "pattern": {
+      "type": "string",
+      "description": "of the names, * for any characters; empty: any"
+     },
+     "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9000,
+      "description": "the last one must not be older"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "smaller files do not count"
+     },
+     "covers": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "the server that is backed up here, if it is another one (only at a server); id 0: one the person may not see"
+     },
+     "active": {
+      "type": "boolean",
+      "description": "false: not here, even if a wider place wants it"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "BackupPlace": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "files",
+       "folders",
+       "stated"
+      ],
+      "description": "files at any depth, folders right inside, or only a statement in the note"
+     },
+     "path": {
+      "type": "string",
+      "description": "absolute, as /var/backups or D:\\Backup; with files also a single file"
+     },
+     "pattern": {
+      "type": "string",
+      "description": "of the names, * for any characters; empty: any"
+     },
+     "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9000,
+      "description": "the last one must not be older"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "smaller files do not count"
+     },
+     "covers": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "the server that is backed up here, if it is another one (only at a server); id 0: one the person may not see"
+     },
+     "active": {
+      "type": "boolean",
+      "description": "false: not here, even if a wider place wants it"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "path",
+     "pattern",
+     "hours",
+     "bytes",
+     "covers",
+     "active",
+     "note"
     ]
    }
   },

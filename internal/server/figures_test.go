@@ -39,6 +39,7 @@ func (e *env) landscape() {
 		`INSERT INTO wordpress_installs (host_id, directory, extensions, hash, compared_at) SELECT host_id, '', '[]', '', CASE WHEN host_id % 4 > 0 THEN now() END FROM sites WHERE kind='wordpress'`,
 		`INSERT INTO wordpress_flaws (host_id, directory, kind, slug, flaw, name, version, fixed, upto) SELECT host_id, '', 'plugin', 'p', 'CVE-2099-0001', 'P', '1', '', '' FROM wordpress_installs WHERE host_id % 3 = 0`,
 		`INSERT INTO host_doors (host_id, kind, ident, account, origin, accepted_at, gone_at) SELECT h.id, k, k || n, 'konto' || n, 'new', CASE WHEN h.id % 3 > 0 THEN now() END, CASE WHEN h.id % 11 = n THEN now() END FROM hosts h, unnest('{admin,key,job}'::text[]) k, generate_series(1, 2) n WHERE h.id % 5 > 0`,
+		`INSERT INTO host_backups (host_id, covers_id, kind, path, state, hours, read_at) SELECT h.id, h.id, k, k || n, (ARRAY['ok','late','failed','unread','ok'])[h.id % 5 + 1], 26, now() - h.id % 3 * interval '2 days' FROM hosts h, unnest('{files,job}'::text[]) k, generate_series(1, 2) n WHERE h.id % 4 > 0`,
 		`INSERT INTO images (name, digest) VALUES ('a/b:1', 'sha256:1')`,
 		`INSERT INTO containers (host_id, engine, name, number, state, image, image_digests, project, risks, os_name, os_id, os_version, product, packages, compared_at, flaws_fixed) SELECT h.id, 'docker', 'dienst' || h.id, h.id::text, (ARRAY['running','exited','dead','restarting'])[h.id % 4 + 1], CASE WHEN h.id % 3 = 0 THEN 'a/b:1' ELSE 'c/d' END,
 			ARRAY['a/b@sha256:' || h.id % 2], CASE WHEN h.id % 2 = 0 THEN 'projekt' ELSE '' END, CASE WHEN h.id % 7 = 0 THEN 'socket' ELSE '' END, 'Debian', 'debian', h.id % 5::text, 'debian', 10, CASE WHEN h.id % 5 > 1 THEN now() END, h.id % 3 FROM hosts h`,
@@ -50,7 +51,7 @@ func (e *env) landscape() {
 var countedBy = map[string][]string{
 	"hosts": {"level", "state", "os", "support", "updates", "flaws", "tag", "network", "list"}, "sites": {"kind", "support", "certificate", "core", "flaws", "network", "list"}, "apps": {"name", "support", "network", "list"},
 	"containers": {"state", "image_state", "flaws", "risk", "project", "support", "network", "list"}, "warnings": {"rule", "level", "network", "list"},
-	"doors": {"kind", "state", "account", "network", "list"},
+	"doors": {"kind", "state", "account", "network", "list"}, "backups": {"kind", "state", "network", "list"},
 }
 
 // TestCounts: every number is the length of the list it leads to, for
@@ -60,7 +61,7 @@ func TestCounts(t *testing.T) {
 	a := e.admin()
 	e.landscape()
 	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 1'`)
-	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), "inventory.view", "warnings.view", "doors.view")
+	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), "inventory.view", "warnings.view", "doors.view", "backups.view")
 	c := e.member(a, "cem@example.com", fmt.Sprintf("/networks/%d", e.count(`SELECT id::int FROM networks WHERE name='Netz 2'`)), "inventory.view")
 	total := func(who *client, kind, query string) int {
 		var p struct{ Total int }

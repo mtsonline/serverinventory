@@ -248,7 +248,9 @@ func init() {
 	register(containerWebManifest, parseContainerWeb, containerWebLists)
 	modules[len(modules)-1].digest = containerWebDigests()
 	register(filesManifest, nil, Lists{"sums": nothing, "plain": nothing}) // reads the watched folders, see Check.folders
-	register(textsManifest, nil, Lists{"texts": nothing})                  // reads folders that are a source, see ReadTexts
+	register(backupsManifest, parseBackups, nil)
+	register(backupFilesManifest, nil, Lists{"files": nothing, "folders": nothing}) // looks into the places with backups, see ReadBackups
+	register(textsManifest, nil, Lists{"texts": nothing})                           // reads folders that are a source, see ReadTexts
 }
 
 func nothing(map[string]string, Env) []string { return nil }
@@ -295,6 +297,7 @@ type Order struct {
 	module string
 	values []string
 	watch  *Watch
+	backup *backupLook
 }
 
 // Command is what to execute, with the values in place.
@@ -318,11 +321,12 @@ func (m *Module) order(id string, values ...string) (Order, error) {
 // Recipe says which command of which module an order is. Another program with
 // the same manifests can make the order from it, but nothing else.
 type Recipe struct {
-	Module  string   `json:"module"`
-	Command string   `json:"command"`
-	Values  []string `json:"values,omitempty"`
-	Watch   *Watch   `json:"watch,omitempty"`
-	Sum     string   `json:"sum"` // of the command as it is to be executed
+	Module  string      `json:"module"`
+	Command string      `json:"command"`
+	Values  []string    `json:"values,omitempty"`
+	Watch   *Watch      `json:"watch,omitempty"`
+	Backup  *backupLook `json:"backup,omitempty"`
+	Sum     string      `json:"sum"` // of the command as it is to be executed
 }
 
 // OldProgram is the reason when an outpost has other manifests than the
@@ -337,7 +341,7 @@ func (c Command) sum() string {
 
 // Recipe of the order.
 func (o Order) Recipe() Recipe {
-	return Recipe{Module: o.module, Command: o.cmd.ID, Values: o.values, Watch: o.watch, Sum: o.cmd.sum()}
+	return Recipe{Module: o.module, Command: o.cmd.ID, Values: o.values, Watch: o.watch, Backup: o.backup, Sum: o.cmd.sum()}
 }
 
 // Order makes the order again, from the manifests of this program and with all
@@ -353,9 +357,12 @@ func (r Recipe) Order() (Order, bool) {
 	}
 	var o Order
 	var err error
-	if r.Watch != nil && m.parse == nil {
+	switch {
+	case r.Backup != nil && m.ID == "backup_files":
+		o, err = m.orderBackup(m.Commands[i], *r.Backup)
+	case r.Watch != nil && m.parse == nil && m.ID != "backup_files":
 		o, err = m.orderFolder(m.Commands[i], *r.Watch)
-	} else {
+	default:
 		o, err = m.order(r.Command, r.Values...)
 	}
 	return o, err == nil && o.cmd.sum() == r.Sum

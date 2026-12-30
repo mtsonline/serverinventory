@@ -1,6 +1,6 @@
 // A distribution: one row for each value with its number, its share and a bar. Table and chart are the same thing.
-import { h, uid } from '../dom.js?v=0.23.0';
-import { t, lang } from '../i18n.js?v=0.23.0';
+import { h, uid } from '../dom.js?v=0.24.0';
+import { t, lang } from '../i18n.js?v=0.24.0';
 
 export const num = (n) => new Intl.NumberFormat(lang).format(n);
 

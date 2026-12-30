@@ -36,16 +36,16 @@ type Service struct {
 }
 
 // Kinds are the lists a view can be of.
-var Kinds = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "changes", "calendar", "folders", "doors", "privacy", "history"}
+var Kinds = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "changes", "calendar", "folders", "doors", "backups", "privacy", "history"}
 
 // counted are the kinds that have a number of entries, divided those that can be divided by a property.
 var (
-	counted = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "folders", "doors", "privacy"}
-	divided = []string{"hosts", "sites", "apps", "containers", "warnings", "folders", "doors", "privacy"}
+	counted = []string{"hosts", "sites", "apps", "containers", "warnings", "updates", "folders", "doors", "backups", "privacy"}
+	divided = []string{"hosts", "sites", "apps", "containers", "warnings", "folders", "doors", "backups", "privacy"}
 )
 
 // Pages are the pages of the menu that can be left out of it.
-var Pages = []string{"search", "notices", "warnings", "history", "hosts", "sites", "apps", "containers", "updates", "changes", "calendar", "folders", "doors", "privacy", "register", "suggestions", "networks", "lists", "contacts", "found", "connections", "helpers", "outposts", "hostkeys", "sources"}
+var Pages = []string{"search", "notices", "warnings", "history", "hosts", "sites", "apps", "containers", "updates", "changes", "calendar", "folders", "doors", "backups", "privacy", "register", "suggestions", "networks", "lists", "contacts", "found", "connections", "helpers", "outposts", "hostkeys", "sources"}
 
 // Supplied is a view that comes with the app; its name is the text view.std_<key>.
 type Supplied struct {
@@ -63,6 +63,7 @@ var SuppliedViews = []Supplied{
 	{"updates", "updates", ""}, {"changes", "changes", ""}, {"calendar", "calendar", "days=90"},
 	{"folders", "folders", ""}, {"folders_changed", "folders", "state=changed"},
 	{"doors", "doors", ""}, {"doors_open", "doors", "state=open"},
+	{"backups", "backups", ""}, {"backups_bad", "backups", "state=bad"},
 	{"privacy", "privacy", ""}, {"privacy_missing", "privacy", "missing=any"},
 }
 

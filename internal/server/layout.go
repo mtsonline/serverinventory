@@ -370,6 +370,25 @@ func (s *Server) rows(ctx context.Context, p *auth.Principal, kind string, q url
 		for _, x := range d.Doors {
 			put(l.T("door.kind_"+x.Kind)+": "+x.Label(), labelled("nav.host", x.Host.Name), labelled("door.account", x.Account), l.T("door.state_"+x.State), labelled("door.since", at(&x.First)))
 		}
+	case "backups":
+		f, err := backupFilter(r)
+		if err != nil {
+			return nil, err
+		}
+		f.Limit = limit
+		d, err := s.Backups.List(ctx, p, f)
+		if err != nil {
+			return nil, err
+		}
+		o.Total = d.Total
+		for i := range d.Backups {
+			x := &d.Backups[i]
+			name := x.Path
+			if x.Kind == "stated" {
+				name = x.Note
+			}
+			put(l.T("backup.kind_"+x.Kind)+": "+name, labelled("nav.host", x.Host.Name), l.T("backup.state_"+x.State), labelled("backup.last", at(x.Last)))
+		}
 	case "privacy":
 		f, err := privacyFilter(r)
 		if err != nil {

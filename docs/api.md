@@ -359,6 +359,23 @@ curl -sf -H "$H" "$B/doors/export.csv?kind=admin"                 # alle Admin-K
   geändert, antwortet die API mit 409 und ändert nichts.
 - `whole` `false` bei `GET /hosts/{id}/doors` heißt: Nicht alles war lesbar, es kann mehr geben. Dann gilt auch nichts als verschwunden.
 
+## Sicherungen
+
+```sh
+curl -sf -H "$H" "$B/backups?state=bad"                           # zu alt, nicht da, fehlgeschlagen oder verschwunden
+curl -sf -H "$H" "$B/backups/counts?by=state"                     # wie viele in welchem Zustand; by=kind, network, list
+curl -sf -H "$H" "$B/hosts/$HOST/backups"                         # wie ein Server gesichert wird
+curl -sf -H "$H" "$B/hosts?backup=none"                           # Server, für die keine Sicherung bekannt ist
+curl -sf -H "$H" "$B/backups/export.csv"                          # alles
+curl -sf -H "$H" -X POST "$B/hosts/$NAS/backup-places" -d '{"kind":"files","path":"/backup/shop","pattern":"*.sql.gz","hours":26,"bytes":1000000,"covers":{"id":'$HOST'},"active":true,"note":""}'
+```
+
+- Orte legst du unter `/backup-places` (alle Server) oder `/hosts|lists|networks/{id}/backup-places` fest; es gilt der genaueste. Bei
+  `kind` `files` zählt die neueste Datei in jeder Tiefe, bei `folders` das neueste Verzeichnis direkt darin, `stated` ist nur eine Angabe.
+- `covers` (nur bei einem Server) nennt den Server, der dort gesichert wird. Zustand und Warnungen stehen dann bei diesem.
+- `state` `unread` heißt: Niemand konnte nachsehen, oder schon lange nicht mehr. `stated` prüft niemand. Beides ist nie „aktuell“ (`ok`).
+- `DELETE /backups/{id}` bestätigt, dass ein verschwundener Dienst (`gone`) gewollt weg ist.
+
 ## Datenschutz
 
 ```sh
