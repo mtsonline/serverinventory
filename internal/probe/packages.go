@@ -12,6 +12,10 @@ var packagesManifest []byte
 // sourceRPM is the name of a source package: name-version-release.src.rpm
 var sourceRPM = regexp.MustCompile(`^(.+)-([^-]+-[^-]+)\.(?:no)?src\.rpm$`)
 
+// rpmOthers also make packages with names of the distribution. An unknown
+// maker counts as the distribution: a flaw too many is better than one missing.
+var rpmOthers = regexp.MustCompile(`(?i)nodesource|nginx|\bf5\b|mongodb|oracle|mysql|mariadb|percona|redis|elastic|docker|grafana|microsoft|gitlab|haproxy|varnish|rabbitmq|broadcom|vmware|zabbix|postgresql|pgdg|\bremi\b|sury|elrepo`)
+
 // parsePackages lists all installed packages. Lists of flaws name either
 // the package or the source it was built from.
 func parsePackages(out map[string]string, _ Env) Values {
@@ -22,6 +26,9 @@ func parsePackages(out map[string]string, _ Env) Values {
 	}
 	rows := []Row{}
 	add := func(c content, module string) {
+		if c.foreign { // the lists of the distribution say nothing about it
+			c.source = ""
+		}
 		rows = append(rows, Row{"name": c.name, "version": c.version, "source": c.source, "source_version": c.sourceVersion, "module": module})
 	}
 	if s, ok := out["dpkg"]; ok {
@@ -48,10 +55,11 @@ func parsePackages(out map[string]string, _ Env) Values {
 	}
 	for p := range strings.SplitSeq(out["rpm"], "|") {
 		f := strings.Fields(p)
-		if len(f) != 3 || f[0] == "gpg-pubkey" { // keys are listed like packages
+		if len(f) < 3 || f[0] == "gpg-pubkey" { // keys are listed like packages
 			continue
 		}
-		c := content{name: f[0], version: f[1], source: f[0], sourceVersion: f[1]}
+		maker := strings.Join(f[3:], " ")
+		c := content{name: f[0], version: f[1], source: f[0], sourceVersion: f[1], foreign: rpmOthers.MatchString(maker)}
 		if m := sourceRPM.FindStringSubmatch(f[2]); m != nil {
 			c.source, c.sourceVersion = m[1], m[2] // the epoch of the source is not known
 		}

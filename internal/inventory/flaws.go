@@ -45,7 +45,7 @@ func (s *Service) HostFlaws(ctx context.Context, p *auth.Principal, id int64) (*
 	}
 	out := &HostFlaws{List: []HostFlaw{}, State: "unread"}
 	var wanted, listed bool
-	err := s.Pool.QueryRow(ctx, `SELECT (SELECT online_flaws FROM settings), p.system IS NOT NULL, p.compared_at, p.flaws_fixed, p.flaws_open FROM host_packages p WHERE p.host_id=$1`, id).
+	err := s.Pool.QueryRow(ctx, `SELECT (SELECT online_flaws FROM settings), p.system IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM version_lists l WHERE l.id=flaw_list(p.system) AND l.loaded_at IS NOT NULL) OR EXISTS (SELECT 1 FROM flaws f WHERE f.system=p.system)), p.compared_at, p.flaws_fixed, p.flaws_open FROM host_packages p WHERE p.host_id=$1`, id).
 		Scan(&wanted, &listed, &out.Compared, &out.Fixed, &out.Open)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -78,7 +78,7 @@ func (s *Service) HostFlaws(ctx context.Context, p *auth.Principal, id int64) (*
 }
 
 // offered: an update for the packages of flaw f is in the list of the server. A new kernel is a package of its own.
-const offered = `EXISTS (SELECT 1 FROM host_updates u WHERE u.host_id=f.host_id AND (u.name = ANY(f.packages) OR f.source LIKE 'linux%' AND u.name LIKE 'linux-image%' OR f.source LIKE 'kernel%' AND u.name LIKE 'kernel%'))`
+const offered = `f.fixed <> '' AND NOT f.paid AND EXISTS (SELECT 1 FROM host_updates u WHERE u.host_id=f.host_id AND (u.name = ANY(f.packages) OR f.source LIKE 'linux%' AND u.name LIKE 'linux-image%' OR f.source LIKE 'kernel%' AND u.name LIKE 'kernel%'))`
 
 // ExtensionFlaw is a known one in a plugin or theme.
 type ExtensionFlaw struct {

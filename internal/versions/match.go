@@ -76,6 +76,9 @@ func (d distribution) affects(p installed, s span) bool {
 func (d distribution) find(ctx context.Context, q db.Querier, system string, packages []installed) ([]known, error) {
 	at := map[string][]installed{}
 	for _, p := range packages {
+		if p.source == "" { // not made by the distribution
+			continue
+		}
 		name := p.source
 		if d.binary {
 			name = p.name

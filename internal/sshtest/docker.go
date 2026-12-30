@@ -104,8 +104,8 @@ func (d *Docker) Answer(line string) (Answer, bool) {
 	return Answer{Out: out.String()}, true
 }
 
-// flawed plays the lists of OSV: one flaw with a correction, one without,
-// and one that is corrected already.
+// flawed plays the lists of OSV: for Debian one flaw with a correction, one
+// without, and one that is corrected already.
 func flawed(distribution string) []byte {
 	entry := func(id string, affected ...any) map[string]any { return map[string]any{"id": id, "affected": affected} }
 	in := func(system, pkg string, events ...any) map[string]any {
@@ -118,8 +118,40 @@ func flawed(distribution string) []byte {
 		entry("DEBIAN-CVE-2099-0003", in("Debian:13", "openssl", from, to("3.0.0-1"))),
 		entry("DEBIAN-CVE-2099-0004", in("Debian:13", "nginx", from, to("9:1"))), // the one inside is not from Debian
 	}
-	if distribution == "Alpine" {
+	notice := func(id, summary string, about []string, affected ...any) map[string]any {
+		return map[string]any{"id": id, "summary": summary, "upstream": about, "affected": affected}
+	}
+	built := func(in map[string]any, packages map[string]string) map[string]any {
+		in["ecosystem_specific"] = map[string]any{"binaries": []any{packages}}
+		return in
+	}
+	last := map[string]string{"last_affected": "5.4"}
+	switch distribution {
+	case "Alpine":
 		list = []map[string]any{entry("ALPINE-CVE-2099-0001", in("Alpine:v3.25", "openssl", from, to("3.5.4-r0")))}
+	case "Ubuntu":
+		list = []map[string]any{
+			notice("USN-9901-1", "OpenSSL vulnerabilities", []string{"CVE-2099-0001", "UBUNTU-CVE-2099-0001", "CVE-2099-0005"}, in("Ubuntu:24.04:LTS", "openssl", from, to("3.0.13-0ubuntu3.5"))),
+			notice("USN-9902-1", "ImageMagick vulnerability", []string{"CVE-2099-0006"}, in("Ubuntu:Pro:24.04:LTS", "imagemagick", from, to("8:6.9.12.98+dfsg1-5.2ubuntu0.1~esm1")), in("Ubuntu:Pro:FIPS:24.04:LTS", "openssl", from, to("9"))),
+			notice("USN-9903-1", "Linux kernel vulnerability", []string{"CVE-2099-0007"}, in("Ubuntu:24.04:LTS", "linux", from, to("6.8.0-90.91"))),
+			notice("UBUNTU-CVE-2099-0008", "", nil, in("Ubuntu:24.04:LTS", "openssl", from)), // says nothing for sure
+		}
+	case "Rocky Linux":
+		list = []map[string]any{
+			notice("RLSA-2099:1", "Important: openssl security update", []string{"CVE-2099-0001"}, in("Rocky Linux:9", "openssl", from, to("2:3.5.1-4.el9_7"))), // the epoch is a wrong one
+			notice("RLSA-2099:2", "Important: nodejs:20 security update", []string{"CVE-2099-0009"}, in("Rocky Linux:9", "nodejs", from, to("1:20.19.5-1.module+el9.6.0+1+aa"))),
+			notice("RLSA-2099:3", "Important: nodejs:22 security update", []string{"CVE-2099-0010"}, in("Rocky Linux:9", "nodejs", from, to("1:22.19.0-1.module+el9.6.0+2+bb"))),
+		}
+	case "AlmaLinux":
+		list = []map[string]any{notice("ALSA-2099:1", "Important: openssl security update", []string{"CVE-2099-0001"}, in("AlmaLinux:10", "openssl-libs", from, to("1:3.5.1-4.el10_1")))}
+	case "openSUSE":
+		list = []map[string]any{notice("SUSE-SU-2099:1-1", "Security update for bash", []string{"CVE-2099-0011"}, built(in("openSUSE:Leap 15.6", "bash", from, to("7.0-150600.1.1")), map[string]string{"bash": "4.4-150600.1.1", "libreadline7": "7.0-150600.1.1"}))}
+	case "WordPress":
+		list = []map[string]any{
+			entry("CVE-2099-0020", in("WordPress:Plugin", "akismet", from, to("5.4.1")), in("WordPress:Theme", "own-shop", from)),
+			entry("CVE-2099-0021", in("WordPress:Plugin", "akismet", from, last)),
+			entry("CVE-2099-0022", in("WordPress:Plugin", "akismet", from, to("5.4"))),
+		}
 	}
 	b := bytes.Buffer{}
 	z := zip.NewWriter(&b)
@@ -133,9 +165,9 @@ func flawed(distribution string) []byte {
 
 // registry plays OSV and Docker Hub.
 func registry(mux *http.ServeMux) {
-	for _, d := range []string{"Debian", "Alpine"} {
+	for _, d := range []string{"Debian", "Alpine", "Ubuntu", "Rocky Linux", "AlmaLinux", "openSUSE", "WordPress"} {
 		list := flawed(d)
-		mux.HandleFunc("GET /"+d+"/all.zip", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("GET /"+strings.ReplaceAll(d, " ", "%20")+"/all.zip", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("ETag", `"1"`)
 			http.ServeContent(w, r, "all.zip", time.Time{}, bytes.NewReader(list))
 		})

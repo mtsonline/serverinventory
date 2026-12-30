@@ -8,6 +8,10 @@
   "hours": 6,
   "commands": [
     {
+      "id": "uname",
+      "run": "uname -sr"
+    },
+    {
       "id": "os_release",
       "run": "cat /etc/os-release",
       "optional": true,
@@ -15,14 +19,14 @@
     },
     {
       "id": "dpkg",
-      "run": "grep -E '^(Package: |Status: |Version: |Source: |$)' /var/lib/dpkg/status",
+      "run": "grep -E '^(Package: |Status: |Version: |Source: |Maintainer: |$)' /var/lib/dpkg/status",
       "optional": true,
       "large": true,
       "with": "os_release"
     },
     {
       "id": "rpm",
-      "run": "rpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE} %{SOURCERPM}|'",
+      "run": "rpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE} %{SOURCERPM} %{VENDOR}|'",
       "optional": true,
       "large": true,
       "with": "os_release"
@@ -36,7 +40,7 @@
     },
     {
       "id": "apk",
-      "run": "grep -E '^([PVo]:|$)' /lib/apk/db/installed",
+      "run": "grep -E '^([PVom]:|$)' /lib/apk/db/installed",
       "optional": true,
       "large": true,
       "with": "os_release"

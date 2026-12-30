@@ -257,6 +257,8 @@ func Debian(name string) map[string]Answer {
 		"ss -Hltunp":            {Out: "udp   UNCONN 0      0      127.0.0.1:323       0.0.0.0:*    users:((\"chronyd\",pid=600,fd=5))\ntcp   LISTEN 0      511      0.0.0.0:80         0.0.0.0:*    users:((\"nginx\",pid=701,fd=6),(\"nginx\",pid=700,fd=6))\ntcp   LISTEN 0      128      0.0.0.0:22         0.0.0.0:*    users:((\"sshd\",pid=650,fd=3))\n"},
 		"ps -eo user:64=,comm=": {Out: "root systemd\nroot nginx\nwww-data nginx\nroot sshd\n_chrony chronyd\n"},
 		"dpkg -l":               {Out: "ii  nginx          1.26.3-3+deb13u1  amd64  small, powerful, scalable web/proxy server\nii  openssh-server 1:10.0p1-7        amd64  secure shell (SSH) server\nii  redis-server   5:8.0.2-3         amd64  Persistent key-value database\n"},
+		`grep -E '^(Package: |Status: |Version: |Source: |Maintainer: |$)' /var/lib/dpkg/status`: {Out: "Package: openssl\nStatus: install ok installed\nVersion: 3.5.1-1\n\nPackage: libssl3t64\nStatus: install ok installed\nSource: openssl\nVersion: 3.5.1-1\n\n" +
+			"Package: nginx\nStatus: install ok installed\nVersion: 1.26.3-3+deb13u1\n\nPackage: redis-server\nStatus: deinstall ok config-files\nSource: redis\nVersion: 5:8.0.2-3\n"},
 		"systemctl list-units --state=failed --no-legend --plain --no-pager": {Out: "certbot.service loaded failed failed Certbot\n"},
 		"ls -1 /lib/modules": {Out: "6.12.43+deb13-amd64\n6.12.48+deb13-amd64\n"},
 	}

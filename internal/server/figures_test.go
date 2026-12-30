@@ -44,7 +44,7 @@ func (e *env) landscape() {
 }
 
 var countedBy = map[string][]string{
-	"hosts": {"level", "state", "os", "support", "updates", "tag", "network", "list"}, "sites": {"kind", "support", "certificate", "core", "network", "list"}, "apps": {"name", "support", "network", "list"},
+	"hosts": {"level", "state", "os", "support", "updates", "flaws", "tag", "network", "list"}, "sites": {"kind", "support", "certificate", "core", "flaws", "network", "list"}, "apps": {"name", "support", "network", "list"},
 	"containers": {"state", "image_state", "flaws", "risk", "project", "support", "network", "list"}, "warnings": {"rule", "level", "network", "list"},
 }
 

@@ -44,8 +44,8 @@ type Host struct {
 	Security    *int64     `json:"security"` // of these for security; nil: not known
 	Flaws       *int64     `json:"flaws"`    // known ones in its packages with a correction; nil: not compared
 	FlawsOpen   *int64     `json:"flaws_open"`
-	Level       *int       `json:"level"`    // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
-	Unknown     []string   `json:"unknown"`  // why it does not count as in order although there is no warning
+	Level       *int       `json:"level"`   // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
+	Unknown     []string   `json:"unknown"` // why it does not count as in order although there is no warning
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
 	Test        bool       `json:"test"` // a test system: does not count for data protection
