@@ -1,7 +1,7 @@
 // Shared by the pages about connections: rights, states, values the collector found.
-import { h } from '../dom.js?v=0.18.0';
-import { t, tx, lang, fmtDate } from '../i18n.js?v=0.18.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.18.0';
+import { h } from '../dom.js?v=0.19.0';
+import { t, tx, lang, fmtDate } from '../i18n.js?v=0.19.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.19.0';
 
 export const SEE = 'connect.view', CHANGE = 'connect.edit', TRUST = 'connect.trust', CHECK = 'connect.check', SCAN = 'connect.scan';
 /** The person may see all connections and credentials. */
@@ -15,7 +15,7 @@ export const outpostDetail = (d) => (['gone', 'not_set_up', 'offline', 'other_ke
 /** All states a check can end in, with how much they matter. The sign tells the same as the colour. */
 export const STATES = {
   ok: 'good', partial: 'soft', key_changed: 'critical', key_rejected: 'hard', login_failed: 'hard', unreachable: 'hard', jump: 'hard', outpost: 'hard', conflict: 'hard',
-  refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', no_helper: 'none', key_new: 'none', new: 'none', off: 'none',
+  refused: 'hard', unsupported: 'soft', error: 'hard', no_access: 'none', no_helper: 'none', key_new: 'none', new: 'none', off: 'none', outside: 'none',
 };
 const SIGNS = { good: '✓', soft: '◆', hard: '▲', critical: '✕', none: '○' };
 

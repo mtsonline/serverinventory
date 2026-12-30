@@ -1979,6 +1979,7 @@
         "ok",
         "partial",
         "off",
+        "outside",
         "conflict",
         "no_access",
         "no_helper",
@@ -2313,6 +2314,7 @@
         "ok",
         "partial",
         "off",
+        "outside",
         "conflict",
         "no_access",
         "no_helper",
@@ -2739,6 +2741,7 @@
         "ok",
         "partial",
         "off",
+        "outside",
         "conflict",
         "no_access",
         "no_helper",
@@ -13767,6 +13770,173 @@
      }
     }
    }
+  },
+  "/own-net": {
+   "get": {
+    "operationId": "getOwnNet",
+    "summary": "What the collector may connect to, and what is outside of it now (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnNetEffect"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveOwnNet",
+    "summary": "Change the list; counts from the next connection on (core.admin, needs a fresh login)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OwnNet"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/own-net/try": {
+   "post": {
+    "operationId": "tryOwnNet",
+    "summary": "What a list would leave out, without saving it (core.admin)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OwnNet"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnNetEffect"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/targets": {
+   "get": {
+    "operationId": "siteTargets",
+    "summary": "Where a website leads to (proxy, redirect) and what is there",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SiteTargets"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "askSiteTargets",
+    "summary": "Have the targets asked again as soon as the collector has time (connect.check)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/leading": {
+   "get": {
+    "operationId": "hostLeading",
+    "summary": "Websites on other servers that lead to this one, as far as the person may see them; at most 200",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Leading"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -15099,6 +15269,7 @@
        "ok",
        "partial",
        "off",
+       "outside",
        "conflict",
        "no_access",
        "no_helper",
@@ -16482,6 +16653,7 @@
        "ok",
        "partial",
        "off",
+       "outside",
        "conflict",
        "no_access",
        "no_helper",
@@ -16688,7 +16860,8 @@
        "outpost",
        "unreachable",
        "stopped",
-       "error"
+       "error",
+       "outside"
       ]
      },
      "detail": {
@@ -16733,6 +16906,14 @@
      "collector": {
       "type": "boolean",
       "description": "the collector runs"
+     },
+     "own": {
+      "enum": [
+       "all",
+       "part",
+       "none"
+      ],
+      "description": "how much of the network the own network covers; only that is searched"
      }
     }
    },
@@ -21383,6 +21564,7 @@
        "new",
        "ok",
        "off",
+       "outside",
        "unreachable",
        "elsewhere",
        "refused",
@@ -21451,6 +21633,243 @@
        "null"
       ],
       "description": "null: like the container or server it is on; not for hosts"
+     }
+    }
+   },
+   "OwnNet": {
+    "type": "object",
+    "required": [
+     "entries"
+    ],
+    "properties": {
+     "entries": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 1000,
+      "description": "names, *.names (all names below), IP addresses, networks; none: no limit, but targets of websites are not asked"
+     }
+    }
+   },
+   "OwnNetEffect": {
+    "type": "object",
+    "properties": {
+     "entries": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 1000,
+      "description": "names, *.names (all names below), IP addresses, networks; none: no limit, but targets of websites are not asked"
+     },
+     "hosts": {
+      "type": "integer",
+      "description": "servers outside"
+     },
+     "examples": {
+      "type": "array",
+      "description": "the first 50 of them",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "address": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "networks": {
+      "type": "array",
+      "description": "networks outside, at most 50",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "cidr": {
+         "type": "string"
+        },
+        "part": {
+         "type": "boolean",
+         "description": "a part of it is inside"
+        }
+       }
+      }
+     }
+    }
+   },
+   "SiteTarget": {
+    "type": "object",
+    "properties": {
+     "address": {
+      "type": "string",
+      "description": "name or address with port; \":3000\" is the server or container itself"
+     },
+     "tls": {
+      "type": "boolean"
+     },
+     "state": {
+      "enum": [
+       "new",
+       "ok",
+       "local",
+       "no_list",
+       "outside",
+       "off",
+       "no_name",
+       "no_web",
+       "unreachable",
+       "error"
+      ]
+     },
+     "ip": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "status": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "status of the answer over HTTP"
+     },
+     "server": {
+      "type": "string"
+     },
+     "product": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "location": {
+      "type": "string"
+     },
+     "tried_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "last attempt"
+     },
+     "read_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "last answer"
+     },
+     "host": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "the server in the inventory, as far as the person may see it",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "behind": {
+      "type": "array",
+      "description": "what is known there at this port",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "sites",
+          "containers"
+         ]
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "what": {
+         "type": "string",
+         "description": "kind of the website"
+        },
+        "version": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "process": {
+      "type": "string",
+      "description": "the program that listens there"
+     }
+    }
+   },
+   "SiteTargets": {
+    "type": "object",
+    "properties": {
+     "targets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SiteTarget"
+      }
+     },
+     "limited": {
+      "type": "boolean",
+      "description": "an own network is set; without one nothing is asked"
+     },
+     "waiting": {
+      "type": "boolean"
+     },
+     "can_ask": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Leading": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "description": "redirect: sends visitors there; others: gets its pages there"
+     },
+     "host": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "port": {
+      "type": "integer"
      }
     }
    }

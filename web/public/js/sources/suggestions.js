@@ -1,15 +1,15 @@
 // Suggestions: what was found in sources and on websites. Nothing of it counts before a person accepts it.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
-import { get, post } from '../api.js?v=0.18.0';
-import { t, fmtDate } from '../i18n.js?v=0.18.0';
-import { app } from '../state.js?v=0.18.0';
-import { page, errBox, formError, rowButton } from '../ui.js?v=0.18.0';
-import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.18.0';
-import { DUTIES } from '../inventory/notes.js?v=0.18.0';
-import { LEGAL } from '../privacy/common.js?v=0.18.0';
-import { listHref } from '../lists/list.js?v=0.18.0';
-import { num } from '../lists/shares.js?v=0.18.0';
-import { follow, mark, seesSources } from './common.js?v=0.18.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.19.0';
+import { get, post } from '../api.js?v=0.19.0';
+import { t, fmtDate } from '../i18n.js?v=0.19.0';
+import { app } from '../state.js?v=0.19.0';
+import { page, errBox, formError, rowButton } from '../ui.js?v=0.19.0';
+import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.19.0';
+import { DUTIES } from '../inventory/notes.js?v=0.19.0';
+import { LEGAL } from '../privacy/common.js?v=0.19.0';
+import { listHref } from '../lists/list.js?v=0.19.0';
+import { num } from '../lists/shares.js?v=0.19.0';
+import { follow, mark, seesSources } from './common.js?v=0.19.0';
 
 const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'subjects', 'recipient', 'measures', 'comment', 'created', 'changed'];
 const NOTES = ['comment', 'created', 'changed']; // these become a comment
@@ -216,7 +216,7 @@ export async function suggestionsView(query) {
   await load();
 }
 
-const VISITED = { ok: 'good', off: 'none', new: 'none', no_page: 'soft' };
+const VISITED = { ok: 'good', off: 'none', outside: 'none', new: 'none', no_page: 'soft' };
 
 /** The visit of a website: how it went and when. */
 function visitPart(v, ask) {

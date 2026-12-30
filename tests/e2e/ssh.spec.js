@@ -849,6 +849,92 @@ test('sources: the language model reads ordinary sentences', async ({ page }) =>
   await checkA11y(page, 'suggestion of the model');
 });
 
+test('own network: only what is in the list, and where websites lead', async ({ page }) => {
+  await loginByCommand(page, 'admin@example.com');
+  const id = (name) => sql(`SELECT id FROM hosts WHERE name='${name}'`);
+  const small = async (what) => { // the same page on a narrow screen, dark
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal scrolling: ${what}`).toBe(false);
+    await checkA11y(page, `${what} on a small screen, dark`);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
+  sql("UPDATE hosts SET name='hinten' WHERE ip='127.0.0.2' AND deleted_at IS NULL"); // the one the search has found
+  const front = sql(`INSERT INTO sites (host_id, server, name, kind, target, ports, running) SELECT id, 'nginx', 'vorne.example.com', 'proxy', 'http://hinten:8094/app/, http://127.0.0.1:3000', '80', true FROM hosts WHERE name='ssh1' RETURNING id`);
+  const targets = card(page, 'Wohin die Webseite führt');
+  await expect.poll(() => sql(`SELECT count(*) FROM site_targets WHERE site_id=${front} AND state <> 'new'`), { timeout: 30_000 }).toBe('2');
+  await page.goto(`/#/sites/${front}`);
+  await expect(targets).toContainText('Nicht abgefragt: kein eigenes Netz festgelegt');
+  await expect(targets).toContainText('Port 3000 ✓ Am selben Server');
+  await expect(targets).toContainText('Abgefragt wird erst, wenn ein Admin');
+  await expect(targets.getByRole('link', { name: 'hinten' })).toBeVisible();
+  await expect(targets.getByRole('button', { name: 'Ziele jetzt abfragen' })).toHaveCount(0);
+
+  // the list: checked, and what it leaves out is shown before it counts
+  await menu(page, 'Verbindungen');
+  const own = card(page, 'Eigenes Netz');
+  await expect(own).toContainText('Die Liste ist leer.');
+  await own.getByRole('button', { name: 'Eigenes Netz ändern' }).click();
+  const list = dialog(page).getByLabel('Namen, IP-Adressen und Netze');
+  await list.fill('10.0.0');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('je Zeile');
+  await list.fill('');
+  await dialog(page).getByRole('button', { name: 'Meine Netze einfügen' }).click();
+  await expect(list).toHaveValue(/127\.0\.0\.0\/29/);
+  await list.fill('127.0.0.1\nintern.example.com');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  const effect = dialog(page).getByRole('group', { name: 'Was außerhalb liegt' });
+  await expect(effect).toBeFocused();
+  await expect(effect.getByRole('link', { name: 'hinten' })).toBeVisible();
+  await expect(effect).toContainText('nur zum Teil im eigenen Netz');
+  expect(sql('SELECT own_net FROM settings')).toBe('{}');
+  await checkA11y(page, 'own network, what is outside');
+  await small('own network, what is outside');
+  await confirm(page, 'So speichern');
+  await expect(own).toContainText('intern.example.com');
+  await own.locator('summary').click();
+  await expect(own.getByRole('link', { name: 'hinten' })).toBeVisible();
+  await checkA11y(page, 'connections with an own network');
+
+  // the server outside, its network and the website say so
+  await page.goto(`/#/hosts/${id('hinten')}`);
+  await h1(page, 'hinten');
+  await expect.poll(() => sql(`SELECT state FROM host_checks WHERE host_id=${id('hinten')}`), { timeout: 30_000 }).toBe('outside');
+  await page.reload();
+  await state(page, '○ Außerhalb des eigenen Netzes');
+  await expect(card(page, 'Prüfung')).toContainText('Der Sammler verbindet sich nicht mit ihm.');
+  const leading = card(page, 'Webseiten, die hierher führen');
+  await expect(leading).toContainText('vorne.example.com holt Seiten von hier (Port 8094), auf ssh1');
+  await checkA11y(page, 'server outside');
+  await page.goto(`/#/networks/${sql("SELECT id FROM networks WHERE name='Suche'")}`);
+  await expect(card(page, 'Server in diesem Netz suchen')).toContainText('Nur ein Teil dieses Netzes gehört zum eigenen Netz.');
+  await expect.poll(() => sql(`SELECT count(*) FROM site_targets WHERE site_id=${front} AND state='outside' AND next_at > now()`), { timeout: 30_000 }).toBe('1');
+  await page.goto(`/#/sites/${front}`);
+  await expect(targets).toContainText('Nicht abgefragt: außerhalb des eigenen Netzes');
+  // an answer as it is written down; asking itself is tested with the server, because here everything is this machine
+  sql(`UPDATE site_targets SET state='ok', status=200, server='Apache', product='WordPress 6.8.1', title='Laden', read_at=now(), tried_at=now() WHERE site_id=${front} AND port=8094`);
+  await page.reload();
+  await expect(targets).toContainText('✓ Antwortet');
+  await expect(targets).toContainText('WordPress 6.8.1');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'website with targets');
+  await small('website with targets');
+  await targets.getByRole('button', { name: 'Ziele jetzt abfragen' }).click();
+  await expect(targets.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(targets).toContainText('Nicht abgefragt: außerhalb des eigenen Netzes', { timeout: 30_000 });
+
+  // without the list everything is checked again
+  await menu(page, 'Verbindungen');
+  await own.getByRole('button', { name: 'Eigenes Netz ändern' }).click();
+  await list.fill('');
+  await confirm(page);
+  await expect(own).toContainText('Die Liste ist leer.');
+  await expect.poll(() => sql(`SELECT state FROM host_checks WHERE host_id=${id('hinten')}`), { timeout: 30_000 }).not.toBe('outside');
+  sql(`DELETE FROM sites WHERE id=${front}`);
+});
+
 test('connections on a small screen', async ({ page }) => {
   await loginByCommand(page, 'admin@example.com');
   await page.setViewportSize({ width: 320, height: 640 });

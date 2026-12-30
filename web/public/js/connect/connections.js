@@ -1,21 +1,22 @@
 // Connections: the collector, the settings for everywhere, the credentials, and what runs on the servers.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
-import { get, post, put, del } from '../api.js?v=0.18.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.18.0';
-import { app } from '../state.js?v=0.18.0';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.18.0';
-import { can, areaName, hostsHref } from '../inventory/common.js?v=0.18.0';
-import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.18.0';
-import { connectionSection } from './settings.js?v=0.18.0';
-import { loadModules } from './status.js?v=0.18.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.19.0';
+import { get, post, put, del } from '../api.js?v=0.19.0';
+import { t, tx, fmtDate } from '../i18n.js?v=0.19.0';
+import { app, state } from '../state.js?v=0.19.0';
+import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.19.0';
+import { can, areaName, hostsHref } from '../inventory/common.js?v=0.19.0';
+import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.19.0';
+import { connectionSection } from './settings.js?v=0.19.0';
+import { loadModules } from './status.js?v=0.19.0';
+import { ownNetCard } from './ownnet.js?v=0.19.0';
 
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 
 export async function connectionsView() {
-  const [c, list, everywhere, online, outposts] = await Promise.all([get('/collector'), get('/credentials'), connectionSection(''), get('/online'), get('/outposts')]);
+  const [c, list, everywhere, online, outposts, own] = await Promise.all([get('/collector'), get('/credentials'), connectionSection(''), get('/online'), get('/outposts'), state.admin ? get('/own-net') : null]);
   const edit = can(CHANGE);
   page(t('nav.connections'), h('p', { class: 'help' }, t('connections.help')),
-    collectorCard(c, edit), everywhere, credentialsCard(c, list, outposts, edit), onlineCard(online, edit),
+    collectorCard(c, edit), own ? ownNetCard(own) : null, everywhere, credentialsCard(c, list, outposts, edit), onlineCard(online, edit),
     h('section', { class: 'card' }, h('h2', {}, t('modules.title')), h('p', {}, t('modules.short')), h('p', {}, h('a', { href: '#/modules' }, t('modules.link')))));
 }
 

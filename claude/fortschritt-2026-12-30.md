@@ -10,5 +10,13 @@
 - Lokal PostgreSQL 19 nehmen, wie in der CI. Mit 16 scheitern die Browser-Tests an `LIKE` mit der Sortierung der Namen.
 - Die Datenbank-Tests werden ohne `SI_TEST_DATABASE_URL` still übersprungen und melden trotzdem „ok“.
 
-## Offen
-- Eigenes Netz als globale Liste, danach Ziele von Proxys und Weiterleitungen abfragen (0.18.0).
+## Eigenes Netz und Ziele (Version 0.19.0)
+- Paket `internal/ownnet`: die Liste (`settings.own_net`) und die Frage, ob etwas darin liegt. **Jede neue Verbindung des Sammlers
+  muss durch `Collector.dial` oder vorher `ownnet` fragen**; `reach` allein prüft nur, was man ihm mitgibt.
+- Bei Namen zählt die Adresse im Moment der Verbindung (`net.Dialer.Control`). Über Jump-Host und Außenstelle geht die Adresse, die
+  wir kennen, weil sonst dort jemand den Namen auflöst. Offene Verbindungen zu Jump-Hosts gelten nach einer Änderung nicht weiter.
+- Ziele: `internal/targets` (lesen und abfragen), `internal/collect/targets.go` (Schleife), Tabelle `site_targets`, Anzeige in
+  `internal/inventory/targets.go` und `web/public/js/inventory/targets.js`.
+- nginx `upstream` und Apache `BalancerMember` werden nur ohne root-Rechte aufgelöst: Die Befehle mit root stehen wörtlich in den
+  sudo-Regeln der Server und dürfen sich nicht ändern.
+- Fallen `own.*` und `target.*`. Im Browser-Test ist alles diese Maschine, darum fragt dort niemand ein Ziel ab; das prüft `TestTargets`.

@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/ownnet"
 )
 
 const (
@@ -52,6 +54,7 @@ type jump struct {
 	link  *link
 	err   error
 	made  time.Time
+	own   string // the own network it was opened with
 	refs  int
 	gone  bool // replaced or broken: not given out any more
 	shut  bool // closed
@@ -88,14 +91,19 @@ func (j *jump) usable() bool {
 
 // get returns the connection to a jump host or an outpost; release gives it back.
 func (p *jumpPool) get(ctx context.Context, c *Collector, v via) (*link, func(), error) {
+	entries, err := ownnet.Entries(ctx, c.Pool, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	own := strings.Join(entries, "\n") // after a change even an open connection does not count any more
 	p.mu.Lock()
 	j := p.all[v]
-	if j == nil || !j.usable() {
+	if j == nil || !j.usable() || j.own != own {
 		if j != nil {
 			j.gone = true
 			j.drop()
 		}
-		j = &jump{ready: make(chan struct{}), made: time.Now()}
+		j = &jump{ready: make(chan struct{}), made: time.Now(), own: own}
 		if p.all == nil {
 			p.all = map[via]*jump{}
 		}
@@ -197,7 +205,7 @@ func (c *Collector) openJump(ctx context.Context, host int64) (*link, error) {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	if !slices.Contains([]string{"new", "ok", "partial", "unreachable", "jump", "error", "unsupported", "no_helper"}, t.State) && t.Next.After(time.Now()) {
+	if !slices.Contains([]string{"new", "ok", "partial", "unreachable", "jump", "error", "unsupported", "no_helper", "outside"}, t.State) && t.Next.After(time.Now()) {
 		return nil, fail("jump", t.State)
 	}
 	l, err := c.login(ctx, t)

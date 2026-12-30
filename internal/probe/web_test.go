@@ -57,7 +57,11 @@ func TestNginx(t *testing.T) {
 		"processes": "  1 init\n 20 nginx\n",
 		"nginx": named("/etc/nginx/nginx.conf", `events {
 http {
-    upstream app { server 127.0.0.1:3000; }
+    upstream app { server 127.0.0.1:3000 weight=2; }
+    upstream other {
+      server 10.0.0.5:8080;
+      server 10.0.0.6:8080 backup;
+    }
     include /etc/nginx/mime.types;
     include /etc/nginx/conf.d/*.conf;
     include sites-enabled/*;
@@ -86,6 +90,7 @@ server {
     location / { proxy_pass http://app; }
     location /static { root /srv/static; }
 }
+server { listen 8081; location / { proxy_pass http://other/; } }
 server {
     if ($host = old.example.com) {
         return 301 https://$host$request_uri;
@@ -101,12 +106,13 @@ server {
 		"certificates": mark + "/etc/ssl/shop.pem\n" + certificate(t, "shop.example.com", "www.shop.example.com"),
 	}
 	v, got := web(t, out)
-	expect(t, "sites", got, `nginx *:8080 proxy 8080 http://app no
+	expect(t, "sites", got, `nginx *:8080 proxy 8080 http://127.0.0.1:3000 no
+nginx *:8081 proxy 8081 http://10.0.0.5:8080, http://10.0.0.6:8080 no
 nginx files.example.com html 80 /srv/files no
 nginx files.example.com/blog wordpress 80 /srv/files/blog no
 nginx old.example.com redirect 80 https://$host$request_uri no
 nginx shop.example.com wordpress 6.8.1 80, 443 /var/www/shop yes`)
-	shop := v["sites"].([]Row)[4]
+	shop := v["sites"].([]Row)[5]
 	if shop["certificate_until"] != int64(1800000000) || shop["certificate_issuer"] != "Example Test CA" || shop["aliases"] != "www.shop.example.com" || shop["running"] != "yes" || shop["config"] != "/etc/nginx/sites-enabled/shop" {
 		t.Errorf("%v", shop)
 	}
@@ -115,8 +121,8 @@ nginx shop.example.com wordpress 6.8.1 80, 443 /var/www/shop yes`)
 	delete(out, "certificates")
 	expect(t, "ask for the certificate", strings.Join(webLists["served"](out, Env{}), " "), "127.0.0.1:443 -servername shop.example.com")
 	out["served"] = mark + "127.0.0.1:443 -servername shop.example.com\nCONNECTED(00000003)\n" + certificate(t, "x.example.com") + "---\n"
-	if v, _ = web(t, out); v["sites"].([]Row)[4]["certificate_names"] != "x.example.com" {
-		t.Errorf("%v", v["sites"].([]Row)[4])
+	if v, _ = web(t, out); v["sites"].([]Row)[5]["certificate_names"] != "x.example.com" {
+		t.Errorf("%v", v["sites"].([]Row)[5])
 	}
 }
 
@@ -144,6 +150,14 @@ func TestApache(t *testing.T) {
 	ProxyPass /.well-known !
 	ProxyPass / http://127.0.0.1:9000/
 </VirtualHost>
+<Proxy balancer://app>
+	BalancerMember http://10.0.0.5:8080 loadfactor=1
+	BalancerMember http://10.0.0.6:8080
+</Proxy>
+<VirtualHost *:80>
+	ServerName balanced.example.com
+	ProxyPass / balancer://app/
+</VirtualHost>
 <VirtualHost *>
 	ServerName cgi.example.com
 	DocumentRoot /srv/www/cgi
@@ -158,6 +172,7 @@ func TestApache(t *testing.T) {
 	}
 	_, got := web(t, out)
 	expect(t, "sites", got, `apache app.example.com proxy 80 http://127.0.0.1:9000/ no
+apache balanced.example.com proxy 80 http://10.0.0.5:8080, http://10.0.0.6:8080 no
 apache cgi.example.com cgi 80, 443 /srv/www/cgi no
 apache cloud.example.com unknown 80, 443 /srv/www/cloud yes
 apache hidden.example.com unknown 80 /srv/www/hidden no`)

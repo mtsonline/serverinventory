@@ -227,7 +227,7 @@ var readOnly = []string{"iso9660", "udf", "squashfs", "erofs", "cramfs"}
 // result could not be judged: its warnings stay as they are.
 func (h *host) observe() map[string][]finding {
 	out := map[string][]finding{}
-	if h.State == "off" { // somebody decided that this server is not checked
+	if h.State == "off" || h.State == "outside" { // somebody decided that this server is not checked
 		for _, r := range Rules {
 			out[r.ID] = nil
 		}
@@ -450,7 +450,7 @@ func (h *host) updates(out map[string][]finding) {
 // order. stale: older results are no longer worth anything.
 func (h *host) unknown(now time.Time, stale time.Duration) []string {
 	switch {
-	case h.State == "off", h.State == "new":
+	case h.State == "off", h.State == "outside", h.State == "new":
 		return []string{h.State}
 	case !good(h.State):
 		return []string{"check"}

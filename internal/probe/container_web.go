@@ -81,8 +81,8 @@ var containerWebLists = Lists{
 // The files of the web servers and where they are. Only the lines the
 // modules for websites also look for on a server are kept.
 var (
-	nginxLine    = regexp.MustCompile(`[{}]|^\s*(listen|server_name|root|return|rewrite|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass|grpc_pass|ssl_certificate|include)\s|^\s+[a-z0-9*_-]+[.][a-z0-9.*_-]+`)
-	apacheLine   = regexp.MustCompile(`(?i)^\s*(<?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|ScriptAlias|Define|Include)`)
+	nginxLine    = regexp.MustCompile(`[{}]|^\s*(listen|server|server_name|root|return|rewrite|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass|grpc_pass|ssl_certificate|include)\s|^\s+[a-z0-9*_-]+[.][a-z0-9.*_-]+`)
+	apacheLine   = regexp.MustCompile(`(?i)^\s*(<?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|BalancerMember|ScriptAlias|Define|Include)`)
 	boxWordPress = regexp.MustCompile(`(?m)^\s*\$wp_version\s*=\s*['"]([0-9][^'"]{0,50})['"]`)
 
 	boxFiles = map[string]struct {

@@ -1,16 +1,17 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
-import { get, post, del } from '../api.js?v=0.18.0';
-import { t, fmtDate } from '../i18n.js?v=0.18.0';
-import { goto } from '../state.js?v=0.18.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.18.0';
-import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.18.0';
-import { createList, listHref } from '../lists/list.js?v=0.18.0';
-import { num } from '../lists/shares.js?v=0.18.0';
-import { privacySection } from '../privacy/common.js?v=0.18.0';
-import { suggestionsSection } from '../sources/suggestions.js?v=0.18.0';
-import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.18.0';
-import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.18.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.19.0';
+import { get, post, del } from '../api.js?v=0.19.0';
+import { t, fmtDate } from '../i18n.js?v=0.19.0';
+import { goto } from '../state.js?v=0.19.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.19.0';
+import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.19.0';
+import { createList, listHref } from '../lists/list.js?v=0.19.0';
+import { num } from '../lists/shares.js?v=0.19.0';
+import { privacySection } from '../privacy/common.js?v=0.19.0';
+import { suggestionsSection } from '../sources/suggestions.js?v=0.19.0';
+import { targetsSection } from './targets.js?v=0.19.0';
+import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.19.0';
+import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.19.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const LOOK = { soft: ['soft', '◆'], ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
@@ -185,7 +186,7 @@ export const containersView = listView('containers');
 
 const itemView = (kind) => async (id) => {
   const path = `/${kind}/${id}`;
-  const [x, comments, duties, privacy, suggestions] = await Promise.all([get(path), get(`${path}/comments`), get(`${path}/responsible`), privacySection(kind, id), kind === 'sites' ? suggestionsSection(kind, id) : null]);
+  const [x, comments, duties, privacy, suggestions, targets] = await Promise.all([get(path), get(`${path}/comments`), get(`${path}/responsible`), privacySection(kind, id), kind === 'sites' ? suggestionsSection(kind, id) : null, kind === 'sites' ? targetsSection(id) : null]);
   const own = kind.slice(0, -1);
   const common = [['host', t('nav.host'), [hostLink(x), inside(x)]], ['running', t('apps.running'), running(x)], testFact(kind, x)];
   const rows = kind === 'containers' ? [...boxRows(x, common[0]), common[2]] : kind === 'sites' ? [
@@ -199,7 +200,7 @@ const itemView = (kind) => async (id) => {
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: itemsHref(kind, x.gone_at ? { gone: 'true' } : {}) }, t(LISTS[kind].text.back)),
       x.gone_at && x.can_edit ? h('button', { type: 'button', class: 'btn danger', onclick: () => confirmDialog(t('apps.forget_title', { name: x.name }), t('apps.forget_text'), t('delete'),
         async () => { await del(path); announce(t('apps.forgotten')); goto(itemsHref(kind)); }) }, t('delete')) : null),
-    h('section', { class: 'card' }, h('h2', {}, t('host.facts')), facts(path, rows, comments, x.can_comment), h('p', { class: 'muted' }, t('apps.seen', { first: fmtDate(x.first_seen), last: fmtDate(x.last_seen) }))),
+    h('section', { class: 'card' }, h('h2', {}, t('host.facts')), facts(path, rows, comments, x.can_comment), h('p', { class: 'muted' }, t('apps.seen', { first: fmtDate(x.first_seen), last: fmtDate(x.last_seen) }))), x.gone_at ? null : targets,
     kind === 'sites' && x.kind === 'wordpress' && !x.container ? wordpress(x) : null, kind === 'containers' ? [await contentsSection(x), flawList(x)] : null,
     h('section', { class: 'card' }, h('h2', {}, t('duty.title')), responsibleList(duties, own),
       x.can_edit && can(CONTACTS) ? h('button', { type: 'button', class: 'btn', onclick: () => dutiesDialog(path, x.name, 'item').catch(showError) }, t('duty.edit')) : null), suggestions, privacy,

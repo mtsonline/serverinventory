@@ -56,6 +56,29 @@ func (s *Server) sourcesRoutes(h func(pattern string, fn func(w http.ResponseWri
 		v, err := s.Sources.Decide(r.Context(), p, in)
 		return answer(w, v, err)
 	}))
+	h("GET /api/v1/sites/{id}/targets", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return err
+		}
+		v, err := s.Inventory.SiteTargets(r.Context(), p, id)
+		return answer(w, v, err)
+	}))
+	h("POST /api/v1/sites/{id}/targets", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return err
+		}
+		return ok(w, s.Inventory.AskTargets(r.Context(), p, id))
+	}))
+	h("GET /api/v1/hosts/{id}/leading", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return err
+		}
+		v, err := s.Inventory.Leading(r.Context(), p, id)
+		return answer(w, v, err)
+	}))
 	h("GET /api/v1/sites/{id}/visit", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
 		id, err := pathID(r, "id")
 		if err != nil {

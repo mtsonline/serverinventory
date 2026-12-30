@@ -13,6 +13,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/ownnet"
 )
 
 // Smallest prefixes that are searched: 65,536 addresses with IPv4, as many
@@ -50,6 +51,7 @@ type Scan struct {
 	Finished  *time.Time `json:"finished_at"`
 	Found     int        `json:"found"`     // hosts nobody has decided about yet
 	Possible  bool       `json:"possible"`  // the network is small enough
+	Own       string     `json:"own"`       // how much of it is in the own network: all, part, none
 	Collector bool       `json:"collector"` // the collector runs
 }
 
@@ -77,6 +79,11 @@ func (s *Service) Scan(ctx context.Context, p *auth.Principal, network int64) (*
 		return nil, err
 	}
 	out.Possible = Scannable(cidr)
+	own, err := ownnet.Read(ctx, s.Pool)
+	if err != nil {
+		return nil, err
+	}
+	out.Own = own.Covers(cidr)
 	err = s.Pool.QueryRow(ctx, `SELECT `+scanCols+`, s.state, s.detail, coalesce(s.lease_until > now(), false), s.next_at IS NOT NULL AND s.next_at <= now() AND (s.lease_until IS NULL OR s.lease_until <= now()),
 		s.done, s.total, CASE WHEN s.next_at > now() THEN s.next_at END, s.finished_at FROM network_scans s WHERE s.network_id=$1`, network).
 		Scan(&out.Ports, &out.Hours, &out.PerSecond, &out.State, &out.Detail, &out.Running, &out.Waiting, &out.Done, &out.Total, &out.Next, &out.Finished)

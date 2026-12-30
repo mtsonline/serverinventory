@@ -32,13 +32,13 @@
   },
   {
    "id": "nginx",
-   "run": "grep -RHE \"[{}]|^[[:space:]]*(listen|server_name|root|return|rewrite|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass|grpc_pass|ssl_certificate|include)[[:space:]]|^[[:space:]]+[a-z0-9*_-]+[.][a-z0-9.*_-]+\" {each}",
+   "run": "grep -RHE \"[{}]|^[[:space:]]*(listen|server|server_name|root|return|rewrite|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass|grpc_pass|ssl_certificate|include)[[:space:]]|^[[:space:]]+[a-z0-9*_-]+[.][a-z0-9.*_-]+\" {each}",
    "optional": true,
    "each": "nginx"
   },
   {
    "id": "nginx_more",
-   "run": "grep -RHE \"[{}]|^[[:space:]]*(listen|server_name|root|return|rewrite|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass|grpc_pass|ssl_certificate|include)[[:space:]]|^[[:space:]]+[a-z0-9*_-]+[.][a-z0-9.*_-]+\" {each}",
+   "run": "grep -RHE \"[{}]|^[[:space:]]*(listen|server|server_name|root|return|rewrite|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass|grpc_pass|ssl_certificate|include)[[:space:]]|^[[:space:]]+[a-z0-9*_-]+[.][a-z0-9.*_-]+\" {each}",
    "optional": true,
    "each": "nginx_more"
   },
@@ -52,13 +52,13 @@
   },
   {
    "id": "apache",
-   "run": "grep -RHiE \"^[[:space:]]*(.?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|ScriptAlias|Define|Include)\" {each}",
+   "run": "grep -RHiE \"^[[:space:]]*(.?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|BalancerMember|ScriptAlias|Define|Include)\" {each}",
    "optional": true,
    "each": "apache"
   },
   {
    "id": "apache_more",
-   "run": "grep -RHiE \"^[[:space:]]*(.?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|ScriptAlias|Define|Include)\" {each}",
+   "run": "grep -RHiE \"^[[:space:]]*(.?/?(VirtualHost|Location|Directory|Files|Proxy|If|Macro)|ServerRoot|ServerName|ServerAlias|DocumentRoot|Listen|SSLEngine|SSLCertificateFile|Redirect|RewriteRule|ProxyPass|BalancerMember|ScriptAlias|Define|Include)\" {each}",
    "optional": true,
    "each": "apache_more"
   },

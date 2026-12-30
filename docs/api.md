@@ -361,6 +361,17 @@ curl -sf -H "$H" "$B/suggestions?host=$HOST"                      # für einen S
 - `created` und `changed` (seit wann es etwas gibt, zuletzt geändert) werden beim Übernehmen ein Kommentar und brauchen `inventory.comment`.
 - `POST /sites/{id}/visit` liest Impressum, Kontakt und Teamseite einer Webseite neu; `GET` zeigt, wie der letzte Besuch ausging.
 
+## Eigenes Netz und Ziele von Webseiten
+
+```sh
+curl -sf -H "$H" "$B/own-net"                                     # die Liste und was außerhalb liegt (nur Admins)
+curl -sf -H "$H" "$B/hosts/$HOST/leading"                         # Webseiten auf anderen Servern, die hierher führen
+```
+
+- `POST /own-net/try` mit `{"entries":["10.0.0.0/8","*.example.com"]}` sagt, was mit dieser Liste außerhalb läge, ohne zu speichern.
+  `PUT /own-net` speichert sie und braucht eine frische Anmeldung. Eine leere Liste heißt: keine Grenze, aber Ziele werden nicht abgefragt.
+- `GET /sites/{id}/targets` zeigt, wohin eine Webseite führt und was dort ist; `POST` lässt die Ziele neu abfragen (Recht `connect.check`).
+
 ## Auswertungen
 
 ```sh
