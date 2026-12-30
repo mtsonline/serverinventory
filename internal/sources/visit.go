@@ -45,7 +45,8 @@ var (
 	imprint      = regexp.MustCompile(`(?i)impressum|imprint|legal[-_ ]?(notice|info)|offenlegung|medieninhaber`)
 	contactPage  = regexp.MustCompile(`(?i)kontakt|contact|ansprechpartner`)
 	privacyPage  = regexp.MustCompile(`(?i)datenschutz|privacy|data[-_ ]?protection|dsgvo|gdpr`)
-	aboutPage    = regexp.MustCompile(`(?i)über[-_ ]?uns|ueber[-_ ]?uns|about|\bteam\b`)
+	teamPage     = regexp.MustCompile(`(?i)\bteam\b|mitarbeite(?:r|nde)|\bpersonen\b|personal(?:verzeichnis|liste)|\bstaff\b|\bpeople\b|leitung|vorstand|organisation(?:seinheit)?\b|sekretariat|zust(?:ä|ae)ndig`)
+	aboutPage    = regexp.MustCompile(`(?i)(?:über|ueber|ber)[-_ ]?uns|wir[-_ ]über[-_ ]uns|about|\binstitut\b|\babteilung\b|\bdepartment\b|wer[-_ ]wir[-_ ]sind|who[-_ ]we[-_ ]are`)
 )
 
 func (s Site) hosts() []string {
@@ -85,7 +86,7 @@ func (s Site) start() string {
 // behind it: a few, one after the other, only with GET. dial connects to the
 // server the website was found on, whatever DNS or a page says: a website
 // cannot send the collector anywhere else. failed are pages that gave nothing
-// this time. m (nil: none) is asked only where the rules found nobody.
+// this time. m (nil: none) is asked only where the rules did not find a name.
 func Visit(ctx context.Context, s Site, m Asker, dial func(ctx context.Context, port int) (net.Conn, error)) (items []Item, pages int, failed []string, err error) {
 	hosts := s.hosts()
 	if len(hosts) == 0 {
@@ -170,26 +171,15 @@ func Visit(ctx context.Context, s Site, m Asker, dial func(ctx context.Context, 
 		p := ParsePage(string(b))
 		return &p, a.Request.URL, nil
 	}
-	type said struct {
-		clean, address string
-		verified       bool
-	}
-	var texts []said
-	note := func(p *WebPage, at *url.URL, isImprint bool) {
+	var texts []pageText
+	note := func(p *WebPage, at *url.URL, kind pageKind) {
 		clean := plaintext.Clean(p.Text, "html")
-		texts = append(texts, said{clean, at.String(), verified && at.Scheme == "https"})
+		t := pageText{clean: clean, address: at.String(), kind: kind, verified: verified && at.Scheme == "https", title: p.Title}
+		texts = append(texts, t)
 		found := slices.DeleteFunc(Read(index, "html", clean, thing), func(f Found) bool { return f.What != "contact" })
-		if len(found) == 0 && isImprint { // no label, but only one address: that is the one
-			if m := slices.Compact(slices.Sorted(slices.Values(email.FindAllString(strings.ToLower(clean), -1)))); len(m) == 1 {
-				lines := plaintext.Split(clean)
-				n := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(strings.ToLower(l), m[0]) })
-				t := &text{lines: lines}
-				found = []Found{{Thing: thing[0], What: "contact", Value: Value{Duty: "business", Name: m[0], Email: m[0]}, Line: n + 1, Excerpt: t.excerpt(n, n)}}
-			}
-		}
 		for _, f := range found {
 			if !slices.ContainsFunc(items, func(i Item) bool { return i.Value.Key(i.What) == f.Value.Key(f.What) }) {
-				items = append(items, Item{Found: f, File: at.String(), Verified: verified && at.Scheme == "https"})
+				items = append(items, Item{Found: f, File: t.address, Verified: t.verified})
 			}
 		}
 	}
@@ -199,23 +189,26 @@ func Visit(ctx context.Context, s Site, m Asker, dial func(ctx context.Context, 
 		return nil, 0, nil, err
 	}
 	pages = 1
-	note(first, at, false)
+	note(first, at, startOf)
 	type next struct {
 		address string
-		imprint bool
+		kind    pageKind
 	}
 	var queue []next
 	visited := []string{at.String()}
-	for _, form := range []*regexp.Regexp{imprint, contactPage, privacyPage, aboutPage} {
+	for _, k := range []struct {
+		kind pageKind
+		form *regexp.Regexp
+	}{{imprintOf, imprint}, {contactOf, contactPage}, {privacyOf, privacyPage}, {teamOf, teamPage}, {aboutOf, aboutPage}} {
 		for _, l := range first.Links {
 			u, err := at.Parse(l.Href)
-			if err != nil || !known(u) || !form.MatchString(l.Text) && !form.MatchString(u.Path) {
+			if err != nil || !known(u) || !k.form.MatchString(l.Text) && !k.form.MatchString(u.Path) {
 				continue
 			}
 			u.Fragment = ""
 			if a := u.String(); !slices.Contains(visited, a) {
 				visited = append(visited, a)
-				queue = append(queue, next{a, form == imprint})
+				queue = append(queue, next{a, k.kind})
 				break // one page of each kind
 			}
 		}
@@ -235,37 +228,200 @@ func Visit(ctx context.Context, s Site, m Asker, dial func(ctx context.Context, 
 			continue
 		}
 		pages++
-		note(p, at, n.imprint)
+		note(p, at, n.kind)
 	}
-	if m == nil || len(items) > 0 {
+	items = settled(items)
+	items = append(items, whose(thing[0], items, texts)...)
+	if m == nil || slices.ContainsFunc(items, func(i Item) bool { return i.Value.Duty != "privacy" && i.Value.Name != i.Value.Email }) {
 		return items, pages, failed, nil
 	}
 	ask, cancel := context.WithTimeout(ctx, modelTime)
 	defer cancel()
-	left := maxAsked
-	for _, t := range append(texts[1:len(texts):len(texts)], texts[0]) { // the start page last
-		for _, p := range pagePassages(s.Name, thing[0], t.clean) {
-			if left--; left < 0 {
-				return items, pages, failed, nil
-			}
-			answers, err := m.Ask(ask, p.Passage)
-			if err != nil { // then it stays with what the rules say
-				return items, pages, failed, nil
-			}
-			found := slices.DeleteFunc(p.Items(t.address, answers), func(i Item) bool { return i.What != "contact" })
-			for i := range found {
-				found[i].Verified = t.verified
-			}
-			items = more(items, found)
+	for _, p := range worthAsking(s.Name, thing[0], texts) {
+		answers, err := m.Ask(ask, p.Passage.Passage)
+		if err != nil { // then it stays with what the rules say
+			break
 		}
+		found := slices.DeleteFunc(p.Items(p.address, answers), func(i Item) bool { return i.What != "contact" })
+		for i := range found {
+			found[i].Verified = p.verified
+		}
+		items = more(items, found)
 	}
-	return items, pages, failed, nil
+	return byName(items), pages, failed, nil
+}
+
+// pageKind is what a page of a website is about.
+type pageKind int
+
+const (
+	startOf pageKind = iota
+	imprintOf
+	contactOf
+	privacyOf
+	teamOf
+	aboutOf
+)
+
+type pageText struct {
+	clean, address, title string
+	kind                  pageKind
+	verified              bool
 }
 
 const (
 	maxAsked  = 4 // passages of one website for the model
 	modelTime = 2 * time.Minute
 )
+
+// settled does for all pages together what settle does for one.
+func settled(items []Item) []Item {
+	var all []Found
+	for _, i := range items {
+		all = append(all, i.Found)
+	}
+	keep := settle(all)
+	return slices.DeleteFunc(items, func(i Item) bool {
+		return !slices.ContainsFunc(keep, func(f Found) bool { return f.Value.Key(f.What) == i.Value.Key(i.What) })
+	})
+}
+
+// byName leaves out an address without a name once somebody with it is named.
+func byName(items []Item) []Item {
+	return slices.DeleteFunc(slices.Clone(items), func(i Item) bool {
+		return i.Value.Email != "" && i.Value.Name == i.Value.Email && slices.ContainsFunc(items, func(o Item) bool {
+			return o.Value.Email == i.Value.Email && o.Value.Name != o.Value.Email && o.Value.Duty == i.Value.Duty
+		})
+	})
+}
+
+var (
+	// an institute or department names itself in the title, in the first heading or beside the ©
+	officeName = regexp.MustCompile(`(?i)^(?:[\pL.-]+ )?[\pL-]*(?:institute?|abteilung|fachabteilung|fachbereich|fachgruppe|arbeitsgruppe|forschungsgruppe|referat|dezernat|fakultät|lehrstuhl|professur|zentrum|fachschaft|stabsstelle|department|division|faculty|centre|center|research group|chair) (?:für|fuer|der|des|of|for|on) \pL|^(?:abteilung|referat|dezernat|fachbereich|institut|department) \p{Lu}[\pL ,&-]+$|^[\pL -]{3,60} (?:institute|department|faculty)$`)
+	copyright  = regexp.MustCompile(`(?i)©|\(c\)\s|copyright`)
+	rights     = regexp.MustCompile(`(?i)©|\(c\)|copyright|(?:19|20)\d\d(?:\s*[-–/]\s*(?:(?:19|20)\d\d|\d\d))?|\b(?:by|von)\b|all rights reserved.*|alle rechte vorbehalten.*`)
+	parted     = regexp.MustCompile(`\s+[|·•–—-]\s+|\s*[|•·»>]\s*|:\s`)
+)
+
+// whose finds who is behind a website where no page says it with a label: the
+// office that names itself, and the one mail address that is not of a person.
+// Of several people on a page it picks nobody.
+func whose(thing *Thing, items []Item, texts []pageText) []Item {
+	have := func(duty string) bool {
+		return slices.ContainsFunc(items, func(i Item) bool { return i.Value.Duty == duty })
+	}
+	by := slices.Clone(texts)
+	slices.SortStableFunc(by, func(a, b pageText) int { return rank[b.kind] - rank[a.kind] })
+	type at struct {
+		value Value
+		page  pageText
+		line  int
+	}
+	var office *at
+	boxes := map[string][]at{}
+	var alone *at // the only address of the legal notice
+	for _, p := range by {
+		lines := plaintext.Split(p.clean)
+		var here []at
+		for n, l := range lines {
+			for _, a := range email.FindAllString(strings.ToLower(l), -1) {
+				if !slices.ContainsFunc(here, func(x at) bool { return x.value.Email == a }) {
+					here = append(here, at{Value{Name: a, Email: a}, p, n})
+				}
+			}
+			if office != nil {
+				continue
+			}
+			own := copyright.MatchString(l)
+			if !own && plaintext.Heading(lines, n) != 1 && (p.title == "" || strings.TrimSpace(l) != strings.TrimSpace(unhide(p.title))) {
+				continue
+			}
+			for _, x := range parted.Split(strings.Trim(l, "# "), -1) {
+				if own {
+					x = rights.ReplaceAllString(x, " ")
+				}
+				x = strings.Join(strings.Fields(strings.Trim(x, " .,;:-–")), " ")
+				if officeName.MatchString(x) && len(x) <= 120 || own && isUnit(x) && looksNamed(x) {
+					office = &at{Value{Name: x, Unit: true}, p, n}
+					break
+				}
+			}
+		}
+		if p.kind == privacyOf || p.kind == startOf && len(by) > 1 && len(here) > 1 {
+			continue
+		}
+		if p.kind == imprintOf && len(here) == 1 && alone == nil {
+			alone = &here[0]
+		}
+		for _, x := range here {
+			if d := mailbox(x.value.Email); d != "" && !slices.ContainsFunc(boxes[d], func(o at) bool { return o.value.Email == x.value.Email }) {
+				boxes[d] = append(boxes[d], x)
+			}
+		}
+	}
+	var out []Item
+	add := func(duty string, x *at) {
+		if x == nil || have(duty) {
+			return
+		}
+		x.value.Duty = duty
+		t := &text{lines: plaintext.Split(x.page.clean)}
+		out = append(out, Item{Found: Found{Thing: thing, What: "contact", Value: x.value, Line: x.line + 1, Excerpt: t.excerpt(x.line, x.line)}, File: x.page.address, Verified: x.page.verified})
+	}
+	var box *at
+	if b := boxes["business"]; len(b) == 1 {
+		box = &b[0]
+	} else if len(b) == 0 {
+		box = alone
+		if box != nil && mailbox(box.value.Email) == "technical" {
+			box = nil
+		}
+	}
+	if office != nil && box != nil && box.page.address == office.page.address && mailbox(box.value.Email) == "business" {
+		office.value.Email = box.value.Email
+	}
+	if office != nil {
+		add("business", office)
+	} else {
+		add("business", box)
+	}
+	if b := boxes["technical"]; len(b) == 1 {
+		add("technical", &b[0])
+	}
+	return out
+}
+
+// rank: which page says best who is behind a website.
+var rank = map[pageKind]int{imprintOf: 4, contactOf: 3, teamOf: 3, aboutOf: 2, startOf: 1, privacyOf: 0}
+
+type pagePassage struct {
+	Passage
+	address  string
+	verified bool
+	worth    int
+}
+
+var leads = regexp.MustCompile(`(?i)leit(?:ung|er)|vorst(?:and|änd)|direktor|dekan|head of|director|\bchair|geschäftsführ|verantwort|zuständig|responsible|institut|abteilung|department|fachbereich|lehrstuhl|webmaster|betreu|betreib|verein|gmbh|obmann|obfrau`)
+
+// worthAsking are the few passages of all pages that most likely say who is
+// behind the website, the best first.
+func worthAsking(site string, thing *Thing, texts []pageText) []pagePassage {
+	var out []pagePassage
+	for _, t := range texts {
+		for n, p := range pagePassages(site, thing, t.clean) {
+			w := pagePassage{p, t.address, t.verified, rank[t.kind]*2 - 2*n}
+			if leads.MatchString(p.Text) {
+				w.worth += 4
+			}
+			if email.MatchString(p.Text) {
+				w.worth += 2
+			}
+			out = append(out, w)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b pagePassage) int { return b.worth - a.worth })
+	return out[:min(len(out), maxAsked)]
+}
 
 // pagePassages are the pieces of a page that may say who is behind it. The
 // lines of a page hang together, whatever stands between them.
@@ -280,5 +436,9 @@ func pagePassages(site string, about *Thing, clean string) []Passage {
 			body, lines = append(body, l), append(lines, i+1)
 		}
 	}
-	return t.parts(g, body, lines)
+	out := t.parts(g, body, lines)
+	for i := range out {
+		out[i].Page = true
+	}
+	return out
 }

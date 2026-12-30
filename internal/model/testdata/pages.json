@@ -1,0 +1,185 @@
+[
+ {
+  "id": "de01",
+  "page": true,
+  "things": [
+   "www.example.org"
+  ],
+  "text": "Mitarbeiterinnen und Mitarbeiter\nInstitut für Gewässerkunde\nUniv.-Prof. Dr. Petra Pfahl, Institutsvorständin\npetra.pfahl@example.org\nDr. Jan Jost, Assistent\njan.jost@example.org\nLena Lamm, Sekretariat\nlena.lamm@example.org\nUwe Ulm, Werkstatt\nuwe.ulm@example.org\nInes Iltis, Doktorandin\nines.iltis@example.org",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Institut für Gewässerkunde"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Petra Pfahl"
+   }
+  ]
+ },
+ {
+  "id": "en02",
+  "page": true,
+  "things": [
+   "www.example.org"
+  ],
+  "text": "Our team\nDepartment of Soil Science\nProf. Clara Cole, Head of Department\nclara.cole@example.org\nDr. Neil North, Lecturer\nneil.north@example.org\nMia Moss, Office\nmia.moss@example.org\nDean Dale, PhD student\ndean.dale@example.org",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Department of Soil Science"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Clara Cole"
+   }
+  ]
+ },
+ {
+  "id": "de03",
+  "page": true,
+  "things": [
+   "bau.example.org"
+  ],
+  "text": "Kontakt\nAbteilung Straßenbau\nRathausplatz 1, 9999 Musterstadt\nAnna Ahorn, Genehmigungen, anna.ahorn@example.org\nBert Birke, Beleuchtung, bert.birke@example.org\nCora Clemens, Winterdienst, cora.clemens@example.org",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Abteilung Straßenbau"
+   }
+  ]
+ },
+ {
+  "id": "en04",
+  "page": true,
+  "things": [
+   "library.example.org"
+  ],
+  "text": "Contact us\nTown Library\nOpening hours: Monday to Friday\nLoans: Fay Fox, fay.fox@example.org\nEvents: Gus Gale, gus.gale@example.org\nChildren: Hope Hill, hope.hill@example.org\nThis website is looked after by Ian Iron, ian.iron@example.org",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Town Library"
+   },
+   {
+    "thing": 1,
+    "what": "technical",
+    "quote": "Ian Iron"
+   }
+  ]
+ },
+ {
+  "id": "de05",
+  "page": true,
+  "things": [
+   "www.example.org"
+  ],
+  "text": "Aktuelles\nFrida Frost gewinnt den Lesewettbewerb.\nHerbert Hase hielt einen Vortrag über Moore.\nGestaltung: Agentur Pixelwald",
+  "want": []
+ },
+ {
+  "id": "en06",
+  "page": true,
+  "things": [
+   "www.example.org"
+  ],
+  "text": "News\nFiona Field won the photo contest.\nHarry Hare gave a talk about bogs.\nDesign: Pixelwood Agency",
+  "want": []
+ },
+ {
+  "id": "de07",
+  "page": true,
+  "things": [
+   "chor.example.org"
+  ],
+  "text": "Der Vorstand\nObfrau: Mona Mohn\nmona.mohn@example.org\nKassier: Nils Nuss\nnils.nuss@example.org\nSchriftführerin: Olga Ost\nolga.ost@example.org\nGemischter Chor Seeblick",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Gemischter Chor Seeblick"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Mona Mohn"
+   }
+  ]
+ },
+ {
+  "id": "en08",
+  "page": true,
+  "things": [
+   "choir.example.org"
+  ],
+  "text": "The committee\nChair: Molly Mint\nmolly.mint@example.org\nTreasurer: Nick Nut\nnick.nut@example.org\nSecretary: Olive Orr\nolive.orr@example.org\nLakeside Mixed Choir",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Lakeside Mixed Choir"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Molly Mint"
+   }
+  ]
+ },
+ {
+  "id": "de09",
+  "page": true,
+  "things": [
+   "labor.example.org"
+  ],
+  "text": "Arbeitsgruppe Robotik am Institut für Maschinenbau\nLeitung\nProf. Dr. Rolf Rabe\nWissenschaftlicher Dienst\nSara Salz\nTim Tanne\nIT und Webseite\nVera Veilchen",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Arbeitsgruppe Robotik"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Rolf Rabe"
+   },
+   {
+    "thing": 1,
+    "what": "technical",
+    "quote": "Vera Veilchen"
+   }
+  ]
+ },
+ {
+  "id": "en10",
+  "page": true,
+  "things": [
+   "lab.example.org"
+  ],
+  "text": "Robotics Group\nGroup leader\nProf. Ralph Reed\nScientific staff\nSally Salt\nTom Thorn\nIT and website\nVicky Vale",
+  "want": [
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Robotics Group"
+   },
+   {
+    "thing": 1,
+    "what": "business",
+    "quote": "Ralph Reed"
+   },
+   {
+    "thing": 1,
+    "what": "technical",
+    "quote": "Vicky Vale"
+   }
+  ]
+ }
+]

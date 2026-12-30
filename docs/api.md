@@ -358,7 +358,8 @@ curl -sf -H "$H" "$B/suggestions?host=$HOST"                      # für einen S
   braucht dieselben Rechte wie das Eintragen von Hand. Die Antwort nennt `done` und `left`: Dort ist schon etwas anderes eingetragen,
   oder mehrere Kontakte passen. Mit `"replace":true` wird es ersetzt, mit `contact_id` gewählt, wer gemeint ist (0: neu anlegen).
 - Vorschläge zu Zuständigen und alle Ausschnitte gibt es nur mit `inventory.contacts.read`.
-- `POST /sites/{id}/visit` liest Impressum und Kontaktseite einer Webseite neu; `GET` zeigt, wie der letzte Besuch ausging.
+- `created` und `changed` (seit wann es etwas gibt, zuletzt geändert) werden beim Übernehmen ein Kommentar und brauchen `inventory.comment`.
+- `POST /sites/{id}/visit` liest Impressum, Kontakt und Teamseite einer Webseite neu; `GET` zeigt, wie der letzte Besuch ausging.
 
 ## Eigenes Netz und Ziele von Webseiten
 

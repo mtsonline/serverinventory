@@ -1,8 +1,8 @@
 // The app on the device: installing, connection state, updates, tapped notifications.
-import { h, dialog, announce } from './dom.js?v=0.17.0';
-import { t } from './i18n.js?v=0.17.0';
-import { app, goto, main, APP_VERSION } from './state.js?v=0.17.0';
-import { leave, unsaved } from './ui.js?v=0.17.0';
+import { h, dialog, announce } from './dom.js?v=0.18.0';
+import { t } from './i18n.js?v=0.18.0';
+import { app, goto, main, APP_VERSION } from './state.js?v=0.18.0';
+import { leave, unsaved } from './ui.js?v=0.18.0';
 
 // Install as an app: Chrome/Edge/Android offer a prompt, iPhone/iPad need "Add to Home Screen".
 export const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

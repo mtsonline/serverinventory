@@ -1346,9 +1346,30 @@ var traps = []trap{
 	{
 		ID: "texts.reach", About: "the mail address of somebody else goes to the name above",
 		File: "internal/sources/rules.go",
-		Old:  "labelLine.MatchString(l) || otherLine.MatchString(l) && !register.MatchString(l) {",
-		New:  "labelLine.MatchString(l) {",
+		Old:  "isLabel(l) || otherLine.MatchString(l) && !register.MatchString(l) {",
+		New:  "isLabel(l) {",
 		Pkg:  "./internal/sources/", Tests: "^TestRead$",
+	},
+	{
+		ID: "texts.denied", About: "who was responsible in the past counts as responsible now",
+		File: "internal/sources/rules.go",
+		Old:  "&& !denied.MatchString(l[:m[0]]+\" \") {",
+		New:  "{",
+		Pkg:  "./internal/sources/", Tests: "^TestRules$",
+	},
+	{
+		ID: "texts.staff", About: "the first of many people on a page counts as responsible",
+		File: "internal/sources/rules.go",
+		Old:  "return len(people) >= maxPeople",
+		New:  "return false",
+		Pkg:  "./internal/sources/", Tests: "^TestRules$",
+	},
+	{
+		ID: "texts.weak", About: "the head of a department counts although somebody responsible is named",
+		File: "internal/sources/rules.go",
+		Old:  "(strong[of(f)] || weak[of(f)] > maxWeak)",
+		New:  "weak[of(f)] > maxWeak",
+		Pkg:  "./internal/sources/", Tests: "^TestRules$",
 	},
 	{
 		ID: "texts.both", About: "a paragraph about two things counts for one of them",
@@ -1388,7 +1409,7 @@ var traps = []trap{
 	{
 		ID: "model.labels", About: "the model also reads what a rule has read",
 		File: "internal/sources/passages.go",
-		Old:  "strings.Count(l, \"|\") > 1 || len(t.says(j)) > 0 ||",
+		Old:  "strings.Count(l, \"|\") > 1 || t.read(j) ||",
 		New:  "strings.Count(l, \"|\") > 1 ||",
 		Pkg:  "./internal/sources/", Tests: "^TestPassages$",
 	},

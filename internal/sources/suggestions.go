@@ -21,7 +21,7 @@ import (
 )
 
 // What a suggestion can be about.
-var What = []string{"contact", "purpose", "legal", "retention", "processor", "subjects", "recipient", "measures", "comment"}
+var What = []string{"contact", "purpose", "legal", "retention", "processor", "subjects", "recipient", "measures", "comment", "created", "changed"}
 
 // At is where a suggestion stands.
 type At struct {
@@ -56,7 +56,7 @@ type Suggestion struct {
 const (
 	things = `suggestions g LEFT JOIN sites s ON s.id=g.site_id JOIN hosts h ON h.id=coalesce(g.host_id, s.host_id)`
 	from   = things + ` LEFT JOIN privacy v ON v.site_id=g.site_id OR v.host_id=g.host_id`
-	order  = ` ORDER BY coalesce(s.name, h.name::text), h.name, g.site_id, array_position(ARRAY['contact','purpose','legal','retention','processor','subjects','recipient','measures','comment'], g.what), g.id`
+	order  = ` ORDER BY coalesce(s.name, h.name::text), h.name, g.site_id, array_position(ARRAY['contact','purpose','legal','retention','processor','subjects','recipient','measures','comment','created','changed'], g.what), g.id`
 )
 
 // seen: who is responsible is shown only to those who may see contacts.
@@ -67,7 +67,7 @@ func seen(p *auth.Principal) string {
 
 // deciding needs the same rights as entering it by hand.
 func deciding(p *auth.Principal) string {
-	return `CASE g.what WHEN 'contact' THEN ` + inventory.HostsWith(p, inventory.PermEdit) + ` WHEN 'comment' THEN ` + inventory.HostsWith(p, inventory.PermComment) +
+	return `CASE g.what WHEN 'contact' THEN ` + inventory.HostsWith(p, inventory.PermEdit) + ` WHEN 'comment' THEN ` + inventory.HostsWith(p, inventory.PermComment) + ` WHEN 'created' THEN ` + inventory.HostsWith(p, inventory.PermComment) + ` WHEN 'changed' THEN ` + inventory.HostsWith(p, inventory.PermComment) +
 		` ELSE ` + inventory.HostsWith(p, privacy.PermEdit) + ` END`
 }
 
@@ -297,7 +297,7 @@ func (s *Service) enter(ctx context.Context, tx pgx.Tx, p *auth.Principal, g *Su
 			return err
 		}
 		return s.Inventory.ChangeDuties(ctx, p, g.Kind, inventory.DutyChange{IDs: []int64{g.Thing}, Duty: v.Duty, ContactID: id})
-	case "comment":
+	case "comment", "created", "changed": // a date with the words it stands with
 		body := v.Text
 		if o := g.origin(); o != "" {
 			body += "\n\n[" + o + "]"

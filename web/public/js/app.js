@@ -1,22 +1,22 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.17.0';
-import { get, post } from './api.js?v=0.17.0';
-import { t, loadLang } from './i18n.js?v=0.17.0';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.17.0';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.17.0';
-import { applyView } from './appview.js?v=0.17.0';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.17.0';
-import * as notify from './notify.js?v=0.17.0';
-import './fresh.js?v=0.17.0';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.17.0';
-import { homeView, overviewView } from './views/home.js?v=0.17.0';
-import { profile } from './views/profile.js?v=0.17.0';
-import { helpView, aboutView } from './views/help.js?v=0.17.0';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.17.0';
-import { refreshBell } from './warn/notices.js?v=0.17.0';
-import { menuViews, refOf, viewName } from './layout/common.js?v=0.17.0';
-import { layoutRoutes } from './layout/pages.js?v=0.17.0';
-import { adminPages, adminView } from './admin/index.js?v=0.17.0';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.18.0';
+import { get, post } from './api.js?v=0.18.0';
+import { t, loadLang } from './i18n.js?v=0.18.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.18.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.18.0';
+import { applyView } from './appview.js?v=0.18.0';
+import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.18.0';
+import * as notify from './notify.js?v=0.18.0';
+import './fresh.js?v=0.18.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.18.0';
+import { homeView, overviewView } from './views/home.js?v=0.18.0';
+import { profile } from './views/profile.js?v=0.18.0';
+import { helpView, aboutView } from './views/help.js?v=0.18.0';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.18.0';
+import { refreshBell } from './warn/notices.js?v=0.18.0';
+import { menuViews, refOf, viewName } from './layout/common.js?v=0.18.0';
+import { layoutRoutes } from './layout/pages.js?v=0.18.0';
+import { adminPages, adminView } from './admin/index.js?v=0.18.0';
 
 // ------------------------------------------------------------ start
 

@@ -68,7 +68,7 @@ func Passages(x Index, kind, cleaned string, at []*Thing) []Passage {
 				l = l[len(m):]
 			}
 			g.add(x, l)
-			if l == plaintext.Gap || strings.Count(l, "|") > 1 || len(t.says(j)) > 0 || plaintext.Fence.MatchString(l) {
+			if l == plaintext.Gap || strings.Count(l, "|") > 1 || t.read(j) || plaintext.Fence.MatchString(l) {
 				continue
 			}
 			body, lines = append(body, unmarked(strings.TrimLeft(strings.TrimSpace(l), "-*+>#/ \t"))), append(lines, j+1)
@@ -225,7 +225,7 @@ func looksNamed(s string) bool {
 // taken from the passage where only they can be meant.
 func (p *Passage) who(duty, quote string) (Value, bool) {
 	var v Value
-	if c := contacts(duty, quote); len(c) == 1 {
+	if c := contacts(kindOfLabel{duty: duty}, quote); len(c) == 1 {
 		v = c[0]
 	} else if len(c) == 0 && looksNamed(quote) {
 		v = Value{Duty: duty, Name: quote, Unit: true}
@@ -233,6 +233,18 @@ func (p *Passage) who(duty, quote string) (Value, bool) {
 		return v, false
 	}
 	if v.Email != "" {
+		return v, true
+	}
+	if v.Unit && p.Page { // the address of the office, if there is only one
+		var boxes []string
+		for _, m := range email.FindAllString(strings.ToLower(p.Text), -1) {
+			if mailbox(m) == duty && !slices.Contains(boxes, m) {
+				boxes = append(boxes, m)
+			}
+		}
+		if len(boxes) == 1 {
+			v.Email = boxes[0]
+		}
 		return v, true
 	}
 	low := func(s string) string {

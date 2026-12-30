@@ -1,17 +1,18 @@
 // Suggestions: what was found in sources and on websites. Nothing of it counts before a person accepts it.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.17.0';
-import { get, post } from '../api.js?v=0.17.0';
-import { t, fmtDate } from '../i18n.js?v=0.17.0';
-import { app } from '../state.js?v=0.17.0';
-import { page, errBox, formError, rowButton } from '../ui.js?v=0.17.0';
-import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.17.0';
-import { DUTIES } from '../inventory/notes.js?v=0.17.0';
-import { LEGAL } from '../privacy/common.js?v=0.17.0';
-import { listHref } from '../lists/list.js?v=0.17.0';
-import { num } from '../lists/shares.js?v=0.17.0';
-import { follow, mark, seesSources } from './common.js?v=0.17.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
+import { get, post } from '../api.js?v=0.18.0';
+import { t, fmtDate } from '../i18n.js?v=0.18.0';
+import { app } from '../state.js?v=0.18.0';
+import { page, errBox, formError, rowButton } from '../ui.js?v=0.18.0';
+import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.18.0';
+import { DUTIES } from '../inventory/notes.js?v=0.18.0';
+import { LEGAL } from '../privacy/common.js?v=0.18.0';
+import { listHref } from '../lists/list.js?v=0.18.0';
+import { num } from '../lists/shares.js?v=0.18.0';
+import { follow, mark, seesSources } from './common.js?v=0.18.0';
 
-const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'subjects', 'recipient', 'measures', 'comment'];
+const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'subjects', 'recipient', 'measures', 'comment', 'created', 'changed'];
+const NOTES = ['comment', 'created', 'changed']; // these become a comment
 const NAMES = ['processor', 'recipient']; // these are added to what is entered
 const STATES = ['open', 'accepted', 'dismissed'];
 const PER_PAGE = 50;
@@ -81,12 +82,12 @@ async function acceptDialog(g, done, left) {
     fields = field(t(`privacy.${g.what}`), name, { required: true });
     take = () => ({ name: name.value.trim() });
   } else {
-    const text = h('textarea', { rows: '4', maxlength: g.what === 'comment' ? '9000' : ['retention', 'subjects'].includes(g.what) ? '500' : '2000' });
+    const text = h('textarea', { rows: '4', maxlength: NOTES.includes(g.what) ? '9000' : ['retention', 'subjects'].includes(g.what) ? '500' : '2000' });
     text.value = v.text;
-    fields = field(t(`suggestion.what_${g.what}`), text, { required: true });
+    fields = field(t(`suggestion.what_${g.what}`), text, { required: true, help: NOTES.includes(g.what) && g.what !== 'comment' ? t('suggestion.becomes_comment') : undefined });
     take = () => ({ text: text.value.trim() });
   }
-  const replaces = !contact && g.what !== 'comment' && (left || !!g.now) && !(NAMES.includes(g.what) && g.now !== 'none');
+  const replaces = !contact && !NOTES.includes(g.what) && (left || !!g.now) && !(NAMES.includes(g.what) && g.now !== 'none');
   const err = errBox();
   const dlg = dialog(t('suggestion.accept_title', { name: g.name }), [left && contact ? h('p', { class: 'notice' }, t('suggestion.several')) : null,
     replaces ? h('div', { class: 'notice' }, h('p', {}, h('strong', {}, t('suggestion.replaces'))), now(g)) : null, fields, err], [

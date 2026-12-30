@@ -736,6 +736,12 @@ test('sources: add, confirm the Git server, suggestions, visit of a website', as
   await row(/^Doku/).getByRole('link', { name: /Vorschläge aus Doku/ }).click();
   await h1(page, 'Vorschläge');
   const total = page.locator('main > .count'), item = (what) => page.locator('.suggestion').filter({ has: page.locator('p.muted').getByText(what, { exact: true }) });
+  await expect(total).toHaveText('5 Vorschläge');
+  await item('Vorhanden seit').getByRole('button', { name: /^Ändern und übernehmen/ }).click();
+  await expect(dialog(page)).toContainText('als Kommentar');
+  await expect(dialog(page).getByLabel('Vorhanden seit')).toHaveValue('In Betrieb seit: März 2021');
+  await checkA11y(page, 'accept a date');
+  await confirm(page, 'Übernehmen');
   await expect(total).toHaveText('4 Vorschläge');
   await item('Zuständig: Fachlich').locator('summary').click();
   await expect(item('Zuständig: Fachlich')).toContainText('doku/web.md');
@@ -774,6 +780,7 @@ test('sources: add, confirm the Git server, suggestions, visit of a website', as
   // the website has it now, and nothing of the password came along
   await page.goto(`/#/sites/${shop}`);
   await expect(card(page, 'Zuständig')).toContainText('Sina Shop');
+  await expect(page.locator('p.description').getByText('In Betrieb seit: März 2021')).toBeVisible();
   await expect(card(page, 'Vorschläge')).toContainText('Keine offenen Vorschläge.');
   expect(sql("SELECT count(*) FROM suggestion_places WHERE excerpt LIKE '%Kakadu%'") + sql("SELECT count(*) FROM audit_log a WHERE a::text LIKE '%Kakadu%'")).toBe('00');
 

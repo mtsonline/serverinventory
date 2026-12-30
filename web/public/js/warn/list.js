@@ -1,14 +1,14 @@
 // The warnings: list with filter, acknowledging, muting, and the part on the page of a server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.17.0';
-import { get, post } from '../api.js?v=0.17.0';
-import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.17.0';
-import { app } from '../state.js?v=0.17.0';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.17.0';
-import { canSomewhere } from '../inventory/common.js?v=0.17.0';
-import { createList } from '../lists/list.js?v=0.17.0';
-import { areaFields } from '../lists/common.js?v=0.17.0';
-import { num } from '../lists/shares.js?v=0.17.0';
-import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.17.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
+import { get, post } from '../api.js?v=0.18.0';
+import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.18.0';
+import { app } from '../state.js?v=0.18.0';
+import { errBox, formError, table, rowButton } from '../ui.js?v=0.18.0';
+import { canSomewhere } from '../inventory/common.js?v=0.18.0';
+import { createList } from '../lists/list.js?v=0.18.0';
+import { areaFields } from '../lists/common.js?v=0.18.0';
+import { num } from '../lists/shares.js?v=0.18.0';
+import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.18.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
 const RULE_IDS = ['security', 'updates', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'folders', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];

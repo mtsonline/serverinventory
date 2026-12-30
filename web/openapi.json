@@ -13509,7 +13509,9 @@
         "subjects",
         "recipient",
         "measures",
-        "comment"
+        "comment",
+        "created",
+        "changed"
        ]
       },
       "description": ""
@@ -13598,7 +13600,7 @@
    },
    "post": {
     "operationId": "decideSuggestions",
-    "summary": "Accept, dismiss or reopen suggestions. Accepting enters them, with the same rights as entering them by hand: contact inventory.edit (a new contact also inventory.contacts.edit), comment inventory.comment, the others privacy.edit",
+    "summary": "Accept, dismiss or reopen suggestions. Accepting enters them, with the same rights as entering them by hand: contact inventory.edit (a new contact also inventory.contacts.edit), comment, created and changed inventory.comment, the others privacy.edit",
     "requestBody": {
      "required": true,
      "content": {
@@ -21444,7 +21446,9 @@
        "subjects",
        "recipient",
        "measures",
-       "comment"
+       "comment",
+       "created",
+       "changed"
       ]
      },
      "value": {
