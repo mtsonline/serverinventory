@@ -68,6 +68,22 @@ mit dem bekannten Server, nie mit dem, was DNS sagt; höchstens fünf Seiten, nu
 Vorschlag. Übernommen werden nur Zuständige. Schalter `visit` je Server, Liste, Netz oder überall. Webseiten in Containern werden nicht besucht:
 Sie sind meist über einen Proxy erreichbar, der selbst als Webseite erscheint.
 
+**Weitläufige Begriffe (0.18.0):** `labels.go` hat die Bezeichnungen, `phrases.go` Sätze ohne Doppelpunkt („betreut von", „erstellt am"), Daten und
+einzelne Mail-Adressen. Neue Wörter dort eintragen und in `TestLabels` ergänzen.
+
+- Weit gefasst sind nur die Bezeichnungen. Was dahinter steht, muss passen: ein Name, eine Stelle oder eine Adresse, ein Datum, ein Satz.
+  Systeme, Wochentage und Verweise sind keine Namen (`noName`). „Früher", „nicht", „ehemalig" davor hebt die Angabe auf.
+- Schwache Bezeichnungen (`weak`: Leitung, Vorstand, Abteilung, Mail-Adresse allein) zählen nur, wo nichts Besseres steht, und gar nicht,
+  wenn es mehr als drei sind.
+- Wer einen Text verfasst hat („Erstellt von", „Autor"), gilt nicht als zuständig.
+- Erstellt und geändert: je Text und Ding nur das früheste und das letzte Datum, ohne Namen. Übernommen wird es als Kommentar.
+- Zeilen, aus denen keine Regel etwas macht, bekommt weiterhin das Modell, auch wenn eine Bezeichnung darin steht.
+- Tempo: `cues.go` prüft zuerst die Wortanfänge; ohne das wäre das Lesen mehr als sechsmal so langsam (`BenchmarkRead`).
+
+**Webseiten (0.18.0):** Dazu kommt die Teamseite, weiterhin höchstens fünf Seiten. Ohne Bezeichnung zählt die Stelle, die sich in Titel, erster
+Überschrift, neben dem © oder als `publisher` nennt, und eine einzelne Adresse wie office@ oder webmaster@. Stehen unter einer Überschrift
+drei oder mehr Personen, nimmt keine Regel eine davon.
+
 ## 9c: Modell
 
 Gebaut, siehe `plan-modell.md`.
