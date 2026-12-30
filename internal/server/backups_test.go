@@ -190,6 +190,14 @@ func TestBackups(t *testing.T) {
 		olga.must("GET", p, nil, nil, want)
 	}
 
+	paul := e.member(a, "paul@example.com", fmt.Sprintf("/hosts/%d", a.add("/hosts", host("other", "10.3.0.1"))), inventory.PermView, backups.PermView)
+	e.allHosts(a, "paul@example.com") // the right for one server says nothing about the others
+	if x := paul.backups(""); len(x) != 0 {
+		t.Fatalf("%+v", x)
+	}
+	paul.must("GET", fmt.Sprintf("/hosts/%d/backups", web), nil, nil, 404)
+	e.exec(`DELETE FROM hosts WHERE name='other'`)
+
 	// folders, places that are not there, and those with nothing in them
 	a.add(at("hosts", nas), place("folders", "/backup", "", nil))
 	a.add(at("hosts", nas), place("files", "/backup/db", "", nil))
