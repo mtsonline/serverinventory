@@ -194,6 +194,14 @@ test('host keys of several servers, jump host, filters', async ({ page }) => {
   await page.getByRole('button', { name: 'Jetzt prüfen' }).click();
   await expect(page.getByText('0 Server ausgewählt')).toBeVisible();
 
+  // ssh1 directly again: ssh2 goes into the trash later, and what is behind it cannot be read any more then
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Weg').selectOption('direct');
+  await confirm(page);
+  await expect(card(page, 'Verbindung').getByRole('link', { name: 'ssh2' })).toHaveCount(0);
+
   // a list with a setting of its own
   await menu(page, 'Listen');
   await page.getByRole('button', { name: 'Liste anlegen' }).click();
@@ -736,12 +744,51 @@ test('accounts, keys and jobs: new ones are reported until somebody confirms the
 test('backups: where they are, how old they are, a service that fails', async ({ page, request }) => {
   await loginByCommand(page, 'admin@example.com');
   await addServer(page, '127.0.0.11', 'gesichert');
+
+  // by itself there is nothing about backups: not in the menu, not on the server, not among the warnings
+  const inMenu = page.locator('#nav a[href="#/backups"]');
+  const ruleRows = page.getByRole('row', { name: /^(Sicherung|Keine Sicherung)/ });
+  const nothing = async () => {
+    await expect(inMenu).toHaveCount(0);
+    await page.goto('/#/hosts?q=ssh1');
+    await expect(page.getByRole('combobox', { name: 'Fehlende Updates', exact: true })).toBeAttached();
+    await expect(page.getByRole('combobox', { name: 'Sicherungen', exact: true })).toHaveCount(0);
+    await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+    await h1(page, 'ssh1');
+    await expect(card(page, 'Warnungen')).toBeVisible();
+    await expect(card(page, 'Sicherungen')).toHaveCount(0);
+    await expect(card(page, 'Orte mit Sicherungen')).toHaveCount(0);
+    await page.goto('/#/warning-rules');
+    await expect(page.getByRole('row', { name: /^Zertifikat/ }).first()).toBeVisible();
+    await expect(ruleRows).toHaveCount(0);
+  };
+  await nothing();
+  await page.goto('/#/hosts?backup=bad'); // an old bookmark
+  await expect(page.getByRole('alert').filter({ hasText: 'Sicherungen werden nicht geprüft' })).toBeVisible();
+  const use = page.getByLabel('Sicherungen prüfen und davor warnen, wenn sie fehlen');
+  await menu(page, 'Prüfung von Sicherungen');
+  await h1(page, 'Prüfung von Sicherungen');
+  await expect(use).not.toBeChecked();
+  await expect(page.getByRole('link', { name: 'Orte für alle Server festlegen' })).toBeHidden();
+  await use.check();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('link', { name: 'Orte für alle Server festlegen' })).toBeVisible();
+  await expect(inMenu).toHaveCount(1);
+  await checkA11y(page, 'switch for backups');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'horizontal scrolling').toBe(false);
+  await checkA11y(page, 'switch for backups on a small screen');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/#/warning-rules');
+  await expect(ruleRows).toHaveCount(4);
   await page.goto('/#/hosts?q=ssh1');
   await h1(page, 'Server');
   await page.getByRole('link', { name: 'ssh1', exact: true }).click();
   await h1(page, 'ssh1');
   const box = card(page, 'Sicherungen'), set = card(page, 'Orte mit Sicherungen');
-  await expect(box.getByRole('row', { name: /^restic\.service/ })).toContainText('aktuell'); // found by itself
+  const check = () => card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await check();
+  await expect(box.getByRole('row', { name: /^restic\.service/ })).toContainText('aktuell', { timeout: 20_000 }); // found by itself
 
   // the backup of another server is here: refused with a reason, then saved
   await set.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
@@ -768,7 +815,6 @@ test('backups: where they are, how old they are, a service that fails', async ({
   await dialog(page).getByLabel('Höchstes Alter in Stunden').fill('48');
   await confirm(page);
   await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('noch nicht geprüft');
-  const check = () => card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
   await check();
   await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('aktuell', { timeout: 20_000 });
   await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('web.tar, 9 MiB');
@@ -860,6 +906,12 @@ test('backups: where they are, how old they are, a service that fails', async ({
     await confirm(page, 'Eintrag löschen');
     await expect(entry).toHaveCount(0);
   }
+
+  // switched off again it is gone everywhere
+  await page.goto('/#/admin/backups');
+  await use.uncheck();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await nothing();
 
   // the server that is backed up is not needed any more
   await page.goto('/#/hosts?q=gesichert');

@@ -369,7 +369,11 @@ curl -sf -H "$H" "$B/doors/export.csv?kind=admin"                 # alle Admin-K
 
 ## Sicherungen
 
+Von sich aus kümmert sich die App nicht um Sicherungen. Solange das so ist, antworten alle Adressen hier und der Filter `backup` der
+Server mit 404. Ein- und ausschalten dürfen es Admins; Ausschalten löscht nichts, und nach dem Einschalten ist alles „noch nicht geprüft“.
+
 ```sh
+curl -sf -H "$H" -X PUT "$B/backups/settings" -d '{"on":true}'     # einschalten; GET zeigt, wie es ist
 curl -sf -H "$H" "$B/backups?state=bad"                           # zu alt, nicht da, fehlgeschlagen oder verschwunden
 curl -sf -H "$H" "$B/backups/counts?by=state"                     # wie viele in welchem Zustand; by=kind, network, list
 curl -sf -H "$H" "$B/hosts/$HOST/backups"                         # wie ein Server gesichert wird

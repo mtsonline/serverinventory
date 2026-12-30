@@ -1,8 +1,8 @@
 // Shared by the pages about warnings: rights, levels, the text of a warning.
-import { h } from '../dom.js?v=0.25.0';
-import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
-import { canSomewhere } from '../inventory/common.js?v=0.25.0';
-import { bytes } from '../connect/common.js?v=0.25.0';
+import { h } from '../dom.js?v=0.26.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.26.0';
+import { canSomewhere } from '../inventory/common.js?v=0.26.0';
+import { bytes } from '../connect/common.js?v=0.26.0';
 
 export const WARN = 'warnings.view', HANDLE = 'warnings.handle', RULES = 'warnings.rules';
 export const seesWarnings = (who) => canSomewhere(WARN, who);

@@ -306,7 +306,7 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 	if _, err := c.Pool.Exec(ctx, `UPDATE credentials SET used_at=now() WHERE id=$1`, l.cred); err != nil {
 		return "", 0, false, err
 	}
-	rested, err := rested(ctx, c.Pool, t.ID)
+	rests, err := breaks(ctx, c.Pool, t.ID)
 	if err != nil {
 		return "", 0, false, err
 	}
@@ -328,7 +328,7 @@ func (c *Collector) examine(ctx context.Context, t *target) (os string, cred int
 		KeepFolder: func(f probe.Folder) error { _, err := folders.Keep(ctx, c.Pool, t.ID, f); return err },
 		Sums:       func(version, locale string) map[string]string { return c.checksums(ctx, version, locale) },
 		Plugins:    c.plugins(ctx),
-		Rests:      func(m *probe.Module) bool { return rests(m.Manifest, rested) },
+		Rests:      func(m *probe.Module) bool { return rests(m.Manifest) },
 		Keep: func(r probe.Result) error {
 			if r.Module == "system" {
 				os, _ = r.Values["os_name"].(string)
@@ -380,6 +380,11 @@ func Store(ctx context.Context, pool *pgxpool.Pool, host int64, r probe.Result) 
 	m := probe.Find(r.Module)
 	if m == nil {
 		return errors.New("collect: no module " + r.Module)
+	}
+	if backups.Reads(m.ID) { // an older helper reads it all the same, and it may have been switched off since the check began
+		if on, err := backups.On(ctx, pool); err != nil || !on {
+			return err
+		}
 	}
 	v, unread := r.Values, r.Unread
 	shown := maps.Clone(v)

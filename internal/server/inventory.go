@@ -10,7 +10,7 @@ import (
 
 // inventoryRoutes adds hosts, lists, networks, contacts and comments.
 func (s *Server) inventoryRoutes(h register) {
-	h("GET /api/v1/hosts", s.seen(list(hostFilter, s.Inventory.Hosts)))
+	h("GET /api/v1/hosts", s.seen(list(s.hostFilter, s.Inventory.Hosts)))
 	h("POST /api/v1/hosts", s.user(entry(s.Inventory.SaveHost)))
 	h("GET /api/v1/hosts/{id}", s.user(showOne(s.Inventory.Host)))
 	h("PUT /api/v1/hosts/{id}", s.user(entry(s.Inventory.SaveHost)))
@@ -18,7 +18,7 @@ func (s *Server) inventoryRoutes(h register) {
 	h("GET /api/v1/hosts/{id}/responsible", s.user(showOne(s.Inventory.HostDuties)))
 	h("POST /api/v1/hosts/change", s.user(store(s.Inventory.ChangeHosts)))
 	h("POST /api/v1/hosts/import", s.user(ask(s.Inventory.ImportHosts)))
-	h("GET /api/v1/hosts/export.csv", s.user(export("hosts.csv", hostFilter, s.Inventory.ExportHosts)))
+	h("GET /api/v1/hosts/export.csv", s.user(export("hosts.csv", s.hostFilter, s.Inventory.ExportHosts)))
 	h("GET /api/v1/tags", s.user(show(s.Inventory.Tags)))
 	h("GET /api/v1/systems", s.user(show(s.Inventory.Systems)))
 	h("GET /api/v1/contacts", s.user(show(s.Inventory.Contacts)))
@@ -76,14 +76,16 @@ func (s *Server) inventoryRoutes(h register) {
 	h("PUT /api/v1/online", s.user(store(s.Versions.SaveOnline)))
 }
 
-func hostFilter(r *http.Request) (inventory.Filter, error) {
+func (s *Server) hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
 	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), Test: q.Get("test"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), Flaws: q.Get("flaws"), Backup: q.Get("backup"), Flaw: q.Get("flaw"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
 	if err := numbers(r, map[string]*int64{"network": &f.Network, "list": &f.List, "contact": &f.Contact}); err != nil {
 		return f, err
 	}
 	var err error
-	f.Page, f.Limit, err = paging(r)
+	if f.Page, f.Limit, err = paging(r); err == nil && f.Backup != "" {
+		err = s.Backups.Needed(r.Context())
+	}
 	return f, err
 }
 

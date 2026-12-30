@@ -3,14 +3,19 @@ package server_test
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/backups"
+	"github.com/mtsonline/serverinventory/internal/collect"
+	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/inventory"
+	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/sshtest"
 )
 
@@ -51,6 +56,7 @@ func (c *client) kept(q string) string {
 func TestBackups(t *testing.T) {
 	f := newField(t)
 	e, a := f.e, f.a
+	a.must("PUT", "/backups/settings", map[string]any{"on": true}, nil, 200)
 	f.start()
 	cred := f.credential("k", "inventar", "sudo", nil)
 	plain := f.credential("p", "plain", "none", nil)
@@ -285,6 +291,7 @@ func TestBackups(t *testing.T) {
 // TestBackupHelper: a helper looks for backups the same way.
 func TestBackupHelper(t *testing.T) {
 	f := newField(t)
+	f.a.must("PUT", "/backups/settings", map[string]any{"on": true}, nil, 200)
 	id := f.a.add("/hosts", host("inside", "10.9.0.1"))
 	f.start()
 	at := fmt.Sprintf("/hosts/%d", id)
@@ -310,12 +317,27 @@ func TestBackupHelper(t *testing.T) {
 	if got := f.a.kept("?kind=files"); got != "inside /backup *.gz ok" {
 		t.Error(got)
 	}
+
+	// switched off it does not look, and what an older helper says all the same is not kept
+	f.a.must("PUT", "/backups/settings", map[string]any{"on": false}, nil, 200)
+	f.e.exec(`DELETE FROM host_results WHERE module='backups'`)
+	f.e.exec(`UPDATE host_backups SET state='late'`)
+	f.check(id)
+	f.settled(id)
+	f.e.exec(`UPDATE host_checks SET lease_until=now() + interval '1 minute' WHERE host_id=$1`, id)
+	if ok, err := collect.StoreLeased(t.Context(), f.e.pool, id, probe.Result{Module: "backups", Values: probe.Values{"jobs": []probe.Row{}}}); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if n := f.e.count(`SELECT (SELECT count(*) FROM host_results WHERE module='backups') + (SELECT count(*) FROM host_backups WHERE state <> 'late')`); n != 0 {
+		t.Fatalf("%d read although backups are switched off", n)
+	}
 }
 
 // TestBackupPlaces: which entry counts, and which are refused.
 func TestBackupPlaces(t *testing.T) {
 	e := newEnv(t)
 	a := e.admin()
+	a.must("PUT", "/backups/settings", map[string]any{"on": true}, nil, 200)
 	net := a.add("/networks", map[string]any{"name": "Büro", "cidr": "10.1.0.0/16"})
 	small := a.add("/networks", map[string]any{"name": "Raum", "cidr": "10.1.1.0/24"})
 	one, two := a.add("/lists", map[string]any{"name": "eins"}), a.add("/lists", map[string]any{"name": "zwei"})
@@ -391,5 +413,200 @@ func TestBackupPlaces(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='backup.place'`); n != 9 {
 		t.Fatalf("%d entries in the log", n)
+	}
+}
+
+// TestBackupsOption: by itself the app does not look after backups at all.
+// Switched off, nothing gets lost; switched on again, nothing old counts as known.
+func TestBackupsOption(t *testing.T) {
+	f := newField(t)
+	e, a := f.e, f.a
+	f.start()
+	cred := f.credential("k", "inventar", "sudo", nil)
+	f.everywhere(cred.ID)
+	nas, h := f.played("nas", "10.1.0.2")
+	b := &sshtest.Backups{Files: map[string]sshtest.Stored{"/backup": {Size: -1, At: time.Now()}, "/backup/a.gz": {Size: 10, At: time.Now().Add(-time.Hour)}},
+		Jobs: []sshtest.Job{{Unit: "restic.service", Result: "exit-code", Ended: time.Now().Add(-time.Hour)}, {Unit: "borg.service", Result: "success", Ended: time.Now().Add(-time.Hour)}}}
+	asked := 0
+	h.Lock()
+	h.Keys["inventar"], h.More = []string{cred.PublicKey}, func(l string) (sshtest.Answer, bool) {
+		if strings.Contains(l, "*restic*") || strings.Contains(l, "/backup") {
+			asked++
+		}
+		return b.Answer(l, h.AsRoot)
+	}
+	h.Unlock()
+	f.state(nas, "key_new")
+	f.trust(nas)
+	f.settled(nas)
+	switched := func(on bool) {
+		t.Helper()
+		a.must("PUT", "/backups/settings", map[string]any{"on": on}, nil, 200)
+		var me struct{ Backups bool }
+		if a.must("GET", "/me", nil, &me, 200); me.Backups != on {
+			t.Fatalf("/me says %v", me.Backups)
+		}
+	}
+	reads := func() int {
+		t.Helper()
+		h.Lock()
+		asked = 0
+		h.Unlock()
+		f.check(nas)
+		f.settled(nas)
+		h.Lock()
+		defer h.Unlock()
+		return asked
+	}
+	shown := func() string { // what is about backups in the rules, the modules and the results of the server
+		t.Helper()
+		out := []string{}
+		var rules []struct{ ID string }
+		a.must("GET", "/warning-rules", nil, &rules, 200)
+		for _, r := range rules {
+			out = append(out, r.ID)
+		}
+		var mods []struct{ ID string }
+		a.must("GET", "/modules", nil, &mods, 200)
+		for _, m := range mods {
+			out = append(out, m.ID)
+		}
+		var s struct{ Results []struct{ Module string } }
+		a.must("GET", fmt.Sprintf("/hosts/%d/status", nas), nil, &s, 200)
+		for _, r := range s.Results {
+			out = append(out, r.Module)
+		}
+		if len(out) < 20 {
+			t.Fatal(out)
+		}
+		return strings.Join(slices.DeleteFunc(out, func(s string) bool { return !strings.HasPrefix(s, "backup") }), " ")
+	}
+	failed := func() string {
+		t.Helper()
+		e.judge()
+		return a.warnings("?rule=backup_failed")
+	}
+	at := fmt.Sprintf("/hosts/%d/backup-places", nas)
+	closed := func() {
+		t.Helper()
+		for _, x := range [][2]string{{"GET", "/backups"}, {"GET", "/backups/counts?by=state"}, {"GET", "/backups/export.csv"}, {"DELETE", "/backups/1"}, {"GET", fmt.Sprintf("/hosts/%d/backups", nas)}, {"GET", "/backup-places"}, {"GET", at}, {"DELETE", at + "/1"},
+			{"GET", "/hosts?backup=none"}, {"GET", "/hosts/counts?by=os&backup=bad"}, {"GET", "/hosts/export.csv?backup=bad"}} {
+			var err struct{ Error struct{ Message string } }
+			if a.must(x[0], x[1], nil, &err, 404); err.Error.Message != "err.backups_off" {
+				t.Fatalf("%s: %+v", x[1], err)
+			}
+		}
+		a.must("POST", at, place("files", "/backup", "*.gz", nil), nil, 404)
+		a.must("PUT", at+"/1", place("files", "/backup", "*.gz", nil), nil, 404)
+		if n, s := reads(), shown(); n != 0 || s != "" {
+			t.Fatalf("read %d times, shown: %s", n, s)
+		}
+	}
+
+	closed() // by itself
+	if n := e.count(`SELECT count(*)::int FROM host_backups`); n != 0 {
+		t.Fatal(n)
+	}
+	switched(true)
+	a.add(at, place("files", "/backup", "*.gz", nil))
+	if n, s := reads(), shown(); n < 2 || s != "backup backup_failed backup_unread backup_none backups backup_files backups" {
+		t.Fatalf("read %d times, shown: %s", n, s)
+	}
+	const all = "nas /backup *.gz ok, nas borg.service ok, nas restic.service failed exit-code"
+	if got := a.kept("?sort=path"); got != all {
+		t.Fatal(got)
+	}
+	if got := failed(); got != "nas backup_failed restic.service 2" {
+		t.Fatal(got)
+	}
+
+	// off: no warnings, nothing is read, nothing is deleted; what comes too late does not count
+	switched(false)
+	if got := failed(); got != "" {
+		t.Fatal(got)
+	}
+	closed()
+	if err := backups.Keep(t.Context(), e.pool, nas, probe.Backed{Backup: probe.Backup{Kind: "files", Path: "/backup", Pattern: "*.gz", Hours: 26, Bytes: 1}, State: "none"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*)::int FROM host_backups WHERE state IN ('ok', 'failed')`); n != 3 {
+		t.Fatal(n)
+	}
+	e.exec(`UPDATE host_backups SET read_at=now() - interval '30 days'`)
+
+	// on again: not known until somebody has looked, but a failure stays open
+	h.Lock()
+	b.Jobs = b.Jobs[:1]
+	h.Unlock()
+	switched(true)
+	if got := a.kept("?sort=path"); got != "nas /backup *.gz new, nas borg.service new, nas restic.service failed exit-code" {
+		t.Fatal(got)
+	}
+	if got := failed(); got != "nas backup_failed restic.service 2" {
+		t.Fatal(got)
+	}
+	if got := a.warnings("?rule=backup_unread"); got != "" {
+		t.Fatal(got)
+	}
+	if n := reads(); n < 2 {
+		t.Fatal(n)
+	}
+	if got := a.kept("?sort=path"); got != "nas /backup *.gz ok, nas borg.service gone, nas restic.service failed exit-code" { // it disappeared meanwhile
+		t.Fatal(got)
+	}
+
+	// only administrators, and it is in the log; saving the same again is not
+	switched(true)
+	if n := e.count(`SELECT count(*)::int FROM audit_log WHERE action='backup.settings'`); n != 3 {
+		t.Fatal(n)
+	}
+	vera := e.member(a, "vera@example.com", "", inventory.PermView, backups.PermView, backups.PermEdit)
+	vera.must("GET", "/backups/settings", nil, nil, 403)
+	vera.must("PUT", "/backups/settings", map[string]any{"on": false}, nil, 403)
+}
+
+// TestBackupsUpgrade: whoever has named places before there was the option
+// keeps everything; for all others it is off.
+func TestBackupsUpgrade(t *testing.T) {
+	for _, used := range []bool{true, false} {
+		pool, core := emptyDatabase(t), db.CoreSource()
+		before := fstest.MapFS{}
+		files, err := fs.Glob(core.Files, "*.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if f < "0027" {
+				b, err := fs.ReadFile(core.Files, f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				before[f] = &fstest.MapFile{Data: b}
+			}
+		}
+		if err := db.Migrate(t.Context(), pool, []db.Source{{Name: "core", Files: before}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(t.Context(), `INSERT INTO hosts (name, address, ip) VALUES ('web', '10.1.0.1', '10.1.0.1')`); err != nil {
+			t.Fatal(err)
+		}
+		if used {
+			if _, err := pool.Exec(t.Context(), `INSERT INTO backup_places (kind, path) VALUES ('files', '/backup')`); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(t.Context(), `UPDATE host_backups SET state='ok'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := db.Migrate(t.Context(), pool, []db.Source{core}); err != nil {
+			t.Fatal(err)
+		}
+		if on, err := backups.On(t.Context(), pool); err != nil || on != used {
+			t.Fatalf("places named: %v, on: %v, %v", used, on, err)
+		}
+		var ok int
+		if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM host_backups WHERE state='ok'`).Scan(&ok); err != nil || used != (ok == 1) {
+			t.Fatal(ok, err)
+		}
 	}
 }

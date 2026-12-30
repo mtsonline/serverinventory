@@ -13,6 +13,8 @@ func (s *Server) backupRoutes(h register) {
 	h("GET /api/v1/backups", s.seen(list(backupFilter, s.Backups.List)))
 	h("GET /api/v1/backups/counts", s.seen(counts(backupFilter, s.Backups.Shares)))
 	h("GET /api/v1/backups/export.csv", s.user(export("backups.csv", backupFilter, noting(s.Inventory, s.Backups.Export))))
+	h("GET /api/v1/backups/settings", s.user(show(s.Backups.Settings)))
+	h("PUT /api/v1/backups/settings", s.user(store(s.Backups.SaveSettings)))
 	h("DELETE /api/v1/backups/{id}", s.user(act(s.Backups.Forget)))
 	h("GET /api/v1/hosts/{id}/backups", s.user(showOne(s.Backups.Host)))
 	for _, kind := range append([]string{""}, inventory.Areas...) {

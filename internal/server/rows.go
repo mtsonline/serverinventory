@@ -148,7 +148,7 @@ func fieldName(p *auth.Principal, module, field string) string {
 // ---- the lists
 
 func (l *rowReader) hosts() error {
-	d, err := entries(l, hostFilter, func(f *inventory.Filter) { f.Limit = l.limit }, l.Inventory.Hosts)
+	d, err := entries(l, l.hostFilter, func(f *inventory.Filter) { f.Limit = l.limit }, l.Inventory.Hosts)
 	if err != nil {
 		return err
 	}

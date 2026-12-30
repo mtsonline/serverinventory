@@ -16,7 +16,7 @@ import (
 // figuresRoutes adds what puts the inventory together: counts, history,
 // updates, changes, what ends when, the search and the tables to take along.
 func (s *Server) figuresRoutes(h register) {
-	h("GET /api/v1/hosts/counts", s.seen(counts(hostFilter, s.Inventory.HostShares)))
+	h("GET /api/v1/hosts/counts", s.seen(counts(s.hostFilter, s.Inventory.HostShares)))
 	h("GET /api/v1/warnings/counts", s.seen(counts(warningFilter, s.Warn.Shares)))
 	h("GET /api/v1/warnings/export.csv", s.user(export("warnings.csv", warningFilter, func(ctx context.Context, p *auth.Principal, f warn.Filter, sep rune, to io.Writer) error {
 		return s.Warn.Export(ctx, s.Inventory, p, f, notice.Describe, sep, to)

@@ -74,15 +74,12 @@ type env struct {
 	dir      *fakeDir // the directory the sync reads (TestDirectorySync)
 }
 
-// newEnv needs SI_TEST_DATABASE_URL (a PostgreSQL user that may create databases).
-func newEnv(t *testing.T) *env {
+// emptyDatabase needs SI_TEST_DATABASE_URL (a PostgreSQL user that may create databases).
+func emptyDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	admin := os.Getenv("SI_TEST_DATABASE_URL")
 	if admin == "" {
 		t.Skip("SI_TEST_DATABASE_URL not set")
-	}
-	if err := secret.Use(bytes.Repeat([]byte{7}, secret.KeySize)); err != nil {
-		t.Fatal(err)
 	}
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, admin)
@@ -104,6 +101,16 @@ func newEnv(t *testing.T) *env {
 		_, _ = conn.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
 		_ = conn.Close(context.Background())
 	})
+	return pool
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	pool, ctx := emptyDatabase(t), context.Background()
+	err := secret.Use(bytes.Repeat([]byte{7}, secret.KeySize))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Migrate(ctx, pool, []db.Source{db.CoreSource()}); err != nil {
 		t.Fatal(err)
 	}

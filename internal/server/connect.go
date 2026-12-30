@@ -8,6 +8,7 @@ import (
 
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/probe"
@@ -57,11 +58,12 @@ func (s *Server) connectRoutes(h register) {
 }
 
 // modules shows what runs on the hosts.
-func (s *Server) modules(w http.ResponseWriter, _ *http.Request, p *auth.Principal) error {
+func (s *Server) modules(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
 	if !p.HasSomewhere(inventory.PermView) {
 		return apperr.Forbidden("err.forbidden")
 	}
-	return writeJSON(w, 200, probe.Manifests())
+	v, err := backups.Modules(r.Context(), s.Auth.Pool)
+	return answer(w, v, err)
 }
 
 func (s *Server) hostStatus(ctx context.Context, p *auth.Principal, id int64) (*connect.Status, error) {

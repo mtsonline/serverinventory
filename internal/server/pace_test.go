@@ -95,7 +95,7 @@ func TestPace(t *testing.T) {
 	e.exec(`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT u.id, e.id, e.level, true, false, 'off' FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id, users u
 		WHERE u.email='bea@example.com' AND (h.ip <<= '10.3.0.0/16' OR h.id % 10 = 0)`)
 	e.exec(`INSERT INTO role_members (role_id, user_id, list_id) SELECT role_id, user_id, $1 FROM role_members WHERE network_id=$2`, list, net)
-	e.exec(`UPDATE settings SET register=true`)
+	e.exec(`UPDATE settings SET register=true, backups=true`)
 	host := e.count(`SELECT id::int FROM hosts WHERE name='server800.example.com'`)
 	paths := []string{
 		"/hosts?limit=50", "/hosts?limit=100&sort=-updated", "/hosts?q=server77", "/hosts?q=nummer+9999", "/hosts?state=trouble&sort=os", "/hosts?os=Linux+3&sort=-checked", fmt.Sprintf("/hosts?contact=%d", contact), fmt.Sprintf("/sites?contact=%d", contact), "/hosts?contact=none", "/hosts?network=none",

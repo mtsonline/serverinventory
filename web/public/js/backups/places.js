@@ -1,13 +1,13 @@
 // Where backups are and how old the last one may be: everywhere, in a network, on a list or on one server.
-import { h, field, announce, uid } from '../dom.js?v=0.25.0';
-import { get, post, put, del } from '../api.js?v=0.25.0';
-import { t, num } from '../i18n.js?v=0.25.0';
-import { app } from '../state.js?v=0.25.0';
-import { page, table, rowButton, confirmDialog, formDialog, missing } from '../ui.js?v=0.25.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.25.0';
-import { bytes } from '../connect/common.js?v=0.25.0';
-import { hostPicker } from '../connect/settings.js?v=0.25.0';
-import { SEE_BACKUPS, EDIT_BACKUPS } from './common.js?v=0.25.0';
+import { h, field, announce, uid } from '../dom.js?v=0.26.0';
+import { get, post, put, del } from '../api.js?v=0.26.0';
+import { t, num } from '../i18n.js?v=0.26.0';
+import { app } from '../state.js?v=0.26.0';
+import { page, table, rowButton, confirmDialog, formDialog, missing } from '../ui.js?v=0.26.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.26.0';
+import { bytes } from '../connect/common.js?v=0.26.0';
+import { hostPicker } from '../connect/settings.js?v=0.26.0';
+import { seesBackups, EDIT_BACKUPS } from './common.js?v=0.26.0';
 
 const MIB = 1024 * 1024;
 const said = (b) => (b.kind === 'stated' ? b.note || t('backup.kind_stated') : `${b.path}${b.pattern ? ` (${b.pattern})` : ''}`);
@@ -64,8 +64,8 @@ export async function placesView() {
 
 /** What is set at one place, on the page of a network, a list or a server; null without the right to see it there. */
 export async function placesSection(path, name) {
-  if (!canSomewhere(SEE_BACKUPS)) return null;
-  const list = await get(`${path}/backup-places`).catch(e => { if (e.status === 403) return null; throw e; });
+  if (!seesBackups()) return null;
+  const list = await get(`${path}/backup-places`).catch(e => { if (e.status === 403 || e.status === 404) return null; throw e; });
   if (!list) return null;
   const id = uid('places');
   return h('section', { class: 'card' }, h('h2', { id }, t('backup.places')), h('p', { class: 'help' }, t(path.startsWith('/hosts') ? 'backup.places_help_host' : 'backup.places_help_area')), placeTable(id, path, list, name, canSomewhere(EDIT_BACKUPS)));

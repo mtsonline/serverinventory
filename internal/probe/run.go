@@ -50,7 +50,7 @@ type Check struct {
 	Sums func(version, locale string) map[string]string
 	// Plugins returns those of the plugins of wordpress.org that are known.
 	Plugins func([]Plugin) map[Plugin]PluginFiles
-	// Rests: this module read not long ago and has a break.
+	// Rests: this module has a break: it read not long ago, or nobody wants to know.
 	Rests func(*Module) bool
 	// Keep gets every result as soon as it is there.
 	Keep func(Result) error
@@ -75,7 +75,7 @@ func (c Check) Do(ctx context.Context) error {
 		if m.parse == nil {
 			continue
 		}
-		if m.Hours > 0 && c.Rests(m) {
+		if c.Rests(m) {
 			continue
 		}
 		answers, env, err := m.ask(ctx, c.Runner, c.Clock, Env{Found: found, Sums: c.Sums, Plugins: c.Plugins})

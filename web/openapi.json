@@ -15512,6 +15512,49 @@
     }
    }
   },
+  "/backups/settings": {
+   "get": {
+    "operationId": "getBackupSettings",
+    "summary": "Whether the app looks after backups; off by itself. While it is off, everything about backups answers 404 (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackupSettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveBackupSettings",
+    "summary": "Switch it on or off; switching off deletes nothing (core.admin)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BackupSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/backups/export.csv": {
    "get": {
     "operationId": "backupExport",
@@ -16522,6 +16565,10 @@
      "register": {
       "type": "boolean",
       "description": "the records of processing activities are switched on"
+     },
+     "backups": {
+      "type": "boolean",
+      "description": "the app looks after backups"
      }
     }
    },
@@ -23243,6 +23290,14 @@
        }
       ],
       "description": "null for lists and networks"
+     }
+    }
+   },
+   "BackupSettings": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean"
      }
     }
    },
