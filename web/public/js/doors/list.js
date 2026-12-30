@@ -1,15 +1,15 @@
 // Who gets into the servers and what runs there at set times: accounts with the rights of an administrator,
 // SSH keys and scheduled jobs. What is new stays open until somebody says that it belongs there.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.0';
-import { get, post } from '../api.js?v=0.26.0';
-import { t, fmtDate } from '../i18n.js?v=0.26.0';
-import { app } from '../state.js?v=0.26.0';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.26.0';
-import { canSomewhere } from '../inventory/common.js?v=0.26.0';
-import { createList } from '../lists/list.js?v=0.26.0';
-import { areaFields } from '../lists/common.js?v=0.26.0';
-import { num } from '../lists/shares.js?v=0.26.0';
-import { SEE_DOORS } from './common.js?v=0.26.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
+import { get, post } from '../api.js?v=0.26.1';
+import { t, fmtDate } from '../i18n.js?v=0.26.1';
+import { app } from '../state.js?v=0.26.1';
+import { errBox, formError, table, rowButton } from '../ui.js?v=0.26.1';
+import { canSomewhere } from '../inventory/common.js?v=0.26.1';
+import { createList } from '../lists/list.js?v=0.26.1';
+import { areaFields } from '../lists/common.js?v=0.26.1';
+import { num } from '../lists/shares.js?v=0.26.1';
+import { SEE_DOORS } from './common.js?v=0.26.1';
 
 const KINDS = ['admin', 'key', 'job'], STATES = ['open', 'known', 'gone'];
 const LOOK = { open: ['soft', '◆'], known: ['good', '✓'], gone: ['none', '○'] };

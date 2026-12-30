@@ -1,13 +1,13 @@
 // Files of a WordPress that somebody may have smuggled in: why, when, and what the logs say about it.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.0';
-import { get, post, put } from '../api.js?v=0.26.0';
-import { t, fmtDate } from '../i18n.js?v=0.26.0';
-import { app } from '../state.js?v=0.26.0';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.26.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.26.0';
-import { bytes } from '../connect/common.js?v=0.26.0';
-import { num } from '../lists/shares.js?v=0.26.0';
-import { SEE_FOLDERS, EDIT_FOLDERS } from './common.js?v=0.26.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
+import { get, post, put } from '../api.js?v=0.26.1';
+import { t, fmtDate } from '../i18n.js?v=0.26.1';
+import { app } from '../state.js?v=0.26.1';
+import { errBox, formError, table, rowButton } from '../ui.js?v=0.26.1';
+import { can, canSomewhere } from '../inventory/common.js?v=0.26.1';
+import { bytes } from '../connect/common.js?v=0.26.1';
+import { num } from '../lists/shares.js?v=0.26.1';
+import { SEE_FOLDERS, EDIT_FOLDERS } from './common.js?v=0.26.1';
 
 const time = (at) => (at ? fmtDate(at) : t('empty'));
 const isOpen = (s) => !s.gone_at && !s.accepted_at;

@@ -1,7 +1,7 @@
 // Service Worker: App-Dateien offline bereithalten und Updates selbst übernehmen.
 // Strategie: zuerst aus dem Netz (immer aktuell), offline aus dem Speicher.
 // Die API (/api/) wird nie zwischengespeichert. VERSION und SHELL setzt tools/release.mjs.
-const VERSION = 'serverinventory-v0.26.0';
+const VERSION = 'serverinventory-v0.26.1';
 const SHELL = [
   './',
   'index.html',
@@ -91,9 +91,11 @@ const SHELL = [
   'js/warn/rules.js',
   'i18n/de.json',
   'i18n/en.json',
+  'icons/badge-96.png',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
   'icons/icon.svg',
   'icons/logo.svg',
 ];
@@ -128,7 +130,7 @@ self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { /* ignore */ }
   e.waitUntil(self.registration.showNotification(m.title || 'Serverinventar', {
-    body: m.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './' },
+    body: m.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { url: m.url || './' },
   }));
 });
 
