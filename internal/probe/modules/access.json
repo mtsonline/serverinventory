@@ -1,8 +1,8 @@
 {
  "id": "access",
  "name": {
-  "de": "Konten, Keys und Zeitpläne",
-  "en": "Accounts, keys and schedules"
+  "de": "Zugänge auf dem Server",
+  "en": "Access to the server"
  },
  "version": "1.0.0",
  "commands": [

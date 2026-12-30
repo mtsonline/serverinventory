@@ -575,6 +575,67 @@ test('watched folders: set up, changes, accept, history', async ({ page, request
   }
 });
 
+test('accounts, keys and jobs: new ones are reported until somebody confirms them', async ({ page, request }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await page.goto('/#/hosts?q=ssh1');
+  await h1(page, 'Server');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+  const box = card(page, 'Konten, Keys und Zeitpläne');
+  await expect(box).toContainText('Admin-Konten: 2');
+  await expect(box).toContainText('Nichts Neues.');
+  await request.post('http://127.0.0.1:8094/doors');
+  await card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(box).toContainText('Neu und noch nicht bestätigt: 3', { timeout: 20_000 });
+  await expect(box.getByRole('row', { name: /evil@example\.com/ })).toContainText('SHA256:bbbb');
+  await expect(box.getByRole('row', { name: /^bert/ })).toContainText('In der Gruppe docker');
+  await expect(box.getByRole('row', { name: /curl/ })).toContainText('/usr/bin/curl -d … | sh');
+  await expect(page.getByText('secret=1234')).toHaveCount(0);
+  await expect(card(page, 'Warnungen').getByRole('row', { name: /Neue SSH-Keys/ })).toContainText('evil@example.com (root)', { timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'server with new accounts, keys and jobs');
+
+  // the list: where a key is valid, one that is confirmed and open again
+  await box.getByRole('link', { name: 'SSH-Keys: 2' }).click();
+  await h1(page, 'Konten, Keys und Zeitpläne');
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByRole('searchbox').fill('SHA256:bbbb');
+  const row = (name) => page.getByRole('row', { name });
+  await expect(page.locator('table.doors tbody tr')).toHaveCount(1);
+  await row(/evil/).getByRole('button', { name: /^Gehört hierher/ }).click();
+  await dialog(page).getByLabel('Grund oder Hinweis').fill('Key von Eva');
+  await checkA11y(page, 'confirm a key');
+  await confirm(page, 'Gehört hierher');
+  await expect(row(/evil/)).toContainText('Key von Eva');
+  await expect(row(/evil/)).toContainText('bekannt');
+  await row(/evil/).getByRole('button', { name: /^Wieder offen/ }).click();
+  await confirm(page, 'Wieder offen');
+  await expect(row(/evil/)).toContainText('neu');
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'accounts, keys and jobs');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'horizontal scrolling').toBe(false);
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'accounts, keys and jobs on a small screen');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByText('Darstellung und Spalten').click();
+  await page.getByLabel('Gruppieren').selectOption('kind');
+  await expect(page.getByRole('button', { name: /^SSH-Key \(/ })).toBeVisible();
+  await page.getByLabel('Gruppieren').selectOption('');
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Als CSV exportieren' }).click();
+  expect((await file).suggestedFilename()).toBe('serverinventar-konten-keys-zeitplaene.csv');
+
+  // several at once
+  await page.getByRole('combobox', { name: 'Stand', exact: true }).selectOption('open');
+  await expect(page.locator('table.doors tbody tr')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Alle auswählen' }).click();
+  await page.getByRole('button', { name: 'Ausgewählte gehören hierher' }).click();
+  await confirm(page, 'Gehört hierher');
+  await expect(page.getByText('Kein Eintrag passt zum Filter.')).toBeVisible();
+});
+
 test('websites and applications: find, comment, forget', async ({ page, request }) => {
   await loginByCommand(page, 'admin@example.com');
   await menu(page, 'Webseiten');

