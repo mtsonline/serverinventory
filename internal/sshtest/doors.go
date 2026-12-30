@@ -37,7 +37,7 @@ func (d *Doors) Answer(line string, root bool) (Answer, bool) {
 			return denied, true
 		}
 		return Answer{Out: "Defaults env_reset\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\n"}, true
-	case line == "cat /etc/doas.conf", strings.HasPrefix(line, "grep -Rhi AuthorizedKeys "), strings.HasPrefix(line, "grep -RH . /var/spool/cron"), strings.HasPrefix(line, "find /etc/cron.hourly "), strings.HasPrefix(line, "grep -RHE ") && strings.HasSuffix(line, " /etc/systemd/system"):
+	case line == "cat /etc/doas.conf", strings.HasPrefix(line, "grep -Rhi AuthorizedKeys "), strings.HasPrefix(line, "grep -RH . /var/spool/cron"), strings.HasPrefix(line, "find /etc/cron.hourly "), strings.HasPrefix(line, "grep -RHE ") && strings.HasSuffix(line, " /etc/systemd/system"), strings.HasPrefix(line, "find /etc/systemd/system "):
 		return missing, true
 	case strings.HasPrefix(line, "find ") && strings.Contains(line, `"authorized_keys*"`):
 		files, all := []string{}, root && !d.Plain
