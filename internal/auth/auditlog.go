@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/audit"
+	"github.com/mtsonline/serverinventory/internal/db"
 )
 
 // PermAuditRead lets someone read the change log and the log of sent mails.
@@ -167,12 +168,8 @@ func (s *Service) AuditLog(ctx context.Context, p *Principal, f AuditFilter) (Au
 			}
 		}
 		args := append(args, AuditPageSize+1, (f.Page-1)*AuditPageSize)
-		rows, err := tx.Query(ctx, `SELECT `+auditCols+` WHERE `+where+
+		l, err := db.List(ctx, tx, scanAudit, `SELECT `+auditCols+` WHERE `+where+
 			fmt.Sprintf(` ORDER BY a.at DESC, a.id DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
-		if err != nil {
-			return err
-		}
-		l, err := pgx.CollectRows(rows, scanAudit)
 		if err != nil {
 			return err
 		}
@@ -199,12 +196,8 @@ func (s *Service) AuditExport(ctx context.Context, p *Principal, f AuditFilter, 
 		if err := audit.Log(ctx, tx, p.UserID, "audit.export", "audit_log", 0, nil, f.note()); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT `+auditCols+` WHERE `+where+
+		l, err := db.List(ctx, tx, scanAudit, `SELECT `+auditCols+` WHERE `+where+
 			fmt.Sprintf(` ORDER BY a.at DESC, a.id DESC LIMIT %d`, auditExportMax), args...)
-		if err != nil {
-			return err
-		}
-		l, err := pgx.CollectRows(rows, scanAudit)
 		if err != nil {
 			return err
 		}
@@ -314,17 +307,13 @@ func (s *Service) MailLog(ctx context.Context, p *Principal, f MailLogFilter) (M
 		if !f.To.IsZero() {
 			to = &f.To
 		}
-		rows, err := tx.Query(ctx, `SELECT id, created_at, sent_at, to_addr, subject, attempts,
+		l, err := db.List(ctx, tx, pgx.RowToStructByPos[MailLogEntry], `SELECT id, created_at, sent_at, to_addr, subject, attempts,
 				CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN body = '' THEN 'failed' ELSE 'pending' END, last_error
 			FROM mail_outbox
 			WHERE ($1::timestamptz IS NULL OR created_at >= $1) AND ($2::timestamptz IS NULL OR created_at < $2)
 			  AND ($3 = '' OR strpos(lower(to_addr), lower($3)) > 0 OR strpos(lower(subject), lower($3)) > 0)
 			ORDER BY created_at DESC, id DESC LIMIT $4 OFFSET $5`,
 			from, to, f.Search, AuditPageSize+1, (f.Page-1)*AuditPageSize)
-		if err != nil {
-			return err
-		}
-		l, err := pgx.CollectRows(rows, pgx.RowToStructByPos[MailLogEntry])
 		if err != nil {
 			return err
 		}

@@ -82,11 +82,7 @@ func (c *recipient) speaker() speaker { return speaker{words.For(c.Lang, "")} }
 
 // sendContacts asks those that are still to be asked, and sends what is due.
 func (s *Service) sendContacts(ctx context.Context) (sent bool, err error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id FROM contacts WHERE mail_state='ask' UNION SELECT contact_id FROM contact_notices WHERE sent_at IS NULL`)
-	if err != nil {
-		return false, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	ids, err := db.List(ctx, s.Pool, pgx.RowTo[int64], `SELECT id FROM contacts WHERE mail_state='ask' UNION SELECT contact_id FROM contact_notices WHERE sent_at IS NULL`)
 	if err != nil {
 		return false, err
 	}

@@ -172,14 +172,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	}
 	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
 	// which ones first, then all about these few
-	rows, err := s.Pool.Query(ctx, `SELECT `+cols(p)+` FROM `+from+` WHERE g.id = ANY(ARRAY(SELECT g.id FROM `+things+` WHERE `+where+order+` LIMIT @limit OFFSET @offset))`+order, a)
-	if err != nil {
-		return nil, err
-	}
-	out.Suggestions, err = pgx.CollectRows(rows, scanSuggestion)
-	if out.Suggestions == nil {
-		out.Suggestions = []Suggestion{}
-	}
+	out.Suggestions, err = db.List(ctx, s.Pool, scanSuggestion, `SELECT `+cols(p)+` FROM `+from+` WHERE g.id = ANY(ARRAY(SELECT g.id FROM `+things+` WHERE `+where+order+` LIMIT @limit OFFSET @offset))`+order, a)
 	return out, err
 }
 
@@ -346,11 +339,7 @@ func (s *Service) contact(ctx context.Context, tx pgx.Tx, p *auth.Principal, g *
 		return *chosen, nil
 	}
 	if chosen == nil {
-		rows, err := tx.Query(ctx, `SELECT id FROM contacts WHERE CASE WHEN $1 <> '' THEN lower(email)=lower($1) ELSE lower(name)=lower($2) END ORDER BY id LIMIT 2`, v.Email, v.Name)
-		if err != nil {
-			return 0, err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		ids, err := db.List(ctx, tx, pgx.RowTo[int64], `SELECT id FROM contacts WHERE CASE WHEN $1 <> '' THEN lower(email)=lower($1) ELSE lower(name)=lower($2) END ORDER BY id LIMIT 2`, v.Email, v.Name)
 		if err != nil {
 			return 0, err
 		}

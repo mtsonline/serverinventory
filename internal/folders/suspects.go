@@ -120,9 +120,6 @@ func (s *Service) Suspects(ctx context.Context, p *auth.Principal, id int64) (*S
 		}
 		return x, json.Unmarshal(traces, &x.Traces)
 	})
-	if out.List == nil {
-		out.List = []Suspect{}
-	}
 	return out, err
 }
 
@@ -155,11 +152,7 @@ func (s *Service) Look(ctx context.Context, p *auth.Principal, id int64, in Look
 			set = `gone_at=now(), note=$5`
 		}
 		// what a file was at that moment goes into the change log
-		rows, err := tx.Query(ctx, `UPDATE wordpress_suspects SET `+set+` WHERE $4::bigint IS NOT NULL AND host_id=$1 AND directory=$2 AND id = ANY($3) AND seq <= $6 AND gone_at IS NULL AND accepted_at IS NULL RETURNING file || ' ' || sum`, host, dir, ids, p.UserID, note, in.Seq)
-		if err != nil {
-			return err
-		}
-		files, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		files, err := db.List(ctx, tx, pgx.RowTo[string], `UPDATE wordpress_suspects SET `+set+` WHERE $4::bigint IS NOT NULL AND host_id=$1 AND directory=$2 AND id = ANY($3) AND seq <= $6 AND gone_at IS NULL AND accepted_at IS NULL RETURNING file || ' ' || sum`, host, dir, ids, p.UserID, note, in.Seq)
 		if err != nil {
 			return err
 		}

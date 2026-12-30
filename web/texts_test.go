@@ -85,7 +85,7 @@ func TestTexts(t *testing.T) {
 			missing[m[1]] = true
 		}
 	}
-	for _, m := range regexp.MustCompile("\\bt\\('([^'$]+)'[,)]").FindAllStringSubmatch(js, -1) {
+	for _, m := range regexp.MustCompile(`\bt\('([^'$]+)'[,)]`).FindAllStringSubmatch(js, -1) {
 		used[m[1]] = true
 		if _, ok := de[m[1]]; !ok && m[1] != "some.text" { // the example in i18n.js
 			missing[m[1]] = true

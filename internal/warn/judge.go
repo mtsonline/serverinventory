@@ -643,6 +643,61 @@ type next struct {
 	over    bool   // resolved
 }
 
+// before is the level the warning had until now.
+func (n *next) before() int {
+	if n.old == nil {
+		return None
+	}
+	return n.old.Level
+}
+
+// remember takes over since when it is so, and what was seen of it. True:
+// something has been added since the last time.
+func (n *next) remember(f finding, now time.Time) (added bool) {
+	if len(f.Names) > 0 { // since the oldest of them
+		n.seen = map[string]int64{}
+		oldest := now.Unix()
+		for _, name := range f.Names {
+			first := now.Unix()
+			if n.old != nil {
+				if s, ok := n.old.Seen[name]; ok {
+					first = s
+				}
+			}
+			n.seen[name], oldest = first, min(oldest, first)
+		}
+		n.since = time.Unix(oldest, 0)
+	}
+	if f.Since != nil {
+		n.since = *f.Since
+	}
+	if f.Seq > 0 {
+		n.seen = map[string]int64{"seq": f.Seq}
+		added = n.old != nil && f.Seq > n.old.Seen["seq"]
+	}
+	return added
+}
+
+// compare sets the level and says what has happened with the warning.
+func (n *next) compare(level int, added bool) {
+	before := n.before()
+	n.level = level
+	switch {
+	case before == None && n.level > None:
+		n.event = "raised"
+	case n.level > before:
+		n.event = "higher"
+	case n.level == None && before > None:
+		n.event, n.over = "resolved", true
+	case n.level < before:
+		n.event = "lower"
+	case n.level > None && n.old.muteOver:
+		n.event = "unmuted"
+	case n.level > None && added:
+		n.event = "more"
+	}
+}
+
 // judge compares what is so now with the open warnings.
 func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []next {
 	h.now = now
@@ -670,50 +725,11 @@ func judge(h *host, rules map[string]Thresholds, was []*open, now time.Time) []n
 				n.old, n.since = left[i], left[i].Since
 				left = slices.Delete(left, i, i+1)
 			}
-			if len(f.Names) > 0 {
-				n.seen = map[string]int64{}
-				oldest := now.Unix()
-				for _, name := range f.Names {
-					first := now.Unix()
-					if n.old != nil {
-						if s, ok := n.old.Seen[name]; ok {
-							first = s
-						}
-					}
-					n.seen[name], oldest = first, min(oldest, first)
-				}
-				n.since = time.Unix(oldest, 0)
-			}
-			if f.Since != nil {
-				n.since = *f.Since
-			}
-			added := false
-			if f.Seq > 0 {
-				n.seen = map[string]int64{"seq": f.Seq}
-				added = n.old != nil && f.Seq > n.old.Seen["seq"]
-			}
+			added := n.remember(f, now)
 			if f.Days {
 				n.value = math.Floor(max(0, now.Sub(n.since).Hours()/24))
 			}
-			before := None
-			if n.old != nil {
-				before = n.old.Level
-			}
-			n.level = t.level(r.Unit, n.value, before)
-			switch {
-			case before == None && n.level > None:
-				n.event = "raised"
-			case n.level > before:
-				n.event = "higher"
-			case n.level == None && before > None:
-				n.event, n.over = "resolved", true
-			case n.level < before:
-				n.event = "lower"
-			case n.level > None && n.old.muteOver:
-				n.event = "unmuted"
-			case n.level > None && added:
-				n.event = "more"
-			}
+			n.compare(t.level(r.Unit, n.value, n.before()), added)
 			if n.level == None && n.old == nil && !f.Days {
 				continue // nothing to remember
 			}

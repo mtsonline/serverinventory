@@ -125,11 +125,7 @@ func official(ctx context.Context, tx pgx.Tx, host, id int64, dir string, base s
 		return diff, false, nil
 	}
 	// what a person may have seen already keeps its line; for the rest one for the update is enough
-	rows, err = tx.Query(ctx, `UPDATE folder_changes SET settled_at=now(), settled_as='official' WHERE folder_id=$1 AND settled_at IS NULL AND path = ANY($2) RETURNING path`, id, paths)
-	if err != nil {
-		return nil, false, err
-	}
-	seen, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	seen, err := db.List(ctx, tx, pgx.RowTo[string], `UPDATE folder_changes SET settled_at=now(), settled_as='official' WHERE folder_id=$1 AND settled_at IS NULL AND path = ANY($2) RETURNING path`, id, paths)
 	if err != nil {
 		return nil, false, err
 	}

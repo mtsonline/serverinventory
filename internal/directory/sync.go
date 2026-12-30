@@ -52,15 +52,11 @@ func (s *Service) Runs(ctx context.Context, p *auth.Principal) ([]Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
 		var x Run
 		err := r.Scan(&x.ID, &x.Started, &x.Finished, &x.Status, &x.Manual, &x.TriggeredBy, &x.Counts, &x.Message)
 		return x, err
 	})
-	if out == nil {
-		out = []Run{}
-	}
-	return out, err
 }
 
 // RunNow runs the sync at once (admin). preview: nothing is changed.

@@ -335,12 +335,7 @@ func items[T any](ctx context.Context, s *Service, p *auth.Principal, q itemQuer
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
 	}
-	if f.Limit == 0 {
-		f.Limit = 50
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	StartPage(&f.Page, &f.Limit)
 	if !slices.Contains(Limits, f.Limit) && f.Limit != exportLimit {
 		return nil, apperr.BadRequest("err.limit")
 	}
@@ -470,16 +465,8 @@ func (s *Service) counts(ctx context.Context, p *auth.Principal, q itemQuery, na
 		return nil, err
 	}
 	al := q.alias()
-	rows, err := s.Pool.Query(ctx, `SELECT `+name+`, `+al+`.version, count(*), count(DISTINCT h.id), `+support+`, r.ends_on::text FROM `+q.from+q.release+`
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Count], `SELECT `+name+`, `+al+`.version, count(*), count(DISTINCT h.id), `+support+`, r.ends_on::text FROM `+q.from+q.release+`
 		WHERE h.deleted_at IS NULL AND `+al+`.gone_at IS NULL AND `+hostsWith(p, PermView)+` GROUP BY 1, 2, 5, 6 ORDER BY lower(`+name+`), 1, `+al+`.version`, args(p, nil))
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Count])
-	if out == nil {
-		out = []Count{}
-	}
-	return out, err
 }
 
 // AppVersions says which versions of which applications there are.

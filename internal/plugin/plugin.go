@@ -85,7 +85,7 @@ func Parse(raw []byte) (Manifest, error) {
 	seen := map[string]bool{}
 	for _, p := range m.Permissions {
 		if !strings.HasPrefix(p.Key, m.ID+".") {
-			return m, fmt.Errorf("permission %s must start with %s.", p.Key, m.ID)
+			return m, fmt.Errorf("permission %s must start with %q", p.Key, m.ID+".")
 		}
 		if seen[p.Key] {
 			return m, fmt.Errorf("permission %s declared twice", p.Key)

@@ -65,9 +65,6 @@ func (s *Service) WaitingKeys(ctx context.Context, p *auth.Principal) (*WaitingK
 		err := r.Scan(&k.ID, &k.Type, &k.Fingerprint, &k.State, &k.First, &k.Last, &k.Decided, &k.HostID, &k.HostName, &k.Address, &k.Known, &k.Shared)
 		return k, err
 	})
-	if out.Keys == nil {
-		out.Keys = []WaitingKey{}
-	}
 	return out, err
 }
 
@@ -201,9 +198,6 @@ func (s *Service) Status(ctx context.Context, p *auth.Principal, host int64) (*S
 		return nil, err
 	}
 	st.Results, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Result])
-	if st.Results == nil {
-		st.Results = []Result{}
-	}
 	return &st, err
 }
 
@@ -223,13 +217,5 @@ func (s *Service) Changes(ctx context.Context, p *auth.Principal, host, before i
 	if err := inventory.May(ctx, s.Pool, p, "hosts", host, inventory.PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT id, module, field, old, new, at FROM host_changes WHERE host_id=$1 AND ($2=0 OR id<$2) ORDER BY id DESC LIMIT 50`, host, before)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ChangeEntry])
-	if out == nil {
-		out = []ChangeEntry{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[ChangeEntry], `SELECT id, module, field, old, new, at FROM host_changes WHERE host_id=$1 AND ($2=0 OR id<$2) ORDER BY id DESC LIMIT 50`, host, before)
 }

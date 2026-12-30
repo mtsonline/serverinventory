@@ -51,17 +51,9 @@ func (s *Service) Comments(ctx context.Context, p *auth.Principal, kind string, 
 	if err := k.may(ctx, s.Pool, p, id, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT c.id, c.field, c.body, `+whoIs("c.author_id")+`, c.created_at, `+whoIs("c.edited_by")+`, c.edited_at,
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Comment], `SELECT c.id, c.field, c.body, `+whoIs("c.author_id")+`, c.created_at, `+whoIs("c.edited_by")+`, c.edited_at,
 		(SELECT count(*) FROM comment_versions v WHERE v.comment_id=c.id), (c.author_id=@uid AND `+k.with(p, PermComment)+` OR `+k.with(p, PermEdit)+`) IS TRUE
 		FROM comments c JOIN `+k.table+` `+k.alias+` ON `+k.alias+`.id=c.`+k.column+` WHERE c.`+k.column+`=@id ORDER BY c.id`, args(p, pgx.NamedArgs{"id": id}))
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Comment])
-	if out == nil {
-		out = []Comment{}
-	}
-	return out, err
 }
 
 // AddComment writes a comment.
@@ -189,13 +181,5 @@ func (s *Service) CommentVersions(ctx context.Context, p *auth.Principal, id int
 	if err := Kinds[kind].may(ctx, s.Pool, p, object, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT v.body, `+whoIs("v.author_id")+`, v.written_at FROM comment_versions v WHERE v.comment_id=$1 ORDER BY v.id DESC`, id)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Version])
-	if out == nil {
-		out = []Version{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Version], `SELECT v.body, `+whoIs("v.author_id")+`, v.written_at FROM comment_versions v WHERE v.comment_id=$1 ORDER BY v.id DESC`, id)
 }

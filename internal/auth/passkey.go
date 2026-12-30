@@ -42,11 +42,8 @@ func (s *Service) waUser(ctx context.Context, q db.Querier, where string, arg an
 		Scan(&u.id, &u.handle, &u.email, &u.name); err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, `SELECT credential FROM passkeys WHERE user_id=$1`, u.id)
-	if err != nil {
-		return nil, err
-	}
-	u.creds, err = pgx.CollectRows(rows, pgx.RowTo[webauthn.Credential])
+	var err error
+	u.creds, err = db.List(ctx, q, pgx.RowTo[webauthn.Credential], `SELECT credential FROM passkeys WHERE user_id=$1`, u.id)
 	return u, err
 }
 

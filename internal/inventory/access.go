@@ -19,15 +19,7 @@ type Access struct {
 }
 
 func access(ctx context.Context, q db.Querier, k Kind, id int64) ([]Access, error) {
-	rows, err := q.Query(ctx, `SELECT role_id, user_id, group_id FROM role_members WHERE `+k.column+`=$1 ORDER BY id`, id)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Access])
-	if out == nil {
-		out = []Access{}
-	}
-	return out, err
+	return db.List(ctx, q, pgx.RowToStructByPos[Access], `SELECT role_id, user_id, group_id FROM role_members WHERE `+k.column+`=$1 ORDER BY id`, id)
 }
 
 // Access lists the roles given for this object only (admin).

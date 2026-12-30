@@ -165,32 +165,20 @@ func (s Settings) clean(kinds map[string]string, preset bool, old Settings) (Set
 		}
 	}
 	if s.Tiles != nil {
-		tiles := []Tile{}
 		if len(*s.Tiles) > maxTiles {
 			return s, apperr.BadRequest("err.tiles")
 		}
+		tiles := []Tile{}
 		for _, x := range *s.Tiles {
 			var err error
 			if x.Title, err = inventory.Line(x.Title, 100, true, "err.view_name"); err != nil {
 				return s, err
 			}
 			kind := kindOf(x.View)
-			ok := false
-			switch x.Type {
-			case "levels", "tasks":
-				ok = x.View == "" && x.By == "" && x.Rows == 0
-			case "number":
-				ok = slices.Contains(counted, kind) && x.By == "" && x.Rows == 0
-			case "list":
-				ok = kind != "" && kind != "history" && x.By == "" && x.Rows >= 1 && x.Rows <= 25
-			case "share":
-				ok = slices.Contains(divided, kind) && columnRE.MatchString(x.By) && x.Rows >= 1 && x.Rows <= 25
-			case "history":
-				ok = kind == "history" && x.By == "" && x.Rows == 0
-			}
-			if !ok && (old.Tiles == nil || !slices.ContainsFunc(*old.Tiles, func(o Tile) bool {
-				return kind == "" && o.Type == x.Type && o.View == x.View && o.By == x.By && o.Rows == x.Rows
-			})) {
+			kept := kind == "" && old.Tiles != nil && slices.ContainsFunc(*old.Tiles, func(o Tile) bool {
+				return o.Type == x.Type && o.View == x.View && o.By == x.By && o.Rows == x.Rows
+			})
+			if !x.fits(kind) && !kept {
 				return s, bad()
 			}
 			tiles = append(tiles, x)
@@ -198,21 +186,35 @@ func (s Settings) clean(kinds map[string]string, preset bool, old Settings) (Set
 		s.Tiles = &tiles
 	}
 	for kind, l := range s.Looks {
-		if !slices.Contains(Kinds, kind) || !slices.Contains([]string{"", "table", "cards"}, l.View) || l.Limit != 0 && !slices.Contains(inventory.Limits, l.Limit) {
+		if !slices.Contains(Kinds, kind) || !l.valid() {
 			return s, bad()
-		}
-		if l.Columns != nil {
-			if len(*l.Columns) > 50 {
-				return s, bad()
-			}
-			for _, c := range *l.Columns {
-				if !columnRE.MatchString(c) {
-					return s, bad()
-				}
-			}
 		}
 	}
 	return s, nil
+}
+
+// fits reports whether a tile can show a view of this kind ("": it has none).
+func (x Tile) fits(kind string) bool {
+	switch x.Type {
+	case "levels", "tasks":
+		return x.View == "" && x.By == "" && x.Rows == 0
+	case "number":
+		return slices.Contains(counted, kind) && x.By == "" && x.Rows == 0
+	case "list":
+		return kind != "" && kind != "history" && x.By == "" && x.Rows >= 1 && x.Rows <= 25
+	case "share":
+		return slices.Contains(divided, kind) && columnRE.MatchString(x.By) && x.Rows >= 1 && x.Rows <= 25
+	case "history":
+		return kind == "history" && x.By == "" && x.Rows == 0
+	}
+	return false
+}
+
+func (l Look) valid() bool {
+	if !slices.Contains([]string{"", "table", "cards"}, l.View) || l.Limit != 0 && !slices.Contains(inventory.Limits, l.Limit) {
+		return false
+	}
+	return l.Columns == nil || len(*l.Columns) <= 50 && !slices.ContainsFunc(*l.Columns, func(c string) bool { return !columnRE.MatchString(c) })
 }
 
 // Layout is what holds for a person in the end.

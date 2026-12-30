@@ -387,8 +387,5 @@ func (s *Service) Effective(ctx context.Context, p *auth.Principal, host int64) 
 		return nil, err
 	}
 	out.Names, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Name])
-	if out.Names == nil {
-		out.Names = []Name{}
-	}
 	return out, err
 }

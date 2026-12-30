@@ -77,25 +77,7 @@ func (s *Sender) Wake() {
 
 // Run sends due mails until ctx ends.
 func (s *Sender) Run(ctx context.Context) {
-	t := time.NewTicker(10 * time.Second)
-	defer t.Stop()
-	for {
-		for {
-			n, err := s.SendDue(ctx)
-			if err != nil {
-				slog.Error("mail outbox", "err", err)
-			}
-			if n == 0 || err != nil {
-				break
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		case <-s.wake:
-		}
-	}
+	db.Drain(ctx, "mail outbox", s.wake, s.SendDue)
 }
 
 // SendDue sends up to 20 due mails and returns how many it handled.

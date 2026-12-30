@@ -87,11 +87,7 @@ func (s *Service) ImportHosts(ctx context.Context, p *auth.Principal, in Import)
 	}
 	err = db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
 		// "exists" also for a host the person may not see: the address cannot be added twice
-		rows, err := tx.Query(ctx, `SELECT address FROM hosts WHERE deleted_at IS NULL AND address = ANY($1)`, addresses)
-		if err != nil {
-			return err
-		}
-		known, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		known, err := db.List(ctx, tx, pgx.RowTo[string], `SELECT address FROM hosts WHERE deleted_at IS NULL AND address = ANY($1)`, addresses)
 		if err != nil {
 			return err
 		}

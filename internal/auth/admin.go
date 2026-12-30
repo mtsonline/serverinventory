@@ -332,11 +332,7 @@ func (s *Service) DeletePasskey(ctx context.Context, p *Principal, hexID string)
 
 // APIKeys lists the own API keys.
 func (s *Service) APIKeys(ctx context.Context, p *Principal) ([]KeyInfo, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, name, created_at, last_used FROM api_keys WHERE user_id=$1 ORDER BY id`, p.UserID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[KeyInfo])
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[KeyInfo], `SELECT id, name, created_at, last_used FROM api_keys WHERE user_id=$1 ORDER BY id`, p.UserID)
 }
 
 // DeleteAPIKey removes an own API key.

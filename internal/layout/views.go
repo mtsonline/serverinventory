@@ -45,16 +45,8 @@ func (s *Service) views(ctx context.Context, p *auth.Principal, where string, mo
 	for k, v := range more {
 		a[k] = v
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT v.id, v.name, v.kind, v.query, v.owner_id IS NULL, v.shared, coalesce(v.owner_id=@me, false), CASE WHEN v.owner_id IS NULL THEN @admin ELSE v.owner_id=@me END, v.updated_at
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[View], `SELECT v.id, v.name, v.kind, v.query, v.owner_id IS NULL, v.shared, coalesce(v.owner_id=@me, false), CASE WHEN v.owner_id IS NULL THEN @admin ELSE v.owner_id=@me END, v.updated_at
 		FROM views v WHERE `+where+` ORDER BY lower(v.name), v.id`, a)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[View])
-	if out == nil {
-		out = []View{}
-	}
-	return out, err
 }
 
 const readable = `(v.owner_id=@me OR v.owner_id IS NULL OR v.shared)`

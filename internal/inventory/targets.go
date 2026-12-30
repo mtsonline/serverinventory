@@ -211,13 +211,9 @@ func (s *Service) Leading(ctx context.Context, p *auth.Principal, host int64) ([
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Leading, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Leading, error) {
 		var l Leading
 		err := r.Scan(&l.ID, &l.Name, &l.Kind, &l.Host.ID, &l.Host.Name, &l.Port)
 		return l, err
 	})
-	if out == nil {
-		out = []Leading{}
-	}
-	return out, err
 }

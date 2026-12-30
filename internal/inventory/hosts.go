@@ -159,6 +159,16 @@ var levels = map[string]string{"ok": `level=0 AND unknown='{}'`, "soft": `level=
 // Limits a page may have.
 var Limits = []int{25, 50, 100, 250}
 
+// StartPage sets the first page and 50 entries where nothing (sensible) was asked for.
+func StartPage(page, limit *int) {
+	if *limit == 0 {
+		*limit = 50
+	}
+	if *page < 1 || *page > 1_000_000 {
+		*page = 1
+	}
+}
+
 var sorts = map[string]string{
 	"name": "h.name", "address": "h.ip %s NULLS LAST, h.address", "created": "h.created_at", "updated": "h.updated_at",
 	"updates": "(SELECT updates FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id", "security": "(SELECT security FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
@@ -358,12 +368,7 @@ func (s *Service) Hosts(ctx context.Context, p *auth.Principal, f Filter) (*Page
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
 	}
-	if f.Limit == 0 {
-		f.Limit = 50
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	StartPage(&f.Page, &f.Limit)
 	if !slices.Contains(Limits, f.Limit) {
 		return nil, apperr.BadRequest("err.limit")
 	}
@@ -624,15 +629,7 @@ func (s *Service) Systems(ctx context.Context, p *auth.Principal) ([]SystemCount
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT k.os, count(*) FROM hosts h JOIN host_checks k ON k.host_id=h.id WHERE h.deleted_at IS NULL AND k.os <> '' AND `+hostsWith(p, PermView)+` GROUP BY 1 ORDER BY 1`, args(p, nil))
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[SystemCount])
-	if out == nil {
-		out = []SystemCount{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[SystemCount], `SELECT k.os, count(*) FROM hosts h JOIN host_checks k ON k.host_id=h.id WHERE h.deleted_at IS NULL AND k.os <> '' AND `+hostsWith(p, PermView)+` GROUP BY 1 ORDER BY 1`, args(p, nil))
 }
 
 // SystemCount is an operating system and its number of hosts.
@@ -646,15 +643,7 @@ func (s *Service) Tags(ctx context.Context, p *auth.Principal) ([]TagCount, erro
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT t, count(*) FROM hosts h, unnest(h.tags) t WHERE h.deleted_at IS NULL AND `+hostsWith(p, PermView)+` GROUP BY t ORDER BY t`, args(p, nil))
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[TagCount])
-	if out == nil {
-		out = []TagCount{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[TagCount], `SELECT t, count(*) FROM hosts h, unnest(h.tags) t WHERE h.deleted_at IS NULL AND `+hostsWith(p, PermView)+` GROUP BY t ORDER BY t`, args(p, nil))
 }
 
 // TagCount is a tag and its number of hosts.
@@ -705,11 +694,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 	if err != nil {
 		return err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+hostCols(p)+` FROM hosts h WHERE `+where+` ORDER BY `+order+` LIMIT 100000`, a)
-	if err != nil {
-		return err
-	}
-	hosts, err := pgx.CollectRows(rows, scanHost)
+	hosts, err := db.List(ctx, s.Pool, scanHost, `SELECT `+hostCols(p)+` FROM hosts h WHERE `+where+` ORDER BY `+order+` LIMIT 100000`, a)
 	if err != nil {
 		return err
 	}
