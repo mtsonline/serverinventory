@@ -229,7 +229,7 @@ func TestRealServers(t *testing.T) {
 				}
 			}
 			backup(4, "ok ", "closed/b.gz")
-			backup(0, "unread part_root", "a.gz")
+			backup(0, "unread needs_root", "closed/b.gz") // the last one that is known stays
 			// a message for the missing updates, exactly one although the host has been checked several times
 			told := func() string {
 				t.Helper()

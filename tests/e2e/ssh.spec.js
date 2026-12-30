@@ -735,6 +735,7 @@ test('accounts, keys and jobs: new ones are reported until somebody confirms the
 
 test('backups: where they are, how old they are, a service that fails', async ({ page, request }) => {
   await loginByCommand(page, 'admin@example.com');
+  await addServer(page, '127.0.0.11', 'gesichert');
   await page.goto('/#/hosts?q=ssh1');
   await h1(page, 'Server');
   await page.getByRole('link', { name: 'ssh1', exact: true }).click();
@@ -751,7 +752,7 @@ test('backups: where they are, how old they are, a service that fails', async ({
   await checkA11y(page, 'add a place with backups');
   await dialog(page).getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog(page).getByRole('alert')).toContainText('wähle den Server');
-  await dialog(page).getByLabel('Gesicherten Server suchen').fill('ssh2');
+  await dialog(page).getByLabel('Gesicherten Server suchen').fill('gesichert');
   await expect(dialog(page).getByText('1 Server gefunden')).toBeVisible();
   await dialog(page).getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog(page).getByRole('alert')).toContainText('ganzen Pfad');
@@ -759,7 +760,7 @@ test('backups: where they are, how old they are, a service that fails', async ({
   await confirm(page);
   const entry = set.getByRole('row', { name: /^\/srv\/backup/ });
   await expect(entry).toContainText('5 MiB');
-  await expect(entry.getByRole('link', { name: 'ssh2' })).toBeVisible();
+  await expect(entry.getByRole('link', { name: 'gesichert' })).toBeVisible();
   // its own
   await set.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
   await dialog(page).getByLabel('Verzeichnis oder Datei').fill('/srv/backup');
@@ -802,8 +803,8 @@ test('backups: where they are, how old they are, a service that fails', async ({
   await page.getByLabel('Gruppieren').selectOption('kind');
   await expect(page.getByRole('button', { name: /^Dienst von systemd \(/ })).toBeVisible();
   await page.getByLabel('Gruppieren').selectOption('');
-  await old.getByRole('link', { name: 'ssh2' }).click();
-  await h1(page, 'ssh2');
+  await old.getByRole('link', { name: 'gesichert' }).click();
+  await h1(page, 'gesichert');
   await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('Erlaubt sind höchstens 26 Stunden.');
   await expect(card(page, 'Warnungen').getByRole('row', { name: /Sicherung zu alt/ })).toContainText('/srv/backup (shop-*.sql.gz): Die letzte Sicherung ist vom', { timeout: 20_000 });
   await page.goto('/#/hosts?backup=bad');
@@ -841,6 +842,31 @@ test('backups: where they are, how old they are, a service that fails', async ({
   await page.getByRole('button', { name: /^Eintrag löschen Snapshots in der Nacht/ }).click();
   await confirm(page, 'Eintrag löschen');
   await expect(page.getByText('Hier ist nichts festgelegt.')).toBeVisible();
+
+  // the same at every other place: add, change, take away
+  const first = async (kind) => { const d = await (await page.request.get(`/api/v1/${kind}`)).json(), x = (d.hosts || d)[0]; return [`/#/${kind}/${x.id}`, x.name]; };
+  for (const [place, title] of [await first('hosts'), await first('lists'), await first('networks')]) {
+    await page.goto(place);
+    await h1(page, title);
+    await page.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
+    await dialog(page).getByLabel('Verzeichnis oder Datei').fill('/srv/ort');
+    await confirm(page);
+    const entry = card(page, 'Orte mit Sicherungen').getByRole('row', { name: /^\/srv\/ort/ });
+    await entry.getByRole('button', { name: /^Bearbeiten/ }).click();
+    await dialog(page).getByLabel('Höchstes Alter in Stunden').fill('50');
+    await confirm(page);
+    await expect(entry).toContainText('höchstens 50 Stunden');
+    await entry.getByRole('button', { name: /^Eintrag löschen/ }).click();
+    await confirm(page, 'Eintrag löschen');
+    await expect(entry).toHaveCount(0);
+  }
+
+  // the server that is backed up is not needed any more
+  await page.goto('/#/hosts?q=gesichert');
+  await page.getByRole('link', { name: 'gesichert', exact: true }).click();
+  await page.getByRole('button', { name: 'In den Papierkorb' }).click();
+  await confirm(page, 'In den Papierkorb');
+  await h1(page, 'Server');
 });
 
 test('websites and applications: find, comment, forget', async ({ page, request }) => {
