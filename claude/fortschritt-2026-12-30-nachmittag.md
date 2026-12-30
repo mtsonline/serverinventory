@@ -4,4 +4,5 @@
   eingeschleuste Datei samt der Spur ihres Aufrufs und meldet an einer unberührten Seite nichts.
 - Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins (0.22.0) gebaut.
 - Admin-Konten, SSH-Keys und Zeitpläne (0.23.0) gebaut; der Test an echten Servern findet einen gelegten Rückweg und sein Verschwinden.
-- Als Nächstes: Punkt 4, Sicherungen prüfen.
+- Sicherungen (0.24.0) gebaut: Orte mit höchstem Alter, Dienste von systemd, Warnungen beim gesicherten Server.
+- Als Nächstes: Punkt 5, Warnungen an die Zuständigen und Wartungsfenster.

@@ -40,6 +40,13 @@ func sudoRules(c Command) []string {
 		for _, w := range words[1:] {
 			before, after, found := strings.Cut(w, "{each}")
 			switch {
+			case w == "{name}":
+				list = append(list, `( -name [A-Za-z0-9*._@+-]+)?`)
+			case w == "{newer}":
+				list = append(list, `( -mmin -[0-9]+)?`)
+			case strings.Contains(w, "{bytes}"):
+				a, b, _ := strings.Cut(w, "{bytes}")
+				list = append(list, " "+sudoQuote(a)+`[0-9]+`+sudoQuote(b))
 			case !found && w != "{skip}":
 				list = append(list, " "+sudoQuote(w))
 			case w == "{skip}":

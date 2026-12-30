@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/probe"
@@ -96,6 +97,15 @@ func KeepLeased(ctx context.Context, pool *pgxpool.Pool, host int64, f probe.Fol
 	}
 	_, err = folders.Keep(ctx, pool, host, f)
 	return true, err
+}
+
+// KeepBackupLeased is backups.Keep for a helper: only while it does a check.
+func KeepBackupLeased(ctx context.Context, pool *pgxpool.Pool, host int64, b probe.Backed) (bool, error) {
+	t, err := leased(ctx, pool, host)
+	if t == nil || err != nil {
+		return false, err
+	}
+	return true, backups.Keep(ctx, pool, host, b)
 }
 
 // KeepTextsLeased is sources.KeepFolder for a helper: only while it does a check.

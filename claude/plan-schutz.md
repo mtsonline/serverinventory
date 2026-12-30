@@ -6,8 +6,8 @@ Vom Projektinhaber am 30. Dezember 2026 freigegeben, alle fünf Punkte in dieser
 | --- | --- | --- |
 | 1. WordPress-Schutz mit Spurensuche | 0.21.0, Migration 0022 | gemergt (PR 22) |
 | 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | gemergt (PR 23) |
-| 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | fertig (PR 24) |
-| 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | | offen |
+| 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | gemergt (PR 24) |
+| 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | 0.24.0, Migration 0025 | fertig (PR 25) |
 | 5. Warnungen an die Zuständigen, dazu Wartungsfenster | | offen |
 
 Nicht dabei: Bewertung verdächtiger Dateien durch das Sprachmodell (später).
@@ -53,3 +53,16 @@ Protokolle und Antworten fälschen.
   gehen 12 Bit einer Prüfsumme in die Kennung ein: zu wenig, um den Inhalt zu erraten.
 - Grenzen, die auch in der App stehen: keine Konten aus Verzeichnisdiensten, keine Jobs von `at`, keine Timer einzelner Personen, von
   systemd nur `/etc/systemd/system`. `AuthorizedKeysCommand` steht als Hinweis beim Server.
+
+## 4. Sicherungen
+
+- Menschen legen Orte fest (Pfad, Name mit `*`, höchstes Alter, Mindestgröße), für alles, ein Netz, eine Liste oder einen Server. Bei
+  einem Server lässt sich sagen, dass dort ein anderer gesichert wird; Zustand und Warnung stehen dann bei diesem.
+- Dienste von systemd mit Namen wie backup, restic oder borg kommen von selbst (Modul `backups`). Nach einem Neustart weiß systemd nichts
+  mehr vom letzten Lauf; dann bleibt, was bekannt war. Ein verschwundener Dienst bleibt offen, bis es jemand bestätigt.
+- Gelesen werden nur Name, Größe und Zeit. Dateien, deren Zeit mehr als einen Tag in der Zukunft liegt, zählen nicht.
+- „Aktuell“ gilt nur, solange nachgesehen wird: Zwei Tage über das höchste Alter hinaus ohne Blick heißt „nicht prüfbar“.
+- Regeln: `backup` (überfällig, sofort Soft, nach 2 Tagen Hard), `backup_failed` (Hard), `backup_unread` (nach 1 Tag Soft, 7 Tagen Hard),
+  `backup_none` (Server ohne bekannte Sicherung; von sich aus aus, weil sonst am ersten Tag jeder Server warnt).
+- Grenzen, die auch in der App stehen: Ob sich eine Sicherung zurückspielen lässt, sagt die App nie. Zeitpläne, die nach Sicherung
+  aussehen, sind nur ein Hinweis.

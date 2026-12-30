@@ -130,6 +130,7 @@ type Filter struct {
 	Update      string // lacks this package
 	Updates     string // any, security, normal (only others), none, unknown
 	Flaws       string // known ones in its packages: fixed (with a correction), none, unknown
+	Backup      string // what is known about its backup: bad, unread, ok, stated (nobody checks it), none
 	Flaw        string // this one is on it, in its packages, a container or a WordPress
 	App         string // has this application, AppVersion: in this version or a series of it ("10" is also 10.6)
 	AppVersion  string
@@ -288,6 +289,15 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 			return "", nil, apperr.BadRequest("err.filter")
 		}
 		c = append(c, cond)
+	}
+	if f.Backup != "" {
+		const bad, open = `(SELECT covers_id FROM host_backups WHERE state IN ('failed', 'missing', 'none', 'late', 'gone'))`, `(SELECT b.covers_id FROM host_backups b WHERE backup_state(b) IN ('new', 'unread'))`
+		cond, ok := map[string]string{"bad": `h.id IN ` + bad, "unread": `h.id IN ` + open + ` AND h.id NOT IN ` + bad, "stated": `h.id IN (SELECT covers_id FROM host_backups GROUP BY 1 HAVING bool_and(state='stated'))`,
+			"ok": `h.id IN (SELECT covers_id FROM host_backups WHERE state='ok') AND h.id NOT IN ` + bad + ` AND h.id NOT IN ` + open, "none": `h.id NOT IN (SELECT covers_id FROM host_backups)`}[f.Backup]
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, cond, HostsWith(p, PermBackups))
 	}
 	if f.Flaw != "" {
 		a["flaw"] = f.Flaw

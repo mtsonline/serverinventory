@@ -1,0 +1,84 @@
+{
+  "id": "backups",
+  "name": {
+    "de": "Dienste für Sicherungen",
+    "en": "Services for backups"
+  },
+  "version": "1.0.0",
+  "commands": [
+    {
+      "id": "uname",
+      "run": "uname -sr"
+    },
+    {
+      "id": "jobs",
+      "run": "env TZ=UTC systemctl show --type=service -p Id,Description,LoadState,Type,TriggeredBy,ActiveState,Result,ExecMainStartTimestamp,ExecMainExitTimestamp \"*backup*\" \"*restic*\" \"*borg*\" \"*rsnapshot*\" \"*duplicity*\" \"*duplicati*\" \"*kopia*\" \"*rdiff*\" \"*pgbackrest*\" \"*barman*\" \"*sicherung*\"",
+      "system": "Linux",
+      "optional": true
+    }
+  ],
+  "fields": [
+    {
+      "id": "jobs",
+      "type": "table",
+      "quiet": true,
+      "from": [
+        "jobs"
+      ],
+      "label": {
+        "de": "Dienste, die sichern",
+        "en": "Services that make backups"
+      },
+      "columns": [
+        {
+          "id": "unit",
+          "type": "text",
+          "label": {
+            "de": "Dienst",
+            "en": "Service"
+          }
+        },
+        {
+          "id": "description",
+          "type": "text",
+          "label": {
+            "de": "Beschreibung",
+            "en": "Description"
+          }
+        },
+        {
+          "id": "result",
+          "type": "text",
+          "label": {
+            "de": "Ergebnis",
+            "en": "Result"
+          }
+        },
+        {
+          "id": "started",
+          "type": "number",
+          "label": {
+            "de": "Begonnen",
+            "en": "Started"
+          }
+        },
+        {
+          "id": "ended",
+          "type": "number",
+          "label": {
+            "de": "Beendet",
+            "en": "Ended"
+          }
+        },
+        {
+          "id": "running",
+          "type": "number",
+          "label": {
+            "de": "Läuft",
+            "en": "Running"
+          }
+        }
+      ]
+    }
+  ]
+}

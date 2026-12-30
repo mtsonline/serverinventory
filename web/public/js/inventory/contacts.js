@@ -1,10 +1,10 @@
 // People and units that are responsible for servers. They need no account.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.23.0';
-import { get, post, put, del } from '../api.js?v=0.23.0';
-import { t } from '../i18n.js?v=0.23.0';
-import { app } from '../state.js?v=0.23.0';
-import { page, errBox, formError, confirmDialog, table, rowButton, filterRows } from '../ui.js?v=0.23.0';
-import { CONTACTS_EDIT, can, hostsHref } from './common.js?v=0.23.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.24.0';
+import { get, post, put, del } from '../api.js?v=0.24.0';
+import { t } from '../i18n.js?v=0.24.0';
+import { app } from '../state.js?v=0.24.0';
+import { page, errBox, formError, confirmDialog, table, rowButton, filterRows } from '../ui.js?v=0.24.0';
+import { CONTACTS_EDIT, can, hostsHref } from './common.js?v=0.24.0';
 
 /** Dialog to add (c missing) or change a contact. */
 function contactDialog(c) {

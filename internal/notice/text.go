@@ -97,6 +97,21 @@ func (s speaker) describe(w *About) string {
 			files = append(files, clean(f))
 		}
 		return s.T("warn.text_folders", "name", clean(w.Subject), "n", s.Num(number("count"), 0), "files", strings.Join(files, ", "))
+	case "backup":
+		state, last := clean(w.Detail["state"]), ""
+		if at, ok := w.Detail["last"].(float64); ok && state == "late" {
+			state, last = "last", mailtpl.FmtTime(time.Unix(int64(at), 0), s.Lang, s.Zone)
+		}
+		return s.T("warn.text_backup_"+state, "name", clean(w.Subject), "n", s.Num(number("hours"), 0), "last", last)
+	case "backup_failed":
+		if w.Detail["state"] == "gone" {
+			return s.T("warn.text_backup_gone", "name", clean(w.Subject))
+		}
+		return s.T("warn.text_backup_failed", "name", clean(w.Subject), "reason", clean(w.Detail["reason"]))
+	case "backup_unread":
+		return s.T("warn.text_backup_unread", "name", clean(w.Subject))
+	case "backup_none":
+		return s.T("warn.text_backup_nothing")
 	case "container_restarts":
 		return s.T("warn.text_container_restarts", "name", clean(w.Subject), "n", s.Num(w.Value, 0))
 	case "container_health":

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/versions"
 )
@@ -40,6 +41,11 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 		missing(b, host, v, unread, text)
 	case "packages":
 		return foundPackages(ctx, tx, host, v)
+	case "backups":
+		if rows, ok := v["jobs"].([]probe.Row); ok {
+			return backups.Jobs(ctx, tx, host, rows)
+		}
+		return nil
 	case "access":
 		return foundDoors(ctx, tx, host, v, text)
 	}

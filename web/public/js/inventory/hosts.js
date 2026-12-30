@@ -1,16 +1,17 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.23.0';
-import { get, post, put } from '../api.js?v=0.23.0';
-import { t, fmtDate } from '../i18n.js?v=0.23.0';
-import { app, goto } from '../state.js?v=0.23.0';
-import { errBox, formError, confirmDialog } from '../ui.js?v=0.23.0';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.23.0';
-import { kindName, badge, support, day, flaws } from './items.js?v=0.23.0';
-import { createList } from '../lists/list.js?v=0.23.0';
-import { num } from '../lists/shares.js?v=0.23.0';
-import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.23.0';
-import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.23.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.23.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.24.0';
+import { get, post, put } from '../api.js?v=0.24.0';
+import { t, fmtDate } from '../i18n.js?v=0.24.0';
+import { app, goto } from '../state.js?v=0.24.0';
+import { errBox, formError, confirmDialog } from '../ui.js?v=0.24.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.24.0';
+import { kindName, badge, support, day, flaws } from './items.js?v=0.24.0';
+import { createList } from '../lists/list.js?v=0.24.0';
+import { num } from '../lists/shares.js?v=0.24.0';
+import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.24.0';
+import { seesBackups } from '../backups/common.js?v=0.24.0';
+import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.24.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.24.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** Missing updates; "not known" is never "none". */
@@ -35,7 +36,7 @@ const columns = () => [
   { id: 'updated', sort: 'updated', first: '-updated', cell: (x) => fmtDate(x.updated_at) },
 ].map(c => ({ label: t(`host.${c.id}`), ...c }));
 const STANDARD = ['level', 'state', 'os', 'updates', 'flaws', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
-const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'support', 'expires', 'updates', 'update', 'flaws', 'flaw', 'app', 'app_version', 'site', 'test', 'trash'];
+const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'support', 'expires', 'updates', 'update', 'flaws', 'flaw', 'backup', 'app', 'app_version', 'site', 'test', 'trash'];
 const UPDATES = ['any', 'security', 'normal', 'none', 'unknown'];
 const SUPPORT = ['ended', 'soon', 'unknown', 'ok'];
 
@@ -103,6 +104,7 @@ export async function hostsView(query = '') {
       select('state', t('host.state'), [['trouble', t('host.trouble')], ...Object.keys(STATES).map(s => [s, t(`check.state_${s}`)])]),
       select('updates', t('host.updates'), UPDATES.map(x => [x, t(`host.updates_is_${x}`)])),
       select('flaws', t('container.flaws'), ['fixed', 'none', 'unknown'].map(x => [x, t(`container.flaws_${x}`)])),
+      seesBackups() ? select('backup', t('nav.backups'), ['bad', 'unread', 'ok', 'stated', 'none'].map(x => [x, t(`host.backup_${x}`)])) : null,
       systems.length ? [select('os', t('host.os'), [...systems.map(x => [x.os, `${x.os} (${x.hosts})`]), ['none', t('host.os_none')]]), select('support', t('host.os_support'), SUPPORT.map(x => [x, t(`apps.support_${x}`)]))] : null,
       apps.length ? [program, version] : null, kinds.length ? select('site', t('web.kind'), [...new Set(kinds.map(x => x.name))].map(k => [k, kindName(k)])) : null,
       select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), select('test', t('test.title'), testFilter()), edit ? l.check('trash', t('host.trash'), () => l.chosen.clear()) : null] });

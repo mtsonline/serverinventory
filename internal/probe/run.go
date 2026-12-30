@@ -60,6 +60,9 @@ type Check struct {
 	// Texts are the folders with texts about servers, and KeepTexts gets what is in them.
 	Texts     []string
 	KeepTexts func(Texts) error
+	// Backups are the places where backups turn up, and KeepBackup gets what is there.
+	Backups    []Backup
+	KeepBackup func(Backed) error
 }
 
 // Do lets all modules read, one after the other.
@@ -93,6 +96,9 @@ func (c Check) Do(ctx context.Context) error {
 		}
 	}
 	if err := ReadFolders(ctx, c.Runner, c.Watches, c.KeepFolder); err != nil {
+		return err
+	}
+	if err := ReadBackups(ctx, c.Runner, c.Clock, c.Backups, c.KeepBackup); err != nil {
 		return err
 	}
 	return ReadTexts(ctx, c.Runner, c.Texts, c.KeepTexts)

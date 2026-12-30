@@ -15,6 +15,10 @@ func TestRecipe(t *testing.T) {
 			switch {
 			case c.Each == "":
 				o, err = m.order(c.ID)
+			case m.ID == "backup_files" && c.System == "Windows":
+				o, err = m.orderBackup(c, backupLook{Backup{c.Each, `D:\Backup`, "*.bak", 26, 1}, false})
+			case m.ID == "backup_files":
+				o, err = m.orderBackup(c, backupLook{Backup{c.Each, "/srv/backup", "db-*.gz", 26, 1000}, c.Each == "files"})
 			case m.parse == nil && c.System == "Windows":
 				o, err = m.orderFolder(c, Watch{Path: `C:\inetpub\wwwroot`})
 			case m.parse == nil:
@@ -54,6 +58,12 @@ func TestRecipe(t *testing.T) {
 		"bad value":       func() Recipe { r := web.Recipe(); r.Values = []string{"/srv; id"}; return r },
 		"other value":     func() Recipe { r := web.Recipe(); r.Values = []string{"/etc"}; return r },
 		"bad folder":      func() Recipe { return folder },
+		"bad backup": func() Recipe {
+			return Recipe{Module: "backup_files", Command: "linux_files", Backup: &backupLook{Backup{"files", "/srv/x", "$(id)", 26, 1}, true}}
+		},
+		"backup as folder": func() Recipe {
+			return Recipe{Module: "backup_files", Command: "linux_files", Watch: &Watch{Path: "/srv/x"}}
+		},
 	} {
 		if _, ok := change().Order(); ok {
 			t.Errorf("%s: accepted", name)

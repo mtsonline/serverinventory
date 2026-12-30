@@ -14,6 +14,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/audit"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/collect"
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/db"
@@ -374,6 +375,8 @@ type Task struct {
 	Rest    []string `json:"rest"` // modules that read not long ago
 	// Watches are the folders to read. The helper takes nothing but their names, and only in the strict form.
 	Watches []probe.Watch `json:"watches"`
+	// Backups are the places to look into for the last backup.
+	Backups []probe.Backup `json:"backups"`
 	// Texts are the folders that are a source for suggestions, in the strict form, too.
 	Texts []string `json:"texts"`
 }
@@ -427,7 +430,7 @@ func (s *Service) Next(ctx context.Context, token string, about About, address s
 	if err != nil {
 		return nil, err
 	}
-	out := &Task{Waiting: host == nil, Rest: []string{}, Watches: []probe.Watch{}, Texts: []string{}}
+	out := &Task{Waiting: host == nil, Rest: []string{}, Watches: []probe.Watch{}, Texts: []string{}, Backups: []probe.Backup{}}
 	if !due {
 		return out, nil
 	}
@@ -448,6 +451,9 @@ func (s *Service) Next(ctx context.Context, token string, about About, address s
 	if out.Watches, err = folders.Due(ctx, s.Pool, *host); err != nil {
 		return out, err
 	}
+	if out.Backups, err = backups.Due(ctx, s.Pool, *host); err != nil {
+		return out, err
+	}
 	out.Texts, err = sources.DueFolders(ctx, s.Pool, *host)
 	return out, err
 }
@@ -463,6 +469,23 @@ func (s *Service) Folder(ctx context.Context, token string, in probe.Folder) err
 		return apperr.BadRequest("err.helper_report")
 	}
 	ok, err = collect.KeepLeased(ctx, s.Pool, host, f)
+	if err == nil && !ok {
+		return apperr.Conflict("err.helper_not_asked")
+	}
+	return err
+}
+
+// Backup takes what a helper found in a place with backups.
+func (s *Service) Backup(ctx context.Context, token string, in probe.Backed) error {
+	host, err := s.active(ctx, token)
+	if err != nil {
+		return err
+	}
+	b, ok := in.Checked()
+	if !ok {
+		return apperr.BadRequest("err.helper_report")
+	}
+	ok, err = collect.KeepBackupLeased(ctx, s.Pool, host, b)
 	if err == nil && !ok {
 		return apperr.Conflict("err.helper_not_asked")
 	}

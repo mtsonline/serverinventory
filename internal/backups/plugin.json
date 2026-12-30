@@ -1,0 +1,10 @@
+{
+  "id": "backups",
+  "name": { "de": "Sicherungen", "en": "Backups" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "backups.view", "scoped": true, "label": { "de": "Ansehen, ob Server gesichert werden und wie alt die letzte Sicherung ist", "en": "See whether servers are backed up and how old the last backup is" } },
+    { "key": "backups.edit", "scoped": true, "label": { "de": "Festlegen, wo Sicherungen liegen und wie alt sie sein dürfen", "en": "Set where backups are and how old they may be" } }
+  ]
+}

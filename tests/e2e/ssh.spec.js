@@ -636,6 +636,142 @@ test('accounts, keys and jobs: new ones are reported until somebody confirms the
   await expect(page.getByText('Kein Eintrag passt zum Filter.')).toBeVisible();
 });
 
+test('backups: where they are, how old they are, a service that fails', async ({ page, request }) => {
+  await loginByCommand(page, 'admin@example.com');
+  await addServer(page, '127.0.0.11', 'gesichert');
+  await page.goto('/#/hosts?q=ssh1');
+  await h1(page, 'Server');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+  const box = card(page, 'Sicherungen'), set = card(page, 'Orte mit Sicherungen');
+  await expect(box.getByRole('row', { name: /^restic\.service/ })).toContainText('aktuell'); // found by itself
+
+  // the backup of another server is here: refused with a reason, then saved
+  await set.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
+  await dialog(page).getByLabel('Verzeichnis oder Datei').fill('srv/backup');
+  await dialog(page).getByLabel('Name', { exact: true }).fill('shop-*.sql.gz');
+  await dialog(page).getByLabel('Mindestgröße in MiB').fill('5');
+  await dialog(page).getByLabel('Hier liegt die Sicherung eines anderen Servers').check();
+  await checkA11y(page, 'add a place with backups');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('wähle den Server');
+  await dialog(page).getByLabel('Gesicherten Server suchen').fill('gesichert');
+  await expect(dialog(page).getByText('1 Server gefunden')).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('ganzen Pfad');
+  await dialog(page).getByLabel('Verzeichnis oder Datei').fill('/srv/backup');
+  await confirm(page);
+  const entry = set.getByRole('row', { name: /^\/srv\/backup/ });
+  await expect(entry).toContainText('5 MiB');
+  await expect(entry.getByRole('link', { name: 'gesichert' })).toBeVisible();
+  // its own
+  await set.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
+  await dialog(page).getByLabel('Verzeichnis oder Datei').fill('/srv/backup');
+  await dialog(page).getByLabel('Name', { exact: true }).fill('*.tar');
+  await dialog(page).getByLabel('Höchstes Alter in Stunden').fill('48');
+  await confirm(page);
+  await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('noch nicht geprüft');
+  const check = () => card(page, 'Prüfung').getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await check();
+  await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('aktuell', { timeout: 20_000 });
+  await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('web.tar, 9 MiB');
+
+  // they grow old, and the service fails
+  await request.post('http://127.0.0.1:8094/backups');
+  await check();
+  await expect(box.getByRole('row', { name: /^restic\.service/ })).toContainText('fehlgeschlagen', { timeout: 20_000 });
+  await expect(card(page, 'Warnungen').getByRole('row', { name: /Sicherungsdienst fehlgeschlagen/ })).toContainText('restic.service ist beim letzten Lauf fehlgeschlagen (exit-code).', { timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'server with backups');
+
+  // the list, from there to the server that is backed up
+  await menu(page, 'Sicherungen');
+  await h1(page, 'Sicherungen');
+  await page.getByRole('combobox', { name: 'Zustand', exact: true }).selectOption('bad');
+  await expect(page.locator('table.backups tbody tr')).toHaveCount(2);
+  const old = page.getByRole('row', { name: /shop-\*\.sql\.gz/ });
+  await expect(old).toContainText('zu alt');
+  await expect(old).toContainText('liegt auf ssh1');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'backups');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'horizontal scrolling').toBe(false);
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'backups on a small screen');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Als CSV exportieren' }).click();
+  expect((await file).suggestedFilename()).toBe('serverinventar-sicherungen.csv');
+  await page.getByText('Darstellung und Spalten').click();
+  await page.getByLabel('Gruppieren').selectOption('kind');
+  await expect(page.getByRole('button', { name: /^Dienst von systemd \(/ })).toBeVisible();
+  await page.getByLabel('Gruppieren').selectOption('');
+  await old.getByRole('link', { name: 'gesichert' }).click();
+  await h1(page, 'gesichert');
+  await expect(box.getByRole('row', { name: /^\/srv\/backup/ })).toContainText('Erlaubt sind höchstens 26 Stunden.');
+  await expect(card(page, 'Warnungen').getByRole('row', { name: /Sicherung zu alt/ })).toContainText('/srv/backup (shop-*.sql.gz): Die letzte Sicherung ist vom', { timeout: 20_000 });
+  await page.goto('/#/hosts?backup=bad');
+  await expect(page.getByRole('combobox', { name: 'Sicherungen', exact: true })).toHaveValue('bad');
+  await expect(page.locator('table.hosts tbody tr')).toHaveCount(2);
+
+  // the service is gone, on purpose
+  await request.post('http://127.0.0.1:8094/backups');
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+  await check();
+  await expect(box.getByRole('row', { name: /^restic\.service/ })).toContainText('Dienst weg', { timeout: 20_000 });
+  await box.getByRole('button', { name: /^Stimmt so restic\.service/ }).click();
+  await checkA11y(page, 'a service that is gone');
+  await confirm(page, 'Stimmt so');
+  await expect(box.getByRole('row', { name: /^restic\.service/ })).toHaveCount(0);
+
+  // for all servers; what only somebody says needs a note
+  await page.goto('/#/backup-places');
+  await h1(page, 'Orte für alle Server festlegen');
+  await page.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
+  await dialog(page).getByLabel('Art', { exact: true }).selectOption('stated');
+  await expect(dialog(page).getByLabel('Verzeichnis oder Datei')).toBeHidden();
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('schreib in den Hinweis');
+  await dialog(page).getByLabel('Hinweis').fill('Snapshots beim Anbieter');
+  await confirm(page);
+  const said = page.getByRole('row', { name: /^Snapshots beim Anbieter/ });
+  await expect(said).toContainText('nur angegeben');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'places with backups for all servers');
+  await said.getByRole('button', { name: /^Bearbeiten/ }).click();
+  await dialog(page).getByLabel('Hinweis').fill('Snapshots in der Nacht');
+  await confirm(page);
+  await page.getByRole('button', { name: /^Eintrag löschen Snapshots in der Nacht/ }).click();
+  await confirm(page, 'Eintrag löschen');
+  await expect(page.getByText('Hier ist nichts festgelegt.')).toBeVisible();
+
+  // the same at every other place: add, change, take away
+  const first = async (kind) => { const d = await (await page.request.get(`/api/v1/${kind}`)).json(), x = (d.hosts || d)[0]; return [`/#/${kind}/${x.id}`, x.name]; };
+  for (const [place, title] of [await first('hosts'), await first('lists'), await first('networks')]) {
+    await page.goto(place);
+    await h1(page, title);
+    await page.getByRole('button', { name: 'Ort mit Sicherungen hinzufügen' }).click();
+    await dialog(page).getByLabel('Verzeichnis oder Datei').fill('/srv/ort');
+    await confirm(page);
+    const entry = card(page, 'Orte mit Sicherungen').getByRole('row', { name: /^\/srv\/ort/ });
+    await entry.getByRole('button', { name: /^Bearbeiten/ }).click();
+    await dialog(page).getByLabel('Höchstes Alter in Stunden').fill('50');
+    await confirm(page);
+    await expect(entry).toContainText('höchstens 50 Stunden');
+    await entry.getByRole('button', { name: /^Eintrag löschen/ }).click();
+    await confirm(page, 'Eintrag löschen');
+    await expect(entry).toHaveCount(0);
+  }
+
+  // the server that is backed up is not needed any more
+  await page.goto('/#/hosts?q=gesichert');
+  await page.getByRole('link', { name: 'gesichert', exact: true }).click();
+  await page.getByRole('button', { name: 'In den Papierkorb' }).click();
+  await confirm(page, 'In den Papierkorb');
+  await h1(page, 'Server');
+});
+
 test('websites and applications: find, comment, forget', async ({ page, request }) => {
   await loginByCommand(page, 'admin@example.com');
   await menu(page, 'Webseiten');
