@@ -33,6 +33,8 @@ type Item struct {
 	Responsible bool       `json:"responsible"`
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
+	Test        bool       `json:"test"`     // counts as a test system
+	TestOwn     *bool      `json:"test_own"` // what is said for itself; null: like the container or server it is on
 }
 
 // Site is a website on a server.
@@ -83,7 +85,8 @@ type ItemFilter struct {
 	Flaws       string // fixed: with a correction, none, unknown
 	Risk        string // any, none
 	Project     string
-	Gone        bool // only those no longer found
+	Gone        bool   // only those no longer found
+	Test        string // yes, no
 	Sort        string
 	Page, Limit int
 }
@@ -141,7 +144,7 @@ func (q itemQuery) alias() string { return Kinds[q.kind].alias }
 func (q itemQuery) columns(p *auth.Principal) string {
 	k := Kinds[q.kind]
 	return k.alias + `.id, h.id, h.name::text, ` + q.cols + `, (SELECT count(*) FROM comments c WHERE c.` + k.column + `=` + k.alias + `.id),
-		` + q.duty("") + `, ` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment)
+		` + q.duty("") + `, ` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment) + `, ` + TestSystem(q.kind, k.alias) + `, ` + k.alias + `.test`
 }
 
 // duty: somebody is responsible for it or for its server.
@@ -222,6 +225,11 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 		a["container"] = f.Container
 		c = append(c, al+`.container_id=@container`)
 	}
+	if cond, err := testWhere(f.Test, q.kind, al); err != nil {
+		return "", nil, err
+	} else if cond != "" {
+		c = append(c, cond)
+	}
 	if f.Host != 0 {
 		a["host"] = f.Host
 		c = append(c, `h.id=@host`)
@@ -263,7 +271,7 @@ func (q itemQuery) order(sort string) (string, error) {
 }
 
 func (i *Item) into(more ...any) []any {
-	return append([]any{&i.ID, &i.Host.ID, &i.Host.Name, &i.Name, &i.Version, &i.Support, &i.SupportEnds, &i.Latest, &i.Running, &i.First, &i.Last, &i.Gone}, append(more, &i.Comments, &i.Responsible, &i.CanEdit, &i.CanComment)...)
+	return append([]any{&i.ID, &i.Host.ID, &i.Host.Name, &i.Name, &i.Version, &i.Support, &i.SupportEnds, &i.Latest, &i.Running, &i.First, &i.Last, &i.Gone}, append(more, &i.Comments, &i.Responsible, &i.CanEdit, &i.CanComment, &i.Test, &i.TestOwn)...)
 }
 
 type inContainer struct {

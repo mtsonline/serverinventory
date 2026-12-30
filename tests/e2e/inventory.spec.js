@@ -322,6 +322,7 @@ test('comments, responsible people and rights for one area', async ({ page, brow
   await confirm(page);
   await expect(page.getByText('Dora (dora@example.com): Datenbank-Team')).toBeVisible();
   await page.goto('/' + new URL(listURL).hash);
+  await expect(page.getByText('Vertrag bis 2028')).toBeVisible(); // the page before has the same button
   await page.getByRole('button', { name: 'Rechte ändern' }).click();
   await dialog(page).getByRole('button', { name: 'Eintrag hinzufügen' }).click(); // left empty: counts as no entry
   await saves(page, listURL.replace(/.*#/, '') + '/access', () => confirm(page));

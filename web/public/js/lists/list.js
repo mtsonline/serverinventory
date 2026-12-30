@@ -1,12 +1,12 @@
 // The frame all long lists share: filter in the address, columns, table, cards, chart, groups, pages,
 // several at once, CSV and print. The page of a list says what its columns, filters and actions are.
-import { h, field, announce, uid } from '../dom.js?v=0.16.0';
-import { get } from '../api.js?v=0.16.0';
-import { t, fmtDate } from '../i18n.js?v=0.16.0';
-import { app } from '../state.js?v=0.16.0';
-import { page, errBox, formError, download } from '../ui.js?v=0.16.0';
-import { shareTable, remarks, num } from './shares.js?v=0.16.0';
-import { lookOf, plain, viewBar } from '../layout/common.js?v=0.16.0';
+import { h, field, announce, uid } from '../dom.js?v=0.17.0';
+import { get } from '../api.js?v=0.17.0';
+import { t, fmtDate } from '../i18n.js?v=0.17.0';
+import { app } from '../state.js?v=0.17.0';
+import { page, errBox, formError, download } from '../ui.js?v=0.17.0';
+import { shareTable, remarks, num } from './shares.js?v=0.17.0';
+import { lookOf, plain, viewBar } from '../layout/common.js?v=0.17.0';
 
 /** Settings of a list on this device. */
 const pref = (kind, key, value) => {
@@ -94,10 +94,10 @@ export function createList(spec, query) {
     return field(label, c);
   }
 
-  /** A filter that came with a link and has no field: said above the list, with a way out. */
-  function origin(key, text, clear) {
-    if (!f[key]) return null;
-    const box = h('p', { class: 'notice' }, text, ' ', h('button', { type: 'button', class: 'btn small', onclick: () => { set(key, ''); search.focus(); } }, clear));
+  /** A filter that came with a link and has no field: said above the list, with a way out. always: it can also be set on the page. */
+  function origin(key, text, clear, always) {
+    if (!f[key] && !always) return null;
+    const box = h('p', { class: 'notice', hidden: !f[key] }, text, ' ', h('button', { type: 'button', class: 'btn small', onclick: () => { set(key, ''); search.focus(); } }, clear));
     controls.push({ key, show: () => { box.hidden = !f[key]; } });
     return box;
   }

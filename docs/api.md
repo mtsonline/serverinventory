@@ -103,10 +103,14 @@ curl -sf -H "$H" $B/hosts/import -d '{"text":"10.1.0.12; web2; php, prod\n10.1.0
 curl -sf -H "$H" $B/hosts/change -d '{"ids":['$HOST'],"add_tags":["prod"],"remove_tags":["php"]}'
 curl -sf -H "$H" $B/hosts/change -d '{"ids":['$HOST'],"trash":true}'      # in den Papierkorb
 curl -sf -H "$H" $B/hosts/change -d '{"ids":['$HOST'],"restore":true}'    # und zurück
+curl -sf -H "$H" $B/hosts/test -d '{"ids":['$HOST'],"test":true}'       # Testsystem, zurück mit false
+curl -sf -H "$H" $B/hosts/test -d '{"ids":['$HOST'],"test":false}'
 curl -sf -H "$H" $B/tags                      # alle Schlagworte
 curl -sf -H "$H" "$B/hosts/export.csv?tag=prod&sep=semicolon"
 ```
 
+- `POST /hosts/test` (auch `sites`, `apps`, `containers`) markiert Testsysteme, der Filter `test=yes` oder `test=no` findet sie. `null` heißt: wie
+  der Container oder Server, auf dem es läuft; nur dort steht dann `test_own: null`.
 - Ist beim Import eine Zeile falsch, wird nichts gespeichert; die Antwort nennt je Zeile das Ergebnis.
 - Der Papierkorb wird nach `trash_days` geleert. Netze und Listen löscht `DELETE` sofort; die Server bleiben.
 
@@ -332,6 +336,7 @@ curl -sf -H "$H" "$B/privacy/hosts" -d "{\"ids\":[$HOST],\"fields\":[\"personal\
 - `fields` sagt, welche Angaben gesetzt werden; alle anderen bleiben. Ohne `fields` wird nur vermerkt, dass jemand geprüft hat.
 - Je Angabe gilt der genaueste Ort: Eintrag, Container, Server, Liste, kleinstes Netz. Sagen zwei Listen Verschiedenes, steht das Feld
   in `conflicts` und in `missing`.
+- Testsysteme fehlen hier überall; nur sie zeigt `test=yes`. Markiert werden sie mit `POST /hosts/test` (siehe oben).
 - Verarbeitungsverzeichnis nach Art. 30 DSGVO: Admins schalten es mit `PUT /privacy/settings` ein oder aus (`on`, dazu `controller`,
   `joint`, `representative`, `officer`). `GET /privacy/register` und `/privacy/register.csv` fassen zusammen, was denselben `purpose` hat;
   ausgeschaltet antworten sie mit 404. Der `key` einer Tätigkeit ist der Filter `activity` von `/privacy`.

@@ -2082,6 +2082,17 @@
       "description": "the trash instead of the hosts (inventory.edit)"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "sort",
       "in": "query",
       "schema": {
@@ -2220,7 +2231,8 @@
         "updates",
         "tag",
         "network",
-        "list"
+        "list",
+        "test"
        ]
       },
       "description": "",
@@ -2419,6 +2431,17 @@
       "description": "warning: any of soft, hard and critical"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "as",
       "in": "query",
       "schema": {
@@ -2564,6 +2587,30 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/HostChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/test": {
+   "post": {
+    "operationId": "hostTests",
+    "summary": "Mark several hosts as test systems or take that back, all or none (inventory.edit); test systems do not count in the data protection overview",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TestChange"
        }
       }
      }
@@ -2725,6 +2772,17 @@
        "default": false
       },
       "description": "the trash instead of the hosts (inventory.edit)"
+     },
+     {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
      },
      {
       "name": "sort",
@@ -6413,6 +6471,17 @@
       "description": "only those that are no longer found"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "sort",
       "in": "query",
       "schema": {
@@ -6499,7 +6568,8 @@
         "certificate",
         "core",
         "network",
-        "list"
+        "list",
+        "test"
        ]
       },
       "description": "",
@@ -6658,6 +6728,17 @@
       "description": "only those that are no longer found"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "as",
       "in": "query",
       "schema": {
@@ -6693,6 +6774,30 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/DutyChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/test": {
+   "post": {
+    "operationId": "siteTests",
+    "summary": "Mark several sites as test systems or take that back, all or none (inventory.edit); test systems do not count in the data protection overview",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TestChange"
        }
       }
      }
@@ -6863,6 +6968,17 @@
        "default": false
       },
       "description": "only those that are no longer found"
+     },
+     {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
      },
      {
       "name": "sort",
@@ -7273,6 +7389,17 @@
       "description": "only those that are no longer found"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "sort",
       "in": "query",
       "schema": {
@@ -7353,7 +7480,8 @@
         "name",
         "support",
         "network",
-        "list"
+        "list",
+        "test"
        ]
       },
       "description": "",
@@ -7469,6 +7597,17 @@
       "description": "only those that are no longer found"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "as",
       "in": "query",
       "schema": {
@@ -7504,6 +7643,30 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/DutyChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/apps/test": {
+   "post": {
+    "operationId": "appTests",
+    "summary": "Mark several apps as test systems or take that back, all or none (inventory.edit); test systems do not count in the data protection overview",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TestChange"
        }
       }
      }
@@ -7631,6 +7794,17 @@
        "default": false
       },
       "description": "only those that are no longer found"
+     },
+     {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
      },
      {
       "name": "sort",
@@ -8717,6 +8891,17 @@
       "description": "only those that are no longer found"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "sort",
       "in": "query",
       "schema": {
@@ -8807,7 +8992,8 @@
         "project",
         "support",
         "network",
-        "list"
+        "list",
+        "test"
        ]
       },
       "description": "",
@@ -8973,6 +9159,17 @@
       "description": "only those that are no longer found"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
+     },
+     {
       "name": "as",
       "in": "query",
       "schema": {
@@ -9008,6 +9205,30 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/DutyChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/containers/test": {
+   "post": {
+    "operationId": "containerTests",
+    "summary": "Mark several containers as test systems or take that back, all or none (inventory.edit); test systems do not count in the data protection overview",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TestChange"
        }
       }
      }
@@ -9185,6 +9406,17 @@
        "default": false
       },
       "description": "only those that are no longer found"
+     },
+     {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes",
+        "no"
+       ]
+      },
+      "description": "test systems only, or none of them"
      },
      {
       "name": "sort",
@@ -12233,6 +12465,16 @@
       "description": "not reviewed for a year, or never"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes"
+       ]
+      },
+      "description": "only the test systems; without it they are left out"
+     },
+     {
       "name": "sort",
       "in": "query",
       "schema": {
@@ -12527,6 +12769,16 @@
       "description": "not reviewed for a year, or never"
      },
      {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes"
+       ]
+      },
+      "description": "only the test systems; without it they are left out"
+     },
+     {
       "name": "as",
       "in": "query",
       "schema": {
@@ -12757,6 +13009,16 @@
        ]
       },
       "description": "separator, default comma"
+     },
+     {
+      "name": "test",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "yes"
+       ]
+      },
+      "description": "only the test systems; without it they are left out"
      }
     ],
     "responses": {
@@ -14921,6 +15183,10 @@
         "wordpress"
        ]
       }
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
      }
     }
    },
@@ -17148,6 +17414,17 @@
        "unknown",
        ""
       ]
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
+     },
+     "test_own": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "what is said for itself; null = like the container or server it is on"
      }
     },
     "required": [
@@ -17177,7 +17454,9 @@
      "cert_issuer",
      "cert_names",
      "config",
-     "core"
+     "core",
+     "test",
+     "test_own"
     ]
    },
    "SiteDetail": {
@@ -17418,6 +17697,17 @@
        "name"
       ],
       "description": "it runs inside; null = directly on the host"
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
+     },
+     "test_own": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "what is said for itself; null = like the container or server it is on"
      }
     },
     "required": [
@@ -17451,7 +17741,9 @@
      "files",
      "extensions",
      "compared_at",
-     "container"
+     "container",
+     "test",
+     "test_own"
     ]
    },
    "Application": {
@@ -17568,6 +17860,17 @@
        "name"
       ],
       "description": "it runs inside; null = directly on the host"
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
+     },
+     "test_own": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "what is said for itself; null = like the container or server it is on"
      }
     },
     "required": [
@@ -17589,7 +17892,9 @@
      "place",
      "source",
      "account",
-     "container"
+     "container",
+     "test",
+     "test_own"
     ]
    },
    "WebsitePage": {
@@ -17986,6 +18291,17 @@
        "null"
       ],
       "format": "date-time"
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
+     },
+     "test_own": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "what is said for itself; null = like the container or server it is on"
      }
     },
     "required": [
@@ -18026,7 +18342,9 @@
      "packages",
      "flaws",
      "flaws_open",
-     "compared_at"
+     "compared_at",
+     "test",
+     "test_own"
     ]
    },
    "ContainerPage": {
@@ -18290,6 +18608,17 @@
      "flaws_more": {
       "type": "integer",
       "description": "not in the list"
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
+     },
+     "test_own": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "what is said for itself; null = like the container or server it is on"
      }
     },
     "required": [
@@ -18332,7 +18661,9 @@
      "flaws_open",
      "compared_at",
      "flaw_list",
-     "flaws_more"
+     "flaws_more",
+     "test",
+     "test_own"
     ]
    },
    "HelperAbout": {
@@ -20028,6 +20359,10 @@
       ],
       "format": "date-time",
       "description": "no longer found; only its own page still shows it"
+     },
+     "test": {
+      "type": "boolean",
+      "description": "counts as a test system: left out of the data protection overview"
      }
     }
    },
@@ -20520,6 +20855,26 @@
        }
       },
       "description": "personal data without a purpose, so in no activity"
+     },
+     "tests": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "enum": [
+          "sites",
+          "apps",
+          "containers",
+          "hosts"
+         ]
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      },
+      "description": "by kind: left out as test systems"
      }
     }
    },
@@ -21072,6 +21427,30 @@
      },
      "can_ask": {
       "type": "boolean"
+     }
+    }
+   },
+   "TestChange": {
+    "type": "object",
+    "required": [
+     "ids",
+     "test"
+    ],
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     },
+     "test": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "null: like the container or server it is on; not for hosts"
      }
     }
    }
