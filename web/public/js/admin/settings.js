@@ -1,9 +1,9 @@
 // Administration: small settings with one form each.
-import { h, field, announce } from '../dom.js?v=0.19.0';
-import { get, put } from '../api.js?v=0.19.0';
-import { t } from '../i18n.js?v=0.19.0';
-import { refreshMe } from '../state.js?v=0.19.0';
-import { page, errBox, formError } from '../ui.js?v=0.19.0';
+import { h, field, announce } from '../dom.js?v=0.19.1';
+import { get, put } from '../api.js?v=0.19.1';
+import { t } from '../i18n.js?v=0.19.1';
+import { refreshMe } from '../state.js?v=0.19.1';
+import { page, errBox, formError } from '../ui.js?v=0.19.1';
 
 /** A number of days. */
 const days = (v, min) => h('input', { type: 'number', min: String(min), max: '3650', step: '1', required: true, value: String(v), inputmode: 'numeric' });

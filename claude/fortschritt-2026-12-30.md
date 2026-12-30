@@ -17,6 +17,8 @@
   wir kennen, weil sonst dort jemand den Namen auflöst. Offene Verbindungen zu Jump-Hosts gelten nach einer Änderung nicht weiter.
 - Ziele: `internal/targets` (lesen und abfragen), `internal/collect/targets.go` (Schleife), Tabelle `site_targets`, Anzeige in
   `internal/inventory/targets.go` und `web/public/js/inventory/targets.js`.
-- nginx `upstream` und Apache `BalancerMember` werden nur ohne root-Rechte aufgelöst: Die Befehle mit root stehen wörtlich in den
-  sudo-Regeln der Server und dürfen sich nicht ändern.
+- nginx `upstream` und Apache `BalancerMember`: Die Befehle mit root stehen wörtlich in den sudo-Regeln der Server und dürfen sich nicht
+  ändern, sie liefern die Server der Gruppe daher nicht. Seit 0.19.1 bleibt dafür erhalten, was die Anmeldung selbst lesen konnte
+  (`configuration` in `internal/probe/web.go`). Offen, erst nach Martins Freigabe: ein zusätzlicher Befehl mit eigener, freiwilliger
+  sudo-Regel für Dateien, die nur root lesen darf. Bis dahin steht dort der Name der Gruppe.
 - Fallen `own.*` und `target.*`. Im Browser-Test ist alles diese Maschine, darum fragt dort niemand ein Ziel ab; das prüft `TestTargets`.

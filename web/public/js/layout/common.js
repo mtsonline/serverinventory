@@ -1,14 +1,14 @@
 // Saved views and what holds for how a person sees the app: finding, naming and saving a view.
-import { h, field, announce, dialog } from '../dom.js?v=0.19.0';
-import { get, post, put } from '../api.js?v=0.19.0';
-import { t } from '../i18n.js?v=0.19.0';
-import { state, goto, refreshMe } from '../state.js?v=0.19.0';
-import { errBox, formError } from '../ui.js?v=0.19.0';
-import { VIEW, canSomewhere } from '../inventory/common.js?v=0.19.0';
-import { seesWarnings } from '../warn/common.js?v=0.19.0';
-import { seesPrivacy } from '../privacy/common.js?v=0.19.0';
-import { seesFolders } from '../folders/common.js?v=0.19.0';
-import { listHref } from '../lists/list.js?v=0.19.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.19.1';
+import { get, post, put } from '../api.js?v=0.19.1';
+import { t } from '../i18n.js?v=0.19.1';
+import { state, goto, refreshMe } from '../state.js?v=0.19.1';
+import { errBox, formError } from '../ui.js?v=0.19.1';
+import { VIEW, canSomewhere } from '../inventory/common.js?v=0.19.1';
+import { seesWarnings } from '../warn/common.js?v=0.19.1';
+import { seesPrivacy } from '../privacy/common.js?v=0.19.1';
+import { seesFolders } from '../folders/common.js?v=0.19.1';
+import { listHref } from '../lists/list.js?v=0.19.1';
 
 /** The lists a view can be of. */
 export const KINDS = ['hosts', 'sites', 'apps', 'containers', 'warnings', 'updates', 'changes', 'calendar', 'folders', 'privacy', 'history'];
