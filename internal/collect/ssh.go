@@ -8,10 +8,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/hostlogin"
+	"github.com/mtsonline/serverinventory/internal/ownnet"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"golang.org/x/crypto/ssh"
 )
@@ -51,19 +53,91 @@ func (l *link) close() {
 	l.closeJump()
 }
 
-// dial opens a connection to the port of a host, directly or through a jump host or an outpost.
+// errOutside: the own network does not have this address, so nobody connects to it.
+var errOutside = fail("outside", "")
+
+// aim says how a host may be called: by its name, or only by an address that
+// is in the own network. allowed (nil: every address) checks the one the name
+// has at the moment of the connection.
+func aim(own ownnet.List, t *target, between bool) (address string, allowed func(netip.Addr) bool, err error) {
+	if !own.On() || own.Name(t.Address) {
+		return t.Address, nil, nil
+	}
+	if ip, err := netip.ParseAddr(t.Address); err == nil {
+		if !own.IP(ip) {
+			return "", nil, errOutside
+		}
+		return t.Address, own.IP, nil
+	}
+	if !between {
+		return t.Address, own.IP, nil
+	}
+	// Who stands between would look up the name itself, and nobody would see
+	// where that leads. So it gets the address we know.
+	if t.IP == nil || !own.IP(*t.IP) {
+		return "", nil, errOutside
+	}
+	return t.IP.String(), own.IP, nil
+}
+
+// dial opens a connection to the port of a host, directly or through a jump
+// host or an outpost, and only inside the own network.
 func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, limited bool) (net.Conn, netip.Addr, func(), error) {
+	own, err := ownnet.Read(ctx, c.Pool)
+	if err != nil {
+		return nil, netip.Addr{}, nil, err
+	}
+	_, between := way(e)
+	address, allowed, err := aim(own, t, between)
+	if err != nil {
+		return nil, netip.Addr{}, nil, err
+	}
+	if !between {
+		return c.reach(ctx, address, allowed, e)
+	}
+	// Who stands between looks up the name itself. With credentials limited to
+	// address ranges the address must be the one we know.
+	ip := netip.Addr{}
+	if limited && t.IP != nil {
+		ip = *t.IP
+		address = ip.String()
+	}
+	conn, _, release, err := c.reach(ctx, address, allowed, e)
+	return conn, ip, release, err
+}
+
+// reach connects to an address on the way of the settings. Directly, allowed
+// (nil: every address) decides about the address that is really used.
+func (c *Collector) reach(ctx context.Context, address string, allowed func(netip.Addr) bool, e *connect.Effective) (net.Conn, netip.Addr, func(), error) {
 	port := strconv.Itoa(e.Port)
 	v, between := way(e)
 	if !between {
 		ctx, cancel := context.WithTimeout(ctx, dialTime)
 		defer cancel()
 		if c.Dial != nil {
-			conn, ip, err := c.Dial(ctx, t.Address, port)
+			conn, ip, err := c.Dial(ctx, address, port)
+			if err == nil && allowed != nil && !allowed(ip) {
+				_ = conn.Close()
+				return nil, netip.Addr{}, nil, errOutside
+			}
 			return conn, ip, func() {}, err
 		}
-		conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(t.Address, port))
+		d := net.Dialer{}
+		if allowed != nil {
+			d.Control = func(_, to string, _ syscall.RawConn) error { // before anything is sent, for each address of the name
+				a, err := netip.ParseAddrPort(to)
+				if err != nil || !allowed(a.Addr()) {
+					return errOutside
+				}
+				return nil
+			}
+		}
+		conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(address, port))
 		if err != nil {
+			var f *failure
+			if errors.As(err, &f) {
+				err = f
+			}
 			return nil, netip.Addr{}, nil, err
 		}
 		ip := netip.Addr{}
@@ -76,18 +150,6 @@ func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, l
 	if err != nil {
 		return nil, netip.Addr{}, nil, err
 	}
-	// Who stands between looks up the name itself. With credentials limited to
-	// address ranges the address must be the one we know.
-	address, ip := t.Address, netip.Addr{}
-	if t.IP != nil {
-		ip = *t.IP
-		if limited {
-			address = ip.String()
-		}
-	}
-	if !limited {
-		ip = netip.Addr{}
-	}
 	ctx, cancel := context.WithTimeout(ctx, dialTime)
 	defer cancel()
 	conn, err := j.client.DialContext(ctx, "tcp", net.JoinHostPort(address, port))
@@ -99,7 +161,7 @@ func (c *Collector) dial(ctx context.Context, t *target, e *connect.Effective, l
 		}
 		return nil, netip.Addr{}, nil, err
 	}
-	return conn, ip, release, nil
+	return conn, netip.Addr{}, release, nil
 }
 
 // login opens a connection to a host with the settings that count for it.
@@ -135,7 +197,17 @@ func (c *Collector) login(ctx context.Context, t *target) (*link, error) {
 	limited := slices.ContainsFunc(creds, func(x credential) bool { return len(x.Networks) > 0 })
 	// try makes one connection with one credential (nil: only to see the host key).
 	try := func(cred *credential, keyType string) (*link, error) {
-		r := hostlogin.Request{Address: t.Address, Port: e.Port, Legacy: e.Legacy, Known: known, KnownType: keyType, Credential: cred}
+		address := t.Address
+		if e.OutpostLogsIn {
+			own, err := ownnet.Read(ctx, c.Pool)
+			if err != nil {
+				return nil, err
+			}
+			if address, _, err = aim(own, t, true); err != nil {
+				return nil, err
+			}
+		}
+		r := hostlogin.Request{Address: address, Port: e.Port, Legacy: e.Legacy, Known: known, KnownType: keyType, Credential: cred}
 		var l *link
 		var err error
 		if e.OutpostLogsIn {

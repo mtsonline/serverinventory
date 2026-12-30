@@ -243,7 +243,7 @@ const hostDuty = `(EXISTS (SELECT 1 FROM duties d WHERE d.host_id=s.host_id) OR 
 func (c *Collector) visit(ctx context.Context, v *visit) {
 	run, cancel := context.WithTimeout(ctx, visitTime)
 	defer cancel()
-	state, pages := "ok", 0
+	state, pages, outside := "ok", 0, false
 	next := visitAgain
 	err := func() error {
 		e, err := connect.Resolve(run, c.Pool, v.host.ID)
@@ -258,6 +258,7 @@ func (c *Collector) visit(ctx context.Context, v *visit) {
 			to.Port = port
 			conn, _, release, err := c.dial(ctx, &v.host, &to, true)
 			if err != nil {
+				outside = outside || errors.Is(err, errOutside)
 				return nil, err
 			}
 			return &released{Conn: conn, release: release}, nil
@@ -280,7 +281,9 @@ func (c *Collector) visit(ctx context.Context, v *visit) {
 		next = visitRetry
 		var p *sources.Problem
 		if errors.As(err, &p) {
-			state = p.State
+			if state = p.State; outside {
+				state = "outside"
+			}
 		} else {
 			state = "error"
 			slog.Error("visit a website", "site", v.ID, "err", err)

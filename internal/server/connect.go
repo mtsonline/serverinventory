@@ -16,6 +16,25 @@ import (
 func (s *Server) connectRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
 	h("GET /api/v1/collector", s.user(s.collector))
 	h("PUT /api/v1/collector", s.user(s.savePace))
+	h("GET /api/v1/own-net", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		v, err := s.Connect.OwnNet(r.Context(), p)
+		return answer(w, v, err)
+	}))
+	h("POST /api/v1/own-net/try", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		var in connect.OwnNet
+		if err := readJSON(r, &in); err != nil {
+			return err
+		}
+		v, err := s.Connect.TryOwnNet(r.Context(), p, in)
+		return answer(w, v, err)
+	}))
+	h("PUT /api/v1/own-net", s.fresh(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		var in connect.OwnNet
+		if err := readJSON(r, &in); err != nil {
+			return err
+		}
+		return ok(w, s.Connect.SaveOwnNet(r.Context(), p, in))
+	}))
 	h("GET /api/v1/modules", s.user(s.modules))
 	h("GET /api/v1/credentials", s.user(s.credentials))
 	h("POST /api/v1/credentials", s.fresh(s.saveCredential))

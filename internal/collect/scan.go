@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/connect"
+	"github.com/mtsonline/serverinventory/internal/ownnet"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"golang.org/x/crypto/ssh"
 )
@@ -141,6 +142,13 @@ func (c *Collector) search(ctx context.Context, s *scan) error {
 	if v, between := way(e); between && v.id == 0 {
 		return fail(v.state(), "gone")
 	}
+	own, err := ownnet.Read(ctx, c.Pool)
+	if err != nil {
+		return err
+	}
+	if own.Covers(s.CIDR) == "none" {
+		return errOutside
+	}
 	first, count := span(s.CIDR)
 	if s.Done >= count {
 		s.Done = 0
@@ -202,7 +210,14 @@ func (c *Collector) batch(ctx context.Context, s *scan, e *connect.Effective, ip
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	all := map[netip.Addr]*find{}
+	own, err := ownnet.Read(ctx, c.Pool) // for each batch again: a change counts at once
+	if err != nil {
+		return nil, err
+	}
 	for _, ip := range ips {
+		if own.On() && !own.IP(ip) {
+			continue
+		}
 		for _, port := range s.Ports {
 			select {
 			case <-ctx.Done():

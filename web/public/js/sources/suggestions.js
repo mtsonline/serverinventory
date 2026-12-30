@@ -215,7 +215,7 @@ export async function suggestionsView(query) {
   await load();
 }
 
-const VISITED = { ok: 'good', off: 'none', new: 'none', no_page: 'soft' };
+const VISITED = { ok: 'good', off: 'none', outside: 'none', new: 'none', no_page: 'soft' };
 
 /** The visit of a website: how it went and when. */
 function visitPart(v, ask) {

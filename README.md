@@ -57,6 +57,10 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   samt passender sudo-Regel. Was nicht lesbar war, ist gekennzeichnet und behält den letzten Wert.
 - **Netze durchsuchen,** auf Wunsch oder in festem Abstand, direkt oder über einen Jump-Host, mit einstellbaren Ports und
   begrenztem Tempo. Die Suche meldet sich nirgends an. Gefundenes wird erst ein Server, wenn es jemand übernimmt.
+- **Eigenes Netz:** eine globale Liste aus Namen, IP-Adressen und Netzen. Steht dort etwas, verbindet sich der Sammler nur damit, auch über
+  Jump-Hosts und Außenstellen; Server außerhalb sind so gekennzeichnet. Vor dem Speichern zeigt die App, was außerhalb liegen würde.
+- **Ziele von Weiterleitungen und Proxys:** Die App zeigt, wohin eine Webseite führt, welcher Server das ist, was dort läuft und was er
+  antwortet, und am Zielserver umgekehrt, welche Webseiten zu ihm führen. Abgefragt wird nur die Startseite und nur im eigenen Netz.
 - **Mehrere SSH-Zugänge in fester Reihenfolge,** für alles oder je Netz, Liste und Server, mit Schlüssel oder Passwort, als
   normaler Benutzer, mit sudo, doas oder root, direkt oder über Jump-Hosts. Vor der ersten Anmeldung muss jemand den
   Host-Key bestätigen; zeigt ein Server später einen anderen, meldet sich niemand mehr an.

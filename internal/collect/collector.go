@@ -48,6 +48,8 @@ type Collector struct {
 	Every time.Duration // how often to look for work (0: 2 seconds)
 	// Lookup replaces the reverse DNS lookup in tests.
 	Lookup func(ctx context.Context, ip string) ([]string, error)
+	// Names replaces the DNS lookup of targets in tests.
+	Names  func(ctx context.Context, name string) ([]netip.Addr, error)
 	jumps  jumpPool
 	sumsMu sync.Mutex
 	sums   map[string]map[string]string // checksums by version and language
@@ -125,7 +127,7 @@ func (c *Collector) Run(ctx context.Context) error {
 	}
 	var wg sync.WaitGroup
 	defer func() { wg.Wait(); c.jumps.closeAll() }()
-	for _, work := range []func(context.Context, time.Duration){c.scans, c.sources, c.visits, c.model} {
+	for _, work := range []func(context.Context, time.Duration){c.scans, c.sources, c.visits, c.targets, c.model} {
 		wg.Add(1)
 		go func() { defer wg.Done(); work(ctx, every) }()
 	}
