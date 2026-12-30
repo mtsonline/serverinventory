@@ -9,3 +9,6 @@ Annahmen von Claude zum ersten Punkt (Version 0.21.0):
   verlässt den Server weiterhin nie und wird auch nicht durchsucht.
 - IP-Adressen aus Protokollen sind personenbezogen: eigenes Recht, Löschfrist 14 Tage.
 - Nur geänderte Inhalte offizieller Plugins werden von selbst übernommen, nie geänderte Rechte oder Besitzer.
+
+Annahmen von Claude zum zweiten Punkt (Version 0.22.0): Schwellen und Umfang wie in `plan-schutz.md`, Abschnitt 2. Korrekturen, die
+nur mit Ubuntu Pro zu haben sind, zählen als „ohne Korrektur“ und sind gekennzeichnet.

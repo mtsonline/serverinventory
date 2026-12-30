@@ -1,7 +1,7 @@
 // Shared by the pages that put the inventory together: the fields for network and list, days.
-import { get } from '../api.js?v=0.21.0';
-import { t, lang } from '../i18n.js?v=0.21.0';
-import { areaName } from '../inventory/common.js?v=0.21.0';
+import { get } from '../api.js?v=0.22.0';
+import { t, lang } from '../i18n.js?v=0.22.0';
+import { areaName } from '../inventory/common.js?v=0.22.0';
 
 /** Somebody may see warnings but not the inventory: then there is nothing to choose from. */
 export const orNone = (e) => { if (e.status === 403) return []; throw e; };
