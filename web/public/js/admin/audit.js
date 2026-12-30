@@ -1,8 +1,8 @@
 // The change log and the list of sent mails.
-import { h, field, announce, uid } from '../dom.js?v=0.26.0';
-import { get } from '../api.js?v=0.26.0';
-import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.26.0';
-import { page, errBox, formError, download } from '../ui.js?v=0.26.0';
+import { h, field, announce, uid } from '../dom.js?v=0.26.1';
+import { get } from '../api.js?v=0.26.1';
+import { t, lang, fmtDate, fromZoneInput } from '../i18n.js?v=0.26.1';
+import { page, errBox, formError, download } from '../ui.js?v=0.26.1';
 
 /** Areas of the filter: the first part of the action keys (texts audit.area.*). */
 const AUDIT_AREAS = ['access', 'apikey', 'app', 'audit', 'backup', 'branding', 'collector', 'comment', 'connection', 'contact', 'container', 'credential', 'directory', 'door', 'duty', 'export', 'folder', 'found', 'group', 'helper', 'host', 'host_list', 'hostkey', 'login_settings', 'mail_log', 'mailtpl', 'maintenance', 'network', 'online', 'outpost', 'own_net', 'passkey', 'preset', 'privacy', 'push_urgency', 'report', 'retention', 'role', 'scan', 'session_days', 'site', 'source', 'suspect', 'test', 'user', 'view', 'warning'];

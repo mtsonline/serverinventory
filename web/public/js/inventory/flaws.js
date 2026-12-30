@@ -1,11 +1,11 @@
 // Known security flaws in the packages of a server.
-import { h, uid } from '../dom.js?v=0.26.0';
-import { get } from '../api.js?v=0.26.0';
-import { t, fmtDate } from '../i18n.js?v=0.26.0';
-import { table } from '../ui.js?v=0.26.0';
-import { num } from '../lists/shares.js?v=0.26.0';
-import { listHref } from '../lists/list.js?v=0.26.0';
-import { badge } from './items.js?v=0.26.0';
+import { h, uid } from '../dom.js?v=0.26.1';
+import { get } from '../api.js?v=0.26.1';
+import { t, fmtDate } from '../i18n.js?v=0.26.1';
+import { table } from '../ui.js?v=0.26.1';
+import { num } from '../lists/shares.js?v=0.26.1';
+import { listHref } from '../lists/list.js?v=0.26.1';
+import { badge } from './items.js?v=0.26.1';
 
 const CVE = /^CVE-[0-9-]+$/;
 /** The number of a flaw, with a way to what is known about it. */
