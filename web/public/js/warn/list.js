@@ -11,7 +11,7 @@ import { num } from '../lists/shares.js?v=0.21.0';
 import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.21.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
-const RULE_IDS = ['security', 'updates', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'wordpress_files', 'folders', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
+const RULE_IDS = ['security', 'updates', 'flaws', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'wordpress_files', 'wordpress_flaws', 'folders', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
 const what = (w) => `${t(`warn.rule_${w.rule}`)}${w.subject ? ` ${w.subject}` : ''} (${w.host_name})`;
 
 /** Dialog: acknowledge or mute warnings, with a reason. */

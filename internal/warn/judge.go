@@ -40,6 +40,7 @@ func at(v float64) *float64 { return &v }
 var Rules = []Rule{
 	{"security", "days", 3650, Thresholds{true, at(0), at(7), nil}},
 	{"updates", "days", 3650, Thresholds{true, at(0), nil, nil}},
+	{"flaws", "days", 3650, Thresholds{true, at(7), at(30), nil}}, // only those the server has no update for in its list
 	{"reboot", "days", 3650, Thresholds{true, at(0), nil, nil}},
 	{"disk", "percent", 100, Thresholds{true, at(80), at(90), at(95)}},
 	{"host_key", "yes", 1, Thresholds{true, nil, nil, at(1)}},
@@ -51,6 +52,7 @@ var Rules = []Rule{
 	{"support", "left", 3650, Thresholds{true, at(90), at(0), nil}},
 	{"wordpress", "yes", 1, Thresholds{true, nil, nil, at(1)}},
 	{"wordpress_files", "yes", 1, Thresholds{true, nil, at(1), nil}},
+	{"wordpress_flaws", "days", 3650, Thresholds{true, nil, at(0), at(14)}},
 	{"folders", "own", 3, Thresholds{true, at(Soft), at(Hard), at(Critical)}}, // the level is set with each folder
 	{"container_restarts", "times", 100_000, Thresholds{true, at(3), at(10), nil}},
 	{"container_health", "yes", 1, Thresholds{true, nil, at(1), nil}},
@@ -132,6 +134,9 @@ type host struct {
 	Flaws, Images  bool // the known flaws and the registries are asked
 	Folders        []folder
 	Suspects       []suspects
+	// Packages is what is known about flaws in the packages of the server; nil: they were never read.
+	Packages *flawed
+	Plugins  []flawed // of WordPress, one for each folder
 }
 
 // suspects are the suspicious files of a WordPress nobody has looked at yet.
@@ -153,6 +158,14 @@ type folder struct {
 	Since     *time.Time
 	Seq       int64    // goes up with every new change
 	Files     []string // the first of them
+}
+
+// flawed is something with known flaws.
+type flawed struct {
+	Subject  string
+	Covered  bool // there is a list for it
+	Compared bool
+	Flaws    []string
 }
 
 // container is what counts for the warnings about one.
@@ -269,6 +282,7 @@ func (h *host) observe() map[string][]finding {
 	h.websites(out)
 	h.support(out)
 	h.containers(out)
+	h.flaws(out)
 	h.folders(out)
 	out["wordpress_files"] = nil
 	for _, s := range h.Suspects {
@@ -375,6 +389,32 @@ func (h *host) containers(out map[string][]finding) {
 			case "unknown":
 				add("container_image", finding{Subject: c.Label, Unsure: true})
 			}
+		}
+	}
+}
+
+// flaws of the packages and of the plugins and themes of WordPress.
+func (h *host) flaws(out map[string][]finding) {
+	if !h.Flaws {
+		return
+	}
+	add := func(rule string, f flawed) {
+		switch {
+		case !f.Covered:
+		case !f.Compared:
+			out[rule] = append(out[rule], finding{Subject: f.Subject, Unsure: true})
+		case len(f.Flaws) > 0:
+			out[rule] = append(out[rule], finding{Subject: f.Subject, Days: true, Names: f.Flaws, Detail: map[string]any{"count": len(f.Flaws), "flaws": f.Flaws[:min(len(f.Flaws), 3)]}})
+		}
+	}
+	if h.Packages != nil {
+		out["flaws"] = nil
+		add("flaws", *h.Packages)
+	}
+	if h.WordPress.Checked != nil {
+		out["wordpress_flaws"] = nil
+		for _, p := range h.Plugins {
+			add("wordpress_flaws", p)
 		}
 	}
 }

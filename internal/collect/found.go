@@ -38,6 +38,8 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 		}
 	case "updates":
 		missing(b, host, v, unread, text)
+	case "packages":
+		return foundPackages(ctx, tx, host, v)
 	}
 	app := func(name, place, version, source, account string, running *bool) {
 		b.Queue(`INSERT INTO apps (host_id, name, place, version, source, account, running, product) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -100,6 +102,9 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 			if slug := text(r, "slug"); extensionSlug.MatchString(slug) {
 				b.Queue(`INSERT INTO wordpress_extensions (kind, slug) VALUES ($1,$2) ON CONFLICT DO NOTHING`, text(r, "kind"), slug)
 			}
+		}
+		if err := foundExtensions(b, host, v, unread, text); err != nil {
+			return err
 		}
 		suspicious(b, host, v, text)
 	}

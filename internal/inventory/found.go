@@ -53,6 +53,7 @@ type Site struct {
 	CertNames  string     `json:"cert_names"`
 	Config     string     `json:"config"`
 	Core       string     `json:"core"`     // WordPress: ok, changed, unknown; '' = no WordPress
+	Flaws      *int64     `json:"flaws"`    // known ones in the plugins and themes of a WordPress; null: not compared, or no WordPress
 	Suspects   int        `json:"suspects"` // suspicious files of the WordPress nobody has looked at
 }
 
@@ -84,7 +85,7 @@ type ItemFilter struct {
 	Container   int64  // inside this one
 	State       string // the others: of a container
 	ImageState  string
-	Flaws       string // fixed: with a correction, none, unknown
+	Flaws       string // in containers: fixed (with a correction), none, unknown; in the plugins and themes of a WordPress: any, none, unknown
 	Risk        string // any, none
 	Project     string
 	Gone        bool   // only those no longer found
@@ -129,7 +130,7 @@ var siteQuery = itemQuery{
 	version: "w.version",
 	release: ` LEFT JOIN LATERAL release_of(` + siteProduct + `, w.version) r ON true`,
 	cols: `w.name, w.version, ` + `CASE WHEN ` + siteProduct + `='' THEN '' ELSE ` + support(`''`) + ` END, r.ends_on::text, coalesce(r.latest, ''), w.running, w.first_seen, w.last_seen, w.gone_at,
-		w.container_id, coalesce(k.label, ''), w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core + `, ` + suspects,
+		w.container_id, coalesce(k.label, ''), w.server, w.aliases, w.kind, w.ports, w.directory, w.target, w.tls, w.cert_until, w.cert_issuer, w.cert_names, w.config, ` + core + `, ` + suspects + `, ` + siteFlaws,
 	search: `concat_ws(' ', w.name, w.aliases, w.kind, w.version, w.directory, w.target, k.label, h.name::text, h.address)`,
 	sorts:  map[string]string{"name": "lower(w.name)", "kind": "w.kind", "version": "w.version", "host": "h.name", "directory": "w.directory", "certificate": "w.cert_until %s NULLS LAST, w.id"},
 }
@@ -228,6 +229,13 @@ func (q itemQuery) where(p *auth.Principal, f ItemFilter) (string, pgx.NamedArgs
 		}
 		c = append(c, `w.kind='wordpress'`, suspects+cond)
 	}
+	if f.Flaws != "" && q.kind == "sites" {
+		cond, ok := map[string]string{"any": ` > 0`, "none": ` = 0`, "unknown": ` IS NULL`}[f.Flaws]
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, `w.kind='wordpress'`, siteFlaws+cond)
+	}
 	if q.kind == "containers" {
 		more, ok := containerWhere(f, a)
 		if !ok {
@@ -302,7 +310,7 @@ func (c inContainer) ref() *Ref {
 func scanSite(r pgx.CollectableRow) (Site, error) {
 	var s Site
 	var in inContainer
-	err := r.Scan(s.into(&in.id, &in.label, &s.Server, &s.Aliases, &s.Kind, &s.Ports, &s.Directory, &s.Target, &s.TLS, &s.CertUntil, &s.CertIssuer, &s.CertNames, &s.Config, &s.Core, &s.Suspects)...)
+	err := r.Scan(s.into(&in.id, &in.label, &s.Server, &s.Aliases, &s.Kind, &s.Ports, &s.Directory, &s.Target, &s.TLS, &s.CertUntil, &s.CertIssuer, &s.CertNames, &s.Config, &s.Core, &s.Suspects, &s.Flaws)...)
 	s.Container = in.ref()
 	return s, err
 }
@@ -404,6 +412,8 @@ type Extension struct {
 	Version string `json:"version"`
 	Latest  string `json:"latest"` // at wordpress.org, '' = not known
 	Known   *bool  `json:"known"`  // false: not, or no longer, at wordpress.org; null: not asked
+	// Flaws are the known ones of this version.
+	Flaws []ExtensionFlaw `json:"flaws"`
 }
 
 // CoreFile is one that is not as WordPress published it.
@@ -432,7 +442,8 @@ func (s *Service) Site(ctx context.Context, p *auth.Principal, id int64) (*SiteD
 	}
 	var files, extensions []byte
 	err = s.Pool.QueryRow(ctx, `SELECT r.checked_at, coalesce((SELECT jsonb_agg(f) FROM jsonb_array_elements(r.data->'files') f WHERE f->>'directory'=$2), '[]'),
-		coalesce((SELECT jsonb_agg(e || jsonb_build_object('latest', coalesce(x.latest, ''), 'known', x.known) ORDER BY e->>'kind', lower(e->>'name')) FROM jsonb_array_elements(r.data->'extensions') e
+		coalesce((SELECT jsonb_agg(e || jsonb_build_object('latest', coalesce(x.latest, ''), 'known', x.known, 'flaws', coalesce((SELECT jsonb_agg(jsonb_build_object('flaw', v.flaw, 'fixed', v.fixed, 'up_to', v.upto) ORDER BY v.flaw DESC) FROM wordpress_flaws v
+			WHERE v.host_id=$1 AND v.directory=$2 AND v.kind=e->>'kind' AND v.slug=e->>'slug'), '[]')) ORDER BY e->>'kind', lower(e->>'name')) FROM jsonb_array_elements(r.data->'extensions') e
 			LEFT JOIN wordpress_extensions x ON x.kind=e->>'kind' AND x.slug=e->>'slug' WHERE e->>'directory'=$2), '[]')
 		FROM host_results r WHERE r.host_id=$1 AND r.module='wordpress'`, w.Host.ID, w.Directory).Scan(&out.Compared, &files, &extensions)
 	if errors.Is(err, pgx.ErrNoRows) {

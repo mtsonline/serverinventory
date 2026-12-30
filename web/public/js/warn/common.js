@@ -41,7 +41,7 @@ export function describe(w) {
     case 'container_restarts': return t('warn.text_container_restarts', { name: w.subject, n: num(w.value) });
     case 'container_health': return t('warn.text_container_health', { name: w.subject });
     case 'container_stopped': return t(w.detail.memory ? 'warn.text_container_memory' : 'warn.text_container_stopped', { name: w.subject, n: w.detail.exit });
-    case 'container_flaws': return t('warn.text_container_flaws', { name: w.subject, n: num(w.detail.count), flaws: w.detail.flaws.join(', '), time: days(w.value) });
+    case 'flaws': case 'wordpress_flaws': case 'container_flaws': return t(`warn.text_${w.rule}`, { name: w.subject, n: num(w.detail.count), flaws: w.detail.flaws.join(', '), time: days(w.value) });
     case 'container_image': return t('warn.text_container_image', { name: w.subject, image: w.detail.image, time: days(w.value) });
     default: return num(w.value);
   }

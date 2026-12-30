@@ -100,13 +100,13 @@ func (s speaker) describe(w *About) string {
 			key = "warn.text_container_memory"
 		}
 		return s.T(key, "name", clean(w.Subject), "n", s.Num(number("exit"), 0))
-	case "container_flaws":
+	case "flaws", "wordpress_flaws", "container_flaws":
 		flaws := []string{}
 		list, _ := w.Detail["flaws"].([]any)
 		for _, f := range list {
 			flaws = append(flaws, clean(f))
 		}
-		return s.T("warn.text_container_flaws", "name", clean(w.Subject), "n", s.Num(number("count"), 0), "flaws", strings.Join(flaws, ", "), "time", s.days(w.Value))
+		return s.T("warn.text_"+w.Rule, "name", clean(w.Subject), "n", s.Num(number("count"), 0), "flaws", strings.Join(flaws, ", "), "time", s.days(w.Value))
 	case "container_image":
 		return s.T("warn.text_container_image", "name", clean(w.Subject), "image", clean(w.Detail["image"]), "time", s.days(w.Value))
 	}
