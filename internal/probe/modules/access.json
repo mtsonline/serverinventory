@@ -65,14 +65,14 @@
   },
   {
    "id": "key_files",
-   "run": "find {each}/.ssh -maxdepth 1 -name \"authorized_keys*\" -exec grep -lE \"^[^#]*(ssh-|ecdsa-|sk-)\" {} +",
+   "run": "find -H {each}/.ssh -maxdepth 1 -name \"authorized_keys*\" -exec grep -li \"^ *[a-z]\" {} +",
    "each": "homes",
    "system": "Linux",
    "optional": true
   },
   {
    "id": "key_files_root",
-   "run": "find {each}/.ssh -maxdepth 1 -name \"authorized_keys*\" -exec grep -lE \"^[^#]*(ssh-|ecdsa-|sk-)\" {} +",
+   "run": "find -H {each}/.ssh -maxdepth 1 -name \"authorized_keys*\" -exec grep -li \"^ *[a-z]\" {} +",
    "root": true,
    "after": "key_files",
    "each": "homes",

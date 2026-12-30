@@ -38,12 +38,16 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Anwendungen,** Dienste und offene Ports, mit Supportende laut [endoflife.date](https://endoflife.date). Pakete des
   Betriebssystems werden nie mit der neuesten Version des Herstellers verglichen. Ohne Daten steht „unbekannt“, nie
   „aktuell“. Die App lädt ganze Listen; Namen und Adressen von Servern gehen nie hinaus, und alles ist abschaltbar.
-- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten und verdächtigen WordPress-Dateien, Lücken in Plugins, Updates, Lücken ohne angebotenes Update,
+- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten und verdächtigen WordPress-Dateien, Lücken in Plugins, neuen Admin-Konten, SSH-Keys und Zeitplänen, Updates, Lücken ohne angebotenes Update,
   Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, überwachten Verzeichnissen, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
 - **Überwachte Verzeichnisse,** für WordPress von selbst (abschaltbar), sonst freiwillig für alles, ein Netz, eine Liste oder einen Server: neue, geänderte und gelöschte
   Dateien, geänderte Rechte und Besitzer, mit Prüfsummen, Ausnahmen und Warnstufe je Verzeichnis. Änderungen bleiben offen, bis
   sie jemand übernimmt. Gelesen wird in Abständen; das ist ein Hinweis und kein Beweis, denn wer root ist, kann auch die Antwort fälschen.
+- **Admin-Konten, SSH-Keys und Zeitpläne** der Linux-Server: wer alles darf (Nummer 0, sudo, doas, Gruppen wie docker), welcher Key bei
+  welchem Konto gilt, was cron und systemd zu festen Zeiten starten. Der erste Stand gilt als bekannt, alles Neue wird gemeldet, bis es
+  jemand bestätigt. Die Suche nach einem Fingerabdruck zeigt alle Server, auf denen ein Key gilt. Befehle stehen ohne das da, was geheim
+  sein könnte. Ohne Rechte von root ist oft nur ein Teil lesbar; dann steht das dabei.
 - **Datenschutz:** je Webseite, Anwendung, Container und Server Zuständige, Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
   Auftragsverarbeiter, betroffene Personen, Empfänger, Drittland und Schutzmaßnahmen, eingetragen von Menschen und auch für ganze Netze und Listen. Die Übersicht zeigt, was fehlt, mit Filtern,
   CSV und Druck, auf Wunsch über eine eigene Rolle ohne technische Einzelheiten. „Nicht bekannt“ zählt nie als „nein“.
