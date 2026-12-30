@@ -38,7 +38,7 @@ func separator(r *http.Request) rune {
 }
 
 func (s *Server) hostCounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := hostFilter(r)
+	f, err := s.hostFilter(r)
 	if err != nil {
 		return err
 	}

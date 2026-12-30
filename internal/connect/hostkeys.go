@@ -197,7 +197,7 @@ func (s *Service) Status(ctx context.Context, p *auth.Principal, host int64) (*S
 	if st.Keys == nil {
 		st.Keys = []HostKey{}
 	}
-	if rows, err = s.Pool.Query(ctx, `SELECT module, data, unread, checked_at, changed_at FROM host_results WHERE host_id=$1 ORDER BY module`, host); err != nil {
+	if rows, err = s.Pool.Query(ctx, `SELECT module, data, unread, checked_at, changed_at FROM host_results WHERE host_id=$1 AND (module <> 'backups' OR (SELECT backups FROM settings)) ORDER BY module`, host); err != nil {
 		return nil, err
 	}
 	st.Results, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Result])

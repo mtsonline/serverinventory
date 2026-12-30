@@ -1,10 +1,12 @@
 // Shared by the pages about backups: rights and states.
-import { h } from '../dom.js?v=0.25.0';
-import { t } from '../i18n.js?v=0.25.0';
-import { canSomewhere } from '../inventory/common.js?v=0.25.0';
+import { h } from '../dom.js?v=0.26.0';
+import { t } from '../i18n.js?v=0.26.0';
+import { state } from '../state.js?v=0.26.0';
+import { canSomewhere } from '../inventory/common.js?v=0.26.0';
 
 export const SEE_BACKUPS = 'backups.view', EDIT_BACKUPS = 'backups.edit';
-export const seesBackups = (who) => canSomewhere(SEE_BACKUPS, who);
+/** Only while an administrator has switched them on. */
+export const seesBackups = (who) => state.backups && canSomewhere(SEE_BACKUPS, who);
 
 /** The states of a backup, those that need somebody first. */
 export const BACKUP_STATES = ['failed', 'missing', 'none', 'late', 'gone', 'unread', 'new', 'ok', 'stated'];

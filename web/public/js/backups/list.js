@@ -1,15 +1,14 @@
 // The backups of the servers: how old the last one is, those that need somebody first.
-import { h, announce, uid } from '../dom.js?v=0.25.0';
-import { get, del } from '../api.js?v=0.25.0';
-import { t, fmtDate } from '../i18n.js?v=0.25.0';
-import { app } from '../state.js?v=0.25.0';
-import { table, rowButton, confirmDialog } from '../ui.js?v=0.25.0';
-import { canSomewhere } from '../inventory/common.js?v=0.25.0';
-import { bytes } from '../connect/common.js?v=0.25.0';
-import { createList } from '../lists/list.js?v=0.25.0';
-import { areaFields } from '../lists/common.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
-import { SEE_BACKUPS, BACKUP_STATES, BACKUP_KINDS, backupBadge } from './common.js?v=0.25.0';
+import { h, announce, uid } from '../dom.js?v=0.26.0';
+import { get, del } from '../api.js?v=0.26.0';
+import { t, fmtDate } from '../i18n.js?v=0.26.0';
+import { app } from '../state.js?v=0.26.0';
+import { table, rowButton, confirmDialog } from '../ui.js?v=0.26.0';
+import { bytes } from '../connect/common.js?v=0.26.0';
+import { createList } from '../lists/list.js?v=0.26.0';
+import { areaFields } from '../lists/common.js?v=0.26.0';
+import { num } from '../lists/shares.js?v=0.26.0';
+import { seesBackups, BACKUP_STATES, BACKUP_KINDS, backupBadge } from './common.js?v=0.26.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const small = (...x) => h('span', { class: 'block normal muted' }, ...x);
@@ -64,7 +63,7 @@ export async function backupsView(query) {
 
 /** The card on the page of server x, drawn again after a check; null without the right. */
 export async function backupsSection(x) {
-  if (!canSomewhere(SEE_BACKUPS) || x.deleted_at) return null;
+  if (!seesBackups() || x.deleted_at) return null;
   const load = () => get(`/hosts/${x.id}/backups`);
   let d = await load().catch(e => { if (e.status === 403 || e.status === 404) return null; throw e; });
   if (!d) return null;

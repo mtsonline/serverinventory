@@ -53,6 +53,9 @@ type Place struct {
 var columns = map[string]string{"hosts": "host_id", "lists": "list_id", "networks": "network_id"}
 
 func may(ctx context.Context, q db.Querier, p *auth.Principal, kind string, id int64, perm string) error {
+	if err := needed(ctx, q); err != nil {
+		return err
+	}
 	if kind == "" {
 		if !p.Has(perm) {
 			return apperr.Forbidden("err.forbidden")

@@ -69,11 +69,11 @@ func seeable(p *auth.Principal) string {
 	return `h.deleted_at IS NULL AND ` + inventory.HostsWith(p, inventory.PermView) + ` AND ` + inventory.HostsWith(p, PermView)
 }
 
-func somewhere(p *auth.Principal) error {
+func (s *Service) somewhere(ctx context.Context, p *auth.Principal) error {
 	if !p.HasSomewhere(PermView) {
 		return apperr.Forbidden("err.forbidden")
 	}
-	return nil
+	return needed(ctx, s.Pool)
 }
 
 // Filter of the backups.
@@ -133,7 +133,7 @@ const pageSize = 50
 
 // List returns the backups the person sees, those that need somebody first.
 func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page, error) {
-	if err := somewhere(p); err != nil {
+	if err := s.somewhere(ctx, p); err != nil {
 		return nil, err
 	}
 	where, a, err := f.where(p)
@@ -172,7 +172,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 
 // Shares counts the backups of a filter by a property.
 func (s *Service) Shares(ctx context.Context, p *auth.Principal, f Filter, by string) (*inventory.Shares, error) {
-	if err := somewhere(p); err != nil {
+	if err := s.somewhere(ctx, p); err != nil {
 		return nil, err
 	}
 	where, a, err := f.where(p)
@@ -234,7 +234,7 @@ const PermJobs = "doors.view"
 
 // Host returns the backups of a server.
 func (s *Service) Host(ctx context.Context, p *auth.Principal, id int64) (*OfHost, error) {
-	if err := somewhere(p); err != nil {
+	if err := s.somewhere(ctx, p); err != nil {
 		return nil, err
 	}
 	var jobs, checked bool
@@ -268,7 +268,7 @@ func (s *Service) Host(ctx context.Context, p *auth.Principal, id int64) (*OfHos
 
 // Forget removes a service that is gone: somebody has looked, and it is right that way.
 func (s *Service) Forget(ctx context.Context, p *auth.Principal, id int64) error {
-	if err := somewhere(p); err != nil {
+	if err := s.somewhere(ctx, p); err != nil {
 		return err
 	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {

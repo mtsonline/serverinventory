@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/audit"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/backups"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 )
@@ -361,8 +363,15 @@ func (s *Service) Settings(ctx context.Context, p *auth.Principal, kind string, 
 			return nil, err
 		}
 	}
+	on, err := backups.On(ctx, s.Pool)
+	if err != nil {
+		return nil, err
+	}
 	out := []Setting{}
 	for _, r := range Rules {
+		if !on && strings.HasPrefix(r.ID, "backup") { // nobody looks after them
+			continue
+		}
 		x := Setting{Rule: r, From: "default"}
 		if t, ok := global[r.ID]; ok {
 			x.Thresholds, x.From, x.Own = t, "global", kind == ""

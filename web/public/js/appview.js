@@ -1,8 +1,8 @@
 // Web or app view (per device).
-import { h, uid } from './dom.js?v=0.25.0';
-import { t } from './i18n.js?v=0.25.0';
-import { state } from './state.js?v=0.25.0';
-import { standalone } from './pwa.js?v=0.25.0';
+import { h, uid } from './dom.js?v=0.26.0';
+import { t } from './i18n.js?v=0.26.0';
+import { state } from './state.js?v=0.26.0';
+import { standalone } from './pwa.js?v=0.26.0';
 
 // The app view: a bar with the main areas at the bottom and, in forms, "Cancel" and "Save" at the top.
 // Per device: automatic (installed app or phone), always app, always web.

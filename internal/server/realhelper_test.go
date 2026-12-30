@@ -59,6 +59,7 @@ func (f *field) sudoRules(t *testing.T, name, account string) {
 			Sudo []string
 		}
 	}
+	f.a.must("PUT", "/backups/settings", map[string]any{"on": true}, nil, 200) // their commands, too
 	f.a.must("GET", "/modules", nil, &mods, 200)
 	lines := []string{"Defaults:" + account + ` secure_path="/usr/sbin:/usr/bin:/sbin:/bin"`}
 	for _, m := range mods {
