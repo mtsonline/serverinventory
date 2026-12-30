@@ -674,8 +674,8 @@ var traps = []trap{
 	{
 		ID: "notices.silent", About: "people are told about muted warnings",
 		File: "internal/notice/tell.go",
-		Old:  "AND NOT e.silent ",
-		New:  "",
+		Old:  "'resolved') AND NOT e.silent`",
+		New:  "'resolved')`",
 		Pkg:  srv, Tests: "^TestNotices$",
 	},
 	{
