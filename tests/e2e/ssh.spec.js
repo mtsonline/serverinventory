@@ -780,7 +780,7 @@ test('sources: add, confirm the Git server, suggestions, visit of a website', as
   // the website has it now, and nothing of the password came along
   await page.goto(`/#/sites/${shop}`);
   await expect(card(page, 'Zuständig')).toContainText('Sina Shop');
-  await expect(page.getByText('In Betrieb seit: März 2021')).toBeVisible();
+  await expect(page.locator('p.description').getByText('In Betrieb seit: März 2021')).toBeVisible();
   await expect(card(page, 'Vorschläge')).toContainText('Keine offenen Vorschläge.');
   expect(sql("SELECT count(*) FROM suggestion_places WHERE excerpt LIKE '%Kakadu%'") + sql("SELECT count(*) FROM audit_log a WHERE a::text LIKE '%Kakadu%'")).toBe('00');
 
