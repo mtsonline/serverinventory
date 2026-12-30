@@ -8,7 +8,8 @@ Vom Projektinhaber am 30. Dezember 2026 freigegeben, alle fünf Punkte in dieser
 | 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | gemergt (PR 23) |
 | 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | 0.23.0, Migration 0024 | gemergt (PR 24) |
 | 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | 0.24.0, Migration 0025 | gemergt (PR 25) |
-| 5. Warnungen an die Zuständigen, dazu Wartungsfenster | 0.25.0, Migration 0026 | fertig (PR 26) |
+| 5. Warnungen an die Zuständigen, dazu Wartungsfenster | 0.25.0, Migration 0026 | gemergt (PR 26) |
+| 4b. Sicherungen als Option, Vorgabe aus | 0.26.0, Migration 0027 | fertig (PR 27) |
 
 Nicht dabei: Bewertung verdächtiger Dateien durch das Sprachmodell (später).
 
@@ -66,6 +67,10 @@ Protokolle und Antworten fälschen.
   `backup_none` (Server ohne bekannte Sicherung; von sich aus aus, weil sonst am ersten Tag jeder Server warnt).
 - Grenzen, die auch in der App stehen: Ob sich eine Sicherung zurückspielen lässt, sagt die App nie. Zeitpläne, die nach Sicherung
   aussehen, sind nur ein Hinweis.
+
+- Seit 0.26.0 eine Option (Verwaltung, „Sicherungen“), Vorgabe aus: Dann gibt es dazu nichts im Menü, bei den Servern, in den Regeln und
+  bei den Warnungen, und auf den Servern läuft kein Befehl dafür (auch nicht in den Regeln für sudo). Ausschalten löscht nichts. Nach dem
+  Einschalten gilt nichts Altes als „aktuell“; fehlgeschlagene und verschwundene Dienste bleiben offen.
 
 ## 5. Warnungen an Zuständige und Wartungsfenster
 

@@ -46,8 +46,17 @@ func (c *Collector) byHelper(ctx context.Context, host int64) error {
 	return fail("unreachable", "helper")
 }
 
-func rests(m probe.Manifest, read map[string]time.Time) bool {
-	return m.Hours > 0 && time.Since(read[m.ID]) < time.Duration(m.Hours)*time.Hour
+// breaks says which modules do not read a host now: they have done so not
+// long ago, or they are about backups and those are switched off.
+func breaks(ctx context.Context, pool *pgxpool.Pool, host int64) (func(probe.Manifest) bool, error) {
+	read, err := rested(ctx, pool, host)
+	if err != nil {
+		return nil, err
+	}
+	on, err := backups.On(ctx, pool)
+	return func(m probe.Manifest) bool {
+		return m.Hours > 0 && time.Since(read[m.ID]) < time.Duration(m.Hours)*time.Hour || !on && backups.Reads(m.ID)
+	}, err
 }
 
 // Lease takes the check of a host for its helper. false: somebody else has it.
@@ -56,16 +65,19 @@ func Lease(ctx context.Context, pool *pgxpool.Pool, host int64) (bool, error) {
 	return tag.RowsAffected() == 1, err
 }
 
-// Resting are the modules that read not long ago and have a break.
+// Resting are the modules that have a break.
 func Resting(ctx context.Context, pool *pgxpool.Pool, host int64) ([]string, error) {
-	read, err := rested(ctx, pool, host)
+	rests, err := breaks(ctx, pool, host)
+	if err != nil {
+		return nil, err
+	}
 	list := []string{}
 	for _, m := range probe.Manifests() {
-		if rests(m, read) {
+		if rests(m) {
 			list = append(list, m.ID)
 		}
 	}
-	return list, err
+	return list, nil
 }
 
 func leased(ctx context.Context, pool *pgxpool.Pool, host int64) (*target, error) {

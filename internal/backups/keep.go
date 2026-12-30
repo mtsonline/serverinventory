@@ -13,10 +13,11 @@ import (
 const maxDue = 100 // places for one check
 
 // Due are the places of a host to look into with the check that starts now,
-// those that waited longest first: all when somebody asked for the check.
+// those that waited longest first: all when somebody asked for the check,
+// none while backups are switched off.
 func Due(ctx context.Context, q db.Querier, host int64) ([]probe.Backup, error) {
 	rows, err := q.Query(ctx, `SELECT b.kind, b.path, b.pattern, b.hours, b.bytes FROM host_backups b JOIN host_checks k ON k.host_id=b.host_id
-		WHERE b.host_id=$1 AND b.kind IN ('files', 'folders') AND (b.due_at <= now() OR k.asked_at IS NOT NULL)
+		WHERE b.host_id=$1 AND b.kind IN ('files', 'folders') AND (SELECT backups FROM settings) AND (b.due_at <= now() OR k.asked_at IS NOT NULL)
 		GROUP BY 1, 2, 3, 4, 5 ORDER BY min(b.tried_at) NULLS FIRST, b.path, b.pattern LIMIT $2`, host, maxDue)
 	if err != nil {
 		return nil, err
@@ -38,7 +39,7 @@ func Keep(ctx context.Context, pool *pgxpool.Pool, host int64, b probe.Backed) e
 			since=CASE WHEN $7 = 'late' AND n.at IS NOT NULL THEN n.at + make_interval(hours => b.hours) WHEN b.state = $7 THEN b.since ELSE now() END,
 			due_at=now() + interval '54 minutes' * CASE WHEN $7 = 'ok' THEN least(greatest(b.hours / 12, 1), 6) ELSE 1 END
 		FROM (SELECT CASE WHEN $9::bigint > 0 THEN to_timestamp($9::bigint) END AS at) n
-		WHERE b.host_id=$1 AND b.kind=$2 AND b.path=$3 AND b.pattern=$4 AND b.hours=$5 AND b.bytes=$6`,
+		WHERE b.host_id=$1 AND b.kind=$2 AND b.path=$3 AND b.pattern=$4 AND b.hours=$5 AND b.bytes=$6 AND (SELECT backups FROM settings)`,
 		host, b.Kind, b.Path, b.Pattern, b.Hours, b.Bytes, b.State, b.Reason, b.Time, b.Name, b.Size)
 	return err
 }
@@ -87,7 +88,7 @@ func Jobs(ctx context.Context, tx pgx.Tx, host int64, rows []probe.Row) error {
 	for _, j := range list {
 		units = append(units, j.Unit)
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM host_backups WHERE host_id=$1 AND kind='job' AND state='new' AND path <> ALL($2)`, host, units); err != nil { // it never ran
+	if _, err := tx.Exec(ctx, `DELETE FROM host_backups WHERE host_id=$1 AND kind='job' AND state='new' AND last_at IS NULL AND path <> ALL($2)`, host, units); err != nil { // it never ran
 		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE host_backups SET state='gone', reason='', since=now(), running=NULL, read_at=now(), tried_at=now() WHERE host_id=$1 AND kind='job' AND state <> 'gone' AND path <> ALL($2)`, host, units)

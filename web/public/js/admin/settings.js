@@ -1,9 +1,9 @@
 // Administration: small settings with one form each.
-import { h, field, announce } from '../dom.js?v=0.25.0';
-import { get, put } from '../api.js?v=0.25.0';
-import { t } from '../i18n.js?v=0.25.0';
-import { refreshMe } from '../state.js?v=0.25.0';
-import { page, errBox, formError } from '../ui.js?v=0.25.0';
+import { h, field, announce } from '../dom.js?v=0.26.0';
+import { get, put } from '../api.js?v=0.26.0';
+import { t } from '../i18n.js?v=0.26.0';
+import { refreshMe } from '../state.js?v=0.26.0';
+import { page, errBox, formError } from '../ui.js?v=0.26.0';
 
 /** A number of days. */
 const days = (v, min) => h('input', { type: 'number', min: String(min), max: '3650', step: '1', required: true, value: String(v), inputmode: 'numeric' });
@@ -72,4 +72,20 @@ export async function privacySettingsView() {
     } catch (e) { formError(err, e); }
   } }, h('p', { class: 'help' }, t('register.settings_help')), field(t('register.on'), on, { help: t('register.on_help') }),
   h('h2', {}, t('register.who')), h('p', { class: 'help' }, t('register.who_help')), parts.map(p => p.el), err, h('button', { class: 'btn primary', type: 'submit' }, t('save'))), link);
+}
+
+/** Whether the app looks after backups at all. */
+export async function backupSettingsView() {
+  const s = await get('/backups/settings'), err = errBox();
+  const on = h('input', { type: 'checkbox', checked: s.on });
+  const links = h('ul', { class: 'plain', hidden: !s.on }, h('li', {}, h('a', { href: '#/backup-places' }, t('backup.places_all'))), h('li', {}, h('a', { href: '#/modules' }, t('credential.sudo_link'))));
+  page(t('nav.backups'), h('form', { novalidate: true, onsubmit: async (ev) => {
+    ev.preventDefault();
+    try {
+      await put('/backups/settings', { on: on.checked });
+      await refreshMe(); // the menu has the page or not
+      links.hidden = !on.checked; formError(err, null); announce(t('saved'));
+    } catch (e) { formError(err, e); }
+  } }, h('p', { class: 'help' }, t('backup.settings_help')), field(t('backup.use'), on, { help: t('backup.use_help') }),
+  h('p', {}, t('backup.how')), err, h('button', { class: 'btn primary', type: 'submit' }, t('save'))), links);
 }
