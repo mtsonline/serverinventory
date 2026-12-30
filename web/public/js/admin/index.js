@@ -28,7 +28,7 @@ const PAGES = [
   { id: 'push', title: 'push.admin_title', view: pushView, perm: 'core.admin' },
   { id: 'retention', title: 'retention.title', view: retentionView, perm: 'core.admin' },
   { id: 'privacy', title: 'nav.privacy', view: privacySettingsView, perm: 'core.admin' },
-  { id: 'backups', title: 'nav.backups', view: backupSettingsView, perm: 'core.admin' },
+  { id: 'backups', title: 'backup.settings_title', view: backupSettingsView, perm: 'core.admin' },
   { id: 'audit', title: 'audit.title', view: auditView, perm: 'core.audit.read' },
 ];
 

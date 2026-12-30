@@ -79,7 +79,7 @@ export async function backupSettingsView() {
   const s = await get('/backups/settings'), err = errBox();
   const on = h('input', { type: 'checkbox', checked: s.on });
   const links = h('ul', { class: 'plain', hidden: !s.on }, h('li', {}, h('a', { href: '#/backup-places' }, t('backup.places_all'))), h('li', {}, h('a', { href: '#/modules' }, t('credential.sudo_link'))));
-  page(t('nav.backups'), h('form', { novalidate: true, onsubmit: async (ev) => {
+  page(t('backup.settings_title'), h('form', { novalidate: true, onsubmit: async (ev) => {
     ev.preventDefault();
     try {
       await put('/backups/settings', { on: on.checked });

@@ -68,7 +68,7 @@ Protokolle und Antworten fälschen.
 - Grenzen, die auch in der App stehen: Ob sich eine Sicherung zurückspielen lässt, sagt die App nie. Zeitpläne, die nach Sicherung
   aussehen, sind nur ein Hinweis.
 
-- Seit 0.26.0 eine Option (Verwaltung, „Sicherungen“), Vorgabe aus: Dann gibt es dazu nichts im Menü, bei den Servern, in den Regeln und
+- Seit 0.26.0 eine Option (Verwaltung, „Prüfung von Sicherungen“), Vorgabe aus: Dann gibt es dazu nichts im Menü, bei den Servern, in den Regeln und
   bei den Warnungen, und auf den Servern läuft kein Befehl dafür (auch nicht in den Regeln für sudo). Ausschalten löscht nichts. Nach dem
   Einschalten gilt nichts Altes als „aktuell“; fehlgeschlagene und verschwundene Dienste bleiben offen.
 

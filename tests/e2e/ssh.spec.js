@@ -756,10 +756,10 @@ test('backups: where they are, how old they are, a service that fails', async ({
   };
   await nothing();
   await page.goto('/#/hosts?backup=bad'); // an old bookmark
-  await expect(page.getByRole('alert').filter({ hasText: 'Prüfung von Sicherungen ist ausgeschaltet' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Sicherungen werden nicht geprüft' })).toBeVisible();
   const use = page.getByLabel('Sicherungen prüfen und davor warnen, wenn sie fehlen');
-  await page.goto('/#/admin/backups');
-  await h1(page, 'Sicherungen');
+  await menu(page, 'Prüfung von Sicherungen');
+  await h1(page, 'Prüfung von Sicherungen');
   await expect(use).not.toBeChecked();
   await expect(page.getByRole('link', { name: 'Orte für alle Server festlegen' })).toBeHidden();
   await use.check();
