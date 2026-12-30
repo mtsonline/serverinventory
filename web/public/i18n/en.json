@@ -989,7 +989,6 @@
  "flaw.off": "Not compared: loading the lists is switched off.",
  "flaw.offered": "Update is available",
  "flaw.others": "Affected servers",
- "flaw.others_label": "All servers with {name}",
  "flaw.paid": "only with Ubuntu Pro",
  "flaw.show": "Show the flaws",
  "flaw.unsupported": "Not compared: there is no list for this operating system here. Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux and openSUSE are compared.",

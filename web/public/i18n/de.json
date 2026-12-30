@@ -989,7 +989,6 @@
  "flaw.off": "Nicht verglichen: Das Laden der Listen ist abgeschaltet.",
  "flaw.offered": "Update steht bereit",
  "flaw.others": "Betroffene Server",
- "flaw.others_label": "Alle Server mit {name}",
  "flaw.paid": "nur mit Ubuntu Pro",
  "flaw.show": "Lücken ansehen",
  "flaw.unsupported": "Nicht verglichen: Für dieses Betriebssystem gibt es hier keine Liste. Verglichen werden Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux und openSUSE.",

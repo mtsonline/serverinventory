@@ -22,7 +22,7 @@ export async function flawsSection(host) {
   if (x.state === 'unread') return null;
   const id = uid('flaws');
   const rows = x.flaws.map(f => h('tr', {}, h('th', { scope: 'row' }, flawName(f.flaw), f.advisory ? h('span', { class: 'muted block' }, f.advisory) : null,
-    h('a', { class: 'block', href: listHref('hosts', { flaw: f.flaw }), 'aria-label': t('flaw.others_label', { name: f.flaw }) }, t('flaw.others'))), h('td', {}, f.packages), h('td', {}, h('code', {}, f.version)), h('td', {}, fixed(f))));
+    h('a', { class: 'block', href: listHref('hosts', { flaw: f.flaw }) }, t('flaw.others'), h('span', { class: 'sr-only' }, ` ${f.flaw}`))), h('td', {}, f.packages), h('td', {}, h('code', {}, f.version)), h('td', {}, fixed(f))));
   return h('section', { class: 'card' }, h('h2', { id }, t('container.flaw_list')),
     x.state !== 'compared' ? h('p', { class: 'muted' }, t(`flaw.${x.state}`)) : [
       h('p', {}, badge(x.fixed ? 'flaws' : 'ok', x.fixed ? t('container.flaws_n', { n: num(x.fixed) }) : t('container.flaws_none')), x.open ? ` ${t('container.flaws_open', { n: num(x.open) })}` : null,
