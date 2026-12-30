@@ -57,20 +57,20 @@ func TestAccessKeys(t *testing.T) {
 func TestAccessNothing(t *testing.T) {
 	out := map[string]string{"passwd": accessPasswd}
 	why := func(set map[string]string) Env {
-		w := map[string]string{"passwd": "", "key_files": "missing", "sshd": "missing", "cron": "missing", "crontabs": "denied", "crontabs_root": "missing", "scripts": "missing", "timers": "missing"}
+		w := map[string]string{"passwd": "", "key_files": "missing", "keys": "", "sshd": "missing", "cron": "missing", "crontabs": "denied", "crontabs_root": "missing", "scripts": "missing", "timers": "missing"}
 		for k, r := range set {
 			w[k] = r
 		}
 		return Env{Why: w}
 	}
-	if v := parseAccess(out, why(nil)); v["key_count"] != int64(0) || v["job_count"] != int64(0) {
+	if v := parseAccess(out, why(nil)); v["key_count"] != int64(0) || v["job_count"] != int64(0) || v["whole"] != "key job" {
 		t.Errorf("nothing there: %v", v)
 	}
-	if v := parseAccess(out, why(map[string]string{"key_files": "denied", "key_files_root": "needs_root", "crontabs_root": "needs_root"})); v["keys"] != nil || v["jobs"] != nil {
+	if v := parseAccess(out, why(map[string]string{"key_files": "denied", "key_files_root": "needs_root", "crontabs_root": "needs_root"})); v["keys"] != nil || v["jobs"] != nil || v["whole"] != nil {
 		t.Errorf("not readable: %v", v)
 	}
 	out["key_files"] = "/home/anna/.ssh/authorized_keys\n"
-	if v := parseAccess(out, why(map[string]string{"key_files": "", "keys": "missing"})); v["keys"] != nil {
+	if v := parseAccess(out, why(map[string]string{"key_files": "", "keys": "missing"})); v["keys"] != nil || v["whole"] != "job" {
 		t.Errorf("there is a file, but no program to read it: %v", v)
 	}
 }

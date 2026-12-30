@@ -260,6 +260,8 @@ func Debian(name string) map[string]Answer {
 		`grep -E '^(Package: |Status: |Version: |Source: |Maintainer: |$)' /var/lib/dpkg/status`: {Out: "Package: openssl\nStatus: install ok installed\nVersion: 3.5.1-1\n\nPackage: libssl3t64\nStatus: install ok installed\nSource: openssl\nVersion: 3.5.1-1\n\n" +
 			"Package: nginx\nStatus: install ok installed\nVersion: 1.26.3-3+deb13u1\n\nPackage: redis-server\nStatus: deinstall ok config-files\nSource: redis\nVersion: 5:8.0.2-3\n"},
 		"systemctl list-units --state=failed --no-legend --plain --no-pager": {Out: "certbot.service loaded failed failed Certbot\n"},
+		"cat /etc/passwd":    {Out: "root:x:0:0:root:/root:/bin/bash\nanna:x:1000:1000:Anna:/home/anna:/bin/bash\n"},
+		"cat /etc/group":     {Out: "root:x:0:\nsudo:x:27:anna\n"},
 		"ls -1 /lib/modules": {Out: "6.12.43+deb13-amd64\n6.12.48+deb13-amd64\n"},
 	}
 }

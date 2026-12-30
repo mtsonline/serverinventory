@@ -22,6 +22,7 @@ import (
 	_ "github.com/mtsonline/serverinventory/internal/core"
 	"github.com/mtsonline/serverinventory/internal/db"
 	"github.com/mtsonline/serverinventory/internal/directory"
+	"github.com/mtsonline/serverinventory/internal/doors"
 	"github.com/mtsonline/serverinventory/internal/folders"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/layout"
@@ -230,6 +231,7 @@ func serve(ctx context.Context) error {
 	}()
 	helpers := &remote.Service{Pool: a.manage.Pool}
 	traces := &folders.Service{Pool: a.manage.Pool}
+	entries := &doors.Service{Pool: a.manage.Pool}
 	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
@@ -249,6 +251,9 @@ func serve(ctx context.Context) error {
 			if err := traces.Purge(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge traces", "err", err)
 			}
+			if err := entries.Purge(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("purge accounts, keys and jobs", "err", err)
+			}
 			if err := a.inv.PurgeContacts(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge contacts", "err", err)
 			}
@@ -261,7 +266,7 @@ func serve(ctx context.Context) error {
 	}()
 	protection := &privacy.Service{Pool: a.manage.Pool}
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Privacy: protection, Sources: &sources.Service{Pool: a.manage.Pool, Inventory: a.inv, Privacy: protection}, Versions: online, Notice: notices, Layout: layouts}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Doors: entries, Privacy: protection, Sources: &sources.Service{Pool: a.manage.Pool, Inventory: a.inv, Privacy: protection}, Versions: online, Notice: notices, Layout: layouts}
 	handler := s.Handler() // it also tells the reports how to read the lists
 	go layouts.Run(ctx)
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second,

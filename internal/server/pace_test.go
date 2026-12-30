@@ -54,6 +54,9 @@ func TestPace(t *testing.T) {
 		`INSERT INTO host_flaws (host_id, flaw, source, packages, version, fixed, paid, advisory) SELECT h.id, 'CVE-2099-' || lpad((h.id % 40 * 10 + n)::text, 4, '0'), 'quelle-' || n, ARRAY['paket-' || n], '1', CASE WHEN n % 2 = 0 THEN '2' ELSE '' END, false, '' FROM hosts h, generate_series(1, 80) n`,
 		`INSERT INTO wordpress_installs (host_id, directory, extensions, hash, compared_at) SELECT id, '/srv/1', '[]', 'x', CASE WHEN id % 9 > 0 THEN now() END FROM hosts`,
 		`INSERT INTO wordpress_flaws (host_id, directory, kind, slug, flaw, name, version, fixed, upto) SELECT h.id, '/srv/1', 'plugin', 'p' || n, 'CVE-2099-' || lpad((h.id % 500 + n)::text, 4, '0'), 'P', '1', '2', '' FROM hosts h, generate_series(1, 5) n WHERE h.id % 3 = 0`,
+		`INSERT INTO host_doors (host_id, kind, ident, account, name, what, file, origin, accepted_at, gone_at) SELECT h.id, k, k || n, 'konto' || n, 'name ' || n || ' ' || h.id % 100, 'SHA256:' || h.id % 1000 || n, '/etc/x', 'new', CASE WHEN h.id % 50 > 0 THEN now() END, CASE WHEN n = 5 THEN now() END
+			FROM hosts h, unnest('{admin,key,job}'::text[]) k, generate_series(1, 5) n`,
+		`INSERT INTO door_reads (host_id, kind, whole) SELECT h.id, k, true FROM hosts h, unnest('{admin,key,job}'::text[]) k`,
 		`INSERT INTO images (name, digest) SELECT 'firma/dienst' || n || ':1', 'sha256:' || n FROM generate_series(1, 300) n`,
 		`INSERT INTO containers (host_id, engine, name, number, state, health, image, image_digests, project, restart_marks, risks, os_name, os_id, os_version, product, packages, compared_at)
 			SELECT h.id, 'docker', 'dienst-' || n, h.id || '-' || n, (ARRAY['running','running','exited','restarting'])[(h.id + n) % 4 + 1], CASE WHEN n = 1 THEN 'unhealthy' ELSE '' END, 'firma/dienst' || h.id % 300 + 1 || ':1',
@@ -83,7 +86,7 @@ func TestPace(t *testing.T) {
 	net := e.count(`SELECT id::int FROM networks WHERE name='Netz 3'`)
 	list := e.count(`SELECT id::int FROM host_lists WHERE name='Liste 7'`)
 	contact := e.count(`SELECT min(id)::int FROM contacts`)
-	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view", "folders.view", "privacy.view"}
+	perms := []string{"inventory.view", "connect.scan", "connect.trust", "connect.view", "warnings.view", "folders.view", "doors.view", "privacy.view"}
 	b := e.member(a, "bea@example.com", fmt.Sprintf("/networks/%d", net), perms...)
 	// her area, and some from a time when she had more rights
 	e.exec(`INSERT INTO notices (user_id, event_id, level, app, push, mail) SELECT u.id, e.id, e.level, true, false, 'off' FROM warning_events e JOIN warnings w ON w.id=e.warning_id JOIN hosts h ON h.id=w.host_id, users u
@@ -104,6 +107,7 @@ func TestPace(t *testing.T) {
 		"/warnings/counts?by=rule", "/warnings/counts?by=level", "/warnings/counts?by=network", "/warnings/history", "/warnings/history?days=366", "/updates", "/updates?kind=security&sort=-name", "/updates?q=paket-1", fmt.Sprintf("/updates?network=%d", net),
 		"/folders", "/folders?state=changed", "/folders?state=ok&page=200", "/folders?q=server77", "/folders?path=/etc&sort=-read", "/folders?level=3&sort=host", "/folders/counts?by=state", "/folders/counts?by=path", "/folders/counts?by=network", "/folders/counts?by=list",
 		fmt.Sprintf("/folders?network=%d", net), fmt.Sprintf("/folders?list=%d", list), fmt.Sprintf("/folders?host=%d", host), fmt.Sprintf("/hosts/%d/watches", host), fmt.Sprintf("/folders/%d/changes", e.count(`SELECT max(id)::int FROM host_folders WHERE host_id=$1`, host)),
+		"/doors", "/doors?state=open", "/doors?q=sha256:77", "/doors?state=known&sort=-since&page=200", "/doors?kind=key&sort=name", "/doors/counts?by=kind", "/doors/counts?by=account", "/doors/counts?by=network", fmt.Sprintf("/doors?network=%d", net), fmt.Sprintf("/doors?host=%d", host), fmt.Sprintf("/hosts/%d/doors", host),
 		"/privacy", "/privacy?missing=any&sort=-missing", "/privacy?q=kunde77&page=2", "/privacy?kind=hosts&personal=yes", "/privacy?kind=apps&missing=none", "/privacy/counts?by=missing", "/privacy/counts?by=network&kind=hosts", "/privacy/areas", "/privacy/register", "/privacy?subjects=customers", "/privacy/counts?by=transfer", "/suggestions", "/suggestions?what=contact&page=80", "/suggestions?q=person+7", "/suggestions?state=dismissed", "/suggestions?source=1", fmt.Sprintf("/suggestions?network=%d", net), fmt.Sprintf("/suggestions?list=%d", list), fmt.Sprintf("/suggestions?host=%d&limit=5", host), fmt.Sprintf("/privacy/hosts/%d", host),
 		"/changes", "/changes?days=7", "/calendar?days=90", "/changes?q=server77", "/changes?module=system&field=kernel", "/changes?module=gibtesnicht", "/calendar?from=" + time.Now().Format(time.DateOnly) + "&to=" + time.Now().AddDate(1, 0, 0).Format(time.DateOnly), "/search?q=server77", "/search?q=kunde", "/search?q=gibtesnicht", "/search?q=er",
 		fmt.Sprintf("/sites?network=%d", net), fmt.Sprintf("/apps?list=%d", list), fmt.Sprintf("/sites?host=%d", host),

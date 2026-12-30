@@ -1,0 +1,10 @@
+{
+  "id": "doors",
+  "name": { "de": "Admin-Konten, SSH-Keys und Zeitpläne", "en": "Administrator accounts, SSH keys and scheduled jobs" },
+  "version": "0.1.0",
+  "kinds": ["inventory"],
+  "permissions": [
+    { "key": "doors.view", "scoped": true, "label": { "de": "Admin-Konten, SSH-Keys und Zeitpläne der Server ansehen", "en": "See administrator accounts, SSH keys and scheduled jobs of the servers" } },
+    { "key": "doors.accept", "scoped": true, "label": { "de": "Neue Admin-Konten, SSH-Keys und Zeitpläne als bekannt bestätigen", "en": "Confirm new administrator accounts, SSH keys and scheduled jobs as known" } }
+  ]
+}

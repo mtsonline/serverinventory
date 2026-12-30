@@ -40,6 +40,8 @@ func found(ctx context.Context, tx pgx.Tx, host int64, module string, v probe.Va
 		missing(b, host, v, unread, text)
 	case "packages":
 		return foundPackages(ctx, tx, host, v)
+	case "access":
+		return foundDoors(ctx, tx, host, v, text)
 	}
 	app := func(name, place, version, source, account string, running *bool) {
 		b.Queue(`INSERT INTO apps (host_id, name, place, version, source, account, running, product) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)

@@ -235,6 +235,18 @@
    }
   },
   {
+   "id": "whole",
+   "type": "text",
+   "quiet": true,
+   "from": [
+    "uname"
+   ],
+   "label": {
+    "de": "Vollständig gelesen",
+    "en": "Read completely"
+   }
+  },
+  {
    "id": "admins",
    "type": "table",
    "quiet": true,

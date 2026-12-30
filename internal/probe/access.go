@@ -126,25 +126,65 @@ func keyFiles(out map[string]string) []keyFile {
 // equal to root: who may use them can start a container or a machine with all files of the server.
 var mightyGroups = []string{"docker", "lxd", "incus", "incus-admin", "libvirt", "disk"}
 
-// whole: the server has answered, and what it did not name is not there.
-func (e Env) whole(id string) bool {
-	why, ran := e.Why[id+"_root"]
-	if !ran {
-		why, ran = e.Why[id]
+// whole: the server has answered all of these, and what it did not name is not there.
+func (e Env) whole(ids ...string) bool {
+	good := func(id string) bool {
+		why, ran := e.Why[id]
+		return ran && (why == "" || why == "missing")
 	}
-	return ran && (why == "" || why == "missing")
+	for _, id := range ids { // what is not there for everybody is not there for root either
+		if !good(id) && !good(id+"_root") {
+			return false
+		}
+	}
+	return true
+}
+
+// allKeys: every file with keys was read. ssh-keygen may be missing, and names
+// with unusual characters are never put into a command.
+func allKeys(out map[string]string, env Env) bool {
+	if !env.whole("sshd", "key_files", "keys") {
+		return false
+	}
+	for _, h := range accessLists["homes"](out, env) {
+		if !goodValue(h) {
+			return false
+		}
+	}
+	got := map[string]bool{}
+	for _, id := range []string{"keys", "keys_root"} {
+		for f, s := range blocks(out[id]) {
+			got[f] = got[f] || strings.TrimSpace(s) != ""
+		}
+	}
+	have := map[string]bool{}
+	for _, id := range []string{"key_files", "key_files_root"} {
+		for l := range strings.Lines(out[id]) {
+			have[strings.TrimSpace(l)] = true
+		}
+	}
+	for _, f := range keyFiles(out) {
+		if !goodValue(f.file) || have[f.file] && !got[f.file] {
+			return false
+		}
+	}
+	return true
 }
 
 func parseAccess(out map[string]string, env Env) Values {
-	v := Values{}
+	v, whole := Values{}, []string{}
 	if _, ok := out["passwd"]; ok {
 		rows := admins(out, env.whole("sudoers"))
 		v["admins"], v["admin_count"] = rows, int64(len(rows))
-		_, one := out["keys"]
-		_, two := out["keys_root"]
-		if one || two || env.whole("key_files") && len(accessLists["key_files"](out, env)) == 0 {
-			rows := keys(out)
+		if env.whole("passwd", "group", "sudoers", "doas") {
+			whole = append(whole, "admin")
+		}
+		all := allKeys(out, env)
+		if rows := keys(out); all || len(rows) > 0 {
 			v["keys"], v["key_count"] = rows, int64(len(rows))
+		}
+		if all {
+			whole = append(whole, "key")
 		}
 	}
 	for l := range strings.Lines(strings.ReplaceAll(whichever(out, "sshd"), "\t", " ")) {
@@ -152,19 +192,19 @@ func parseAccess(out map[string]string, env Env) Values {
 			v["key_command"] = w[0]
 		}
 	}
-	some, all := false, true
-	for _, id := range []string{"cron", "crontabs", "scripts", "timers"} {
-		_, one := out[id]
-		_, two := out[id+"_root"]
-		some, all = some || one || two, all && env.whole(id)
-	}
-	if some || all {
-		rows := jobs(out)
+	all := env.whole("cron", "crontabs", "scripts", "timers")
+	if rows := jobs(out); all || len(rows) > 0 {
 		packages := owners(out)
 		for _, r := range rows {
 			r["package"] = packages[r["file"].(string)]
 		}
 		v["jobs"], v["job_count"] = rows, int64(len(rows))
+	}
+	if all {
+		whole = append(whole, "job")
+	}
+	if len(whole) > 0 {
+		v["whole"] = strings.Join(whole, " ")
 	}
 	return v
 }

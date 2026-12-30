@@ -1,19 +1,20 @@
 // Saved views and what holds for how a person sees the app: finding, naming and saving a view.
-import { h, field, announce, dialog } from '../dom.js?v=0.22.0';
-import { get, post, put } from '../api.js?v=0.22.0';
-import { t } from '../i18n.js?v=0.22.0';
-import { state, goto, refreshMe } from '../state.js?v=0.22.0';
-import { errBox, formError } from '../ui.js?v=0.22.0';
-import { VIEW, canSomewhere } from '../inventory/common.js?v=0.22.0';
-import { seesWarnings } from '../warn/common.js?v=0.22.0';
-import { seesPrivacy } from '../privacy/common.js?v=0.22.0';
-import { seesFolders } from '../folders/common.js?v=0.22.0';
-import { listHref } from '../lists/list.js?v=0.22.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.23.0';
+import { get, post, put } from '../api.js?v=0.23.0';
+import { t } from '../i18n.js?v=0.23.0';
+import { state, goto, refreshMe } from '../state.js?v=0.23.0';
+import { errBox, formError } from '../ui.js?v=0.23.0';
+import { VIEW, canSomewhere } from '../inventory/common.js?v=0.23.0';
+import { seesWarnings } from '../warn/common.js?v=0.23.0';
+import { seesPrivacy } from '../privacy/common.js?v=0.23.0';
+import { seesFolders } from '../folders/common.js?v=0.23.0';
+import { seesDoors } from '../doors/common.js?v=0.23.0';
+import { listHref } from '../lists/list.js?v=0.23.0';
 
 /** The lists a view can be of. */
-export const KINDS = ['hosts', 'sites', 'apps', 'containers', 'warnings', 'updates', 'changes', 'calendar', 'folders', 'privacy', 'history'];
+export const KINDS = ['hosts', 'sites', 'apps', 'containers', 'warnings', 'updates', 'changes', 'calendar', 'folders', 'doors', 'privacy', 'history'];
 /** Somebody has the right for this list; who: somebody else. */
-export const seesKind = (kind, who) => (['warnings', 'history'].includes(kind) ? seesWarnings(who) : kind === 'privacy' ? seesPrivacy(who) : canSomewhere(VIEW, who) && (kind !== 'folders' || seesFolders(who)));
+export const seesKind = (kind, who) => (['warnings', 'history'].includes(kind) ? seesWarnings(who) : kind === 'privacy' ? seesPrivacy(who) : canSomewhere(VIEW, who) && (kind !== 'folders' || seesFolders(who)) && (kind !== 'doors' || seesDoors(who)));
 
 /** What refers to a view: the short name of one that comes with the app, or the number of a saved one. */
 export const refOf = (v) => v.key || String(v.id);

@@ -356,6 +356,20 @@ func (s *Server) rows(ctx context.Context, p *auth.Principal, kind string, q url
 			}
 			put(x.Path, labelled("nav.host", x.Host.Name), l.T("folder.state_"+x.State), some("folder.new", x.Added), some("folder.changed", x.Changed), some("folder.gone", x.Gone), labelled("folder.since", at(x.Since)))
 		}
+	case "doors":
+		f, err := doorFilter(r)
+		if err != nil {
+			return nil, err
+		}
+		f.Limit = limit
+		d, err := s.Doors.List(ctx, p, f)
+		if err != nil {
+			return nil, err
+		}
+		o.Total = d.Total
+		for _, x := range d.Doors {
+			put(l.T("door.kind_"+x.Kind)+": "+x.Label(), labelled("nav.host", x.Host.Name), labelled("door.account", x.Account), l.T("door.state_"+x.State), labelled("door.since", at(&x.First)))
+		}
 	case "privacy":
 		f, err := privacyFilter(r)
 		if err != nil {

@@ -76,6 +76,13 @@ func (s speaker) describe(w *About) string {
 			return s.T("warn.text_support_ended", "name", what)
 		}
 		return s.T("warn.text_"+w.Rule+over, "name", what, "date", s.Day(time.Unix(int64(until), 0)), "time", s.days(w.Value))
+	case "admins", "keys", "jobs":
+		names := []string{}
+		list, _ := w.Detail["names"].([]any)
+		for _, n := range list {
+			names = append(names, clean(n))
+		}
+		return s.T("warn.text_"+w.Rule, "n", s.Num(number("count"), 0), "names", strings.Join(names, ", "))
 	case "wordpress", "wordpress_files":
 		files := []string{}
 		list, _ := w.Detail["files"].([]any)

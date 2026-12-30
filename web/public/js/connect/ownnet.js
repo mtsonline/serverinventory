@@ -1,9 +1,9 @@
 // The own network: the list of names, addresses and networks the collector stays in. Only for admins.
-import { h, field, announce, dialog } from '../dom.js?v=0.22.0';
-import { get, post, put } from '../api.js?v=0.22.0';
-import { t } from '../i18n.js?v=0.22.0';
-import { app } from '../state.js?v=0.22.0';
-import { errBox, formError } from '../ui.js?v=0.22.0';
+import { h, field, announce, dialog } from '../dom.js?v=0.23.0';
+import { get, post, put } from '../api.js?v=0.23.0';
+import { t } from '../i18n.js?v=0.23.0';
+import { app } from '../state.js?v=0.23.0';
+import { errBox, formError } from '../ui.js?v=0.23.0';
 
 /** What a list leaves out: servers and networks. leave: called before a link opens another page. */
 const left = (o, leave) => [

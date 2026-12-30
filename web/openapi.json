@@ -5239,6 +5239,9 @@
         "container_stopped",
         "wordpress_files",
         "wordpress_flaws",
+        "admins",
+        "keys",
+        "jobs",
         "folders"
        ]
       },
@@ -5392,6 +5395,9 @@
         "container_stopped",
         "wordpress_files",
         "wordpress_flaws",
+        "admins",
+        "keys",
+        "jobs",
         "folders"
        ]
       },
@@ -5570,6 +5576,9 @@
         "container_stopped",
         "wordpress_files",
         "wordpress_flaws",
+        "admins",
+        "keys",
+        "jobs",
         "folders"
        ]
       },
@@ -5827,6 +5836,99 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HostFlaws"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/doors": {
+   "get": {
+    "operationId": "hostDoors",
+    "summary": "What of it nobody has confirmed yet on a server, at most 50, and how many there are (doors.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "reads": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "kind": {
+              "enum": [
+               "admin",
+               "key",
+               "job"
+              ]
+             },
+             "read_at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "whole": {
+              "type": "boolean",
+              "description": "everything could be read"
+             },
+             "total": {
+              "type": "integer"
+             },
+             "open": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "kind",
+             "read_at",
+             "whole",
+             "total",
+             "open"
+            ]
+           }
+          },
+          "open": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Door"
+           }
+          },
+          "can_accept": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "reads",
+          "open",
+          "can_accept"
+         ]
         }
        }
       }
@@ -14223,6 +14325,428 @@
     }
    }
   },
+  "/doors": {
+   "get": {
+    "operationId": "doors",
+    "summary": "Administrator accounts, SSH keys and scheduled jobs of the servers, the new ones first (doors.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in account, name, fingerprint, file, server name or address"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "admin",
+        "key",
+        "job"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "known",
+        "gone"
+       ]
+      },
+      "description": "default: all that are there"
+     },
+     {
+      "name": "account",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this account"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "state",
+        "account",
+        "host",
+        "since",
+        "name",
+        "kind",
+        "-state",
+        "-account",
+        "-host",
+        "-since",
+        "-name",
+        "-kind"
+       ]
+      },
+      "description": "default state: the new ones first"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "enum": [
+        25,
+        50,
+        100,
+        250
+       ]
+      },
+      "description": "default 50"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "doors": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Door"
+           }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "page": {
+           "type": "integer"
+          },
+          "limit": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "doors",
+          "total",
+          "page",
+          "limit"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/doors/counts": {
+   "get": {
+    "operationId": "doorCounts",
+    "summary": "How many entries of a filter have which value (doors.view)",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "kind",
+        "state",
+        "account",
+        "network",
+        "list"
+       ]
+      },
+      "description": "",
+      "required": true
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in account, name, fingerprint, file, server name or address"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "admin",
+        "key",
+        "job"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "known",
+        "gone"
+       ]
+      },
+      "description": "default: all that are there"
+     },
+     {
+      "name": "account",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this account"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "as",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "admins only: as this person would get it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shares"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/doors/export.csv": {
+   "get": {
+    "operationId": "doorExport",
+    "summary": "The entries of a filter as CSV, at most 100,000 (doors.view)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "words in account, name, fingerprint, file, server name or address"
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "admin",
+        "key",
+        "job"
+       ]
+      },
+      "description": ""
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "known",
+        "gone"
+       ]
+      },
+      "description": "default: all that are there"
+     },
+     {
+      "name": "account",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "exactly this account"
+     },
+     {
+      "name": "host",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "only this server"
+     },
+     {
+      "name": "network",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers in this network"
+     },
+     {
+      "name": "list",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "servers on this list"
+     },
+     {
+      "name": "sep",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "comma",
+        "semicolon"
+       ]
+      },
+      "description": "separator, default comma"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/doors/look": {
+   "post": {
+    "operationId": "lookDoors",
+    "summary": "Say that entries belong there, have been removed, or are open again (doors.accept)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids",
+         "seq",
+         "as"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "minItems": 1,
+          "maxItems": 500
+         },
+         "seq": {
+          "type": "integer",
+          "description": "the highest seq of them as the person has seen it; 409 if something has changed since"
+         },
+         "as": {
+          "enum": [
+           "fine",
+           "removed",
+           "open"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/sites/{id}/suspects": {
    "get": {
     "operationId": "suspects",
@@ -17468,6 +17992,9 @@
        "container_stopped",
        "wordpress_files",
        "wordpress_flaws",
+       "admins",
+       "keys",
+       "jobs",
        "folders"
       ]
      },
@@ -17594,6 +18121,9 @@
        "container_stopped",
        "wordpress_files",
        "wordpress_flaws",
+       "admins",
+       "keys",
+       "jobs",
        "folders"
       ]
      },
@@ -17848,6 +18378,9 @@
          "container_stopped",
          "wordpress_files",
          "wordpress_flaws",
+         "admins",
+         "keys",
+         "jobs",
          "folders"
         ]
        },
@@ -19915,6 +20448,7 @@
        "changes",
        "calendar",
        "folders",
+       "doors",
        "privacy",
        "history"
       ]
@@ -19965,6 +20499,7 @@
        "changes",
        "calendar",
        "folders",
+       "doors",
        "privacy",
        "history"
       ]
@@ -20000,6 +20535,7 @@
        "changes",
        "calendar",
        "folders",
+       "doors",
        "privacy",
        "history"
       ]
@@ -22674,6 +23210,121 @@
      "open",
      "flaws",
      "more"
+    ]
+   },
+   "Door": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "host": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "kind": {
+      "enum": [
+       "admin",
+       "key",
+       "job"
+      ]
+     },
+     "account": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string",
+      "description": "comment of the key; command of the job without what may be secret"
+     },
+     "what": {
+      "type": "string",
+      "description": "fingerprint of the key; when the job runs"
+     },
+     "type": {
+      "type": "string",
+      "description": "of the key"
+     },
+     "reasons": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "why the account has the rights of an administrator: uid0, sudo, sudo_some, group:<name>, sudo:<group>, sudo_some:<group>"
+     },
+     "file": {
+      "type": "string"
+     },
+     "package": {
+      "type": "string",
+      "description": "the file comes from it"
+     },
+     "state": {
+      "enum": [
+       "open",
+       "known",
+       "gone"
+      ],
+      "description": "open = nobody has confirmed it yet"
+     },
+     "origin": {
+      "enum": [
+       "first",
+       "package",
+       "own",
+       "new"
+      ],
+      "description": "first = was there when it was read for the first time; package = came with a package; own = key of this app"
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "seq": {
+      "type": "integer"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "accepted_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "accepted_by": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "can_accept": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "host",
+     "kind",
+     "account",
+     "name",
+     "what",
+     "type",
+     "reasons",
+     "file",
+     "package",
+     "state",
+     "origin",
+     "first_seen",
+     "seq",
+     "gone_at",
+     "accepted_at",
+     "accepted_by",
+     "note",
+     "can_accept"
     ]
    }
   },

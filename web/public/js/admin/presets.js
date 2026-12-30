@@ -1,13 +1,13 @@
 // Administration: what people find in menu and start page, for a person, a group, a role or everyone; and a look at what somebody sees.
-import { h, field, announce, uid } from '../dom.js?v=0.22.0';
-import { get, post, put, del } from '../api.js?v=0.22.0';
-import { t } from '../i18n.js?v=0.22.0';
-import { app, goto } from '../state.js?v=0.22.0';
-import { page, errBox, formError, confirmDialog, table, rowButton, roleName, guardForm, saved } from '../ui.js?v=0.22.0';
-import { inventoryPages } from '../inventory/index.js?v=0.22.0';
-import { known, menuViews, viewName } from '../layout/common.js?v=0.22.0';
-import { SUPPLIED, board } from '../layout/tiles.js?v=0.22.0';
-import { layoutForm } from '../layout/editor.js?v=0.22.0';
+import { h, field, announce, uid } from '../dom.js?v=0.23.0';
+import { get, post, put, del } from '../api.js?v=0.23.0';
+import { t } from '../i18n.js?v=0.23.0';
+import { app, goto } from '../state.js?v=0.23.0';
+import { page, errBox, formError, confirmDialog, table, rowButton, roleName, guardForm, saved } from '../ui.js?v=0.23.0';
+import { inventoryPages } from '../inventory/index.js?v=0.23.0';
+import { known, menuViews, viewName } from '../layout/common.js?v=0.23.0';
+import { SUPPLIED, board } from '../layout/tiles.js?v=0.23.0';
+import { layoutForm } from '../layout/editor.js?v=0.23.0';
 
 const PARTS = ['start', 'tiles', 'pages', 'views', 'looks'];
 const PLACE = '#/admin/presets';

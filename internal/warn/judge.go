@@ -53,6 +53,9 @@ var Rules = []Rule{
 	{"wordpress", "yes", 1, Thresholds{true, nil, nil, at(1)}},
 	{"wordpress_files", "yes", 1, Thresholds{true, nil, at(1), nil}},
 	{"wordpress_flaws", "days", 3650, Thresholds{true, nil, at(0), at(14)}},
+	{"admins", "yes", 1, Thresholds{true, nil, at(1), nil}},
+	{"keys", "yes", 1, Thresholds{true, nil, at(1), nil}},
+	{"jobs", "yes", 1, Thresholds{true, at(1), nil, nil}},
 	{"folders", "own", 3, Thresholds{true, at(Soft), at(Hard), at(Critical)}}, // the level is set with each folder
 	{"container_restarts", "times", 100_000, Thresholds{true, at(3), at(10), nil}},
 	{"container_health", "yes", 1, Thresholds{true, nil, at(1), nil}},
@@ -134,9 +137,19 @@ type host struct {
 	Flaws, Images  bool // the known flaws and the registries are asked
 	Folders        []folder
 	Suspects       []suspects
+	Doors          []doors
 	// Packages is what is known about flaws in the packages of the server; nil: they were never read.
 	Packages *flawed
 	Plugins  []flawed // of WordPress, one for each folder
+}
+
+// doors are new accounts, keys or jobs nobody has looked at yet.
+type doors struct {
+	Rule  string
+	Count int
+	Since time.Time
+	Seq   int64
+	Names []string
 }
 
 // suspects are the suspicious files of a WordPress nobody has looked at yet.
@@ -284,6 +297,10 @@ func (h *host) observe() map[string][]finding {
 	h.containers(out)
 	h.flaws(out)
 	h.folders(out)
+	out["admins"], out["keys"], out["jobs"] = nil, nil, nil
+	for _, d := range h.Doors {
+		out[d.Rule] = []finding{{Value: 1, Since: &d.Since, Seq: d.Seq, Detail: map[string]any{"count": d.Count, "names": d.Names}}}
+	}
 	out["wordpress_files"] = nil
 	for _, s := range h.Suspects {
 		out["wordpress_files"] = append(out["wordpress_files"], finding{Subject: s.Directory, Value: 1, Since: &s.Since, Seq: s.Seq, Detail: map[string]any{"count": s.Count, "files": s.Files}})

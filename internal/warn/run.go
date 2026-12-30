@@ -244,6 +244,19 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 	}); err != nil {
 		return err
 	}
+	rows, err = q.Query(ctx, `SELECT host_id, kind || 's', count(*), min(first_seen), max(seq),
+			(array_agg(CASE kind WHEN 'admin' THEN account WHEN 'key' THEN coalesce(nullif(name, ''), what) || ' (' || account || ')' ELSE left(name, 100) END ORDER BY seq DESC))[:3]
+		FROM host_doors WHERE host_id = ANY($1) AND gone_at IS NULL AND accepted_at IS NULL GROUP BY 1, 2 ORDER BY 1, 2`, ids)
+	if err != nil {
+		return err
+	}
+	var d doors
+	if _, err = pgx.ForEachRow(rows, []any{&id, &d.Rule, &d.Count, &d.Since, &d.Seq, &d.Names}, func() error {
+		at[id].Doors = append(at[id].Doors, d)
+		return nil
+	}); err != nil {
+		return err
+	}
 	rows, err = q.Query(ctx, `SELECT f.host_id, f.path, f.level, f.state, f.added + f.changed + f.gone, f.since, f.seq,
 		CASE WHEN f.since IS NULL THEN '{}' ELSE ARRAY(SELECT CASE WHEN c.path='' THEN f.path ELSE c.path END FROM folder_changes c WHERE c.folder_id=f.id AND c.settled_at IS NULL ORDER BY c.found_at DESC, c.path LIMIT 3) END, f.automatic
 		FROM host_folders f WHERE f.host_id = ANY($1) AND f.watched ORDER BY f.id`, ids)

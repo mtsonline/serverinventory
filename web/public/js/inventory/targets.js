@@ -1,10 +1,10 @@
 // Where a website leads to (proxy, redirect) and what is there, and the other way round for the page of a server.
-import { h, announce } from '../dom.js?v=0.22.0';
-import { get, post } from '../api.js?v=0.22.0';
-import { t, fmtDate } from '../i18n.js?v=0.22.0';
-import { errBox, formError } from '../ui.js?v=0.22.0';
-import { follow, mark } from '../sources/common.js?v=0.22.0';
-import { kindName } from './items.js?v=0.22.0';
+import { h, announce } from '../dom.js?v=0.23.0';
+import { get, post } from '../api.js?v=0.23.0';
+import { t, fmtDate } from '../i18n.js?v=0.23.0';
+import { errBox, formError } from '../ui.js?v=0.23.0';
+import { follow, mark } from '../sources/common.js?v=0.23.0';
+import { kindName } from './items.js?v=0.23.0';
 
 const LOOK = { ok: 'good', local: 'good', no_name: 'hard', unreachable: 'hard', error: 'hard' };
 
