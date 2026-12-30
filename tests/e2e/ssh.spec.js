@@ -658,7 +658,7 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await checkA11y(page, 'known flaws on a small screen');
   await page.setViewportSize({ width: 1280, height: 720 });
-  await flaws.getByRole('link', { name: 'Alle Server mit CVE-2099-0004' }).click();
+  await flaws.getByRole('link', { name: 'Betroffene Server CVE-2099-0004' }).click();
   await h1(page, 'Server');
   await expect(page.getByText('Nur Server mit der Sicherheitslücke CVE-2099-0004')).toBeVisible();
   await expect(page.getByRole('link', { name: 'ssh3', exact: true })).toBeVisible();
