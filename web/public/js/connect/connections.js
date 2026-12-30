@@ -3,7 +3,7 @@ import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
 import { get, post, put, del } from '../api.js?v=0.25.0';
 import { t, tx, fmtDate } from '../i18n.js?v=0.25.0';
 import { app, state } from '../state.js?v=0.25.0';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.25.0';
+import { page, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.25.0';
 import { can, areaName, hostsHref } from '../inventory/common.js?v=0.25.0';
 import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.25.0';
 import { connectionSection } from './settings.js?v=0.25.0';
@@ -31,11 +31,7 @@ function onlineCard(o, edit) {
 
 function onlineDialog(o) {
   const boxes = Object.fromEntries(ONLINE.map(k => [k, h('input', { type: 'checkbox', checked: o[k] })]));
-  const err = errBox();
-  const dlg = dialog(t('online.edit'), [ONLINE.map(k => field(t(`online.${k}`), boxes[k], { help: t(`online.${k}_help`) })), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await put('/online', Object.fromEntries(ONLINE.map(k => [k, boxes[k].checked]))); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('online.edit'), [ONLINE.map(k => field(t(`online.${k}`), boxes[k], { help: t(`online.${k}_help`) }))], () => put('/online', Object.fromEntries(ONLINE.map(k => [k, boxes[k].checked]))));
 }
 
 function collectorCard(c, edit) {
@@ -56,12 +52,8 @@ function collectorCard(c, edit) {
 function paceDialog(c) {
   const minutes = h('input', { type: 'number', min: '5', max: '10080', value: String(c.check_minutes) });
   const parallel = h('input', { type: 'number', min: '1', max: '500', value: String(c.check_parallel) });
-  const err = errBox();
-  const dlg = dialog(t('collector.edit'), [field(t('collector.minutes'), minutes, { required: true, help: t('collector.minutes_help') }),
-    field(t('collector.parallel'), parallel, { required: true, help: t('collector.parallel_help') }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await put('/collector', { check_minutes: Number(minutes.value), check_parallel: Number(parallel.value) }); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('collector.edit'), [field(t('collector.minutes'), minutes, { required: true, help: t('collector.minutes_help') }),
+    field(t('collector.parallel'), parallel, { required: true, help: t('collector.parallel_help') })], () => put('/collector', { check_minutes: Number(minutes.value), check_parallel: Number(parallel.value) }));
 }
 
 const placeLink = (p) => (p.kind === 'global' ? t('connection.everywhere') : h('a', { href: `#/${p.kind}s/${p.id}` }, areaName(p)));
@@ -123,27 +115,22 @@ function credentialDialog(x, outposts) {
   };
   for (const el of [kind, source, privilege]) el.addEventListener('change', show);
   show();
-  const err = errBox();
-  const save = h('button', { class: 'btn primary', onclick: async () => {
-    const k = kind.value === 'key';
-    const own = k && source.value === 'own';
-    if (own && !key.value.trim()) { formError(err, null); err.textContent = t('err.credential_key'); err.hidden = false; return; }
-    save.disabled = true; // an RSA key takes a moment
-    try {
-      const c = await (x ? put : post)(x ? `/credentials/${x.id}` : '/credentials', {
-        name: name.value, username: username.value, kind: kind.value, privilege: privilege.value, description: description.value, enabled: enabled.checked, outpost_id: who.value ? Number(who.value) : null,
-        networks: networks.value.split(/[\s,;]+/).filter(Boolean), generate: k && ['ed25519', 'rsa'].includes(source.value) ? source.value : '',
-        private_key: own ? key.value : '', passphrase: own ? passphrase.value : '', password: k ? '' : password.value, sudo_password: privilege.value === 'sudo_password' ? sudo.value : '',
-      });
-      dlg.close(); announce(t('saved')); await app.route();
-      if (c.kind === 'key' && c.public_key !== x?.public_key) installDialog(c);
-    } catch (e) { formError(err, e); } finally { save.disabled = false; }
-  } }, t('save'));
-  const dlg = dialog(x ? t('credential.edit_title', { name: x.name }) : t('credential.new'), [
+  formDialog(x ? t('credential.edit_title', { name: x.name }) : t('credential.new'), [
     field(t('credential.name'), name, { required: true }), field(t('credential.username'), username, { required: true, help: t('credential.username_help') }), able.length ? field(t('credential.for'), who, { help: t('credential.for_help') }) : null, field(t('credential.kind'), kind),
     parts.source, parts.key, parts.passphrase, parts.password, field(t('credential.privilege'), privilege, { help: t('credential.privilege_help') }), parts.root, parts.sudo,
-    field(t('credential.networks'), networks, { help: t('credential.networks_help') }), field(t('host.description'), description), field(t('credential.enabled'), enabled), err],
-  [save, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    field(t('credential.networks'), networks, { help: t('credential.networks_help') }), field(t('host.description'), description), field(t('credential.enabled'), enabled)], () => {
+    const k = kind.value === 'key';
+    const own = k && source.value === 'own';
+    if (own && !key.value.trim()) throw missing('err.credential_key');
+    return (x ? put : post)(x ? `/credentials/${x.id}` : '/credentials', {
+      name: name.value, username: username.value, kind: kind.value, privilege: privilege.value, description: description.value, enabled: enabled.checked, outpost_id: who.value ? Number(who.value) : null,
+      networks: networks.value.split(/[\s,;]+/).filter(Boolean), generate: k && ['ed25519', 'rsa'].includes(source.value) ? source.value : '',
+      private_key: own ? key.value : '', passphrase: own ? passphrase.value : '', password: k ? '' : password.value, sudo_password: privilege.value === 'sudo_password' ? sudo.value : '',
+    });
+  }, { then: async (c) => {
+    await app.route();
+    if (c.kind === 'key' && c.public_key !== x?.public_key) installDialog(c);
+  } });
 }
 
 /** nice and find start other programs by their name: as root only those of the system may be found. */

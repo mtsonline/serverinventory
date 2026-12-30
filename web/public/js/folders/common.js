@@ -1,6 +1,6 @@
 // Shared by the pages about watched folders: rights, states, what a change says.
 import { h } from '../dom.js?v=0.25.0';
-import { t, lang, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { canSomewhere } from '../inventory/common.js?v=0.25.0';
 import { bytes } from '../connect/common.js?v=0.25.0';
 
@@ -17,7 +17,6 @@ export const folderBadge = (s) => {
 };
 export const folderHref = (f) => `#/folders/${f.id}`;
 
-const num = (n) => new Intl.NumberFormat(lang).format(n);
 
 /** "2 new, 1 changed": the changes nobody has accepted yet; null without any. */
 export function openText(f) {

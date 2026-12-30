@@ -1,9 +1,9 @@
 // Administration: roles and their permissions.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, announce, uid } from '../dom.js?v=0.25.0';
 import { get, post, put, del } from '../api.js?v=0.25.0';
 import { t, tx } from '../i18n.js?v=0.25.0';
 import { state, app } from '../state.js?v=0.25.0';
-import { page, errBox, formError, confirmDialog, table, rowButton, roleName, permLabel } from '../ui.js?v=0.25.0';
+import { page, confirmDialog, table, rowButton, roleName, permLabel, formDialog } from '../ui.js?v=0.25.0';
 
 /** What a role for data protection needs: the overview and who is responsible, nothing technical. */
 const PRIVACY = ['privacy.view', 'privacy.edit', 'inventory.contacts.read'];
@@ -13,14 +13,12 @@ function roleDialog(r, start) {
   const name = h('input', { type: 'text', maxlength: '100', value: (r || start)?.name || '', disabled: !!r?.builtin });
   const perms = state.site.permissions;
   const boxes = perms.map(p => h('input', { type: 'checkbox', value: p.key, checked: (r || start)?.perms.includes(p.key), disabled: r?.builtin === 'admin' }));
-  const err = errBox();
-  const dlg = dialog(r ? t('roles.edit_title', { name: roleName(r) }) : t('roles.new'), [
+  formDialog(r ? t('roles.edit_title', { name: roleName(r) }) : t('roles.new'), [
     r?.builtin ? h('p', {}, t('roles.builtin_help', { name: roleName(r) })) : field(t('roles.name'), name, { required: true }),
-    h('fieldset', {}, h('legend', {}, t('roles.perms')), perms.map((p, i) => field(tx(p.label), boxes[i]))), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const body = { name: name.value, perms: boxes.filter(b => b.checked).map(b => b.value) };
-      try { if (r) await put(`/roles/${r.id}`, body); else await post('/roles', body); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    h('fieldset', {}, h('legend', {}, t('roles.perms')), perms.map((p, i) => field(tx(p.label), boxes[i])))], async () => {
+    const body = { name: name.value, perms: boxes.filter(b => b.checked).map(b => b.value) };
+    if (r) await put(`/roles/${r.id}`, body); else await post('/roles', body);
+  });
 }
 
 export async function rolesView() {

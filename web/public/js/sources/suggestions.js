@@ -1,14 +1,13 @@
 // Suggestions: what was found in sources and on websites. Nothing of it counts before a person accepts it.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, announce } from '../dom.js?v=0.25.0';
 import { get, post } from '../api.js?v=0.25.0';
-import { t, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { app } from '../state.js?v=0.25.0';
-import { page, errBox, formError, rowButton } from '../ui.js?v=0.25.0';
+import { page, errBox, formError, rowButton, formDialog, missing } from '../ui.js?v=0.25.0';
 import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.25.0';
 import { DUTIES } from '../inventory/notes.js?v=0.25.0';
 import { LEGAL } from '../privacy/common.js?v=0.25.0';
 import { listHref } from '../lists/list.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
 import { follow, mark, seesSources } from './common.js?v=0.25.0';
 
 const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'subjects', 'recipient', 'measures', 'comment', 'created', 'changed'];
@@ -88,17 +87,12 @@ async function acceptDialog(g, done, left) {
     take = () => ({ text: text.value.trim() });
   }
   const replaces = !contact && !NOTES.includes(g.what) && (left || !!g.now) && !(NAMES.includes(g.what) && g.now !== 'none');
-  const err = errBox();
-  const dlg = dialog(t('suggestion.accept_title', { name: g.name }), [left && contact ? h('p', { class: 'notice' }, t('suggestion.several')) : null,
-    replaces ? h('div', { class: 'notice' }, h('p', {}, h('strong', {}, t('suggestion.replaces'))), now(g)) : null, fields, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      if (who && who.value === '') { err.textContent = t('duty.many_who'); err.hidden = false; return; }
-      try {
-        const d = await post('/suggestions', { ids: [g.id], action: 'accept', value: take(), ...(who ? { contact_id: Number(who.value) } : {}), replace: replaces });
-        if (d.left.length) { err.textContent = t(contact ? 'suggestion.several' : 'suggestion.left_one'); err.hidden = false; return; }
-        dlg.close(); announce(t('suggestion.accepted')); done();
-      } catch (e) { formError(err, e); }
-    } }, t(replaces ? 'suggestion.replace' : 'suggestion.accept')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('suggestion.accept_title', { name: g.name }), [left && contact ? h('p', { class: 'notice' }, t('suggestion.several')) : null,
+    replaces ? h('div', { class: 'notice' }, h('p', {}, h('strong', {}, t('suggestion.replaces'))), now(g)) : null, fields], async () => {
+    if (who && who.value === '') throw missing('duty.many_who');
+    const d = await post('/suggestions', { ids: [g.id], action: 'accept', value: take(), ...(who ? { contact_id: Number(who.value) } : {}), replace: replaces });
+    if (d.left.length) throw missing(contact ? 'suggestion.several' : 'suggestion.left_one');
+  }, { label: t(replaces ? 'suggestion.replace' : 'suggestion.accept'), said: t('suggestion.accepted'), then: done });
 }
 
 /** One suggestion with its buttons. done(): after a decision; box: to choose it; named: say what it is about. */

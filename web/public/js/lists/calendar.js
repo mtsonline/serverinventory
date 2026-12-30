@@ -1,11 +1,10 @@
 // What ends when: certificates and the support of systems and applications, as a list by month or as a sheet of one month.
 import { h, field, uid } from '../dom.js?v=0.25.0';
 import { get } from '../api.js?v=0.25.0';
-import { t, lang, zone } from '../i18n.js?v=0.25.0';
+import { t, lang, zone, num } from '../i18n.js?v=0.25.0';
 import { page, errBox, formError } from '../ui.js?v=0.25.0';
 import { listHref } from './list.js?v=0.25.0';
-import { num } from './shares.js?v=0.25.0';
-import { areaFields, dayText, plusDays, today } from './common.js?v=0.25.0';
+import { areaFields, dayText, plusDays, today, chooser } from './common.js?v=0.25.0';
 import { plain, viewBar } from '../layout/common.js?v=0.25.0';
 
 const BACK = 10950, AHEAD = 730; // days shown in the list
@@ -83,10 +82,7 @@ export async function calendarView(query) {
     try { await (f.view === 'month' ? sheet : list)(mine); formError(err, null); } catch (e) { if (mine === turn) formError(err, e); }
   }
 
-  const select = (key, label, options, any = t('any')) => {
-    const s = h('select', { onchange: () => { if (s.value) f[key] = s.value; else delete f[key]; load(); } }, h('option', { value: '' }, any), options.map(([v, x]) => h('option', { value: String(v), selected: f[key] === String(v) }, x)));
-    return field(label, s);
-  };
+  const select = chooser(f, load);
   const view = h('select', { onchange: () => { if (view.value) { f.view = view.value; delete f.days; span.querySelector('select').value = ''; } else { delete f.view; delete f.month; } load(); } }, h('option', { value: '' }, t('calendar.view_list')), h('option', { value: 'month', selected: f.view === 'month' }, t('calendar.view_month')));
   const span = select('days', t('calendar.span'), [30, 90, 365].map(n => [n, t('calendar.days', { n })]), t('calendar.span_all'));
   const bar = await viewBar('calendar', f, (q) => { const x = plain(q); delete x.month; return x; });

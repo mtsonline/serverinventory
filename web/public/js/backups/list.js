@@ -1,14 +1,13 @@
 // The backups of the servers: how old the last one is, those that need somebody first.
 import { h, announce, uid } from '../dom.js?v=0.25.0';
 import { get, del } from '../api.js?v=0.25.0';
-import { t, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { app } from '../state.js?v=0.25.0';
 import { table, rowButton, confirmDialog } from '../ui.js?v=0.25.0';
-import { canSomewhere } from '../inventory/common.js?v=0.25.0';
+import { canSomewhere, liveCard } from '../inventory/common.js?v=0.25.0';
 import { bytes } from '../connect/common.js?v=0.25.0';
 import { createList } from '../lists/list.js?v=0.25.0';
 import { areaFields } from '../lists/common.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
 import { SEE_BACKUPS, BACKUP_STATES, BACKUP_KINDS, backupBadge } from './common.js?v=0.25.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
@@ -65,20 +64,11 @@ export async function backupsView(query) {
 /** The card on the page of server x, drawn again after a check; null without the right. */
 export async function backupsSection(x) {
   if (!canSomewhere(SEE_BACKUPS) || x.deleted_at) return null;
-  const load = () => get(`/hosts/${x.id}/backups`);
-  let d = await load().catch(e => { if (e.status === 403 || e.status === 404) return null; throw e; });
-  if (!d) return null;
-  const box = h('section', { class: 'card' });
-  const draw = () => {
+  return liveCard(() => get(`/hosts/${x.id}/backups`), (box, d) => {
     const id = uid('backups'), act = d.backups.some(b => b.can_forget);
     box.replaceChildren(h('h2', { id }, t('nav.backups')), d.total ? table(id, [t('backup.path'), t('backup.state'), t('backup.last'), t('backup.kind'), ...(act ? [t('key.action')] : [])], d.backups.map(b => h('tr', {}, h('th', { scope: 'row' }, place(b)),
       h('td', {}, state(b)), h('td', {}, last(b)), h('td', {}, t(`backup.kind_${b.kind}`)), act ? h('td', {}, forget(b)) : null))) : h('p', {}, t('backup.none_host')),
     d.total > d.backups.length ? h('p', {}, h('a', { href: `#/backups?host=${x.id}` }, t('apps.all', { n: num(d.total) }))) : '',
     ...(d.hints.length ? [h('p', {}, t('backup.hints')), h('ul', { class: 'plain' }, d.hints.map(j => h('li', {}, h('code', {}, j.command), small(`${t('door.schedule')}: `, h('code', {}, j.schedule), `, ${t('door.file')}: `, h('code', {}, j.file)))))] : []));
-  };
-  draw();
-  return Object.assign(box, { refresh: async () => {
-    if (box.contains(document.activeElement)) return;
-    try { d = await load(); draw(); } catch { /* what is shown stays; the next look asks again */ }
-  } });
+  });
 }

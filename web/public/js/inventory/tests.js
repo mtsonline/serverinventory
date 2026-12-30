@@ -1,9 +1,9 @@
 // Test systems: the mark, and the dialog to set it for one or several.
-import { h, field, announce, dialog } from '../dom.js?v=0.25.0';
+import { h, field } from '../dom.js?v=0.25.0';
 import { post } from '../api.js?v=0.25.0';
 import { t } from '../i18n.js?v=0.25.0';
 import { app } from '../state.js?v=0.25.0';
-import { errBox, formError } from '../ui.js?v=0.25.0';
+import { formDialog } from '../ui.js?v=0.25.0';
 
 /** Behind the name of a test system. */
 export const testBadge = (x) => (x.test ? [' ', h('span', { class: 'state none normal' }, h('span', { 'aria-hidden': 'true' }, '□ '), t('test.badge'))] : null);
@@ -17,14 +17,8 @@ export const testGroup = { by: 'test', label: 'test.title', name: (v) => t(`test
 export function testDialog(kind, list, done = () => app.route()) {
   const own = list.length === 1 ? (kind === 'hosts' ? list[0].test : list[0].test_own) : true;
   const is = h('select', {}, [...(kind === 'hosts' ? [] : ['inherit']), 'yes', 'no'].map(v => h('option', { value: v, selected: v === (own === null ? 'inherit' : own ? 'yes' : 'no') }, t(`test.is_${v}`))));
-  const err = errBox();
-  const dlg = dialog(list.length === 1 ? t('test.one', { name: list[0].name }) : t('test.many', { n: list.length }), [h('p', { class: 'help' }, t('test.help')), kind === 'hosts' ? h('p', { class: 'help' }, t('test.help_host')) : null, field(t('test.is'), is), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        await post(`/${kind}/test`, { ids: list.map(x => x.id), test: is.value === 'inherit' ? null : is.value === 'yes' });
-        dlg.close(); announce(t('saved')); await done();
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(list.length === 1 ? t('test.one', { name: list[0].name }) : t('test.many', { n: list.length }), [h('p', { class: 'help' }, t('test.help')), kind === 'hosts' ? h('p', { class: 'help' }, t('test.help_host')) : null, field(t('test.is'), is)],
+  () => post(`/${kind}/test`, { ids: list.map(x => x.id), test: is.value === 'inherit' ? null : is.value === 'yes' }), { then: done });
 }
 
 /** For the facts of a page: what counts, and the button to change it. */

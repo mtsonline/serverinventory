@@ -1,12 +1,11 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, announce, uid } from '../dom.js?v=0.25.0';
 import { get, post, del } from '../api.js?v=0.25.0';
-import { t, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { goto } from '../state.js?v=0.25.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.25.0';
+import { page, showError, table, confirmDialog, formDialog, missing, firstOf } from '../ui.js?v=0.25.0';
 import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.25.0';
 import { createList, listHref } from '../lists/list.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
 import { privacySection } from '../privacy/common.js?v=0.25.0';
 import { suggestionsSection } from '../sources/suggestions.js?v=0.25.0';
 import { suspectsSection } from '../folders/suspects.js?v=0.25.0';
@@ -161,16 +160,10 @@ function dutyDialog(kind, list, contacts, done) {
   const what = h('select', {}, ['add', 'remove'].map(v => h('option', { value: v }, t(`duty.many_${v}`))));
   const duty = h('select', {}, DUTIES.map(d => h('option', { value: d }, t(`duty.${d}`))));
   const who = h('select', {}, h('option', { value: '' }, t('choose')), contacts.map(c => h('option', { value: String(c.id) }, c.email ? `${c.name} (${c.email})` : c.name)));
-  const err = errBox();
-  const dlg = dialog(t('duty.many_title', { n: list.length }), [h('p', { class: 'help' }, t('duty.many_help')), h('ul', { class: 'plain' }, list.slice(0, 10).map(x => h('li', {}, `${x.name} (${x.host.name})`))),
-    list.length > 10 ? h('p', { class: 'muted' }, t('import.more', { n: list.length - 10 })) : null, field(t('duty.many_what'), what), field(t('duty.duty'), duty), field(t('duty.who'), who, { required: true }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      if (!who.value) { err.textContent = t('duty.many_who'); err.hidden = false; who.focus(); return; }
-      try {
-        await post(`/${kind}/duties`, { ids: list.map(x => x.id), duty: duty.value, contact_id: Number(who.value), remove: what.value === 'remove' });
-        dlg.close(); announce(t('saved')); done();
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('duty.many_title', { n: list.length }), [h('p', { class: 'help' }, t('duty.many_help')), firstOf(list, 10, x => `${x.name} (${x.host.name})`), field(t('duty.many_what'), what), field(t('duty.duty'), duty), field(t('duty.who'), who, { required: true })], async () => {
+    if (!who.value) { who.focus(); throw missing('duty.many_who'); }
+    await post(`/${kind}/duties`, { ids: list.map(x => x.id), duty: duty.value, contact_id: Number(who.value), remove: what.value === 'remove' });
+  }, { then: done });
 }
 
 /** Every application with all its versions and on how many servers they are. */
@@ -186,31 +179,38 @@ export const sitesView = listView('sites');
 export const appsView = listView('apps');
 export const containersView = listView('containers');
 
-const itemView = (kind) => async (id) => {
-  const path = `/${kind}/${id}`;
-  const [x, comments, duties, privacy, suggestions, targets, suspects] = await Promise.all([get(path), get(`${path}/comments`), get(`${path}/responsible`), privacySection(kind, id), kind === 'sites' ? suggestionsSection(kind, id) : null, kind === 'sites' ? targetsSection(id) : null, kind === 'sites' ? suspectsSection(id) : null]);
-  const own = kind.slice(0, -1);
-  const common = [['host', t('nav.host'), [hostLink(x), inside(x)]], ['running', t('apps.running'), running(x)], testFact(kind, x)];
-  const rows = kind === 'containers' ? [...boxRows(x, common[0]), common[2]] : kind === 'sites' ? [
-    ['kind', t('web.kind'), [kindName(x.kind), x.version ? ` ${x.version}` : null]], ...(x.support ? [['support', t('apps.support'), support(x)], ['latest', t('apps.latest'), x.latest || null]] : []),
+/** What is known about a website; common: the rows every kind has. */
+function siteRows(x, common) {
+  return [['kind', t('web.kind'), [kindName(x.kind), x.version ? ` ${x.version}` : null]],
+    ...(x.support ? [['support', t('apps.support'), support(x)], ['latest', t('apps.latest'), x.latest || null]] : []),
     ...(x.core ? [['core', t('web.core'), [core(x), x.compared_at ? h('span', { class: 'muted block' }, t('web.compared', { time: fmtDate(x.compared_at) })) : null]]] : []), ...common,
     ['aliases', t('web.aliases'), x.aliases || null], ['directory', t('web.folder'), code(x.directory)], ['target', t('web.target'), code(x.target)], ['server', t('web.server'), t(`web.server_${x.server}`)], ['ports', t('web.ports'), x.ports || null],
-    ['certificate', t('web.certificate'), certificate(x)], ...(x.cert_until ? [['issuer', t('web.issuer'), x.cert_issuer || null], ['cert_names', t('web.cert_names'), x.cert_names || null]] : []), ['config', t('web.config'), code(x.config)],
-  ] : [['version', t('apps.version'), x.version || t('apps.version_unknown')], ['source', t('apps.source'), x.source ? t(`apps.source_${x.source}`) : t('apps.version_unknown')], ['support', t('apps.support'), support(x)],
-    ['latest', t('apps.latest'), x.latest || null], ...common, ['account', t('apps.account'), x.account || null], ['place', t('apps.place'), code(x.place)]];
+    ['certificate', t('web.certificate'), certificate(x)], ...(x.cert_until ? [['issuer', t('web.issuer'), x.cert_issuer || null], ['cert_names', t('web.cert_names'), x.cert_names || null]] : []), ['config', t('web.config'), code(x.config)]];
+}
+
+const appRows = (x, common) => [['version', t('apps.version'), x.version || t('apps.version_unknown')], ['source', t('apps.source'), x.source ? t(`apps.source_${x.source}`) : t('apps.version_unknown')], ['support', t('apps.support'), support(x)],
+  ['latest', t('apps.latest'), x.latest || null], ...common, ['account', t('apps.account'), x.account || null], ['place', t('apps.place'), code(x.place)]];
+
+const ROWS = { sites: siteRows, apps: appRows, containers: boxRows };
+
+const itemView = (kind) => async (id) => {
+  const path = `/${kind}/${id}`, site = kind === 'sites';
+  const [x, comments, duties, privacy, suggestions, targets, suspects] = await Promise.all([get(path), get(`${path}/comments`), get(`${path}/responsible`), privacySection(kind, id),
+    site && suggestionsSection(kind, id), site && targetsSection(id), site && suspectsSection(id)]);
+  const rows = ROWS[kind](x, [['host', t('nav.host'), [hostLink(x), inside(x)]], ['running', t('apps.running'), running(x)], testFact(kind, x)]);
   page(x.name, x.gone_at ? h('p', { class: 'notice' }, t('apps.gone_text', { time: fmtDate(x.gone_at) })) : null,
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: itemsHref(kind, x.gone_at ? { gone: 'true' } : {}) }, t(LISTS[kind].text.back)),
       x.gone_at && x.can_edit ? h('button', { type: 'button', class: 'btn danger', onclick: () => confirmDialog(t('apps.forget_title', { name: x.name }), t('apps.forget_text'), t('delete'),
         async () => { await del(path); announce(t('apps.forgotten')); goto(itemsHref(kind)); }) }, t('delete')) : null),
     h('section', { class: 'card' }, h('h2', {}, t('host.facts')), facts(path, rows, comments, x.can_comment), h('p', { class: 'muted' }, t('apps.seen', { first: fmtDate(x.first_seen), last: fmtDate(x.last_seen) }))), x.gone_at ? null : targets,
-    suspects, kind === 'sites' && x.kind === 'wordpress' && !x.container ? wordpress(x) : null, kind === 'containers' ? [await contentsSection(x), flawList(x)] : null,
-    h('section', { class: 'card' }, h('h2', {}, t('duty.title')), responsibleList(duties, own),
+    suspects, site && x.kind === 'wordpress' && !x.container ? wordpress(x) : null, kind === 'containers' ? [await contentsSection(x), flawList(x)] : null,
+    h('section', { class: 'card' }, h('h2', {}, t('duty.title')), responsibleList(duties, kind.slice(0, -1)),
       x.can_edit && can(CONTACTS) ? h('button', { type: 'button', class: 'btn', onclick: () => dutiesDialog(path, x.name, 'item').catch(showError) }, t('duty.edit')) : null), suggestions, privacy,
     h('section', { class: 'card' }, h('h2', {}, t('comment.title')), comments.some(c => !c.field) ? null : h('p', { class: 'muted' }, t('comment.none')), commentList(path, comments, '', x.name, x.can_comment)));
 };
 
 /** What is known about a container. */
-function boxRows(x, host) {
+function boxRows(x, [host, , test]) {
   const list = (s) => (s ? h('ul', { class: 'plain' }, s.split(', ').map(p => h('li', {}, h('code', {}, p)))) : null);
   return [['state', t('container.state'), boxState(x)], ['ended', t('container.ended'), x.finished_at ? [fmtDate(x.finished_at), h('span', { class: 'muted block' }, t(x.memory_kill ? 'container.memory_kill' : 'container.exit', { n: x.exit_code }))] : null],
     ['started', t('container.started'), x.started_at ? fmtDate(x.started_at) : null], ['restart_policy', t('container.restart_policy'), x.restart_policy ? h('code', {}, x.restart_policy) : null], host,
@@ -218,7 +218,7 @@ function boxRows(x, host) {
     ['os', t('container.os'), x.os ? [x.os, h('span', { class: 'block' }, support(x))] : null], ['packages', t('container.packages'), x.packages === null ? t('container.packages_unknown') : String(x.packages)],
     ['flaws', t('container.flaws'), [flaws(x), x.compared_at && x.flaws !== null ? h('span', { class: 'muted block' }, t('web.compared', { time: fmtDate(x.compared_at) })) : null]],
     ['risks', t('container.risks'), risks(x)], ['ports', t('container.ports'), list(x.ports)], ['mounts', t('container.mounts'), list(x.mounts)], ['network', t('container.network'), x.network || null],
-    ['project', t('container.project'), x.project ? [h('a', { href: itemsHref('containers', { project: x.project }) }, x.project), x.service ? ` (${x.service})` : null] : null], ['engine', t('container.engine'), t(`container.engine_${x.engine}`)]];
+    ['project', t('container.project'), x.project ? [h('a', { href: itemsHref('containers', { project: x.project }) }, x.project), x.service ? ` (${x.service})` : null] : null], ['engine', t('container.engine'), t(`container.engine_${x.engine}`)], test];
 }
 
 /** The applications and websites inside a container. */

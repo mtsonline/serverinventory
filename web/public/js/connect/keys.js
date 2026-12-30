@@ -1,27 +1,19 @@
 // Host keys that wait for a decision. Nobody logs in to a server before its key is confirmed.
-import { h, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, uid } from '../dom.js?v=0.25.0';
 import { get, post } from '../api.js?v=0.25.0';
 import { t, fmtDate } from '../i18n.js?v=0.25.0';
-import { app } from '../state.js?v=0.25.0';
-import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.25.0';
+import { page, table, rowButton, formDialog } from '../ui.js?v=0.25.0';
 
 /** Question before host keys are confirmed or refused, with all fingerprints. */
 export function decideDialog(keys, trust) {
-  const err = errBox();
   const changed = keys.filter(k => k.known);
   const title = trust ? 'key.trust_title' : 'key.reject_title';
-  const dlg = dialog(t(title, { n: keys.length }), [
+  formDialog(t(title, { n: keys.length }), [
     h('p', {}, t(trust ? 'key.trust_text' : 'key.reject_text')),
     trust && changed.length ? h('p', { class: 'notice' }, h('strong', {}, `✕ ${t('key.trust_changed')}`)) : null,
     h('ul', { class: 'plain keys' }, keys.slice(0, 50).map(k => h('li', {}, h('strong', {}, k.host_name), h('span', { class: 'block' }, `${k.key_type} `, h('code', {}, k.fingerprint)),
       k.known ? h('span', { class: 'block muted' }, `${t('key.before')} `, h('code', {}, k.known)) : null))),
-    keys.length > 50 ? h('p', { class: 'muted' }, t('import.more', { n: keys.length - 50 })) : null, err], [
-    h('button', { class: `btn ${trust && !changed.length ? 'primary' : 'danger'}`, onclick: async () => {
-      try {
-        await post('/host-keys/decide', { ids: keys.map(k => k.id), trust });
-        dlg.close(); announce(t(trust ? 'key.trusted' : 'key.rejected')); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t(trust ? 'key.trust' : 'key.reject')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    keys.length > 50 ? h('p', { class: 'muted' }, t('import.more', { n: keys.length - 50 })) : null], () => post('/host-keys/decide', { ids: keys.map(k => k.id), trust }), { label: t(trust ? 'key.trust' : 'key.reject'), danger: !(trust && !changed.length), said: t(trust ? 'key.trusted' : 'key.rejected') });
 }
 
 export async function keysView() {

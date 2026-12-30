@@ -1180,6 +1180,7 @@
  "err.warning_until": "Please choose a time in the future, at most 10 years ahead.",
  "err.welcome_not_needed": "This person has already logged in or is disabled.",
  "err.welcome_wait": "5 links have already been sent to this address in the last hour. Please try again later.",
+ "error.retry": "Try again",
  "error.title": "Error",
  "export.done": "Export downloaded.",
  "filter.count": "{n} matches",

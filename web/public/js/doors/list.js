@@ -1,14 +1,12 @@
 // Who gets into the servers and what runs there at set times: accounts with the rights of an administrator,
 // SSH keys and scheduled jobs. What is new stays open until somebody says that it belongs there.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, uid } from '../dom.js?v=0.25.0';
 import { get, post } from '../api.js?v=0.25.0';
-import { t, fmtDate } from '../i18n.js?v=0.25.0';
-import { app } from '../state.js?v=0.25.0';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.25.0';
-import { canSomewhere } from '../inventory/common.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
+import { table, rowButton, formDialog, firstOf } from '../ui.js?v=0.25.0';
+import { canSomewhere, liveCard } from '../inventory/common.js?v=0.25.0';
 import { createList } from '../lists/list.js?v=0.25.0';
 import { areaFields } from '../lists/common.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
 import { SEE_DOORS } from './common.js?v=0.25.0';
 
 const KINDS = ['admin', 'key', 'job'], STATES = ['open', 'known', 'gone'];
@@ -37,16 +35,7 @@ const AS = { fine: 'door.fine', removed: 'door.removed', open: 'door.open_again'
 /** Dialog: these entries were looked at. as: fine (they belong there), removed (somebody has taken them away), open (look again). */
 function lookDialog(list, as) {
   const note = h('input', { type: 'text', maxlength: '500', autocomplete: 'off' });
-  const err = errBox();
-  const ok = h('button', { class: 'btn primary', onclick: async () => {
-    ok.disabled = true;
-    try {
-      await post('/doors/look', { ids: list.map(d => d.id), seq: Math.max(...list.map(d => d.seq)), as, note: note.value });
-      dlg.close(); announce(t('saved')); app.route();
-    } catch (e) { formError(err, e); } finally { ok.disabled = false; }
-  } }, t(AS[as]));
-  const dlg = dialog(t(`door.${as}_title`, { n: num(list.length) }), [h('p', {}, t(`door.${as}_text`)), h('ul', { class: 'plain' }, list.slice(0, 20).map(d => h('li', {}, full(d)))),
-    list.length > 20 ? h('p', { class: 'muted' }, t('import.more', { n: num(list.length - 20) })) : null, field(t('warn.note'), note, { help: t('door.note_help') }), err], [ok, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t(`door.${as}_title`, { n: num(list.length) }), [h('p', {}, t(`door.${as}_text`)), firstOf(list, 20, d => full(d)), field(t('warn.note'), note, { help: t('door.note_help') })], () => post('/doors/look', { ids: list.map(d => d.id), seq: Math.max(...list.map(d => d.seq)), as, note: note.value }), { label: t(AS[as]) });
 }
 
 const actions = (d) => (!d.can_accept || d.state === 'gone' ? null : h('div', { class: 'row-actions' }, d.state === 'open'
@@ -84,11 +73,7 @@ export async function doorsView(query) {
 /** The card on the page of a server: how many there are, and what nobody has looked at yet. null without the right. */
 export async function doorsSection(x) {
   if (!canSomewhere(SEE_DOORS) || x.deleted_at) return null;
-  const load = () => get(`/hosts/${x.id}/doors`);
-  let d = await load().catch(e => { if (e.status === 403 || e.status === 404) return null; throw e; });
-  if (!d) return null;
-  const box = h('section', { class: 'card' });
-  const draw = () => {
+  return liveCard(() => get(`/hosts/${x.id}/doors`), (box, d) => {
     box.hidden = !d.reads.length;
     const id = uid('doors'), open = d.reads.reduce((n, r) => n + r.open, 0);
     box.replaceChildren(h('h2', { id }, t('nav.doors')), h('ul', { class: 'plain' }, d.reads.map(r => h('li', {}, h('a', { href: `#/doors?host=${x.id}&kind=${r.kind}` }, t('door.n_kind', { kind: t(`door.kinds_${r.kind}`), n: num(r.total) })),
@@ -98,10 +83,5 @@ export async function doorsSection(x) {
     d.open.length ? table(id, [t('door.name'), t('door.kind'), t('door.account'), t('door.since'), ...(d.can_accept ? [t('key.action')] : [])], d.open.map(e => h('tr', {}, h('th', { scope: 'row' }, code(e), about(e)), h('td', {}, t(`door.kind_${e.kind}`)),
       h('td', {}, e.account), h('td', {}, fmtDate(e.first_seen)), d.can_accept ? h('td', {}, actions(e)) : null))) : '',
     open > d.open.length ? h('p', {}, h('a', { href: `#/doors?host=${x.id}&state=open` }, t('apps.all', { n: num(open) }))) : '');
-  };
-  draw();
-  return Object.assign(box, { refresh: async () => {
-    if (box.contains(document.activeElement)) return;
-    try { d = await load(); draw(); } catch { /* what is shown stays; the next look asks again */ }
-  } });
+  });
 }

@@ -1,9 +1,8 @@
 // The missing updates by package, and what has changed on all servers.
 import { h } from '../dom.js?v=0.25.0';
 import { get } from '../api.js?v=0.25.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, tx, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { listHref, createList } from './list.js?v=0.25.0';
-import { num } from './shares.js?v=0.25.0';
 import { areaFields } from './common.js?v=0.25.0';
 import { value } from '../connect/common.js?v=0.25.0';
 import { loadModules, changed } from '../connect/status.js?v=0.25.0';

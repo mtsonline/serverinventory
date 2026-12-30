@@ -1,9 +1,8 @@
 // How servers are reached: settings for one server, a list, a network or everywhere.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, uid } from '../dom.js?v=0.25.0';
 import { get, put } from '../api.js?v=0.25.0';
 import { t } from '../i18n.js?v=0.25.0';
-import { app } from '../state.js?v=0.25.0';
-import { errBox, formError, showError } from '../ui.js?v=0.25.0';
+import { showError, formDialog } from '../ui.js?v=0.25.0';
 import { can, areaName, rowsEditor } from '../inventory/common.js?v=0.25.0';
 import { CHANGE, SEE } from './common.js?v=0.25.0';
 
@@ -59,21 +58,16 @@ export async function connectionDialog(path, name) {
   const own = h('input', { type: 'checkbox', checked: s.credentials !== null });
   const show = () => { jump.el.hidden = route.value !== 'jump'; place.hidden = route.value !== 'outpost'; rows.el.hidden = !everywhere && !own.checked; };
   route.addEventListener('change', show); own.addEventListener('change', show); show();
-  const err = errBox();
-  const dlg = dialog(everywhere ? t('connection.edit_global') : t('connection.edit_title', { name }), [h('p', { class: 'help' }, t(everywhere ? 'connection.help_global' : 'connection.help')),
+  const dlg = formDialog(everywhere ? t('connection.edit_global') : t('connection.edit_title', { name }), [h('p', { class: 'help' }, t(everywhere ? 'connection.help_global' : 'connection.help')),
     field(t('connection.method'), method, { help: t('connection.method_help') }), field(t('connection.route'), route), jump.el, place,
     field(t('connection.port'), port, { help: everywhere ? null : t('connection.port_help'), required: everywhere }),
     field(t('connection.legacy'), legacy, { help: t('connection.legacy_help') }), field(t('connection.visit'), visit, { help: t('connection.visit_help') }),
     everywhere ? null : field(t('connection.own_credentials'), own), credentials.length ? null : h('p', { class: 'notice' }, t('connection.no_credentials')), rows.el,
-    h('p', { class: 'help' }, t('connection.order_help')), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        await put(`${path}/connection`, { method: method.value || null, port: port.value ? Number(port.value) : null, route: route.value || null,
-          jump_host_id: route.value === 'jump' ? jump.get() : null, outpost_id: route.value === 'outpost' && outpost.value ? Number(outpost.value) : null, legacy: legacy.value ? legacy.value === 'yes' : null,
-          visit: visit.value ? visit.value === 'yes' : null, credentials: everywhere || own.checked ? rows.get() : null });
-        dlg.close(); announce(t('saved')); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    h('p', { class: 'help' }, t('connection.order_help'))], async () => {
+    await put(`${path}/connection`, { method: method.value || null, port: port.value ? Number(port.value) : null, route: route.value || null,
+      jump_host_id: route.value === 'jump' ? jump.get() : null, outpost_id: route.value === 'outpost' && outpost.value ? Number(outpost.value) : null, legacy: legacy.value ? legacy.value === 'yes' : null,
+      visit: visit.value ? visit.value === 'yes' : null, credentials: everywhere || own.checked ? rows.get() : null });
+  });
 }
 
 const editButton = (path, name) => (can(CHANGE) ? h('button', { type: 'button', class: 'btn', onclick: () => connectionDialog(path, name).catch(showError) }, t('connection.edit')) : null);

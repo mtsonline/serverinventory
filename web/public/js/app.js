@@ -5,7 +5,7 @@ import { t, loadLang } from './i18n.js?v=0.25.0';
 import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.25.0';
 import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.25.0';
 import { applyView } from './appview.js?v=0.25.0';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.25.0';
+import { install, installApp, update, applyUpdate, registerSW, setupOnline } from './pwa.js?v=0.25.0';
 import * as notify from './notify.js?v=0.25.0';
 import './fresh.js?v=0.25.0';
 import { contactMailView } from './views/contactmail.js?v=0.25.0';
@@ -24,13 +24,17 @@ import { adminPages, adminView } from './admin/index.js?v=0.25.0';
 async function start() {
   const pref = (navigator.language || 'de').startsWith('de') ? 'de' : 'en';
   await loadLang(localStorage.getItem('si-lang') || pref);
+  setupOnline();
   state.site = await get('/site');
   applyBrand();
   await refreshMe();
   setupMenu();
-  // window width without the scroll bar, for tables wider than the content (app.css --vw)
+  // for app.css: window width without the scroll bar (tables wider than the content), height of the bars
   const root = document.documentElement;
-  new ResizeObserver(() => root.style.setProperty('--vw', `${root.clientWidth}px`)).observe(root);
+  const measure = (el, name, size) => new ResizeObserver(() => root.style.setProperty(name, `${size(el)}px`)).observe(el);
+  measure(root, '--vw', el => el.clientWidth);
+  measure(document.querySelector('.topbar'), '--bar', el => el.offsetHeight);
+  measure(document.getElementById('tabbar'), '--tabs', el => el.offsetHeight);
   // the skip link jumps to the content without changing the address (the address is the page)
   document.querySelector('.skip-link')?.addEventListener('click', (ev) => { ev.preventDefault(); main().focus(); main().scrollIntoView(); });
   window.addEventListener('hashchange', onHashChange);
@@ -198,4 +202,4 @@ async function route() {
 
 app.route = route;
 app.chrome = renderChrome;
-start().catch(showError);
+start().catch(e => showError(e, () => location.reload())); // e.g. opened without a connection

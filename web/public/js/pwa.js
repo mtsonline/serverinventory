@@ -19,7 +19,7 @@ export async function installApp() {
 }
 
 // Connection state for everyone, also screen reader users (WCAG 4.1.3).
-function setupOnline() {
+export function setupOnline() {
   const bar = document.getElementById('offline');
   const show = () => { bar.hidden = navigator.onLine; bar.textContent = navigator.onLine ? '' : t('offline.text'); };
   window.addEventListener('online', () => { show(); announce(t('offline.back')); });
@@ -63,7 +63,6 @@ function offerUpdate() {
 }
 
 export function registerSW() {
-  setupOnline();
   showUpdated();
   document.addEventListener('input', (ev) => { if (!ev.target.closest?.('#menu')) unsaved.typed = true; });
   if (!('serviceWorker' in navigator)) return;

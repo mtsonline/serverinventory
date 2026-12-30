@@ -1,6 +1,6 @@
 // Shared by the pages about warnings: rights, levels, the text of a warning.
 import { h } from '../dom.js?v=0.25.0';
-import { t, lang, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { canSomewhere } from '../inventory/common.js?v=0.25.0';
 import { bytes } from '../connect/common.js?v=0.25.0';
 
@@ -17,7 +17,6 @@ export const levelBadge = (id) => h('span', { class: `state ${LOOK[id][0]}` }, h
 /** The level of a server: without a warning it is only in order when everything could be checked. */
 export const healthOf = (level, unknown) => (level ? LEVELS[level] : unknown.length ? 'unknown' : 'ok');
 
-const num = (n) => new Intl.NumberFormat(lang).format(n);
 const days = (n) => (n < 1 ? t('warn.today') : n === 1 ? t('warn.day') : t('warn.days', { n: num(n) }));
 const times = (n) => (n === 1 ? t('warn.once') : t('warn.times', { n: num(n) }));
 

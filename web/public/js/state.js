@@ -16,7 +16,10 @@ export function goto(hash) {
   location.hash = hash;
 }
 
-export const setTitle = () => { document.title = state.title ? `${state.title} – ${state.site.brand_name}` : state.site.brand_name; };
+export const setTitle = () => {
+  const name = state.site?.brand_name || 'Serverinventar'; // opened without a connection the site is not known
+  document.title = state.title ? `${state.title} – ${name}` : name;
+};
 
 /** Shows the name, logo and browser colour set by admins. */
 export function applyBrand() {

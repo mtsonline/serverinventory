@@ -1,9 +1,8 @@
 // Known security flaws in the packages of a server.
 import { h, uid } from '../dom.js?v=0.25.0';
 import { get } from '../api.js?v=0.25.0';
-import { t, fmtDate } from '../i18n.js?v=0.25.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.25.0';
 import { table } from '../ui.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
 import { listHref } from '../lists/list.js?v=0.25.0';
 import { badge } from './items.js?v=0.25.0';
 

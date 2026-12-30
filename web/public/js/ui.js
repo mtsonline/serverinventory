@@ -1,7 +1,7 @@
 // Building blocks of the pages: page frame, errors, questions, tables, forms that ask before they are left.
-import { h, field, dialog, uid } from './dom.js?v=0.25.0';
+import { h, field, dialog, uid, announce } from './dom.js?v=0.25.0';
 import { ApiError } from './api.js?v=0.25.0';
-import { t, tx, errText } from './i18n.js?v=0.25.0';
+import { t, tx, errText, num } from './i18n.js?v=0.25.0';
 import { state, main, setTitle, app } from './state.js?v=0.25.0';
 
 /** typed: something was typed on this page (an update of the app then waits). */
@@ -24,11 +24,14 @@ export function page(title, ...content) {
 
 /** The page of an error; without a login the login page (set by views/login.js). */
 export const onLogin = { view: null };
-export function showError(e) {
+export function showError(e, again = () => app.route()) {
   if (e instanceof ApiError && e.status === 401) return onLogin.view();
   const msg = e instanceof ApiError ? errText(e) : t('err.internal');
   if (!(e instanceof ApiError)) console.error(e);
-  page(t('error.title'), h('p', { role: 'alert' }, msg));
+  const retry = e.code === 'offline' || e.status >= 500 ? h('button', { type: 'button', class: 'btn primary', onclick: again }, t('error.retry')) : null;
+  // back online: go on by itself, as long as nobody left the page
+  if (retry) window.addEventListener('online', () => { if (retry.isConnected) again(); }, { once: true });
+  page(t('error.title'), h('p', { role: 'alert' }, msg), retry && h('p', {}, retry));
 }
 
 /** Error box in a form (role=alert is read at once). */
@@ -40,12 +43,35 @@ export function formError(box, e) {
 
 export const errBox = () => h('p', { class: 'form-error', role: 'alert', hidden: true });
 
-export function confirmDialog(title, text, okLabel, action) {
+/** To throw in the action of a dialog: something was not chosen yet; key: the text to show. */
+export const missing = (key) => new ApiError(0, 'missing', key);
+
+/**
+ * A dialog with one thing to do. When action has worked, the dialog closes, said is announced and then is
+ * called with the result (as a rule the page is drawn again); when not, it stays open and says why.
+ * more: further buttons. It is a form, so Enter in a field saves, too; not when something is deleted.
+ */
+export function formDialog(title, body, action, { label = t('save'), danger = false, said = t('saved'), then = () => app.route(), more = [] } = {}) {
   const err = errBox();
-  const dlg = dialog(title, [h('p', {}, text), err], [
-    h('button', { class: 'btn danger', onclick: async () => { try { await action(); dlg.close(); } catch (e) { formError(err, e); } } }, okLabel),
-    h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  let busy = false; // a second click must not do it twice; the button keeps the focus
+  const run = async (ev) => {
+    ev.preventDefault();
+    if (busy) return;
+    busy = true;
+    let result;
+    try { result = await action(); } catch (e) { return formError(err, e); } finally { busy = false; }
+    dlg.close();
+    if (said) announce(said);
+    try { await then?.(result); } catch (e) { showError(e); }
+  };
+  const id = uid('form'), content = [body, err];
+  const dlg = dialog(title, danger ? content : h('form', { id, novalidate: true, onsubmit: run }, content), [
+    danger ? h('button', { type: 'button', class: 'btn danger', onclick: run }, label) : h('button', { type: 'submit', form: id, class: 'btn primary' }, label), more,
+    h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  return dlg;
 }
+
+export const confirmDialog = (title, text, label, action) => formDialog(title, h('p', {}, text), action, { label, danger: true, said: null, then: null });
 
 /**
  * A card that opens and closes with its heading (disclosure pattern: a button in the heading with
@@ -69,6 +95,10 @@ export function table(labelledby, heads, rows, attrs = {}) {
   return h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-labelledby': labelledby },
     h('table', { 'aria-labelledby': labelledby, ...attrs }, h('thead', {}, h('tr', {}, heads.map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows)));
 }
+
+/** The first few of a list, and how many more there are; line: what one shows. */
+export const firstOf = (list, max, line) => [h('ul', { class: 'plain' }, list.slice(0, max).map(x => h('li', {}, line(x)))),
+  list.length > max ? h('p', { class: 'muted' }, t('import.more', { n: num(list.length - max) })) : null];
 
 /** A button in a table row; what (e.g. the name of the row) is read by screen readers only. */
 export const rowButton = (text, what, onclick, cls = '') => h('button', { type: 'button', class: `btn small ${cls}`.trim(), onclick }, text, h('span', { class: 'sr-only' }, ` ${what}`));

@@ -1,22 +1,20 @@
 // Administration: groups and their roles.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, announce, uid } from '../dom.js?v=0.25.0';
 import { get, post, put, del } from '../api.js?v=0.25.0';
 import { t } from '../i18n.js?v=0.25.0';
 import { app } from '../state.js?v=0.25.0';
-import { page, errBox, formError, confirmDialog, table, rowButton, filterRows, roleName } from '../ui.js?v=0.25.0';
+import { page, confirmDialog, table, rowButton, filterRows, roleName, formDialog } from '../ui.js?v=0.25.0';
 import { roleBoxes, roleFieldset } from './rolepick.js?v=0.25.0';
 
 /** Dialog to add (g missing) or change a group. */
 function groupDialog(g, roles) {
   const name = h('input', { type: 'text', maxlength: '200', value: g?.name || '', readonly: !!g?.synced });
   const boxes = roleBoxes(roles, g?.roles);
-  const err = errBox();
-  const dlg = dialog(g ? t('admin.group_edit', { name: g.name }) : t('admin.group_new'), [
-    field(t('admin.group_name'), name, { required: true, help: g?.synced ? t(`synced.${g.source}_help`) : undefined }), roleFieldset(roles, boxes), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const body = { name: name.value, roles: boxes.filter(b => b.checked).map(b => Number(b.value)) };
-      try { if (g) await put(`/groups/${g.id}`, body); else await post('/groups', body); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(g ? t('admin.group_edit', { name: g.name }) : t('admin.group_new'), [
+    field(t('admin.group_name'), name, { required: true, help: g?.synced ? t(`synced.${g.source}_help`) : undefined }), roleFieldset(roles, boxes)], async () => {
+    const body = { name: name.value, roles: boxes.filter(b => b.checked).map(b => Number(b.value)) };
+    if (g) await put(`/groups/${g.id}`, body); else await post('/groups', body);
+  });
 }
 
 export async function groupsView() {

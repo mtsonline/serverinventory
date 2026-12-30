@@ -1,12 +1,11 @@
 // Maintenance windows: while work is planned, the messages about warnings wait.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.25.0';
+import { h, field, announce, uid } from '../dom.js?v=0.25.0';
 import { get, post, put, del } from '../api.js?v=0.25.0';
-import { t, lang, fmtDate, fmtDay, zone, deviceZone, toZoneInput } from '../i18n.js?v=0.25.0';
+import { t, lang, fmtDate, fmtDay, zone, deviceZone, toZoneInput, num } from '../i18n.js?v=0.25.0';
 import { app } from '../state.js?v=0.25.0';
-import { page, errBox, formError, table, rowButton, confirmDialog, showError } from '../ui.js?v=0.25.0';
+import { page, table, rowButton, confirmDialog, showError, formDialog, missing } from '../ui.js?v=0.25.0';
 import { can, canSomewhere, areaName } from '../inventory/common.js?v=0.25.0';
 import { hostPicker } from '../connect/settings.js?v=0.25.0';
-import { num } from '../lists/shares.js?v=0.25.0';
 import { WARN, HANDLE } from './common.js?v=0.25.0';
 
 const EVERY = ['', 'day', 'week', 'month'];
@@ -56,20 +55,14 @@ async function windowDialog(w, at) {
   }
   const showUntil = () => { untilField.hidden = every.value === ''; };
   every.addEventListener('change', showUntil); showUntil();
-  const err = errBox();
-  const save = h('button', { class: 'btn primary', onclick: async () => {
-    const to = w ? { kind: w.kind, id: w.at } : chosen();
-    if (!to) { err.textContent = t('err.maintenance_place'); err.hidden = false; return; }
-    save.disabled = true;
-    try {
-      await (w ? put : post)(`/maintenance${w ? `/${w.id}` : ''}`, { kind: to.kind, at: to.id, title: title.value, starts: starts.value.slice(0, 16), zone: zoneName, minutes: Math.round(Number(hours.value) * 60),
-        every: every.value, until: every.value ? until.value : '', critical: critical.checked });
-      dlg.close(); announce(t('saved')); app.route();
-    } catch (e) { formError(err, e); } finally { save.disabled = false; }
-  } }, t('save'));
-  const dlg = dialog(`${t(w ? 'maintenance.edit' : 'maintenance.new')}${at?.name ? ` (${at.name})` : ''}`, [field(t('maintenance.title'), title, { required: true, help: t('maintenance.title_help') }), where,
+  formDialog(`${t(w ? 'maintenance.edit' : 'maintenance.new')}${at?.name ? ` (${at.name})` : ''}`, [field(t('maintenance.title'), title, { required: true, help: t('maintenance.title_help') }), where,
     field(t('maintenance.starts'), starts, { required: true, help: t('maintenance.starts_help', { zone: zoneName }) }), field(t('maintenance.hours'), hours, { required: true }), field(t('maintenance.every'), every, { help: t('maintenance.every_help') }), untilField,
-    field(t('maintenance.critical'), critical, { help: t('maintenance.critical_help') }), err], [save, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    field(t('maintenance.critical'), critical, { help: t('maintenance.critical_help') })], async () => {
+    const to = w ? { kind: w.kind, id: w.at } : chosen();
+    if (!to) throw missing('err.maintenance_place');
+    await (w ? put : post)(`/maintenance${w ? `/${w.id}` : ''}`, { kind: to.kind, at: to.id, title: title.value, starts: starts.value.slice(0, 16), zone: zoneName, minutes: Math.round(Number(hours.value) * 60),
+      every: every.value, until: every.value ? until.value : '', critical: critical.checked });
+  });
 }
 
 function remove(w) {
