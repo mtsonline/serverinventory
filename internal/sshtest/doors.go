@@ -15,6 +15,7 @@ type Doors struct {
 	Cron   map[string]string // file: its lines
 	Owned  map[string]string // file: the package it comes from
 	Plain  bool              // without root only what everybody can read
+	Homes  bool              // that includes the keys in /home
 }
 
 // Key is the line of ssh-keygen for a key made up from a letter.
@@ -39,14 +40,19 @@ func (d *Doors) Answer(line string, root bool) (Answer, bool) {
 	case line == "cat /etc/doas.conf", strings.HasPrefix(line, "grep -Rhi AuthorizedKeys "), strings.HasPrefix(line, "grep -RH . /var/spool/cron"), strings.HasPrefix(line, "find /etc/cron.hourly "), strings.HasPrefix(line, "grep -RHE ") && strings.HasSuffix(line, " /etc/systemd/system"):
 		return missing, true
 	case strings.HasPrefix(line, "find ") && strings.Contains(line, `"authorized_keys*"`):
-		if !root || d.Plain {
-			return denied, true
-		}
-		files := []string{}
+		files, all := []string{}, root && !d.Plain
 		for f := range d.Keys {
-			files = append(files, f)
+			if all || d.Homes && strings.HasPrefix(f, "/home/") {
+				files = append(files, f)
+			}
 		}
 		slices.Sort(files)
+		switch {
+		case !all && len(files) == 0:
+			return denied, true
+		case !all:
+			return Answer{Out: strings.Join(files, "\n") + "\n", Err: "find: '/root/.ssh': Permission denied\n", Exit: 1}, true
+		}
 		return Answer{Out: strings.Join(files, "\n") + "\n"}, true
 	case strings.HasPrefix(line, "ssh-keygen -lf "):
 		return Answer{Out: d.Keys[strings.TrimPrefix(line, "ssh-keygen -lf ")]}, true

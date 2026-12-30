@@ -130,6 +130,11 @@ func TestDoors(t *testing.T) {
 	if l := olga.doors(""); len(l) != 0 {
 		t.Fatalf("%+v", l)
 	}
+	e.allHosts(a, "olga@example.com") // sees the server, but not who gets into it
+	olga.must("GET", server, nil, nil, 200)
+	if l := olga.doors(""); len(l) != 0 {
+		t.Fatalf("%+v", l)
+	}
 	olga.must("GET", server+"/doors", nil, nil, 404)
 	olga.must("POST", "/doors/look", look("fine", top, ids...), nil, 404)
 
@@ -155,6 +160,10 @@ func TestDoors(t *testing.T) {
 	step("fewer rights", "?state=open", "", func() { d.Docker = nil })
 	step("without root: what is not read is not gone, and nothing is new", "?state=open", "", func() { d.Plain = true })
 	step("nothing is gone", "?state=gone", "", nil)
+	step("a part of the keys is not all of them", "?state=gone", "", func() { d.Homes = true })
+	if a.must("GET", server+"/doors", nil, &x, 200); len(x.Reads) != 3 || x.Reads[1].Kind != "key" || x.Reads[1].Whole || x.Reads[1].Total != 2 {
+		t.Fatalf("%+v", x.Reads)
+	}
 	step("but a new right is", "?state=open", "anna:open:new", func() { d.Docker = []string{"anna"} })
 	a.must("POST", "/doors/look", look("removed", a.doors("?state=open")[0].Seq, a.doors("?state=open")[0].ID), nil, 200)
 	step("said to be removed, but still there", "?state=open", "anna:open:new", func() {})
