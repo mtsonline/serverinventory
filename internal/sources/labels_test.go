@@ -79,6 +79,7 @@ func TestRules(t *testing.T) {
 		{"in the past", "doc", "Der Server wurde früher betreut von Max Muster.\nBis 2020 verwaltet von Eva Beispiel\nMaintained by Max Muster until May", ""},
 		{"not he", "doc", "Nicht zuständig: Max Muster\nFrüherer Admin: Eva Beispiel\nFormer owner: Max Muster\nehemals zuständig: Eva Beispiel", ""},
 		{"a system is nobody", "doc", "Verwaltet von Ansible Tower\nTechnik: Debian Linux\nWartung: Jeden Montag\nSupport: Red Hat\nKontakt: siehe Wiki", ""},
+		{"surnames like other words", "doc", "Zuständig: Sina Shop\nAdmin: Max Freitag, Montag bis Donnerstag\nBetreut von Eva March", "1 h9 contact business Sina Shop\n2 h9 contact technical Max Freitag\n3 h9 contact technical Eva March"},
 		{"surname first", "doc", "Betreuer: Muster, Max (max_muster@example.com)", "1 h9 contact technical Max Muster max_muster@example.com"},
 		{"now", "doc", "Aufgesetzt 2019 von Huber, Admin ist jetzt Eva Beispiel (DW 12).\nVerantwortung liegt bei Max Muster.", "1 h9 created  Aufgesetzt 2019\n1 h9 contact technical Eva Beispiel\n2 h9 contact business Max Muster"},
 		{"in case of problems", "doc", "Bei Problemen bitte an it-support@example.com wenden.", "1 h9 contact technical it-support@example.com it-support@example.com"},

@@ -770,13 +770,18 @@ func letters(s string) int {
 	return n
 }
 
-// noName: words that begin with a capital letter and are not part of a name.
-var noName = regexp.MustCompile(`(?i)(?:^|[\s-])(?:montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|januar|jänner|februar|märz|april|juni|juli|august|september|oktober|november|dezember|january|february|march|june|july|october|december|` +
-	`jede[rnms]?|every|each|täglich|daily|wöchentlich|weekly|monatlich|monthly|jährlich|yearly|uhr|siehe|see|kein[er]?|none|nur|only|nach|after|bei|bitte|please|noch|alle|all|everyone|intern|extern|internal|external|unbekannt|unknown|the|this|our|your|unser[e]?|ihr[e]?|diese[rs]?|` +
-	`linux|debian|ubuntu|windows|centos|rocky|alma|suse|fedora|freebsd|macos|server|apache|nginx|tomcat|java|php|python|mysql|mariadb|postgresql|oracle|docker|kubernetes|ansible|puppet|terraform|vmware|proxmox|wordpress|typo3|drupal|joomla|red hat|cloud|online|shop|seite|webseite|website|homepage|startseite|home|page|` +
-	`telefon|telephone|phone|adresse|address|kontakt|contact|formular|form|impressum|datenschutz|privacy|öffnungszeiten|straße|gasse|platz|street|road|avenue)(?:$|[\s,.-])`)
+// noName: names do not begin like this. As a surname the same word may well
+// stand: Freitag, March, Page.
+var noName = regexp.MustCompile(`(?i)^(?:montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|januar|jänner|februar|märz|juli|august|september|oktober|november|dezember|january|february|march|july|october|december|` +
+	`jede[rnms]?|every|each|täglich|daily|wöchentlich|weekly|monatlich|monthly|jährlich|yearly|siehe|see|kein[er]?|none|nur|only|nach|after|bei|bitte|please|noch|alle|all|everyone|intern|extern|internal|external|unbekannt|unknown|the|this|our|your|unser[e]?|ihr[e]?|diese[rs]?|red|cloud|online|shop|seite|webseite|website|homepage|startseite|home|page|` +
+	`telefon|telephone|phone|adresse|address|kontakt|contact|formular|form|impressum|datenschutz|privacy|öffnungszeiten)(?:$|[\s,.-])`)
 
-func isPerson(s string) bool { return person.MatchString(s) && !noName.MatchString(s) }
+// noPerson: these words are no surname either.
+var noPerson = regexp.MustCompile(`(?i)(?:^|[\s-])(?:linux|debian|ubuntu|windows|centos|almalinux|suse|fedora|freebsd|macos|server|apache|nginx|tomcat|java|php|python|mysql|mariadb|postgresql|oracle|docker|kubernetes|ansible|puppet|terraform|vmware|proxmox|wordpress|typo3|drupal|joomla|uhr|webseite|website|homepage|startseite|straße|street|road|avenue)(?:$|[\s,.-])`)
+
+func isPerson(s string) bool {
+	return person.MatchString(s) && !noName.MatchString(s) && !noPerson.MatchString(s)
+}
 
 var turned = regexp.MustCompile(`^(\p{Lu}[\pL'’-]+),\s*((?:\p{Lu}[\pL'’-]+\s?){1,2})(?:$|[,<(;])`) // "Muster, Max"
 
@@ -817,7 +822,7 @@ func contacts(k kindOfLabel, s string) []Value {
 		}
 		out = append(out, v)
 	}
-	if word := cut(s, 80); len(out) == 0 && k.unit && !strings.ContainsAny(k.label, " (") && looksNamed(word) && letters(word) > 2 && !noName.MatchString(word) && !strings.ContainsAny(word, ".,:;/") { // "Abteilung: Einkauf"
+	if word := cut(s, 80); len(out) == 0 && k.unit && !strings.ContainsAny(k.label, " (") && looksNamed(word) && letters(word) > 2 && !noName.MatchString(word) && !noPerson.MatchString(word) && !strings.ContainsAny(word, ".,:;/") { // "Abteilung: Einkauf"
 		first, size := utf8.DecodeRuneInString(k.label)
 		out = append(out, Value{Duty: k.duty, Name: string(unicode.ToUpper(first)) + k.label[size:] + " " + word, Unit: true})
 	}

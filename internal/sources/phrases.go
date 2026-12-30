@@ -149,8 +149,16 @@ func whoIn(l string) []said {
 	for _, p := range saidOf {
 		for _, m := range p.form.all(l) {
 			who := l[m[2]:m[3]]
-			for who != "" && !email.MatchString(who) && noName.MatchString(who) { // "Max Muster Montag bis Freitag"
-				who = strings.TrimSpace(who[:max(0, strings.LastIndexAny(who, " \t"))])
+			if words := strings.Fields(who); !email.MatchString(who) { // "Max Muster Montag bis Freitag"
+				for n := 2; n < len(words); n++ {
+					if noName.MatchString(words[n]) {
+						who = strings.Join(words[:n], " ")
+						break
+					}
+				}
+				if !isPerson(who) && !isUnit(who) {
+					who = ""
+				}
 			}
 			if who != "" {
 				out = append(out, said{kindOfLabel: p.kindOfLabel, value: who})
