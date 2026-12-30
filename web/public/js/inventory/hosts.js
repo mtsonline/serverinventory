@@ -1,16 +1,16 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.21.0';
-import { get, post, put } from '../api.js?v=0.21.0';
-import { t, fmtDate } from '../i18n.js?v=0.21.0';
-import { app, goto } from '../state.js?v=0.21.0';
-import { errBox, formError, confirmDialog } from '../ui.js?v=0.21.0';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.21.0';
-import { kindName, badge, support, day } from './items.js?v=0.21.0';
-import { createList } from '../lists/list.js?v=0.21.0';
-import { num } from '../lists/shares.js?v=0.21.0';
-import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.21.0';
-import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.21.0';
-import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.21.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.22.0';
+import { get, post, put } from '../api.js?v=0.22.0';
+import { t, fmtDate } from '../i18n.js?v=0.22.0';
+import { app, goto } from '../state.js?v=0.22.0';
+import { errBox, formError, confirmDialog } from '../ui.js?v=0.22.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.22.0';
+import { kindName, badge, support, day, flaws } from './items.js?v=0.22.0';
+import { createList } from '../lists/list.js?v=0.22.0';
+import { num } from '../lists/shares.js?v=0.22.0';
+import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.22.0';
+import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.22.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.22.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** Missing updates; "not known" is never "none". */
@@ -22,6 +22,7 @@ const columns = () => [
   { id: 'state', cell: (x) => stateBadge(x.state) },
   { id: 'os', sort: 'os', cell: (x) => (x.os ? [x.os, ['soon', 'ended'].includes(x.support) ? h('span', { class: 'block' }, support(x)) : null] : none()) },
   { id: 'updates', sort: 'updates', first: '-updates', cell: (x) => [missing(x.updates), x.security ? h('span', { class: 'block' }, t('host.updates_security_n', { n: num(x.security) })) : null] },
+  { id: 'flaws', label: t('container.flaws'), sort: 'flaws', first: '-flaws', cell: flaws },
   { id: 'support', label: t('apps.support'), sort: 'support', cell: support },
   { id: 'address', sort: 'address', cell: (x) => [x.address, x.ip && x.ip !== x.address ? h('span', { class: 'muted block' }, x.ip) : null, x.ip ? null : h('span', { class: 'muted block' }, t('host.no_ip'))] },
   { id: 'network', cell: (x) => (x.network ? h('a', { href: `#/networks/${x.network.id}` }, x.network.name) : none()) },
@@ -33,8 +34,8 @@ const columns = () => [
   { id: 'checked', sort: 'checked', first: '-checked', cell: (x) => (x.checked_at ? fmtDate(x.checked_at) : none()) },
   { id: 'updated', sort: 'updated', first: '-updated', cell: (x) => fmtDate(x.updated_at) },
 ].map(c => ({ label: t(`host.${c.id}`), ...c }));
-const STANDARD = ['level', 'state', 'os', 'updates', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
-const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'support', 'expires', 'updates', 'update', 'app', 'app_version', 'site', 'test', 'trash'];
+const STANDARD = ['level', 'state', 'os', 'updates', 'flaws', 'address', 'network', 'lists', 'tags', 'responsible', 'comments'];
+const FILTERS = ['q', 'network', 'list', 'tag', 'contact', 'level', 'state', 'os', 'support', 'expires', 'updates', 'update', 'flaws', 'flaw', 'app', 'app_version', 'site', 'test', 'trash'];
 const UPDATES = ['any', 'security', 'normal', 'none', 'unknown'];
 const SUPPORT = ['ended', 'soon', 'unknown', 'ok'];
 
@@ -43,6 +44,7 @@ const groups = (warnings) => [
   { by: 'os', label: t('host.os'), name: (v, l) => l || t('host.os_none') },
   ...(warnings ? [{ by: 'level', label: t('host.level'), name: (v) => levelBadge(v), colour: (v) => v, order: WORST }] : []),
   { by: 'updates', label: t('host.updates'), name: (v) => t(`host.updates_is_${v}`), order: ['security', 'normal', 'unknown', 'none'] },
+  { by: 'flaws', label: t('container.flaws'), name: (v) => t(`container.flaws_${v}`), order: ['fixed', 'unknown', 'none'] },
   { by: 'support', label: t('apps.support'), name: (v) => t(`apps.support_${v}`), order: SUPPORT },
   { by: 'state', label: t('host.state'), name: (v) => stateBadge(v) },
   { by: 'network', label: t('host.network'), name: (v, l) => l || t('host.no_network') },
@@ -93,13 +95,14 @@ export async function hostsView(query = '') {
   await l.open({ title: t('nav.hosts'), label: t('host.filter'),
     before: [h('div', { class: 'actions' }, edit ? [h('button', { type: 'button', class: 'btn primary', onclick: () => hostDialog(null, lists) }, t('host.new')),
       h('button', { type: 'button', class: 'btn', onclick: () => importDialog(lists) }, t('import.button'))] : null, l.take('serverinventar-server.csv')),
-    l.origin('expires', t('apps.only_expires', { date: f.expires ? day(f.expires) : '' }), t('list.all_again')), l.origin('update', t('host.only_update', { name: f.update }), t('list.all_again'))],
+    l.origin('expires', t('apps.only_expires', { date: f.expires ? day(f.expires) : '' }), t('list.all_again')), l.origin('update', t('host.only_update', { name: f.update }), t('list.all_again')), l.origin('flaw', t('host.only_flaw', { name: f.flaw }), t('list.all_again'))],
     fields: [networks.length ? select('network', t('host.network'), [['none', t('host.no_network')], ...networks.map(n => [n.id, areaName(n)])]) : null,
       lists.length ? select('list', t('host.lists'), [['none', t('host.no_list')], ...lists.map(x => [x.id, x.name])]) : null,
       tags.length ? select('tag', t('host.tag'), tags.map(x => [x.tag, `${x.tag} (${x.hosts})`])) : null,
       canSomewhere(WARN) ? select('level', t('host.level'), ['warning', 'critical', 'hard', 'soft', 'unknown', 'ok'].map(x => [x, t(`warn.level_${x}`)])) : null,
       select('state', t('host.state'), [['trouble', t('host.trouble')], ...Object.keys(STATES).map(s => [s, t(`check.state_${s}`)])]),
       select('updates', t('host.updates'), UPDATES.map(x => [x, t(`host.updates_is_${x}`)])),
+      select('flaws', t('container.flaws'), ['fixed', 'none', 'unknown'].map(x => [x, t(`container.flaws_${x}`)])),
       systems.length ? [select('os', t('host.os'), [...systems.map(x => [x.os, `${x.os} (${x.hosts})`]), ['none', t('host.os_none')]]), select('support', t('host.os_support'), SUPPORT.map(x => [x, t(`apps.support_${x}`)]))] : null,
       apps.length ? [program, version] : null, kinds.length ? select('site', t('web.kind'), [...new Set(kinds.map(x => x.name))].map(k => [k, kindName(k)])) : null,
       select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), select('test', t('test.title'), testFilter()), edit ? l.check('trash', t('host.trash'), () => l.chosen.clear()) : null] });

@@ -35,6 +35,9 @@ func (e *env) landscape() {
 		`INSERT INTO product_releases (product, release, position, ended, ends_on, latest) SELECT p, n::text, n, false, (ARRAY[current_date - 5, current_date + 20, current_date + 400, NULL])[n], '9' FROM unnest('{debian,wordpress,mariadb}'::text[]) p, generate_series(1, 4) n`,
 		`INSERT INTO sites (host_id, server, name, kind, version, tls, cert_until, gone_at) SELECT h.id, 'nginx', 'www' || n || '.kunde' || h.id || '.example.com', (ARRAY['wordpress','php'])[n], h.id % 5 || '.1', h.id % 5 > 0, CASE h.id % 5 WHEN 1 THEN now() - interval '3 days' WHEN 2 THEN now() + interval '20 days' WHEN 3 THEN now() + interval '80 days' END, CASE WHEN h.id % 10 = 0 THEN now() END FROM hosts h, generate_series(1, 2) n`,
 		`INSERT INTO apps (host_id, name, version, source, product) SELECT h.id, (ARRAY['MariaDB','nginx'])[n], h.id % 5 || '.2', (ARRAY['other','package'])[n], (ARRAY['mariadb',''])[n] FROM hosts h, generate_series(1, 2) n`,
+		`INSERT INTO host_packages (host_id, system, packages, hash, compared_at, flaws_fixed) SELECT id, 'Debian:13', '[]', '', CASE WHEN id % 5 > 1 THEN now() END, id % 3 FROM hosts WHERE id % 7 > 0`,
+		`INSERT INTO wordpress_installs (host_id, directory, extensions, hash, compared_at) SELECT host_id, '', '[]', '', CASE WHEN host_id % 4 > 0 THEN now() END FROM sites WHERE kind='wordpress'`,
+		`INSERT INTO wordpress_flaws (host_id, directory, kind, slug, flaw, name, version, fixed, upto) SELECT host_id, '', 'plugin', 'p', 'CVE-2099-0001', 'P', '1', '', '' FROM wordpress_installs WHERE host_id % 3 = 0`,
 		`INSERT INTO images (name, digest) VALUES ('a/b:1', 'sha256:1')`,
 		`INSERT INTO containers (host_id, engine, name, number, state, image, image_digests, project, risks, os_name, os_id, os_version, product, packages, compared_at, flaws_fixed) SELECT h.id, 'docker', 'dienst' || h.id, h.id::text, (ARRAY['running','exited','dead','restarting'])[h.id % 4 + 1], CASE WHEN h.id % 3 = 0 THEN 'a/b:1' ELSE 'c/d' END,
 			ARRAY['a/b@sha256:' || h.id % 2], CASE WHEN h.id % 2 = 0 THEN 'projekt' ELSE '' END, CASE WHEN h.id % 7 = 0 THEN 'socket' ELSE '' END, 'Debian', 'debian', h.id % 5::text, 'debian', 10, CASE WHEN h.id % 5 > 1 THEN now() END, h.id % 3 FROM hosts h`,
@@ -44,7 +47,7 @@ func (e *env) landscape() {
 }
 
 var countedBy = map[string][]string{
-	"hosts": {"level", "state", "os", "support", "updates", "tag", "network", "list"}, "sites": {"kind", "support", "certificate", "core", "network", "list"}, "apps": {"name", "support", "network", "list"},
+	"hosts": {"level", "state", "os", "support", "updates", "flaws", "tag", "network", "list"}, "sites": {"kind", "support", "certificate", "core", "flaws", "network", "list"}, "apps": {"name", "support", "network", "list"},
 	"containers": {"state", "image_state", "flaws", "risk", "project", "support", "network", "list"}, "warnings": {"rule", "level", "network", "list"},
 }
 

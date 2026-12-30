@@ -4,8 +4,8 @@ Vom Projektinhaber am 30. Dezember 2026 freigegeben, alle fünf Punkte in dieser
 
 | Punkt | Version | Stand |
 | --- | --- | --- |
-| 1. WordPress-Schutz mit Spurensuche | 0.21.0, Migration 0022 | gebaut, in Prüfung |
-| 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | | offen |
+| 1. WordPress-Schutz mit Spurensuche | 0.21.0, Migration 0022 | gemergt (PR 22) |
+| 2. Bekannte Sicherheitslücken in Paketen der Server und in WordPress-Plugins | 0.22.0, Migration 0023 | fertig (PR 23) |
 | 3. Neue Admin-Konten, SSH-Keys und Cronjobs melden | | offen |
 | 4. Prüfen, ob Sicherungen laufen und wie alt die letzte ist | | offen |
 | 5. Warnungen an die Zuständigen, dazu Wartungsfenster | | offen |
@@ -25,3 +25,15 @@ Nicht dabei: Bewertung verdächtiger Dateien durch das Sprachmodell (später).
 Grenzen, die auch in der App stehen: gepackte Protokolle werden nicht durchsucht, auch keine, in denen mehr als 16 MB an Aufrufen stehen; für Themes und gekaufte
 Plugins gibt es keine offiziellen Prüfsummen; was zur selben Zeit geändert wurde, ist nur 30 Tage zurück bekannt. Wer root ist, kann
 Protokolle und Antworten fälschen.
+
+## 2. Bekannte Sicherheitslücken
+
+- Das Modul `packages` liest alle 6 Stunden, was installiert ist (dpkg, rpm, apk). Der Webteil lädt die ganzen Listen von OSV und
+  vergleicht; nach außen geht kein Paketname. Von Ubuntu wird nur der Teil mit den Meldungen geladen, stückweise.
+- Debian und Alpine nennen jede Lücke, Ubuntu, Rocky, AlmaLinux und openSUSE veröffentlichen Meldungen mit Korrekturen. Dort sind
+  Lücken ohne Korrektur nicht bekannt.
+- Red Hat und SUSE Linux Enterprise sind bewusst „nicht verglichen“: Welche Korrektur gilt, hängt vom Abonnement ab.
+- Vom Kernel zählt nur der neueste installierte. Pakete anderer Hersteller zählen nicht, weil die Listen nichts über sie sagen.
+- Die Regel `flaws` warnt nur bei Lücken, deren Korrektur der Server nicht anbietet (nach 7 Tagen Soft, 30 Tagen Hard): Angebotene
+  Sicherheitsupdates meldet schon `security`. `wordpress_flaws` warnt sofort (Hard, nach 14 Tagen Critical).
+- WordPress selbst steht kaum in den Listen; dort zählen Supportende und neueste Version.

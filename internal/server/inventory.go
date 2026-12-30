@@ -17,6 +17,7 @@ func (s *Server) inventoryRoutes(h func(pattern string, fn func(w http.ResponseW
 	h("POST /api/v1/hosts", s.user(s.saveHost))
 	h("GET /api/v1/hosts/{id}", s.user(s.getHost))
 	h("PUT /api/v1/hosts/{id}", s.user(s.saveHost))
+	h("GET /api/v1/hosts/{id}/flaws", s.user(s.hostFlaws))
 	h("GET /api/v1/hosts/{id}/responsible", s.user(s.hostDuties))
 	h("POST /api/v1/hosts/change", s.user(s.changeHosts))
 	h("POST /api/v1/hosts/import", s.user(s.importHosts))
@@ -100,7 +101,7 @@ func number(r *http.Request, name string) (int64, error) {
 
 func hostFilter(r *http.Request) (inventory.Filter, error) {
 	q := r.URL.Query()
-	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), Test: q.Get("test"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
+	f := inventory.Filter{Search: q.Get("q"), Tag: q.Get("tag"), Trash: q.Get("trash") == "true", Sort: q.Get("sort"), State: q.Get("state"), Test: q.Get("test"), OS: q.Get("os"), Support: q.Get("support"), Expires: q.Get("expires"), Update: q.Get("update"), Updates: q.Get("updates"), Flaws: q.Get("flaws"), Flaw: q.Get("flaw"), App: q.Get("app"), AppVersion: q.Get("app_version"), Site: q.Get("site"), Level: q.Get("level")}
 	var page, limit int64
 	for name, dst := range map[string]*int64{"network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
 		n, err := number(r, name)
@@ -129,6 +130,15 @@ func (s *Server) getHost(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	}
 	h, err := s.Inventory.Host(r.Context(), p, id)
 	return answer(w, h, err)
+}
+
+func (s *Server) hostFlaws(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	f, err := s.Inventory.HostFlaws(r.Context(), p, id)
+	return answer(w, f, err)
 }
 
 func (s *Server) saveHost(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

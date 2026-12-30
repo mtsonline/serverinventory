@@ -237,6 +237,7 @@ func parseManifest(raw []byte) (Manifest, error) {
 func init() {
 	register(systemManifest, parseSystem, nil)
 	register(updatesManifest, parseUpdates, nil)
+	register(packagesManifest, parsePackages, nil)
 	register(servicesManifest, parseServices, nil)
 	register(webManifest, parseWeb, webLists)
 	register(wordpressManifest, parseWordPress, wordpressLists)

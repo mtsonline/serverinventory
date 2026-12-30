@@ -140,6 +140,7 @@ Sie werden bei jeder Prüfung gefunden; anlegen lassen sie sich nicht. Es gelten
 curl -sf -H "$H" "$B/sites?kind=wordpress&version=6"             # WordPress 6 und alle 6.x
 curl -sf -H "$H" "$B/sites?certificate=soon&sort=certificate"    # Zertifikate, die binnen 30 Tagen enden
 curl -sf -H "$H" "$B/sites?core=changed"                         # WordPress mit veränderten Kerndateien
+curl -sf -H "$H" "$B/sites?flaws=any"                            # WordPress mit bekannten Lücken in Plugins oder Themes
 curl -sf -H "$H" "$B/apps?support=ended"                         # Anwendungen ohne Support
 curl -sf -H "$H" "$B/apps?host=$HOST"                            # was auf einem Server ist
 curl -sf -H "$H" $B/site-kinds                                   # Arten mit Version und Anzahl
@@ -163,11 +164,24 @@ curl -sf -H "$H" "$B/containers?risk=any"                        # mit riskanten
 curl -sf -H "$H" "$B/containers?host=$HOST"                      # was auf einem Server ist
 ```
 
-- `flaws` ist `null`, wenn nicht verglichen wurde; `0` heißt verglichen und nichts gefunden. `packages` ist `null`, wenn die
+- `flaws` ist `null`, wenn nicht verglichen wurde; `0` heißt verglichen und nichts gefunden. Das gilt auch bei Servern und Webseiten. `packages` ist `null`, wenn die
   Pakete nicht lesbar waren.
 - `GET /containers/{id}` nennt die Lücken einzeln. Was darin läuft, liefern `GET /apps?container={id}` und
   `GET /sites?container={id}`.
 - Kommentare, Zuständige, `gone=true` und `DELETE` sind wie bei Webseiten.
+
+## Bekannte Sicherheitslücken
+
+```sh
+curl -sf -H "$H" "$B/hosts?flaw=CVE-2026-1234"                   # Server mit dieser Lücke, in Paketen, Containern oder WordPress
+curl -sf -H "$H" "$B/hosts?flaws=fixed&sort=-flaws"              # Server mit Lücken, für die es eine Korrektur gibt
+curl -sf -H "$H" $B/hosts/$HOST/flaws                            # die Lücken in den Paketen eines Servers
+```
+
+- `state` sagt, ob verglichen wurde: `compared`, `waiting` (die Liste fehlt noch), `unsupported` (für dieses System gibt es keine),
+  `unread` (die Pakete sind nicht bekannt) oder `off` (abgeschaltet).
+- `fixed` ist die Version mit der Korrektur, leer heißt: noch keine. `paid` steht für Korrekturen, die ein Abonnement brauchen,
+  `offered` dafür, dass der Server das Update schon in seiner Liste hat. `advisory` ist die Meldung der Distribution.
 
 ## Verbindungen, Host-Keys und Ergebnisse
 

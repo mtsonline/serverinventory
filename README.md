@@ -29,14 +29,16 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen werden nie
   gelesen, weil dort oft Passwörter stehen. Von Befehlszeilen und Labels verlassen nur einzelne Angaben mit festem Namen
   den Server, etwa die Ports und Domains von Traefik.
-- **Bekannte Sicherheitslücken** in den Paketen der Container laut [OSV](https://osv.dev), für Debian und Alpine. Die App
-  lädt die ganzen Listen und vergleicht selbst. Alles andere ist „nicht verglichen“ und nie „keine Lücken“.
+- **Bekannte Sicherheitslücken** in den Paketen der Server und Container und in den Plugins und Themes von WordPress laut
+  [OSV](https://osv.dev), für Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux und openSUSE. Die App lädt die ganzen Listen und vergleicht
+  selbst. Alles andere, etwa Red Hat Enterprise Linux, ist „nicht verglichen“ und nie „keine Lücken“. Die Suche nach einer CVE-Nummer
+  zeigt alle betroffenen Server. Korrekturen, die es nur mit Ubuntu Pro gibt, sind gekennzeichnet.
 - **Neuere Images:** Die App fragt öffentliche Registries, was sie für denselben Namen gerade ausliefern. Images, die am
   Server gebaut wurden oder aus einer eigenen Registry stammen, nennt sie niemandem.
 - **Anwendungen,** Dienste und offene Ports, mit Supportende laut [endoflife.date](https://endoflife.date). Pakete des
   Betriebssystems werden nie mit der neuesten Version des Herstellers verglichen. Ohne Daten steht „unbekannt“, nie
   „aktuell“. Die App lädt ganze Listen; Namen und Adressen von Servern gehen nie hinaus, und alles ist abschaltbar.
-- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten und verdächtigen WordPress-Dateien, Updates,
+- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten und verdächtigen WordPress-Dateien, Lücken in Plugins, Updates, Lücken ohne angebotenes Update,
   Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, überwachten Verzeichnissen, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
 - **Überwachte Verzeichnisse,** für WordPress von selbst (abschaltbar), sonst freiwillig für alles, ein Netz, eine Liste oder einen Server: neue, geänderte und gelöschte

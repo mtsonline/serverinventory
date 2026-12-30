@@ -42,8 +42,10 @@ type Host struct {
 	SupportEnds *string    `json:"support_ends"`
 	Updates     *int64     `json:"updates"`  // missing ones; nil: not known
 	Security    *int64     `json:"security"` // of these for security; nil: not known
-	Level       *int       `json:"level"`    // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
-	Unknown     []string   `json:"unknown"`  // why it does not count as in order although there is no warning
+	Flaws       *int64     `json:"flaws"`    // known ones in its packages with a correction; nil: not compared
+	FlawsOpen   *int64     `json:"flaws_open"`
+	Level       *int       `json:"level"`   // highest open warning: 0 none, 1 soft, 2 hard, 3 critical; nil: the person may not see warnings
+	Unknown     []string   `json:"unknown"` // why it does not count as in order although there is no warning
 	CanEdit     bool       `json:"can_edit"`
 	CanComment  bool       `json:"can_comment"`
 	Test        bool       `json:"test"` // a test system: does not count for data protection
@@ -127,6 +129,8 @@ type Filter struct {
 	Expires     string // day on which the support of the operating system ends
 	Update      string // lacks this package
 	Updates     string // any, security, normal (only others), none, unknown
+	Flaws       string // known ones in its packages: fixed (with a correction), none, unknown
+	Flaw        string // this one is on it, in its packages, a container or a WordPress
 	App         string // has this application, AppVersion: in this version or a series of it ("10" is also 10.6)
 	AppVersion  string
 	Site        string // has a website of this kind
@@ -157,6 +161,7 @@ var Limits = []int{25, 50, 100, 250}
 var sorts = map[string]string{
 	"name": "h.name", "address": "h.ip %s NULLS LAST, h.address", "created": "h.created_at", "updated": "h.updated_at",
 	"updates": "(SELECT updates FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id", "security": "(SELECT security FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
+	"flaws":   "(SELECT flaws_fixed FROM host_packages WHERE host_id=h.id AND compared_at IS NOT NULL) %s NULLS LAST, h.id",
 	"support": "(SELECT r.ends_on FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE k.host_id=h.id) %s NULLS LAST, h.id",
 	"os":      "(SELECT os FROM host_checks WHERE host_id=h.id)", "level": "", "checked": "(SELECT finished_at FROM host_checks WHERE host_id=h.id) %s NULLS LAST, h.id",
 }
@@ -211,6 +216,11 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 	for i, w := range strings.Fields(strings.ToLower(f.Search)) { // every word somewhere
 		k := "q" + strconv.Itoa(i)
 		a[k] = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(w) + "%"
+		if flawID.MatchString(w) { // the number of a flaw: where it is
+			a[k] = strings.ToUpper(w)
+			c = append(c, withFlaw("@"+k))
+			continue
+		}
 		c = append(c, `lower(concat_ws(' ', h.name::text, h.address, host(h.ip), h.description, array_to_string(h.tags, ' ')) COLLATE "default") LIKE @`+k)
 	}
 	switch {
@@ -271,6 +281,18 @@ func (f Filter) where(p *auth.Principal) (string, pgx.NamedArgs, error) {
 		}
 		c = append(c, `h.id IN (SELECT host_id FROM host_checks WHERE `+cond+`)`)
 	}
+	if f.Flaws != "" {
+		cond, ok := map[string]string{"fixed": `h.id IN (SELECT host_id FROM host_packages WHERE compared_at IS NOT NULL AND flaws_fixed > 0)`,
+			"none": `h.id IN (SELECT host_id FROM host_packages WHERE compared_at IS NOT NULL AND flaws_fixed = 0)`, "unknown": `h.id NOT IN (SELECT host_id FROM host_packages WHERE compared_at IS NOT NULL)`}[f.Flaws]
+		if !ok {
+			return "", nil, apperr.BadRequest("err.filter")
+		}
+		c = append(c, cond)
+	}
+	if f.Flaw != "" {
+		a["flaw"] = f.Flaw
+		c = append(c, withFlaw("@flaw"))
+	}
 	if f.App != "" {
 		a["app"], a["app_version"] = f.App, f.AppVersion
 		c = append(c, `h.id IN (SELECT host_id FROM apps WHERE gone_at IS NULL AND name=@app AND `+inSeries("version", "@app_version")+`)`)
@@ -308,6 +330,7 @@ func hostCols(p *auth.Principal) string {
 		(SELECT ` + support("''") + ` FROM host_checks k LEFT JOIN LATERAL release_of(k.os_product, k.os_version) r ON true WHERE k.host_id=h.id),
 		(SELECT r.ends_on::text FROM host_checks k, release_of(k.os_product, k.os_version) r WHERE k.host_id=h.id),
 		(SELECT updates FROM host_checks WHERE host_id=h.id), (SELECT security FROM host_checks WHERE host_id=h.id),
+		(SELECT flaws_fixed FROM host_packages WHERE host_id=h.id AND compared_at IS NOT NULL), (SELECT flaws_open FROM host_packages WHERE host_id=h.id AND compared_at IS NOT NULL),
 		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT level FROM host_health WHERE host_id=h.id) END,
 		CASE WHEN ` + hostsWith(p, permWarnings) + ` THEN (SELECT unknown FROM host_health WHERE host_id=h.id) ELSE '{}' END,
 		` + hostsWith(p, PermEdit) + `, ` + hostsWith(p, PermComment) + `, h.test`
@@ -316,7 +339,7 @@ func hostCols(p *auth.Principal) string {
 func scanHost(r pgx.CollectableRow) (Host, error) {
 	var h Host
 	err := r.Scan(&h.ID, &h.Name, &h.Address, &h.IP, &h.Description, &h.Tags, &h.Created, &h.Updated, &h.Deleted, &h.Lists, &h.Network,
-		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Support, &h.SupportEnds, &h.Updates, &h.Security, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment, &h.Test)
+		&h.Comments, &h.Responsible, &h.State, &h.Checked, &h.OS, &h.Support, &h.SupportEnds, &h.Updates, &h.Security, &h.Flaws, &h.FlawsOpen, &h.Level, &h.Unknown, &h.CanEdit, &h.CanComment, &h.Test)
 	return h, err
 }
 
@@ -688,8 +711,8 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 		return err
 	}
 	head := map[string][]string{
-		"de": {"Name", "Adresse", "IP", "Netz", "Listen", "Schlagworte", "Beschreibung", "Betriebssystem", "Support bis", "Fehlende Updates", "Davon für die Sicherheit", "Zuletzt geprüft", "Technisch zuständig", "Fachlich zuständig", "Datenschutz", "Test"},
-		"en": {"Name", "Address", "IP", "Network", "Lists", "Tags", "Description", "Operating system", "Supported until", "Missing updates", "Of these for security", "Last checked", "Technically responsible", "Business owner", "Privacy", "Test"},
+		"de": {"Name", "Adresse", "IP", "Netz", "Listen", "Schlagworte", "Beschreibung", "Betriebssystem", "Support bis", "Fehlende Updates", "Davon für die Sicherheit", "Sicherheitslücken mit Korrektur", "Sicherheitslücken ohne Korrektur", "Zuletzt geprüft", "Technisch zuständig", "Fachlich zuständig", "Datenschutz", "Test"},
+		"en": {"Name", "Address", "IP", "Network", "Lists", "Tags", "Description", "Operating system", "Supported until", "Missing updates", "Of these for security", "Security flaws with a correction", "Security flaws without a correction", "Last checked", "Technically responsible", "Business owner", "Privacy", "Test"},
 	}[p.Lang]
 	table := [][]string{head}
 	for _, h := range hosts {
@@ -701,7 +724,7 @@ func (s *Service) ExportHosts(ctx context.Context, p *auth.Principal, f Filter, 
 		for _, l := range h.Lists {
 			lists = append(lists, l.Name)
 		}
-		rec := []string{h.Name, h.Address, h.IP, network, strings.Join(lists, ", "), strings.Join(h.Tags, ", "), h.Description, h.OS, deref(h.SupportEnds), count(h.Updates), count(h.Security), Stamp(p, h.Checked)}
+		rec := []string{h.Name, h.Address, h.IP, network, strings.Join(lists, ", "), strings.Join(h.Tags, ", "), h.Description, h.OS, deref(h.SupportEnds), count(h.Updates), count(h.Security), count(h.Flaws), count(h.FlawsOpen), Stamp(p, h.Checked)}
 		for _, d := range Duties {
 			who := []string{}
 			for _, x := range duties[h.ID] {

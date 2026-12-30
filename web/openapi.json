@@ -2050,6 +2050,26 @@
       "description": "missing updates; normal = only others than for security"
      },
      {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "fixed",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "known flaws in the packages; fixed = there are some with a correction"
+     },
+     {
+      "name": "flaw",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has this flaw in its packages, a container or a WordPress, like CVE-2026-1234"
+     },
+     {
       "name": "app",
       "in": "query",
       "schema": {
@@ -2115,7 +2135,9 @@
         "security",
         "-security",
         "support",
-        "-support"
+        "-support",
+        "flaws",
+        "-flaws"
        ],
        "default": "name"
       },
@@ -2230,6 +2252,7 @@
         "os",
         "support",
         "updates",
+        "flaws",
         "tag",
         "network",
         "list",
@@ -2383,6 +2406,26 @@
        ]
       },
       "description": "missing updates; normal = only others than for security"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "fixed",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "known flaws in the packages; fixed = there are some with a correction"
+     },
+     {
+      "name": "flaw",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has this flaw in its packages, a container or a WordPress, like CVE-2026-1234"
      },
      {
       "name": "app",
@@ -2803,7 +2846,9 @@
         "os",
         "-os",
         "checked",
-        "-checked"
+        "-checked",
+        "flaws",
+        "-flaws"
        ],
        "default": "name"
       },
@@ -2852,6 +2897,26 @@
        ]
       },
       "description": "missing updates; normal = only others than for security"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "fixed",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "known flaws in the packages; fixed = there are some with a correction"
+     },
+     {
+      "name": "flaw",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "has this flaw in its packages, a container or a WordPress, like CVE-2026-1234"
      },
      {
       "name": "app",
@@ -5156,6 +5221,7 @@
        "enum": [
         "security",
         "updates",
+        "flaws",
         "reboot",
         "disk",
         "host_key",
@@ -5172,6 +5238,7 @@
         "container_restarts",
         "container_stopped",
         "wordpress_files",
+        "wordpress_flaws",
         "folders"
        ]
       },
@@ -5307,6 +5374,7 @@
        "enum": [
         "security",
         "updates",
+        "flaws",
         "reboot",
         "disk",
         "host_key",
@@ -5323,6 +5391,7 @@
         "container_restarts",
         "container_stopped",
         "wordpress_files",
+        "wordpress_flaws",
         "folders"
        ]
       },
@@ -5483,6 +5552,7 @@
        "enum": [
         "security",
         "updates",
+        "flaws",
         "reboot",
         "disk",
         "host_key",
@@ -5499,6 +5569,7 @@
         "container_restarts",
         "container_stopped",
         "wordpress_files",
+        "wordpress_flaws",
         "folders"
        ]
       },
@@ -5723,6 +5794,39 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/hosts/{id}/flaws": {
+   "get": {
+    "operationId": "hostFlaws",
+    "summary": "Known flaws in the packages of a server, those with a correction first (inventory.view)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostFlaws"
         }
        }
       }
@@ -6414,6 +6518,18 @@
       "description": "suspicious files of a WordPress"
      },
      {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "known flaws in the plugins and themes of a WordPress"
+     },
+     {
       "name": "support",
       "in": "query",
       "schema": {
@@ -6585,6 +6701,7 @@
         "certificate",
         "core",
         "suspects",
+        "flaws",
         "network",
         "list",
         "test"
@@ -6681,6 +6798,18 @@
        ]
       },
       "description": "suspicious files of a WordPress"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "known flaws in the plugins and themes of a WordPress"
      },
      {
       "name": "support",
@@ -6934,6 +7063,18 @@
        ]
       },
       "description": "suspicious files of a WordPress"
+     },
+     {
+      "name": "flaws",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "any",
+        "none",
+        "unknown"
+       ]
+      },
+      "description": "known flaws in the plugins and themes of a WordPress"
      },
      {
       "name": "support",
@@ -15635,6 +15776,20 @@
      "test": {
       "type": "boolean",
       "description": "counts as a test system: left out of the data protection overview"
+     },
+     "flaws": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known flaws in its packages with a correction; null = not compared"
+     },
+     "flaws_open": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known ones without a correction"
      }
     }
    },
@@ -17295,6 +17450,7 @@
       "enum": [
        "security",
        "updates",
+       "flaws",
        "reboot",
        "disk",
        "host_key",
@@ -17311,6 +17467,7 @@
        "container_restarts",
        "container_stopped",
        "wordpress_files",
+       "wordpress_flaws",
        "folders"
       ]
      },
@@ -17419,6 +17576,7 @@
       "enum": [
        "security",
        "updates",
+       "flaws",
        "reboot",
        "disk",
        "host_key",
@@ -17435,6 +17593,7 @@
        "container_restarts",
        "container_stopped",
        "wordpress_files",
+       "wordpress_flaws",
        "folders"
       ]
      },
@@ -17671,6 +17830,7 @@
         "enum": [
          "security",
          "updates",
+         "flaws",
          "reboot",
          "disk",
          "host_key",
@@ -17687,6 +17847,7 @@
          "container_restarts",
          "container_stopped",
          "wordpress_files",
+         "wordpress_flaws",
          "folders"
         ]
        },
@@ -17884,6 +18045,13 @@
       "type": "integer",
       "description": "suspicious files of the WordPress nobody has looked at"
      },
+     "flaws": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known flaws in the plugins and themes of a WordPress; null = not compared"
+     },
      "test": {
       "type": "boolean",
       "description": "counts as a test system: left out of the data protection overview"
@@ -17925,6 +18093,7 @@
      "config",
      "core",
      "suspects",
+     "flaws",
      "test",
      "test_own"
     ]
@@ -18083,6 +18252,13 @@
       "type": "integer",
       "description": "suspicious files of the WordPress nobody has looked at"
      },
+     "flaws": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "known flaws in the plugins and themes of a WordPress; null = not compared"
+     },
      "files": {
       "type": "array",
       "items": {
@@ -18145,6 +18321,31 @@
           ""
          ],
          "description": "of a plugin, compared with wordpress.org"
+        },
+        "flaws": {
+         "type": "array",
+         "description": "known flaws in this version",
+         "items": {
+          "type": "object",
+          "properties": {
+           "flaw": {
+            "type": "string"
+           },
+           "fixed": {
+            "type": "string",
+            "description": "in this version, '' = there is no correction yet"
+           },
+           "up_to": {
+            "type": "string",
+            "description": "the last version with it, if nobody says in which it is corrected"
+           }
+          },
+          "required": [
+           "flaw",
+           "fixed",
+           "up_to"
+          ]
+         }
         }
        },
        "required": [
@@ -18154,7 +18355,8 @@
         "version",
         "latest",
         "known",
-        "files"
+        "files",
+        "flaws"
        ]
       }
      },
@@ -18225,6 +18427,7 @@
      "config",
      "core",
      "suspects",
+     "flaws",
      "files",
      "extensions",
      "compared_at",
@@ -22389,6 +22592,88 @@
      "note",
      "traces",
      "traces_hidden"
+    ]
+   },
+   "HostFlaws": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "enum": [
+       "compared",
+       "waiting",
+       "unsupported",
+       "unread",
+       "off"
+      ],
+      "description": "unsupported = there is no list for its system; unread = its packages are not known; off = the lists are not wanted"
+     },
+     "compared_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "fixed": {
+      "type": "integer"
+     },
+     "open": {
+      "type": "integer"
+     },
+     "flaws": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "flaw": {
+         "type": "string"
+        },
+        "packages": {
+         "type": "string"
+        },
+        "version": {
+         "type": "string"
+        },
+        "fixed": {
+         "type": "string",
+         "description": "in this version, '' = there is no correction yet"
+        },
+        "advisory": {
+         "type": "string",
+         "description": "the notice of the distribution, '' = none"
+        },
+        "paid": {
+         "type": "boolean",
+         "description": "the correction needs a subscription (Ubuntu Pro)"
+        },
+        "offered": {
+         "type": "boolean",
+         "description": "the server has the update in its list"
+        }
+       },
+       "required": [
+        "flaw",
+        "packages",
+        "version",
+        "fixed",
+        "advisory",
+        "paid",
+        "offered"
+       ]
+      }
+     },
+     "more": {
+      "type": "integer",
+      "description": "not in the list"
+     }
+    },
+    "required": [
+     "state",
+     "compared_at",
+     "fixed",
+     "open",
+     "flaws",
+     "more"
     ]
    }
   },

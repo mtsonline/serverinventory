@@ -1,0 +1,146 @@
+{
+  "id": "packages",
+  "name": {
+    "de": "Pakete",
+    "en": "Packages"
+  },
+  "version": "1.0.0",
+  "hours": 6,
+  "commands": [
+    {
+      "id": "uname",
+      "run": "uname -sr"
+    },
+    {
+      "id": "os_release",
+      "run": "cat /etc/os-release",
+      "optional": true,
+      "system": "Linux"
+    },
+    {
+      "id": "dpkg",
+      "run": "grep -E '^(Package: |Status: |Version: |Source: |Maintainer: |$)' /var/lib/dpkg/status",
+      "optional": true,
+      "large": true,
+      "with": "os_release"
+    },
+    {
+      "id": "rpm",
+      "run": "rpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE} %{SOURCERPM} %{VENDOR}|'",
+      "optional": true,
+      "large": true,
+      "with": "os_release"
+    },
+    {
+      "id": "rpm_modules",
+      "run": "rpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE} %{MODULARITYLABEL}|'",
+      "optional": true,
+      "large": true,
+      "with": "rpm"
+    },
+    {
+      "id": "apk",
+      "run": "grep -E '^([PVom]:|$)' /lib/apk/db/installed",
+      "optional": true,
+      "large": true,
+      "with": "os_release"
+    }
+  ],
+  "fields": [
+    {
+      "id": "count",
+      "type": "number",
+      "volatile": true,
+      "from": [
+        "dpkg",
+        "rpm",
+        "apk"
+      ],
+      "label": {
+        "de": "Installierte Pakete",
+        "en": "Installed packages"
+      }
+    },
+    {
+      "id": "installed",
+      "type": "table",
+      "quiet": true,
+      "from": [
+        "dpkg",
+        "rpm",
+        "apk",
+        "rpm_modules"
+      ],
+      "label": {
+        "de": "Pakete",
+        "en": "Packages"
+      },
+      "columns": [
+        {
+          "id": "name",
+          "type": "text",
+          "label": {
+            "de": "Paket",
+            "en": "Package"
+          }
+        },
+        {
+          "id": "version",
+          "type": "text",
+          "label": {
+            "de": "Version",
+            "en": "Version"
+          }
+        },
+        {
+          "id": "source",
+          "type": "text",
+          "label": {
+            "de": "Quellpaket",
+            "en": "Source package"
+          }
+        },
+        {
+          "id": "source_version",
+          "type": "text",
+          "label": {
+            "de": "Version des Quellpakets",
+            "en": "Version of the source package"
+          }
+        },
+        {
+          "id": "module",
+          "type": "text",
+          "label": {
+            "de": "Modul",
+            "en": "Module"
+          }
+        }
+      ]
+    },
+    {
+      "id": "os_id",
+      "type": "text",
+      "quiet": true,
+      "from": [
+        "os_release"
+      ],
+      "label": {
+        "de": "Kennung des Systems",
+        "en": "Identifier of the system"
+      }
+    },
+    {
+      "id": "os_version",
+      "type": "text",
+      "quiet": true,
+      "from": [
+        "os_release"
+      ],
+      "label": {
+        "de": "Version des Systems",
+        "en": "Version of the system"
+      }
+    }
+  ]
+}

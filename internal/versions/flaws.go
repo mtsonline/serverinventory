@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,15 +22,52 @@ import (
 // Known flaws come from OSV as one archive for a whole distribution, so
 // nobody learns which packages there are. They are compared here.
 
-// distributions with their own lists. Others are too large for that
-// (Ubuntu: 1 GB) or say nothing about their packages: there it stays unknown.
-var distributions = map[string]struct {
-	name    string
-	prefix  string // of the IDs that count
-	compare func(a, b string) int
-}{
-	"flaws-debian": {"Debian", "DEBIAN-", CompareDebian},
-	"flaws-alpine": {"Alpine", "ALPINE-", CompareAlpine},
+// distribution is one with a list of its own. The others say nothing about
+// their packages, or in a way that would lead to wrong answers (Red Hat and
+// SUSE Linux Enterprise: which fix counts depends on the subscription):
+// there it stays unknown.
+type distribution struct {
+	name     string   // of the archive
+	prefixes []string // of the IDs that count
+	compare  func(a, b string) int
+	// advisory: an entry is a notice of the distribution about several flaws.
+	advisory bool
+	// binary: it names the installed package and not the source it was built from.
+	binary bool
+	// built: every entry lists the packages built from the source with the
+	// version of each. The one it names itself is that of any of them.
+	built bool
+}
+
+var distributions = map[string]distribution{
+	"flaws-debian": {name: "Debian", prefixes: []string{"DEBIAN-"}, compare: CompareDebian},
+	"flaws-alpine": {name: "Alpine", prefixes: []string{"ALPINE-"}, compare: CompareAlpine},
+	// The whole archive has 1 GB, but the notices are only a small part at one place.
+	"flaws-ubuntu":    {name: "Ubuntu", prefixes: []string{"USN-"}, compare: CompareDebian, advisory: true},
+	"flaws-rocky":     {name: "Rocky Linux", prefixes: []string{"RLSA-"}, compare: CompareRelease, advisory: true},
+	"flaws-almalinux": {name: "AlmaLinux", prefixes: []string{"ALSA-"}, compare: CompareRPM, advisory: true, binary: true},
+	"flaws-opensuse":  {name: "openSUSE", prefixes: []string{"openSUSE-SU-", "SUSE-SU-"}, compare: CompareRelease, advisory: true, binary: true, built: true},
+}
+
+// lists in the order they are loaded, the small ones first.
+var lists = []string{"flaws-alpine", "flaws-rocky", "flaws-almalinux", "flaws-opensuse", "flaws-ubuntu", "flaws-debian"}
+
+// system is the name under which the flaws of an ecosystem are kept, "" for
+// another one. paid: its corrections need a subscription.
+func (d distribution) system(ecosystem string) (system string, paid bool) {
+	rest, ok := strings.CutPrefix(ecosystem, d.name+":")
+	if !ok || rest == "" {
+		return "", false
+	}
+	if d.name != "Ubuntu" {
+		return ecosystem, false
+	}
+	rest, paid = strings.CutPrefix(rest, "Pro:")
+	rest = strings.TrimSuffix(rest, ":LTS")
+	if strings.Trim(rest, "0123456789.") != "" { // for special kernels, FIPS and so on
+		return "", false
+	}
+	return d.name + ":" + rest, paid
 }
 
 // piece of a large file that is read at once
@@ -61,7 +100,7 @@ func (s *Service) open(ctx context.Context, address string) (*remote, error) {
 	}
 	_ = res.Body.Close()
 	r := &remote{ctx: ctx, client: s.Client, address: address, etag: res.Header.Get("ETag"), size: res.ContentLength}
-	if res.StatusCode != http.StatusOK || r.size <= 0 || r.size > 1<<30 || r.etag == "" {
+	if res.StatusCode != http.StatusOK || r.size <= 0 || r.size > 8<<30 || r.etag == "" {
 		return nil, fmt.Errorf("status %d, %d bytes", res.StatusCode, r.size)
 	}
 	return r, nil
@@ -119,8 +158,12 @@ func (r *remote) ReadAt(b []byte, off int64) (n int, err error) {
 }
 
 type flaw struct {
-	ID        string  `json:"id"`
-	Withdrawn *string `json:"withdrawn"`
+	ID        string   `json:"id"`
+	Withdrawn *string  `json:"withdrawn"`
+	Summary   string   `json:"summary"`
+	Aliases   []string `json:"aliases"`
+	Upstream  []string `json:"upstream"`
+	Related   []string `json:"related"`
 	Affected  []struct {
 		Package struct {
 			Name      string `json:"name"`
@@ -131,26 +174,38 @@ type flaw struct {
 			Events []struct {
 				Introduced *string `json:"introduced"`
 				Fixed      *string `json:"fixed"`
+				Last       *string `json:"last_affected"`
 			} `json:"events"`
 		} `json:"ranges"`
+		Specific struct {
+			Binaries []map[string]string `json:"binaries"`
+		} `json:"ecosystem_specific"`
 	} `json:"affected"`
 }
 
-// span is a range of versions with the flaw; fixed "": there is no correction.
-type span struct{ system, pkg, introduced, fixed string }
+// span is a range of versions with the flaw; fixed "": there is no
+// correction, or nobody says so and upto is the last version with it.
+type span struct {
+	system, pkg, introduced, fixed, upto string
+	// module: only for packages of a module, streams like "nodejs:20"; none: not known which
+	module  bool
+	streams string
+	paid    bool
+}
 
-// spans of one flaw in the form that is stored.
-func (f flaw) spans(distribution string, compare func(a, b string) int) []span {
+// ranges are the spans of the flaw, system says how to keep an ecosystem.
+func (f flaw) ranges(system func(string) (string, bool), compare func(a, b string) int) []span {
 	out := []span{}
 	for _, a := range f.Affected {
-		if !strings.HasPrefix(a.Package.Ecosystem, distribution+":") || a.Package.Name == "" {
+		name, paid := system(a.Package.Ecosystem)
+		if name == "" || a.Package.Name == "" || len(a.Package.Name) > 200 {
 			continue
 		}
 		for _, r := range a.Ranges {
 			if r.Type != "ECOSYSTEM" {
 				continue
 			}
-			from, until := []string{}, []string{}
+			from, until, last := []string{}, []string{}, []string{}
 			for _, e := range r.Events {
 				if e.Introduced != nil {
 					from = append(from, *e.Introduced)
@@ -158,10 +213,14 @@ func (f flaw) spans(distribution string, compare func(a, b string) int) []span {
 				if e.Fixed != nil {
 					until = append(until, *e.Fixed)
 				}
+				if e.Last != nil {
+					last = append(last, *e.Last)
+				}
 			}
 			slices.SortFunc(until, compare)
+			slices.SortFunc(last, compare)
 			for _, start := range from {
-				s := span{a.Package.Ecosystem, a.Package.Name, start, ""}
+				s := span{system: name, pkg: a.Package.Name, introduced: start, paid: paid}
 				if start == "0" {
 					s.introduced = ""
 				}
@@ -169,6 +228,11 @@ func (f flaw) spans(distribution string, compare func(a, b string) int) []span {
 					if s.introduced == "" || compare(u, start) > 0 {
 						s.fixed = u
 						break
+					}
+				}
+				for _, l := range last {
+					if s.fixed == "" && (s.introduced == "" || compare(l, start) >= 0) {
+						s.upto = l // the last of them: rather one too many than one missing
 					}
 				}
 				if !slices.Contains(out, s) {
@@ -180,16 +244,107 @@ func (f flaw) spans(distribution string, compare func(a, b string) int) []span {
 	return out
 }
 
+var (
+	cve = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,}$`)
+	// "Important: nodejs:20 security update": only of this stream of the module
+	stream = regexp.MustCompile(`\b([A-Za-z0-9_.+-]+:[A-Za-z0-9_.+-]+)`)
+	// how packages of modules are marked in their version
+	moduleRelease = regexp.MustCompile(`\.module[+_]`)
+)
+
+// names are the flaws a notice is about; without one it stands for itself.
+func (f flaw) names() []string {
+	out := []string{}
+	for _, l := range [][]string{f.Upstream, f.Related, f.Aliases} {
+		for _, id := range l {
+			if cve.MatchString(id) {
+				out = append(out, id)
+			}
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, f.ID)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// streams of the modules a notice is about.
+func (f flaw) streams() []string {
+	out := []string{}
+	for _, m := range stream.FindAllStringSubmatch(f.Summary, -1) {
+		out = append(out, m[1])
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// unfolded has an entry for every package instead of one for their source.
+func (f flaw) unfolded() flaw {
+	all := f.Affected
+	f.Affected = nil
+	for _, a := range all {
+		for _, built := range a.Specific.Binaries {
+			for name, version := range built {
+				x := a
+				x.Package.Name, x.Ranges = name, slices.Clone(a.Ranges[:min(len(a.Ranges), 1)])
+				for i := range x.Ranges {
+					x.Ranges[i].Events = slices.Clone(x.Ranges[i].Events)
+					for j := range x.Ranges[i].Events {
+						if x.Ranges[i].Events[j].Fixed != nil {
+							x.Ranges[i].Events[j].Fixed = &version
+						}
+					}
+				}
+				f.Affected = append(f.Affected, x)
+			}
+		}
+	}
+	return f
+}
+
+// spans of one flaw in the form that is stored.
+func (d distribution) spans(f flaw) []span {
+	if d.built {
+		f = f.unfolded()
+	}
+	all := f.ranges(d.system, d.compare)
+	if !d.advisory {
+		return all
+	}
+	streams := strings.Join(f.streams(), " ")
+	at := map[span]int{}
+	out := []span{}
+	for _, s := range all {
+		if s.fixed == "" { // a notice is always about a correction
+			continue
+		}
+		if s.module = moduleRelease.MatchString(s.fixed); s.module {
+			s.streams = streams
+		}
+		// built several times, for example for the next minor release: the first one has the correction
+		key := s
+		key.fixed = ""
+		if i, ok := at[key]; !ok {
+			at[key] = len(out)
+			out = append(out, s)
+		} else if d.compare(s.fixed, out[i].fixed) < 0 {
+			out[i] = s
+		}
+	}
+	return out
+}
+
 // flawRows feeds the archive into COPY.
 type flawRows struct {
-	files        []*zip.File
-	distribution string
-	prefix       string
-	compare      func(a, b string) int
-	id           string
-	left         []span
-	count        int
-	err          error
+	files []*zip.File
+	want  func(name string) bool
+	// read gives the ID to keep and the rows
+	read  func(f flaw) (id string, rows []span)
+	id    string
+	left  []span
+	count int
+	err   error
 }
 
 func (r *flawRows) Next() bool {
@@ -203,18 +358,17 @@ func (r *flawRows) Next() bool {
 		f := r.files[0]
 		r.files = r.files[1:]
 		name := path.Base(f.Name)
-		if !strings.HasPrefix(name, r.prefix) || !strings.HasSuffix(name, ".json") {
+		if !strings.HasSuffix(name, ".json") || !r.want(name) {
 			continue
 		}
 		var in flaw
 		if r.err = readJSON(f, &in); r.err != nil {
 			return false
 		}
-		if in.Withdrawn != nil || len(in.ID) > 100 {
+		if in.Withdrawn != nil || in.ID == "" || len(in.ID) > 100 {
 			continue
 		}
-		r.id = strings.TrimPrefix(in.ID, r.prefix)
-		if r.left = in.spans(r.distribution, r.compare); len(r.left) > 0 {
+		if r.id, r.left = r.read(in); len(r.left) > 0 {
 			r.count++
 			return true
 		}
@@ -233,15 +387,15 @@ func readJSON(f *zip.File, v any) error {
 
 func (r *flawRows) Values() ([]any, error) {
 	s := r.left[0]
-	return []any{s.system, s.pkg, r.id, s.introduced, s.fixed}, nil
+	return []any{s.system, s.pkg, r.id, s.introduced, s.fixed, s.upto, strings.Fields(s.streams), s.module, s.paid}, nil
 }
 
 func (r *flawRows) Err() error { return r.err }
 
-// flaws loads the list of a distribution, if there is a new one.
-func (s *Service) flaws(ctx context.Context, id string) error {
-	d := distributions[id]
-	file, err := s.open(ctx, s.OSV+"/"+d.name+"/all.zip")
+// load replaces the flaws of a list, if there is a new one. names is filled
+// while the rows are read.
+func (s *Service) load(ctx context.Context, id, archive string, systems []string, rows *flawRows, names map[string][]string) error {
+	file, err := s.open(ctx, s.OSV+"/"+url.PathEscape(archive)+"/all.zip")
 	if err != nil {
 		return err
 	}
@@ -249,77 +403,55 @@ func (s *Service) flaws(ctx context.Context, id string) error {
 	if err := s.Pool.QueryRow(ctx, `SELECT etag FROM version_lists WHERE id=$1`, id).Scan(&had); err != nil || had == file.etag {
 		return err
 	}
-	archive, err := zip.NewReader(file, file.size)
+	all, err := zip.NewReader(file, file.size)
 	if err != nil {
 		return err
 	}
-	rows := &flawRows{files: archive.File, distribution: d.name, prefix: d.prefix, compare: d.compare}
+	rows.files = all.File
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM flaws WHERE starts_with(system, $1)`, d.name+":"); err != nil {
-			return err
+		for _, system := range systems {
+			if _, err := tx.Exec(ctx, `DELETE FROM flaws WHERE starts_with(system, $1)`, system); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"flaws"}, []string{"system", "package", "flaw", "introduced", "fixed"}, rows); err != nil {
+		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"flaws"}, []string{"system", "package", "flaw", "introduced", "fixed", "upto", "streams", "module", "paid"}, rows); err != nil {
 			return err
 		}
 		if rows.count == 0 { // an empty answer must not wipe what is known
 			return errors.New("no flaws in the archive")
 		}
-		_, err := tx.Exec(ctx, `UPDATE version_lists SET etag=$2, loaded_at=now() WHERE id=$1`, id, file.etag)
+		if _, err := tx.Exec(ctx, `DELETE FROM flaw_names WHERE list=$1`, id); err != nil {
+			return err
+		}
+		list := make([][]any, 0, len(names))
+		for flaw, n := range names {
+			list = append(list, []any{id, flaw, n})
+		}
+		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"flaw_names"}, []string{"list", "flaw", "names"}, pgx.CopyFromRows(list)); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE version_lists SET etag=$2, loaded_at=clock_timestamp() WHERE id=$1`, id, file.etag)
 		return err
 	})
 }
 
-// match compares the packages of containers with the lists: of those that
-// changed and, after a new list, of all of its distribution.
-func (s *Service) match(ctx context.Context) error {
-	for {
-		again := false
-		err := db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
-			var id int64
-			var system string
-			err := tx.QueryRow(ctx, `SELECT c.id, flaw_system(c.os_id, c.os_version) FROM containers c JOIN version_lists l ON l.id='flaws-' || c.os_id
-				WHERE c.gone_at IS NULL AND c.packages IS NOT NULL AND l.loaded_at IS NOT NULL AND (c.compared_at IS NULL OR c.compared_at < l.loaded_at)
-				AND EXISTS (SELECT 1 FROM flaws f WHERE f.system=flaw_system(c.os_id, c.os_version)) ORDER BY c.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`).Scan(&id, &system)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil
+// flaws loads the list of a distribution.
+func (s *Service) flaws(ctx context.Context, id string) error {
+	d := distributions[id]
+	names := map[string][]string{}
+	return s.load(ctx, id, d.name, []string{d.name + ":"}, &flawRows{
+		want: func(name string) bool {
+			return slices.ContainsFunc(d.prefixes, func(p string) bool { return strings.HasPrefix(name, p) })
+		},
+		read: func(f flaw) (string, []span) {
+			rows := d.spans(f)
+			if !d.advisory {
+				return strings.TrimPrefix(f.ID, d.prefixes[0]), rows
 			}
-			if err != nil {
-				return err
+			if len(rows) > 0 {
+				names[f.ID] = f.names()
 			}
-			again = true
-			compare := CompareDebian
-			if strings.HasPrefix(system, "Alpine:") {
-				compare = CompareAlpine
-			}
-			// a container uses the kernel of the server, so flaws of its headers do not count
-			rows, err := tx.Query(ctx, `SELECT p.name, p.version, p.source_version, f.flaw, f.introduced, f.fixed FROM container_packages p JOIN flaws f ON f.system=$2 AND f.package=p.source WHERE p.container_id=$1 AND p.source <> 'linux'`, id, system)
-			if err != nil {
-				return err
-			}
-			found := [][]any{}
-			var name, version, source, flaw, introduced, fixed string
-			if _, err := pgx.ForEachRow(rows, []any{&name, &version, &source, &flaw, &introduced, &fixed}, func() error {
-				if (introduced == "" || compare(source, introduced) >= 0) && (fixed == "" || compare(source, fixed) < 0) {
-					found = append(found, []any{id, flaw, name, version, fixed})
-				}
-				return nil
-			}); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `DELETE FROM container_flaws WHERE container_id=$1`, id); err != nil {
-				return err
-			}
-			slices.SortFunc(found, func(a, b []any) int { return strings.Compare(fmt.Sprint(a...), fmt.Sprint(b...)) })
-			found = slices.CompactFunc(found, func(a, b []any) bool { return a[1] == b[1] && a[2] == b[2] && a[3] == b[3] })
-			if _, err := tx.CopyFrom(ctx, pgx.Identifier{"container_flaws"}, []string{"container_id", "flaw", "package", "version", "fixed"}, pgx.CopyFromRows(found)); err != nil {
-				return err
-			}
-			_, err = tx.Exec(ctx, `UPDATE containers SET compared_at=clock_timestamp(), flaws_fixed=(SELECT count(DISTINCT flaw) FROM container_flaws WHERE container_id=$1 AND fixed <> ''),
-				flaws_open=(SELECT count(DISTINCT flaw) FROM container_flaws WHERE container_id=$1 AND fixed = '') WHERE id=$1`, id)
-			return err
-		})
-		if err != nil || !again {
-			return err
-		}
-	}
+			return f.ID, rows
+		},
+	}, names)
 }

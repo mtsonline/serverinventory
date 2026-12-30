@@ -124,7 +124,10 @@ func (s *Service) Work(ctx context.Context) error {
 		}
 	}
 	if flaws {
-		for _, id := range []string{"flaws-alpine", "flaws-debian"} {
+		if err := s.list(ctx, wordpressList, s.wordpressFlaws); err != nil {
+			return err
+		}
+		for _, id := range lists {
 			if err := s.list(ctx, id, func(ctx context.Context) error { return s.flaws(ctx, id) }); err != nil {
 				return err
 			}

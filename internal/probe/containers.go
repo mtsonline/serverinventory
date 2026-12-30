@@ -188,36 +188,49 @@ var (
 	dpkgMakers = regexp.MustCompile(`(?i)@(?:[a-z0-9.-]+\.)?(f5|nginx|mongodb|oracle|mariadb|percona|redis|elastic|docker|grafana|microsoft|gitlab|nodesource|haproxy|varnish-software|rabbitmq|broadcom|jenkins-ci|zabbix)\.(com|org|co|io)>`)
 )
 
+// dpkgPackage reads one entry of the database of dpkg; false: it is not installed.
+func dpkgPackage(p map[string]string) (c content, ok bool) {
+	if s, ok := p["Status"]; p["Package"] == "" || p["Version"] == "" || ok && !strings.HasSuffix(s, " installed") {
+		return c, false
+	}
+	c = content{name: p["Package"], version: p["Version"], source: p["Package"], sourceVersion: p["Version"]}
+	if f := dpkgSource.FindStringSubmatch(p["Source"]); f != nil {
+		if c.source = f[1]; f[2] != "" {
+			c.sourceVersion = f[2]
+		}
+	}
+	c.foreign = dpkgOthers.MatchString(c.version) || dpkgMakers.MatchString(p["Maintainer"])
+	return c, true
+}
+
 // dpkgStatus shortens the database of dpkg to what is installed.
 func dpkgStatus(archive string) string {
 	b := strings.Builder{}
 	stanzas(untar(archive), func(p map[string]string) {
-		if s, ok := p["Status"]; p["Package"] == "" || p["Version"] == "" || ok && !strings.HasSuffix(s, " installed") {
-			return
+		if c, ok := dpkgPackage(p); ok {
+			b.WriteString(c.line())
 		}
-		c := content{name: p["Package"], version: p["Version"], source: p["Package"], sourceVersion: p["Version"]}
-		if f := dpkgSource.FindStringSubmatch(p["Source"]); f != nil {
-			if c.source = f[1]; f[2] != "" {
-				c.sourceVersion = f[2]
-			}
-		}
-		c.foreign = dpkgOthers.MatchString(c.version) || dpkgMakers.MatchString(p["Maintainer"])
-		b.WriteString(c.line())
 	})
 	return b.String()
+}
+
+func apkPackage(p map[string]string) (c content, ok bool) {
+	if p["P"] == "" || p["V"] == "" {
+		return c, false
+	}
+	c = content{name: p["P"], version: p["V"], source: p["P"], sourceVersion: p["V"], foreign: strings.Contains(p["m"], "nginx-packaging@")}
+	if p["o"] != "" {
+		c.source = p["o"]
+	}
+	return c, true
 }
 
 func apkInstalled(archive string) string {
 	b := strings.Builder{}
 	stanzas(untar(archive), func(p map[string]string) {
-		if p["P"] == "" || p["V"] == "" {
-			return
+		if c, ok := apkPackage(p); ok {
+			b.WriteString(c.line())
 		}
-		c := content{name: p["P"], version: p["V"], source: p["P"], sourceVersion: p["V"], foreign: strings.Contains(p["m"], "nginx-packaging@")}
-		if p["o"] != "" {
-			c.source = p["o"]
-		}
-		b.WriteString(c.line())
 	})
 	return b.String()
 }

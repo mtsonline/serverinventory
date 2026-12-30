@@ -427,13 +427,31 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 	}
 }
 
-// TestOpenAPIWarningRules: every rule for warnings is described, wherever the description lists them.
+// TestOpenAPIWarningRules: every rule for warnings is described, wherever the
+// description lists them, and has its texts.
 func TestOpenAPIWarningRules(t *testing.T) {
 	var want []string
 	for _, r := range warn.Rules {
 		want = append(want, r.ID)
 	}
 	slices.Sort(want)
+	for _, lang := range []string{"de", "en"} {
+		b, err := os.ReadFile("../../web/public/i18n/" + lang + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts := map[string]string{}
+		if err := json.Unmarshal(b, &texts); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range want {
+			for _, k := range []string{"warn.rule_", "warn.about_"} {
+				if texts[k+id] == "" {
+					t.Errorf("%s: no text %s", lang, k+id)
+				}
+			}
+		}
+	}
 	var doc any
 	if err := json.Unmarshal(web.OpenAPI, &doc); err != nil {
 		t.Fatal(err)

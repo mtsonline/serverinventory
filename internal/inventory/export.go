@@ -85,14 +85,14 @@ func (s *Service) ExportItems(ctx context.Context, p *auth.Principal, kind strin
 			return err
 		}
 		table = append(table, []string{l.T("web.name"), l.T("web.aliases"), l.T("web.kind"), l.T("apps.version"), l.T("apps.support"), l.T("apps.support_until"), l.T("nav.host"), l.T("container.in"), l.T("apps.running"),
-			l.T("web.folder"), l.T("web.target"), l.T("web.ports"), l.T("web.cert_day"), l.T("web.issuer"), l.T("web.core"), l.T("suspect.title"), l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col"), l.T("test.title")})
+			l.T("web.folder"), l.T("web.target"), l.T("web.ports"), l.T("web.cert_day"), l.T("web.issuer"), l.T("web.core"), l.T("suspect.title"), l.T("web.flaws"), l.T("apps.first_seen"), l.T("apps.last_seen"), l.T("apps.gone_col"), l.T("test.title")})
 		for _, x := range d.Items {
 			support, ends := supported(x.Item)
 			core, suspects := "", ""
 			if x.Core != "" {
 				core, suspects = l.T("web.core_"+x.Core), strconv.Itoa(x.Suspects)
 			}
-			table = append(table, []string{x.Name, x.Aliases, either(l.T("web.kind_"+x.Kind), x.Kind), x.Version, support, ends, x.Host.Name, x.Container.name(), yesNo(l, x.Running), x.Directory, x.Target, x.Ports, Stamp(p, x.CertUntil), x.CertIssuer, core, suspects, first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone), yesNo(l, &x.Test)})
+			table = append(table, []string{x.Name, x.Aliases, either(l.T("web.kind_"+x.Kind), x.Kind), x.Version, support, ends, x.Host.Name, x.Container.name(), yesNo(l, x.Running), x.Directory, x.Target, x.Ports, Stamp(p, x.CertUntil), x.CertIssuer, core, suspects, count(x.Flaws), first(x.Item), Stamp(p, &x.Last), Stamp(p, x.Gone), yesNo(l, &x.Test)})
 		}
 	case "apps":
 		d, err := s.Apps(ctx, p, f)

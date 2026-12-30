@@ -13,6 +13,14 @@ import (
 	"github.com/mtsonline/serverinventory/internal/connect"
 )
 
+// installedPackages counts what is installed.
+var installedPackages = map[string]string{
+	"apt-get": "dpkg-query -W -f '${db:Status-Status}\\n' | grep -c '^installed$'",
+	"dnf":     "rpm -qa | grep -vc '^gpg-pubkey'",
+	"zypper":  "rpm -qa | grep -vc '^gpg-pubkey'",
+	"apk":     "apk info -q | wc -l",
+}
+
 // missingUpdates counts them in another way than the collector does.
 var missingUpdates = map[string]string{
 	"apt-get": `apt-get -s dist-upgrade | grep -c '^Inst [^ ]* \['`,
@@ -134,6 +142,10 @@ func TestRealServers(t *testing.T) {
 					}
 				case fmt.Sprint(u["updates"]) != missing:
 					t.Errorf("%s: %v updates missing, the server says %s: %v", what, u["updates"], missing, u["packages"])
+				}
+				d, unread = result(t, s, "packages")
+				if want := says(installedPackages[manager]); fmt.Sprint(d["count"]) != want {
+					t.Errorf("%s: %v packages (%v), the server says %s", what, d["count"], unread, want)
 				}
 				// the SSH server itself: its port, and its version from the package manager
 				d, unread = result(t, s, "services")

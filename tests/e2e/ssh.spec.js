@@ -619,6 +619,10 @@ test('websites and applications: find, comment, forget', async ({ page, request 
     await expect(plugins.getByRole('row', { name: /^Akismet/ })).toContainText('5.5', { timeout: 1000 });
   }).toPass({ timeout: 20_000 });
   await expect(plugins.getByRole('row', { name: /^Own shop/ })).toContainText('dort nicht zu finden');
+  const akismet = plugins.getByRole('row', { name: /^Akismet/ });
+  await akismet.getByText('bekannte Lücken: 2').click();
+  await expect(akismet.getByRole('listitem').filter({ hasText: 'CVE-2099-0020' })).toContainText('behoben in 5.4.1');
+  await expect(akismet.getByRole('listitem').filter({ hasText: 'CVE-2099-0021' })).toContainText('betrifft alles bis 5.4');
   await facts.getByRole('button', { name: 'Kommentieren zu Art der Webseite' }).click();
   await dialog(page).getByLabel('Kommentar').fill('Umzug im Mai');
   await confirm(page);
@@ -632,6 +636,32 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await expect(card(page, 'Zuständig')).toContainText('Webteam');
   await page.evaluate(() => scrollTo(0, 0));
   await checkA11y(page, 'website');
+
+  // known flaws: from the list to the server and to all servers with the same one
+  await menu(page, 'Webseiten');
+  await page.getByRole('combobox', { name: 'Sicherheitslücken in Plugins und Themes', exact: true }).selectOption('any');
+  await expect(row(/^shop\.example\.com/)).toContainText('bekannte Lücken: 2');
+  await expect(row(/^app\.example\.com/)).toHaveCount(0);
+  await menu(page, 'Server');
+  await page.getByRole('combobox', { name: 'Sicherheitslücken', exact: true }).selectOption('fixed');
+  await page.getByRole('link', { name: 'ssh3', exact: true }).click();
+  await h1(page, 'ssh3');
+  const flaws = card(page, 'Bekannte Sicherheitslücken');
+  await expect(flaws).toContainText('mit Korrektur: 2');
+  await flaws.getByText('Lücken ansehen').click();
+  await expect(flaws.getByRole('row', { name: /^CVE-2099-0004/ })).toContainText('Server bietet das Update nicht an');
+  await expect(flaws.getByRole('row', { name: /^CVE-2099-0001/ })).toContainText('Update steht bereit');
+  await expect(flaws.getByRole('row', { name: /^CVE-2099-0002/ })).toContainText('noch keine Korrektur');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'known flaws of a server');
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await checkA11y(page, 'known flaws on a small screen');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await flaws.getByRole('link', { name: 'Betroffene Server CVE-2099-0004' }).click();
+  await h1(page, 'Server');
+  await expect(page.getByText('Nur Server mit der Sicherheitslücke CVE-2099-0004')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ssh3', exact: true })).toBeVisible();
 
   // the applications, and which servers have which version
   await menu(page, 'Anwendungen');

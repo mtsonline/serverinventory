@@ -1,18 +1,19 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.21.0';
-import { get, post, del } from '../api.js?v=0.21.0';
-import { t, fmtDate } from '../i18n.js?v=0.21.0';
-import { goto } from '../state.js?v=0.21.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.21.0';
-import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.21.0';
-import { createList, listHref } from '../lists/list.js?v=0.21.0';
-import { num } from '../lists/shares.js?v=0.21.0';
-import { privacySection } from '../privacy/common.js?v=0.21.0';
-import { suggestionsSection } from '../sources/suggestions.js?v=0.21.0';
-import { suspectsSection } from '../folders/suspects.js?v=0.21.0';
-import { targetsSection } from './targets.js?v=0.21.0';
-import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.21.0';
-import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.21.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.22.0';
+import { get, post, del } from '../api.js?v=0.22.0';
+import { t, fmtDate } from '../i18n.js?v=0.22.0';
+import { goto } from '../state.js?v=0.22.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.22.0';
+import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.22.0';
+import { createList, listHref } from '../lists/list.js?v=0.22.0';
+import { num } from '../lists/shares.js?v=0.22.0';
+import { privacySection } from '../privacy/common.js?v=0.22.0';
+import { suggestionsSection } from '../sources/suggestions.js?v=0.22.0';
+import { suspectsSection } from '../folders/suspects.js?v=0.22.0';
+import { flawName } from './flaws.js?v=0.22.0';
+import { targetsSection } from './targets.js?v=0.22.0';
+import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.22.0';
+import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.22.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const LOOK = { soft: ['soft', '◆'], ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
@@ -49,7 +50,7 @@ const boxState = (x) => [badge(x.state, t(`container.state_${x.state}`)), x.heal
   x.restarts ? h('span', { class: 'muted block' }, t('container.restarts_day', { n: x.restarts })) : null];
 const image = (x) => badge(x.image_state, t(`container.image_${x.image_state}`));
 /** Known flaws: those with a correction count, "not compared" is never "none". */
-const flaws = (x) => (x.flaws === null ? badge('unknown', t('container.flaws_unknown')) : [badge(x.flaws ? 'flaws' : 'ok', t(x.flaws ? 'container.flaws_n' : 'container.flaws_none', { n: x.flaws })),
+export const flaws = (x) => (x.flaws === null ? badge('unknown', t('container.flaws_unknown')) : [badge(x.flaws ? 'flaws' : 'ok', t(x.flaws ? 'container.flaws_n' : 'container.flaws_none', { n: x.flaws })),
   x.flaws_open ? h('span', { class: 'muted block' }, t('container.flaws_open', { n: x.flaws_open })) : null]);
 const risks = (x) => (x.risks ? h('ul', { class: 'plain' }, x.risks.split(', ').map(r => h('li', {}, badge('risk', t(`container.risk_${r}`))))) : null);
 
@@ -82,13 +83,13 @@ const LISTS = {
       words('risk', 'container.risks', 'container.risk_is_'), words('support', 'container.os_support', 'apps.support_', SUPPORT), { by: 'project', label: 'container.project', name: (v) => v }, ...AREAS],
   },
   sites: {
-    text: { back: 'web.back', count: 'web.count', filter: 'web.filter', help: 'web.help', none: 'web.none', none_found: 'web.none_found', file: 'serverinventar-webseiten.csv' }, filters: ['q', 'kind', 'version', 'support', 'certificate', 'expires', 'core', 'suspects', 'network', 'list', 'contact', 'host', 'container', 'test', 'gone'],
-    columns: [name('sites', 'web.name'), { id: 'kind', label: 'web.kind', sort: 'kind', cell: (x) => [kindName(x.kind), x.version ? ` ${x.version}` : null, x.core === 'changed' ? h('span', { class: 'block' }, core(x)) : null, x.suspects ? h('span', { class: 'block' }, badge('risk', t('suspect.n', { n: x.suspects }))) : null] },
+    text: { back: 'web.back', count: 'web.count', filter: 'web.filter', help: 'web.help', none: 'web.none', none_found: 'web.none_found', file: 'serverinventar-webseiten.csv' }, filters: ['q', 'kind', 'version', 'support', 'certificate', 'expires', 'core', 'suspects', 'flaws', 'network', 'list', 'contact', 'host', 'container', 'test', 'gone'],
+    columns: [name('sites', 'web.name'), { id: 'kind', label: 'web.kind', sort: 'kind', cell: (x) => [kindName(x.kind), x.version ? ` ${x.version}` : null, x.core === 'changed' ? h('span', { class: 'block' }, core(x)) : null, x.suspects ? h('span', { class: 'block' }, badge('risk', t('suspect.n', { n: x.suspects }))) : null, x.flaws ? h('span', { class: 'block' }, badge('flaws', t('web.flaws_n', { n: x.flaws }))) : null] },
       { id: 'support', label: 'apps.support', cell: support }, { ...HOST, cell: (x) => [hostLink(x), inside(x)] }, { id: 'directory', label: 'web.directory', sort: 'directory', cell: (x) => code(x.directory || x.target) },
       { id: 'certificate', label: 'web.certificate', sort: 'certificate', cell: certificate }, { id: 'issuer', label: 'web.issuer', cell: (x) => x.cert_issuer || none() }, { id: 'server', label: 'web.server', cell: (x) => t(`web.server_${x.server}`) },
       { id: 'ports', label: 'web.ports', cell: (x) => x.ports || none() }, ...COMMON],
     standard: ['kind', 'support', 'host', 'directory', 'certificate'],
-    groups: [{ by: 'kind', label: 'web.kind', name: (v) => kindName(v) }, { by: 'certificate', label: 'web.certificate', name: (v) => t(`web.is_${v}`), order: ['expired', 'soon', 'unknown', 'ok', 'none'] }, words('support', 'apps.support', 'apps.support_', SUPPORT), words('core', 'web.core', 'web.core_'), words('suspects', 'suspect.title', 'suspect.is_'), ...AREAS],
+    groups: [{ by: 'kind', label: 'web.kind', name: (v) => kindName(v) }, { by: 'certificate', label: 'web.certificate', name: (v) => t(`web.is_${v}`), order: ['expired', 'soon', 'unknown', 'ok', 'none'] }, words('support', 'apps.support', 'apps.support_', SUPPORT), words('core', 'web.core', 'web.core_'), words('suspects', 'suspect.title', 'suspect.is_'), words('flaws', 'web.flaws', 'web.flaws_'), ...AREAS],
   },
   apps: {
     text: { back: 'apps.back', count: 'apps.count', filter: 'apps.filter', help: 'apps.help', none: 'apps.none', none_found: 'apps.none_found', file: 'serverinventar-anwendungen.csv' }, filters: ['q', 'name', 'version', 'support', 'expires', 'network', 'list', 'contact', 'host', 'container', 'test', 'gone'],
@@ -149,7 +150,7 @@ const listView = (kind) => async (query = '') => {
     ['container.risks', 'risk', ['any', 'none'].map(s => [s, t(`container.risk_is_${s}`)])]].map(([text, key, options]) => select(key, t(text), options))
     : [select(names, t(kind === 'sites' ? 'web.kind' : 'apps.name'), byName.map(([n, own]) => [n, `${label(n)} (${own.reduce((sum, c) => sum + c.count, 0)})`]).sort((a, b) => a[1].localeCompare(b[1]))), version],
   select('support', t('apps.support'), ['ended', 'soon', 'ok', 'unknown', ...(kind === 'apps' ? ['package'] : [])].map(s => [s, t(`apps.support_${s}`)])),
-  kind === 'sites' ? [select('certificate', t('web.certificate'), ['expired', 'soon', 'ok', 'unknown', 'none'].map(s => [s, t(`web.is_${s}`)])), select('core', t('web.core'), ['changed', 'unknown', 'ok'].map(s => [s, t(`web.core_${s}`)])), select('suspects', t('suspect.title'), ['open', 'none'].map(s => [s, t(`suspect.is_${s}`)]))] : null,
+  kind === 'sites' ? [select('certificate', t('web.certificate'), ['expired', 'soon', 'ok', 'unknown', 'none'].map(s => [s, t(`web.is_${s}`)])), select('core', t('web.core'), ['changed', 'unknown', 'ok'].map(s => [s, t(`web.core_${s}`)])), select('suspects', t('suspect.title'), ['open', 'none'].map(s => [s, t(`suspect.is_${s}`)])), select('flaws', t('web.flaws'), ['any', 'none', 'unknown'].map(s => [s, t(`web.flaws_${s}`)]))] : null,
   networks.length ? select('network', t('host.network'), networks.map(n => [n.id, areaName(n)])) : null, lists.length ? select('list', t('host.lists'), lists.map(x => [x.id, x.name])) : null,
   select('contact', t('duty.title'), [['none', t('host.responsible_no')], ...contacts.map(c => [c.id, c.name])]), select('test', t('test.title'), testFilter()), l.check('gone', t('apps.gone'))],
   after: kind === 'apps' ? versionsCard(counts) : null });
@@ -230,18 +231,21 @@ function flawList(x) {
   if (!x.flaw_list.length) return null;
   const id = uid('flaws');
   return h('section', { class: 'card' }, h('h2', { id }, t('container.flaw_list')), h('p', { class: 'help' }, t('container.flaw_help')), table(id, [t('container.flaw'), t('container.package'), t('container.installed'), t('container.fixed')], x.flaw_list.map(f => h('tr', {},
-    h('th', { scope: 'row' }, /^CVE-[0-9-]+$/.test(f.flaw) ? h('a', { href: `https://www.cve.org/CVERecord?id=${f.flaw}`, rel: 'noopener noreferrer' }, f.flaw) : f.flaw), h('td', {}, f.packages), h('td', {}, h('code', {}, f.version)),
+    h('th', { scope: 'row' }, flawName(f.flaw)), h('td', {}, f.packages), h('td', {}, h('code', {}, f.version)),
     h('td', {}, f.fixed ? h('code', {}, f.fixed) : h('span', { class: 'muted' }, t('container.not_fixed')))))), x.flaws_more ? h('p', { class: 'muted' }, t('container.flaws_more', { n: x.flaws_more })) : null);
 }
 
+/** Known flaws of a plugin or theme in the version that is there. */
+const extensionFlaws = (e) => (e.flaws.length ? h('details', {}, h('summary', {}, badge('ended', t('web.flaws_n', { n: e.flaws.length })), h('span', { class: 'sr-only' }, ` ${e.name}`)),
+  h('ul', { class: 'plain' }, e.flaws.map(f => h('li', {}, flawName(f.flaw), ` ${f.fixed ? t('web.flaw_fixed', { version: f.fixed }) : f.up_to ? t('web.flaw_up_to', { version: f.up_to }) : t('container.not_fixed')}`)))) : null);
 const FILES = { ok: 'ok', missing: 'soon', changed: 'changed', other: 'soon', unknown: 'unknown' };
 /** Files that are not as published, and the plugins and themes. */
 function wordpress(x) {
   const files = uid('files'), list = uid('extensions');
   return [x.files.length ? h('section', { class: 'card' }, h('h2', { id: files }, t('web.files')), h('p', {}, t('web.files_help')), table(files, [t('web.file'), t('web.change')], x.files.map(f => h('tr', {},
     h('th', { scope: 'row' }, h('code', {}, f.file)), h('td', {}, t(`web.change_${f.change}`)))))) : null,
-  h('section', { class: 'card' }, h('h2', { id: list }, t('web.extensions')), x.extensions.length ? table(list, [t('web.extension'), t('web.extension_kind'), t('apps.version'), t('web.latest'), t('web.plugin_files')], x.extensions.map(e => h('tr', {},
-    h('th', { scope: 'row' }, e.name, h('span', { class: 'muted block' }, e.slug)), h('td', {}, t(`web.${e.kind}`)), h('td', {}, e.version || t('apps.version_unknown')),
+  h('section', { class: 'card' }, h('h2', { id: list }, t('web.extensions')), x.flaws ? h('p', {}, t('web.flaws_help')) : null, x.extensions.length ? table(list, [t('web.extension'), t('web.extension_kind'), t('apps.version'), t('web.latest'), t('web.plugin_files')], x.extensions.map(e => h('tr', {},
+    h('th', { scope: 'row' }, e.name, h('span', { class: 'muted block' }, e.slug)), h('td', {}, t(`web.${e.kind}`)), h('td', {}, e.version || t('apps.version_unknown'), extensionFlaws(e)),
     h('td', {}, e.latest ? (e.latest === e.version ? badge('ok', e.latest) : badge('soon', e.latest)) : t(e.known === false ? 'web.not_listed' : 'web.not_asked')),
     h('td', {}, e.files ? badge(FILES[e.files], t(`web.plugin_${e.files}`)) : t('web.plugin_unknown'))))) : h('p', { class: 'muted' }, t('web.no_extensions')))];
 }

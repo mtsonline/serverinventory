@@ -61,6 +61,7 @@ func hostProperties(p *auth.Principal) map[string]property {
 	m["os"] = property{join: checks, value: `coalesce(nullif(k.os, ''), 'none')`, label: `k.os`}
 	m["support"] = property{join: checks + ` LEFT JOIN LATERAL release_of(k.os_product, k.os_version) r ON true`, value: support(`''`)}
 	m["updates"] = property{join: checks, value: `CASE WHEN k.security > 0 THEN 'security' WHEN k.updates > 0 THEN 'normal' WHEN k.updates = 0 THEN 'none' ELSE 'unknown' END`}
+	m["flaws"] = property{join: ` LEFT JOIN host_packages pk ON pk.host_id=h.id`, value: `CASE WHEN pk.compared_at IS NULL THEN 'unknown' WHEN pk.flaws_fixed > 0 THEN 'fixed' ELSE 'none' END`}
 	m["tag"] = property{join: `, unnest(h.tags) t`, value: `t`, label: `t`}
 	return m
 }
@@ -85,6 +86,7 @@ func (q itemQuery) properties(p *auth.Principal) map[string]property {
 		m["certificate"] = property{value: `CASE WHEN NOT w.tls THEN 'none' WHEN w.cert_until IS NULL THEN 'unknown' WHEN w.cert_until <= now() THEN 'expired' WHEN w.cert_until <= now() + interval '30 days' THEN 'soon' ELSE 'ok' END`}
 		m["core"] = property{value: core, where: `w.kind='wordpress'`}
 		m["suspects"] = property{value: `CASE WHEN ` + suspects + ` > 0 THEN 'open' ELSE 'none' END`, where: `w.kind='wordpress'`}
+		m["flaws"] = property{value: `CASE WHEN ` + siteFlaws + ` IS NULL THEN 'unknown' WHEN ` + siteFlaws + ` > 0 THEN 'any' ELSE 'none' END`, where: `w.kind='wordpress'`}
 	case "apps":
 		m["support"] = property{value: support(`a.source`), released: true}
 		m["name"] = property{value: `a.name`, label: `a.name`}

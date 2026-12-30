@@ -208,6 +208,28 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 	if err != nil {
 		return err
 	}
+	// what the server offers an update for has a rule of its own
+	rows, err = q.Query(ctx, `SELECT p.host_id, '', EXISTS (SELECT 1 FROM flaws f WHERE f.system=p.system), p.compared_at IS NOT NULL,
+			ARRAY(SELECT DISTINCT f.flaw FROM host_flaws f WHERE f.host_id=p.host_id AND f.fixed <> '' AND NOT f.paid AND NOT EXISTS (SELECT 1 FROM host_updates u WHERE u.host_id=f.host_id
+				AND (u.name = ANY(f.packages) OR f.source LIKE 'linux%' AND u.name LIKE 'linux-image%' OR f.source LIKE 'kernel%' AND u.name LIKE 'kernel%')) ORDER BY f.flaw DESC)
+		FROM host_packages p WHERE p.host_id = ANY($1)
+		UNION ALL SELECT w.host_id, w.directory, EXISTS (SELECT 1 FROM version_lists l WHERE l.id='flaws-wordpress' AND l.loaded_at IS NOT NULL), w.compared_at IS NOT NULL,
+			ARRAY(SELECT DISTINCT f.flaw FROM wordpress_flaws f WHERE f.host_id=w.host_id AND f.directory=w.directory ORDER BY f.flaw DESC)
+		FROM wordpress_installs w WHERE w.host_id = ANY($1) ORDER BY 1, 2`, ids)
+	if err != nil {
+		return err
+	}
+	var bug flawed
+	if _, err = pgx.ForEachRow(rows, []any{&id, &bug.Subject, &bug.Covered, &bug.Compared, &bug.Flaws}, func() error {
+		if x := bug; x.Subject == "" {
+			at[id].Packages = &x
+		} else {
+			at[id].Plugins = append(at[id].Plugins, x)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
 	// changed files of WordPress itself have a rule of their own
 	rows, err = q.Query(ctx, `SELECT s.host_id, s.directory, count(*), min(s.first_seen), max(s.seq), (array_agg(s.file ORDER BY s.seq DESC, s.file))[:3] FROM wordpress_suspects s
 		WHERE s.host_id = ANY($1) AND s.gone_at IS NULL AND s.accepted_at IS NULL AND NOT s.reasons <@ '{core_changed,core_extra}'
