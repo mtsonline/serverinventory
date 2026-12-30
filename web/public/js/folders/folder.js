@@ -1,11 +1,11 @@
 // One watched folder of a server: how it is, what has changed, accepting changes, what was before.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.20.0';
-import { get, post } from '../api.js?v=0.20.0';
-import { t, fmtDate } from '../i18n.js?v=0.20.0';
-import { app } from '../state.js?v=0.20.0';
-import { page, errBox, formError, table } from '../ui.js?v=0.20.0';
-import { num } from '../lists/shares.js?v=0.20.0';
-import { folderBadge, openText, changeText, entryText } from './common.js?v=0.20.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.21.0';
+import { get, post } from '../api.js?v=0.21.0';
+import { t, fmtDate } from '../i18n.js?v=0.21.0';
+import { app } from '../state.js?v=0.21.0';
+import { page, errBox, formError, table } from '../ui.js?v=0.21.0';
+import { num } from '../lists/shares.js?v=0.21.0';
+import { folderBadge, openText, changeText, entryText } from './common.js?v=0.21.0';
 
 const name = (f, c) => c.path || f.path;
 
@@ -43,7 +43,7 @@ function changeList(f, settled) {
     if (n > pages) return load(pages, moved);
     status.textContent = [t('folder.change_count', { n: num(d.total) }), pages > 1 ? t('pager.page', { n, of: pages }) : ''].filter(Boolean).join(' · ');
     const boxOf = (c) => h('input', { type: 'checkbox', checked: chosen.has(c.id), 'aria-label': t('host.select', { name: name(f, c) }), onchange: (ev) => { if (ev.target.checked) chosen.set(c.id, c); else chosen.delete(c.id); drawSome(); } });
-    const over = (c) => h('td', {}, fmtDate(c.settled_at), h('span', { class: 'block' }, c.settled_as === 'accepted' ? t('folder.settled_accepted', { name: c.settled_by || t('connection.hidden') }) : t('folder.settled_reverted')), c.note ? h('span', { class: 'block' }, c.note) : null);
+    const over = (c) => h('td', {}, fmtDate(c.settled_at), h('span', { class: 'block' }, c.settled_as === 'accepted' ? t('folder.settled_accepted', { name: c.settled_by || t('connection.hidden') }) : t(`folder.settled_${c.settled_as}`)), c.note ? h('span', { class: 'block' }, c.note) : null);
     const turn = (to, text) => h('button', { type: 'button', class: 'btn', disabled: to < 1 || to > pages, onclick: () => load(to, true).catch(e => formError(err, e)) }, text);
     box.replaceChildren(...(d.total ? [table(id, [...(may ? [h('span', { class: 'sr-only' }, t('list.selection'))] : []), t('folder.file'), t('folder.change'), t('folder.before'), t('folder.now'), t('folder.found'), ...(settled ? [t('folder.settled')] : [])],
       d.changes.map(c => h('tr', {}, may ? h('td', { class: 'pick' }, boxOf(c)) : null, h('th', { scope: 'row' }, c.path ? h('code', {}, c.path) : t('folder.itself')), h('td', {}, changeText(c)), h('td', {}, entryText(c.old, c.what)), h('td', {}, entryText(c.new, c.what)),
@@ -70,6 +70,7 @@ export async function folderView(id) {
   const why = f.reason && f.reason !== 'missing';
   page(t('folder.of', { path: f.path, host: f.host.name }),
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/folders' }, t('folder.back'))),
+    f.automatic ? h('p', { class: 'help' }, t('folder.automatic')) : null,
     f.watched ? null : h('p', { class: 'notice' }, t('folder.over')),
     h('section', { class: 'card' }, h('h2', {}, t('folder.state')), h('p', {}, folderBadge(f.state), openText(f) ? ` · ${openText(f)}` : ''),
       why ? h('p', { class: 'unread' }, h('span', { 'aria-hidden': 'true' }, '○ '), `${t(`unread.${f.reason}`)} ${t('folder.tried', { time: fmtDate(f.tried_at) })}`) : null,

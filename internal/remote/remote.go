@@ -534,6 +534,24 @@ func (s *Service) Checksums(ctx context.Context, token, version, locale string) 
 	return &Sums{files, wait}, err
 }
 
+// PluginSums are the official checksums of a plugin for WordPress. Wait: they may come soon.
+type PluginSums struct {
+	Files probe.PluginFiles `json:"files"`
+	Wait  bool              `json:"wait"`
+}
+
+// PluginChecksums returns them for a helper.
+func (s *Service) PluginChecksums(ctx context.Context, token string, p probe.Plugin) (*PluginSums, error) {
+	if _, err := s.active(ctx, token); err != nil {
+		return nil, err
+	}
+	if !p.Released() {
+		return nil, apperr.BadRequest("err.helper_report")
+	}
+	files, wait, err := collect.PluginChecksums(ctx, s.Pool, p)
+	return &PluginSums{files, wait}, err
+}
+
 // Leave: the helper is being uninstalled.
 func (s *Service) Leave(ctx context.Context, token string) error {
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {

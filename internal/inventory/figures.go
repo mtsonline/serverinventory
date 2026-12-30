@@ -84,6 +84,7 @@ func (q itemQuery) properties(p *auth.Principal) map[string]property {
 		m["kind"] = property{value: `w.kind`}
 		m["certificate"] = property{value: `CASE WHEN NOT w.tls THEN 'none' WHEN w.cert_until IS NULL THEN 'unknown' WHEN w.cert_until <= now() THEN 'expired' WHEN w.cert_until <= now() + interval '30 days' THEN 'soon' ELSE 'ok' END`}
 		m["core"] = property{value: core, where: `w.kind='wordpress'`}
+		m["suspects"] = property{value: `CASE WHEN ` + suspects + ` > 0 THEN 'open' ELSE 'none' END`, where: `w.kind='wordpress'`}
 	case "apps":
 		m["support"] = property{value: support(`a.source`), released: true}
 		m["name"] = property{value: `a.name`, label: `a.name`}

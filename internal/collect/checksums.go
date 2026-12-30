@@ -74,3 +74,37 @@ func Checksums(ctx context.Context, pool *pgxpool.Pool, version, locale string) 
 	}
 	return nil, !failed && on, nil
 }
+
+// plugins is the same for the checksums of plugins of wordpress.org.
+func (c *Collector) plugins(ctx context.Context) func([]probe.Plugin) map[probe.Plugin]probe.PluginFiles {
+	most := c.PluginTime
+	if most == 0 {
+		most = sumsTime
+	}
+	return probe.WaitForPlugins(ctx, most, func(p probe.Plugin) (probe.PluginFiles, bool, error) {
+		files, wait, err := PluginChecksums(ctx, c.Pool, p)
+		if err != nil && ctx.Err() == nil {
+			slog.Error("read checksums of a WordPress plugin", "err", err)
+		}
+		return files, wait, err
+	})
+}
+
+// PluginChecksums reads them from the database, or asks the part that gets
+// them from the internet. wait: they may come soon.
+func PluginChecksums(ctx context.Context, pool *pgxpool.Pool, p probe.Plugin) (files probe.PluginFiles, wait bool, err error) {
+	if !p.Released() {
+		return nil, false, nil
+	}
+	var raw []byte
+	var settled, on bool
+	err = pool.QueryRow(ctx, `WITH new AS (INSERT INTO wordpress_plugin_sums (slug, version) SELECT $1, $2 WHERE (SELECT online_plugins FROM settings) ON CONFLICT DO NOTHING)
+		SELECT w.files, coalesce(w.failed OR w.known IS NOT NULL, false), s.online_plugins FROM settings s LEFT JOIN wordpress_plugin_sums w ON w.slug=$1 AND w.version=$2`, p.Slug, p.Version).Scan(&raw, &settled, &on)
+	if err != nil {
+		return nil, false, err
+	}
+	if raw != nil {
+		return files, false, json.Unmarshal(raw, &files)
+	}
+	return nil, !settled && on, nil
+}

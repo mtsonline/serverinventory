@@ -5171,6 +5171,7 @@
         "container_image",
         "container_restarts",
         "container_stopped",
+        "wordpress_files",
         "folders"
        ]
       },
@@ -5321,6 +5322,7 @@
         "container_image",
         "container_restarts",
         "container_stopped",
+        "wordpress_files",
         "folders"
        ]
       },
@@ -5496,6 +5498,7 @@
         "container_image",
         "container_restarts",
         "container_stopped",
+        "wordpress_files",
         "folders"
        ]
       },
@@ -6400,6 +6403,17 @@
       "description": "files of WordPress compared with the published ones"
      },
      {
+      "name": "suspects",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "none"
+       ]
+      },
+      "description": "suspicious files of a WordPress"
+     },
+     {
       "name": "support",
       "in": "query",
       "schema": {
@@ -6570,6 +6584,7 @@
         "support",
         "certificate",
         "core",
+        "suspects",
         "network",
         "list",
         "test"
@@ -6655,6 +6670,17 @@
        ]
       },
       "description": "files of WordPress compared with the published ones"
+     },
+     {
+      "name": "suspects",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "none"
+       ]
+      },
+      "description": "suspicious files of a WordPress"
      },
      {
       "name": "support",
@@ -6897,6 +6923,17 @@
        ]
       },
       "description": "files of WordPress compared with the published ones"
+     },
+     {
+      "name": "suspects",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "open",
+        "none"
+       ]
+      },
+      "description": "suspicious files of a WordPress"
      },
      {
       "name": "support",
@@ -13937,6 +13974,246 @@
      }
     }
    }
+  },
+  "/helper/plugin-checksums": {
+   "get": {
+    "operationId": "helperPluginChecksums",
+    "summary": "For the helper program: official checksums (SHA-256) of a version of a WordPress plugin",
+    "security": [
+     {
+      "helper": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "files": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "additionalProperties": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          },
+          "wait": {
+           "type": "boolean",
+           "description": "they may come soon"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/folders/wordpress": {
+   "get": {
+    "operationId": "wordpressWatch",
+    "summary": "How every WordPress is watched (folders.view everywhere)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WordPressWatch"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveWordpressWatch",
+    "summary": "Change how every WordPress is watched (folders.edit everywhere)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WordPressWatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/suspects": {
+   "get": {
+    "operationId": "suspects",
+    "summary": "Suspicious files of the WordPress of a website (folders.view; traces with folders.traces)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "directory": {
+           "type": "string"
+          },
+          "suspects": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Suspect"
+           }
+          },
+          "can_accept": {
+           "type": "boolean"
+          },
+          "can_trace": {
+           "type": "boolean"
+          },
+          "trace_days": {
+           "type": "integer"
+          },
+          "folder": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "the watched folder it is in"
+          }
+         },
+         "required": [
+          "directory",
+          "suspects",
+          "can_accept",
+          "can_trace",
+          "trace_days",
+          "folder"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/sites/{id}/suspects/look": {
+   "post": {
+    "operationId": "lookSuspects",
+    "summary": "Say that suspicious files belong there or have been removed (folders.accept)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "description": ""
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids",
+         "seq",
+         "as"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "minItems": 1,
+          "maxItems": 500
+         },
+         "seq": {
+          "type": "integer",
+          "description": "the highest seq of them as the person has seen it; 409 if something has changed since"
+         },
+         "as": {
+          "enum": [
+           "fine",
+           "removed"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -17033,6 +17310,7 @@
        "container_image",
        "container_restarts",
        "container_stopped",
+       "wordpress_files",
        "folders"
       ]
      },
@@ -17156,6 +17434,7 @@
        "container_image",
        "container_restarts",
        "container_stopped",
+       "wordpress_files",
        "folders"
       ]
      },
@@ -17407,6 +17686,7 @@
          "container_image",
          "container_restarts",
          "container_stopped",
+         "wordpress_files",
          "folders"
         ]
        },
@@ -17600,6 +17880,10 @@
        ""
       ]
      },
+     "suspects": {
+      "type": "integer",
+      "description": "suspicious files of the WordPress nobody has looked at"
+     },
      "test": {
       "type": "boolean",
       "description": "counts as a test system: left out of the data protection overview"
@@ -17640,6 +17924,7 @@
      "cert_names",
      "config",
      "core",
+     "suspects",
      "test",
      "test_own"
     ]
@@ -17794,6 +18079,10 @@
        ""
       ]
      },
+     "suspects": {
+      "type": "integer",
+      "description": "suspicious files of the WordPress nobody has looked at"
+     },
      "files": {
       "type": "array",
       "items": {
@@ -17845,6 +18134,17 @@
           "null"
          ],
          "description": "false = not at wordpress.org; null = not asked"
+        },
+        "files": {
+         "enum": [
+          "ok",
+          "missing",
+          "changed",
+          "other",
+          "unknown",
+          ""
+         ],
+         "description": "of a plugin, compared with wordpress.org"
         }
        },
        "required": [
@@ -17853,7 +18153,8 @@
         "slug",
         "version",
         "latest",
-        "known"
+        "known",
+        "files"
        ]
       }
      },
@@ -17923,6 +18224,7 @@
      "cert_names",
      "config",
      "core",
+     "suspects",
      "files",
      "extensions",
      "compared_at",
@@ -20007,6 +20309,10 @@
      },
      "can_accept": {
       "type": "boolean"
+     },
+     "automatic": {
+      "type": "boolean",
+      "description": "because there is a WordPress, not because somebody has set it"
      }
     }
    },
@@ -20113,6 +20419,7 @@
       "enum": [
        "",
        "accepted",
+       "official",
        "reverted"
       ]
      },
@@ -21876,6 +22183,213 @@
       "type": "integer"
      }
     }
+   },
+   "WordPressWatch": {
+    "type": "object",
+    "required": [
+     "watch",
+     "level",
+     "trace_days"
+    ],
+    "properties": {
+     "watch": {
+      "type": "boolean",
+      "description": "watch every WordPress nobody has set"
+     },
+     "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "of the warning; 0 = only shown"
+     },
+     "trace_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90,
+      "description": "traces with IP addresses are deleted after so many days"
+     }
+    }
+   },
+   "Suspect": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "file": {
+      "type": "string"
+     },
+     "reasons": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "remote",
+        "hidden",
+        "shell",
+        "include",
+        "handler",
+        "uploads",
+        "plugin_changed",
+        "plugin_extra",
+        "core_changed",
+        "core_extra"
+       ]
+      }
+     },
+     "sum": {
+      "type": "string",
+      "description": "SHA-256; '' = could not be read"
+     },
+     "size": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "owner": {
+      "type": "string"
+     },
+     "written_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "the time programs see, and can set"
+     },
+     "placed_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "when the file system last touched it"
+     },
+     "near": {
+      "type": "integer",
+      "description": "files changed at the same time"
+     },
+     "near_files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "at": {
+         "type": "integer",
+         "description": "Unix time"
+        }
+       },
+       "required": [
+        "name",
+        "at"
+       ]
+      }
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "seq": {
+      "type": "integer"
+     },
+     "gone_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "accepted_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "accepted_by": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "traces": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "call",
+          "request",
+          "login",
+          "transfer"
+         ]
+        },
+        "address": {
+         "type": "string"
+        },
+        "what": {
+         "type": "string"
+        },
+        "log": {
+         "type": "string"
+        },
+        "first_at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "last_at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "count": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "kind",
+        "address",
+        "what",
+        "log",
+        "first_at",
+        "last_at",
+        "count"
+       ]
+      }
+     },
+     "traces_hidden": {
+      "type": "boolean",
+      "description": "there are some, but not for this person (folders.traces)"
+     }
+    },
+    "required": [
+     "id",
+     "file",
+     "reasons",
+     "sum",
+     "size",
+     "owner",
+     "written_at",
+     "placed_at",
+     "near",
+     "near_files",
+     "first_seen",
+     "last_seen",
+     "seq",
+     "gone_at",
+     "accepted_at",
+     "accepted_by",
+     "note",
+     "traces",
+     "traces_hidden"
+    ]
    }
   },
   "responses": {

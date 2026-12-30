@@ -207,6 +207,7 @@ func serve(ctx context.Context) error {
 	go warnings.Run(ctx)
 	online := versions.New(a.manage.Pool)
 	online.EndOfLife, online.WordPress = cmp.Or(cfg.EndOfLife, online.EndOfLife), cmp.Or(cfg.WordPress, online.WordPress)
+	online.Downloads = cmp.Or(cfg.Downloads, online.Downloads)
 	online.OSV, online.DockerHub = cmp.Or(cfg.OSV, online.OSV), cfg.DockerHub
 	go online.Run(ctx)
 	wake := func() { a.sender.Wake(); a.push.Wake() }
@@ -228,6 +229,7 @@ func serve(ctx context.Context) error {
 		}
 	}()
 	helpers := &remote.Service{Pool: a.manage.Pool}
+	traces := &folders.Service{Pool: a.manage.Pool}
 	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
@@ -243,6 +245,9 @@ func serve(ctx context.Context) error {
 			}
 			if err := a.inv.PurgeTrash(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge trash", "err", err)
+			}
+			if err := traces.Purge(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("purge traces", "err", err)
 			}
 			if err := a.inv.PurgeContacts(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("purge contacts", "err", err)

@@ -37,6 +37,7 @@ const (
 	PermView   = "folders.view"
 	PermAccept = "folders.accept"
 	PermEdit   = "folders.edit"
+	PermTraces = "folders.traces" // where suspicious files came from, with IP addresses
 )
 
 // Service is the part for the web.
@@ -222,6 +223,7 @@ type Folder struct {
 	Tried    *time.Time    `json:"tried_at"`
 	Seq      int64         `json:"seq"` // for accept: up to where the person has seen the changes
 	Accept   bool          `json:"can_accept"`
+	Auto     bool          `json:"automatic"` // because there is a WordPress, not because somebody has set it
 }
 
 const (
@@ -231,13 +233,13 @@ const (
 
 func folderCols(p *auth.Principal) string {
 	return `f.id, h.id, h.name::text, f.path, ` + stateOfRow + `, f.reason, f.level, f.content, f.excludes, f.hours, f.watched, f.entries, f.added, f.changed, f.gone, f.since, f.base_at,
-	coalesce((SELECT name FROM users WHERE id=f.base_by), ''), f.read_at, f.tried_at, f.seq, ` + inventory.HostsWith(p, PermAccept)
+	coalesce((SELECT name FROM users WHERE id=f.base_by), ''), f.read_at, f.tried_at, f.seq, ` + inventory.HostsWith(p, PermAccept) + `, f.automatic`
 }
 
 func scanFolder(r pgx.CollectableRow) (Folder, error) {
 	var f Folder
 	err := r.Scan(&f.ID, &f.Host.ID, &f.Host.Name, &f.Path, &f.State, &f.Reason, &f.Level, &f.Content, &f.Excludes, &f.Hours, &f.Watched, &f.Entries, &f.Added, &f.Changed, &f.Gone, &f.Since, &f.Base,
-		&f.BaseBy, &f.Read, &f.Tried, &f.Seq, &f.Accept)
+		&f.BaseBy, &f.Read, &f.Tried, &f.Seq, &f.Accept, &f.Auto)
 	return f, err
 }
 
@@ -422,7 +424,7 @@ type Change struct {
 	New     *Entry     `json:"new"`
 	Found   time.Time  `json:"found_at"`
 	Settled *time.Time `json:"settled_at"`
-	As      string     `json:"settled_as"` // accepted, reverted
+	As      string     `json:"settled_as"` // accepted, reverted, official (as wordpress.org published it)
 	By      string     `json:"settled_by"`
 	Note    string     `json:"note"`
 }

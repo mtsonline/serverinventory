@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -137,7 +138,7 @@ func newEnv(t *testing.T) *env {
 	s.Privacy = &privacy.Service{Pool: pool}
 	s.Sources = &sources.Service{Pool: pool, Inventory: e.inv, Privacy: s.Privacy}
 	s.Versions = versions.New(pool)
-	s.Versions.EndOfLife, s.Versions.WordPress = "http://127.0.0.1:1", "http://127.0.0.1:1"
+	s.Versions.EndOfLife, s.Versions.WordPress, s.Versions.Downloads = "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1"
 	s.Versions.OSV, s.Versions.DockerHub = "http://127.0.0.1:1", "http://127.0.0.1:1" // the tests bring their own
 	e.versions = s.Versions
 	s.Notice = &notice.Service{Pool: pool, Auth: e.auth, BaseURL: base.String()}
@@ -423,6 +424,46 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 	}
 	if len(routes) < 30 {
 		t.Fatalf("only %d routes found", len(routes))
+	}
+}
+
+// TestOpenAPIWarningRules: every rule for warnings is described, wherever the description lists them.
+func TestOpenAPIWarningRules(t *testing.T) {
+	var want []string
+	for _, r := range warn.Rules {
+		want = append(want, r.ID)
+	}
+	slices.Sort(want)
+	var doc any
+	if err := json.Unmarshal(web.OpenAPI, &doc); err != nil {
+		t.Fatal(err)
+	}
+	lists := 0
+	var walk func(any)
+	walk = func(x any) {
+		switch x := x.(type) {
+		case map[string]any:
+			if enum, ok := x["enum"].([]any); ok && slices.Contains(enum, any("host_key")) && slices.Contains(enum, any("folders")) {
+				lists++
+				var have []string
+				for _, v := range enum {
+					have = append(have, fmt.Sprint(v))
+				}
+				if slices.Sort(have); !slices.Equal(have, want) {
+					t.Errorf("rules described: %v, there are: %v", have, want)
+				}
+			}
+			for _, v := range x {
+				walk(v)
+			}
+		case []any:
+			for _, v := range x {
+				walk(v)
+			}
+		}
+	}
+	if walk(doc); lists < 6 {
+		t.Fatalf("only %d lists of rules found", lists)
 	}
 }
 

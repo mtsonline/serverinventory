@@ -19,7 +19,11 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Webseiten:** alle Domains aus Apache, nginx, Caddy, lighttpd, HAProxy, Traefik, Tomcat und IIS mit Art (WordPress, Joomla, Drupal, TYPO3, Nextcloud, PHP,
   HTML, CGI, Java, Weiterleitung, Anwendung dahinter …), Version, Verzeichnis, Ports und Ablauf des Zertifikats.
 - **WordPress:** Plugins und Themes mit Versionen; die Kerndateien werden mit den Prüfsummen von wordpress.org
-  verglichen. Veränderte, fehlende und fremde Dateien werden gemeldet. `wp-config.php` wird nie gelesen.
+  verglichen, ebenso die Dateien der Plugins. Veränderte, fehlende und fremde Dateien werden gemeldet. Der Inhalt von
+  `wp-config.php` wird nie ausgewertet; ist das Verzeichnis überwacht, bildet der Server nur ihre Prüfsumme.
+- **Verdächtige Dateien in WordPress:** Programme zwischen den Bildern, veränderte Plugins und typische Muster von Schadcode, mit dem,
+  was zur selben Zeit geändert wurde, und Spuren aus den Protokollen (Webserver, SSH, FTP). Das ist ein Verdacht und kein Beweis.
+  IP-Adressen sieht nur, wer das Recht dazu hat; sie werden nach 14 Tagen gelöscht (einstellbar).
 - **Container** von Docker und Podman: Zustand, Healthcheck, Neustarts, Image, Ports, Verzeichnisse, Netz und riskante
   Einstellungen, dazu System, Pakete, Programme und Webseiten im Container. Das geht auch bei gestoppten Containern und
   bei Images ohne Shell. In einem Container wird nie etwas ausgeführt. Umgebungsvariablen werden nie
@@ -32,10 +36,10 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
 - **Anwendungen,** Dienste und offene Ports, mit Supportende laut [endoflife.date](https://endoflife.date). Pakete des
   Betriebssystems werden nie mit der neuesten Version des Herstellers verglichen. Ohne Daten steht „unbekannt“, nie
   „aktuell“. Die App lädt ganze Listen; Namen und Adressen von Servern gehen nie hinaus, und alles ist abschaltbar.
-- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten WordPress-Dateien, Updates,
+- **Warnungen in drei Stufen** (Soft, Hard, Critical) zu Zertifikaten, Supportende, veränderten und verdächtigen WordPress-Dateien, Updates,
   Neustart, vollen Dateisystemen, Containern (Neustart-Schleife, Healthcheck, Absturz, bekannte Lücken, neueres Image), geänderten Host-Keys, überwachten Verzeichnissen, Erreichbarkeit, Anmeldung, alten Paketlisten und falscher Uhr. Schwellen für alles oder je Netz, Liste und Server.
   Warnungen lassen sich bestätigen oder mit Grund stummschalten. Was nicht prüfbar war, zählt nie als in Ordnung.
-- **Überwachte Verzeichnisse,** freiwillig und für alles, ein Netz, eine Liste oder einen Server: neue, geänderte und gelöschte
+- **Überwachte Verzeichnisse,** für WordPress von selbst (abschaltbar), sonst freiwillig für alles, ein Netz, eine Liste oder einen Server: neue, geänderte und gelöschte
   Dateien, geänderte Rechte und Besitzer, mit Prüfsummen, Ausnahmen und Warnstufe je Verzeichnis. Änderungen bleiben offen, bis
   sie jemand übernimmt. Gelesen wird in Abständen; das ist ein Hinweis und kein Beweis, denn wer root ist, kann auch die Antwort fälschen.
 - **Datenschutz:** je Webseite, Anwendung, Container und Server Zuständige, Datenarten, Zweck, Rechtsgrundlage, Löschfrist und
@@ -263,6 +267,7 @@ Beides steht im Protokoll.
 | `SI_OIDC_CLIENT_SECRET` | optional: gilt statt des Secrets aus der Verwaltung |
 | `SI_LDAP_BIND_PASSWORD` | optional: gilt statt des Passworts aus der Verwaltung |
 | `SI_ENDOFLIFE_URL`, `SI_WORDPRESS_URL` | optional: eigene Spiegel von `https://endoflife.date` (Supportzeiträume) und `https://api.wordpress.org` (Prüfsummen, Versionen der Plugins und Themes) |
+| `SI_WORDPRESS_DOWNLOADS_URL` | optional: eigener Spiegel von `https://downloads.wordpress.org` (Prüfsummen der Plugins) |
 | `SI_OSV_URL`, `SI_DOCKERHUB_URL` | optional: eigene Spiegel für die Listen bekannter Sicherheitslücken von OSV und für Docker Hub (z. B. ein Pull-Through-Cache) |
 | `SI_COLLECTOR_KEY_FILE` | nur Sammler: Datei mit seinem Schlüssel (dazu braucht er nur noch `SI_DATABASE_URL`) |
 | `SI_SOURCES_DIR` | nur Sammler: Verzeichnis mit den Ordnern für „Quellen“, Standard `/sources` |
@@ -298,7 +303,7 @@ Auch die Tests selbst werden geprüft:
   -run TestPace ./internal/server` misst die Antwortzeiten mit 10.000 Servern (die CI erlaubt 500 ms, weil ihre
   Maschinen langsamer sind).
 - `tests/ssh/web.sh` richtet auf echten Servern nginx, Apache, Caddy, HAProxy, lighttpd, Traefik, Tomcat und WordPress ein, vergleicht die gefundenen Webseiten und
-  verändert dann eine WordPress-Datei, die auffallen muss. In der CI mit den echten Daten aus dem Internet.
+  verändert dann Dateien von WordPress und legt ein fremdes Programm ab, die auffallen müssen, samt der Spur im Protokoll. In der CI mit den echten Daten aus dem Internet.
 - `tests/containers/run.sh docker` (oder `podman`) startet echte Container aller Art, auch ohne Shell, gestoppt und in einer
   Neustart-Schleife, und vergleicht, was gelesen wird.
 - `tests/ssh/sudo.sh` fragt ein echtes sudo, ob die angezeigten Regeln genau die Befehle der Prüfmodule erlauben.

@@ -1,11 +1,12 @@
 // Which folders are watched: everywhere, in a network, on a list or on one server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.20.0';
-import { get, post, put, del } from '../api.js?v=0.20.0';
-import { t, fmtDate } from '../i18n.js?v=0.20.0';
-import { app } from '../state.js?v=0.20.0';
-import { page, errBox, formError, table, rowButton, confirmDialog } from '../ui.js?v=0.20.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.20.0';
-import { SEE_FOLDERS, EDIT_FOLDERS, folderBadge, folderHref, openText } from './common.js?v=0.20.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.21.0';
+import { get, post, put, del } from '../api.js?v=0.21.0';
+import { t, fmtDate } from '../i18n.js?v=0.21.0';
+import { app } from '../state.js?v=0.21.0';
+import { page, errBox, formError, table, rowButton, confirmDialog } from '../ui.js?v=0.21.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.21.0';
+import { wordpressSection } from './suspects.js?v=0.21.0';
+import { SEE_FOLDERS, EDIT_FOLDERS, folderBadge, folderHref, openText } from './common.js?v=0.21.0';
 
 const LEVELS = [0, 1, 2, 3];
 
@@ -48,10 +49,10 @@ function watchTable(label, path, list, name, edit) {
 
 /** What is watched on every server. */
 export async function watchesView() {
-  const list = await get('/watches').catch(e => { if (e.status === 403) return null; throw e; });
+  const [list, wordpress] = await Promise.all([get('/watches').catch(e => { if (e.status === 403) return null; throw e; }), wordpressSection()]);
   const id = uid('watches');
   page(t('folder.watches_all'), h('p', { class: 'help', id }, t('folder.watches_help')), h('p', {}, t('folder.how')),
-    list ? watchTable(id, '', list, '', can(EDIT_FOLDERS)) : h('p', { class: 'notice' }, t('folder.watches_hidden')), h('p', {}, h('a', { class: 'btn', href: '#/folders' }, t('folder.back'))));
+    list ? watchTable(id, '', list, '', can(EDIT_FOLDERS)) : h('p', { class: 'notice' }, t('folder.watches_hidden')), wordpress, h('p', {}, h('a', { class: 'btn', href: '#/folders' }, t('folder.back'))));
 }
 
 /** What is set at one place, on the page of a network, a list or a server; null without the right to see it there. */

@@ -208,14 +208,28 @@ func loadFound(ctx context.Context, q db.Querier, ids []int64, hosts []*host) er
 	if err != nil {
 		return err
 	}
+	// changed files of WordPress itself have a rule of their own
+	rows, err = q.Query(ctx, `SELECT s.host_id, s.directory, count(*), min(s.first_seen), max(s.seq), (array_agg(s.file ORDER BY s.seq DESC, s.file))[:3] FROM wordpress_suspects s
+		WHERE s.host_id = ANY($1) AND s.gone_at IS NULL AND s.accepted_at IS NULL AND NOT s.reasons <@ '{core_changed,core_extra}'
+			AND EXISTS (SELECT 1 FROM sites w WHERE w.host_id=s.host_id AND w.kind='wordpress' AND w.directory=s.directory AND w.container_id IS NULL AND w.gone_at IS NULL) GROUP BY 1, 2 ORDER BY 1, 2`, ids)
+	if err != nil {
+		return err
+	}
+	var bad suspects
+	if _, err = pgx.ForEachRow(rows, []any{&id, &bad.Directory, &bad.Count, &bad.Since, &bad.Seq, &bad.Files}, func() error {
+		at[id].Suspects = append(at[id].Suspects, bad)
+		return nil
+	}); err != nil {
+		return err
+	}
 	rows, err = q.Query(ctx, `SELECT f.host_id, f.path, f.level, f.state, f.added + f.changed + f.gone, f.since, f.seq,
-		CASE WHEN f.since IS NULL THEN '{}' ELSE ARRAY(SELECT CASE WHEN c.path='' THEN f.path ELSE c.path END FROM folder_changes c WHERE c.folder_id=f.id AND c.settled_at IS NULL ORDER BY c.found_at DESC, c.path LIMIT 3) END
+		CASE WHEN f.since IS NULL THEN '{}' ELSE ARRAY(SELECT CASE WHEN c.path='' THEN f.path ELSE c.path END FROM folder_changes c WHERE c.folder_id=f.id AND c.settled_at IS NULL ORDER BY c.found_at DESC, c.path LIMIT 3) END, f.automatic
 		FROM host_folders f WHERE f.host_id = ANY($1) AND f.watched ORDER BY f.id`, ids)
 	if err != nil {
 		return err
 	}
 	var f folder
-	_, err = pgx.ForEachRow(rows, []any{&id, &f.Path, &f.Level, &f.State, &f.Open, &f.Since, &f.Seq, &f.Files}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &f.Path, &f.Level, &f.State, &f.Open, &f.Since, &f.Seq, &f.Files, &f.Automatic}, func() error {
 		at[id].Folders = append(at[id].Folders, f)
 		return nil
 	})

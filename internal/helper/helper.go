@@ -32,7 +32,7 @@ import (
 const (
 	stateFile = "state.json"
 	agent     = "serverinventory-helper/"
-	checkTime = 15 * time.Minute // one check at most, a little less than the server waits
+	checkTime = 25 * time.Minute // one check at most, a little less than the server waits
 	sumsTime  = 20 * time.Second // how long to wait for checksums
 )
 
@@ -334,6 +334,14 @@ func (h *Helper) check(ctx context.Context, t task) error {
 	err := probe.Check{Runner: runner,
 		Clock: func() time.Time { return time.Now().Add(h.offset) },
 		Sums:  func(version, locale string) map[string]string { return h.checksums(run, version, locale) },
+		Plugins: probe.WaitForPlugins(run, sumsTime, func(p probe.Plugin) (files probe.PluginFiles, wait bool, err error) {
+			var out struct {
+				Files probe.PluginFiles `json:"files"`
+				Wait  bool              `json:"wait"`
+			}
+			err = h.call(run, "GET", "plugin-checksums?"+url.Values{"slug": {p.Slug}, "version": {p.Version}}.Encode(), nil, &out)
+			return out.Files, out.Wait, err
+		}),
 		Rests: func(m *probe.Module) bool { return slices.Contains(t.Rest, m.ID) },
 		Keep:  func(r probe.Result) error { return h.call(run, "POST", "report", r, nil) },
 		// one the server should not have sent is left out: the others count all the same

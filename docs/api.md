@@ -321,6 +321,11 @@ curl -sf -H "$H" -X DELETE "$B/hosts/$HOST/watches/$WATCH"
 - `level` ist die Stufe der Warnung (1 bis 3), 0 zeigt Änderungen nur an.
 - `POST /folders/{id}/accept` mit `{"seq":…,"changes":[…],"note":"…"}` übernimmt Änderungen in den Vergleichsstand, mit
   `"changes":null` alle. Hat sich seit `seq` wieder etwas geändert, antwortet die API mit 409 und ändert nichts.
+- WordPress-Verzeichnisse kommen von selbst dazu (`"automatic":true`), wenn `GET /folders/wordpress` `watch` nennt; ändern mit
+  `PUT /folders/wordpress`. Eigene Einträge gehen vor.
+- `GET /sites/{id}/suspects` nennt verdächtige Dateien einer WordPress-Seite mit Gründen und, mit dem Recht `folders.traces`,
+  Spuren aus den Protokollen. `POST /sites/{id}/suspects/look` hält fest, dass eine Datei geprüft (`"as":"fine"`) oder
+  entfernt (`"as":"removed"`) ist, mit `seq` wie beim Übernehmen. `GET /sites?suspects=open` findet die betroffenen Seiten.
 - `state` `partly`, `unread` und `new` heißen: Es ist nicht (ganz) bekannt, ob sich etwas geändert hat.
 
 ## Datenschutz

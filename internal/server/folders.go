@@ -19,6 +19,15 @@ func (s *Server) folderRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("GET /api/v1/folders/{id}", s.user(s.folder))
 	h("GET /api/v1/folders/{id}/changes", s.user(s.folderChanges))
 	h("POST /api/v1/folders/{id}/accept", s.user(s.acceptFolder))
+	h("GET /api/v1/folders/wordpress", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		v, err := s.Folders.WordPress(r.Context(), p)
+		return answer(w, v, err)
+	}))
+	h("PUT /api/v1/folders/wordpress", s.user(s.saveWordPress))
+	h("GET /api/v1/sites/{id}/suspects", s.user(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+		return forHost(w, r, func(id int64) (*folders.Suspects, error) { return s.Folders.Suspects(r.Context(), p, id) })
+	}))
+	h("POST /api/v1/sites/{id}/suspects/look", s.user(s.lookSuspects))
 	for _, kind := range append([]string{""}, inventory.Areas...) {
 		at := "/api/v1/watches"
 		if kind != "" {
@@ -115,6 +124,26 @@ func (s *Server) acceptFolder(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		return err
 	}
 	return ok(w, s.Folders.Accept(r.Context(), p, id, in))
+}
+
+func (s *Server) saveWordPress(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	var in folders.WordPress
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Folders.SaveWordPress(r.Context(), p, in))
+}
+
+func (s *Server) lookSuspects(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in folders.Looked
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	return ok(w, s.Folders.Look(r.Context(), p, id, in))
 }
 
 func (s *Server) watches(kind string) personFunc {

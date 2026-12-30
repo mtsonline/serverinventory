@@ -50,6 +50,7 @@ var Rules = []Rule{
 	{"certificate", "left", 3650, Thresholds{true, at(30), at(7), at(0)}},
 	{"support", "left", 3650, Thresholds{true, at(90), at(0), nil}},
 	{"wordpress", "yes", 1, Thresholds{true, nil, nil, at(1)}},
+	{"wordpress_files", "yes", 1, Thresholds{true, nil, at(1), nil}},
 	{"folders", "own", 3, Thresholds{true, at(Soft), at(Hard), at(Critical)}}, // the level is set with each folder
 	{"container_restarts", "times", 100_000, Thresholds{true, at(3), at(10), nil}},
 	{"container_health", "yes", 1, Thresholds{true, nil, at(1), nil}},
@@ -130,17 +131,28 @@ type host struct {
 	Containers     []container
 	Flaws, Images  bool // the known flaws and the registries are asked
 	Folders        []folder
+	Suspects       []suspects
+}
+
+// suspects are the suspicious files of a WordPress nobody has looked at yet.
+type suspects struct {
+	Directory string
+	Count     int
+	Since     time.Time
+	Seq       int64
+	Files     []string // the first
 }
 
 // folder is a watched folder.
 type folder struct {
-	Path  string
-	Level int
-	State string
-	Open  int // changes nobody has accepted
-	Since *time.Time
-	Seq   int64    // goes up with every new change
-	Files []string // the first of them
+	Automatic bool // nobody has set it: that it cannot be read is no gap
+	Path      string
+	Level     int
+	State     string
+	Open      int // changes nobody has accepted
+	Since     *time.Time
+	Seq       int64    // goes up with every new change
+	Files     []string // the first of them
 }
 
 // container is what counts for the warnings about one.
@@ -258,6 +270,10 @@ func (h *host) observe() map[string][]finding {
 	h.support(out)
 	h.containers(out)
 	h.folders(out)
+	out["wordpress_files"] = nil
+	for _, s := range h.Suspects {
+		out["wordpress_files"] = append(out["wordpress_files"], finding{Subject: s.Directory, Value: 1, Since: &s.Since, Seq: s.Seq, Detail: map[string]any{"count": s.Count, "files": s.Files}})
+	}
 	return out
 }
 
@@ -474,7 +490,7 @@ func (h *host) unknown(now time.Time, stale time.Duration) []string {
 	if h.ContainersRead.Unread["containers"] != "" {
 		why = append(why, "containers")
 	}
-	if slices.ContainsFunc(h.Folders, func(f folder) bool { return f.State != "ok" && f.State != "missing" }) {
+	if slices.ContainsFunc(h.Folders, func(f folder) bool { return !f.Automatic && f.State != "ok" && f.State != "missing" }) {
 		why = append(why, "folders")
 	}
 	return why

@@ -526,6 +526,17 @@ test('watched folders: set up, changes, accept, history', async ({ page, request
   await expect(dialog(page).getByLabel('Hier nicht überwachen')).toHaveCount(0);
   await confirm(page);
   await checkA11y(page, 'folders for all servers');
+  const wordpress = card(page, 'WordPress von selbst überwachen');
+  await expect(wordpress).toContainText('nur anzeigen');
+  await wordpress.getByRole('button', { name: 'Überwachung von WordPress ändern' }).click();
+  await dialog(page).getByLabel('Spuren löschen nach (Tage)').fill('91');
+  await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await dialog(page).getByLabel('Spuren löschen nach (Tage)').fill('10');
+  await dialog(page).getByLabel('Bei Änderungen').selectOption('1');
+  await checkA11y(page, 'how WordPress is watched');
+  await confirm(page);
+  await expect(wordpress).toContainText('Warnung Soft');
   await page.goto('/#/hosts?q=ssh1');
   await page.getByRole('link', { name: 'ssh1', exact: true }).click();
   await expect(box.getByRole('row', { name: /^\/srv\/alle/ })).toBeVisible();
@@ -665,6 +676,31 @@ test('websites and applications: find, comment, forget', async ({ page, request 
   await page.getByRole('link', { name: 'shop.example.com', exact: true }).click();
   await expect(card(page, 'Veränderte Kerndateien').getByRole('row', { name: /wp-login\.php/ })).toBeVisible();
   await checkA11y(page, 'website with changed files');
+
+  // the suspicious files: why, since when, who; then somebody has looked at them
+  const suspects = card(page, 'Verdächtige Dateien');
+  const bad = suspects.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'wp-content/uploads/2026/12/x.php' }) });
+  await expect(bad).toContainText('Programm im Ordner für Bilder und Dokumente');
+  await bad.getByText('Einzelheiten und Spuren').click();
+  await expect(bad.getByRole('row', { name: /Die Datei wurde aufgerufen/ })).toContainText('198.51.100.7');
+  await expect(bad.getByRole('row', { name: /Anmeldung über SSH/ })).toContainText('deploy');
+  await expect(bad.getByRole('row', { name: /de\.mo/ })).toBeVisible();
+  await expect(bad).toContainText('Das Änderungsdatum ist deutlich älter');
+  await page.evaluate(() => scrollTo(0, 0));
+  await checkA11y(page, 'suspicious files');
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await checkA11y(page, 'suspicious files on a small screen');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await bad.getByRole('button', { name: 'Gehört hierher' }).click();
+  await dialog(page).getByLabel('Grund oder Hinweis').fill('selbst geschrieben');
+  await checkA11y(page, 'a suspicious file belongs here');
+  await confirm(page, 'Gehört hierher');
+  await suspects.getByText('Geprüft oder nicht mehr da (1)').click();
+  await expect(bad).toContainText('selbst geschrieben');
+  await suspects.getByRole('button', { name: 'Ist entfernt' }).click();
+  await confirm(page, 'Ist entfernt');
+  await expect(suspects).toContainText('Keine offenen verdächtigen Dateien.');
 
   await menu(page, 'Anwendungen');
   await page.getByLabel('Nur nicht mehr gefundene').check();
