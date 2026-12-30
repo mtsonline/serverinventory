@@ -90,6 +90,9 @@ func TestRealWebsites(t *testing.T) {
 			version := strings.Trim(says(name, "grep -o \"^.wp_version = '[^']*\" /srv/www/wordpress/wp-includes/version.php | cut -d\"'\" -f2"), "'")
 			compare := func(what string, sites map[string]inventory.Site, want map[string]string) {
 				t.Helper()
+				if got := sites["pool.example.com"].Target; got != "http://127.0.0.1:3000, http://127.0.0.1:3001" {
+					t.Errorf("%s: servers of a group: %q", what, got)
+				}
 				for n, w := range want {
 					x := sites[n]
 					if got := strings.TrimSpace(x.Server + " " + x.Kind + " " + x.Version); got != w {

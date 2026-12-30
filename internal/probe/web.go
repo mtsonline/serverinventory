@@ -87,6 +87,43 @@ func files(answers ...string) (order []string, lines map[string][]string) {
 	return order, lines
 }
 
+// configuration is what was read of nginx or Apache. The way with the rights
+// of root shows fewer lines (no servers of a group), so a file that also the
+// login itself could read counts as that one saw it.
+func configuration(out map[string]string, id string) (order []string, lines map[string][]string) {
+	order, lines = files(out[id+"_root"])
+	for _, answer := range []string{out[id], out[id+firstWay]} {
+		more, own := files(answer)
+		for _, name := range more {
+			root, known := lines[name]
+			if !known {
+				order = append(order, name)
+			}
+			if !known || partOf(root, own[name]) {
+				lines[name] = own[name]
+			}
+		}
+	}
+	more, rest := files(out[id+"_more"])
+	for _, name := range more {
+		if _, known := lines[name]; !known {
+			order, lines[name] = append(order, name), rest[name]
+		}
+	}
+	return order, lines
+}
+
+// partOf: all lines of part are in all, in this order. Not so when an answer
+// broke off or somebody changed the file in between.
+func partOf(part, all []string) bool {
+	for _, l := range all {
+		if len(part) > 0 && part[0] == l {
+			part = part[1:]
+		}
+	}
+	return len(part) == 0
+}
+
 // reader follows the includes of a configuration.
 type reader struct {
 	lines   map[string][]string
@@ -371,7 +408,7 @@ func members(target string, pools map[string][]string) string {
 
 // nginxSites reads the configuration of nginx.
 func nginxSites(out map[string]string) (sites []*site, missing []string) {
-	order, lines := files(out["nginx_root"], out["nginx"], out["nginx_more"])
+	order, lines := configuration(out, "nginx")
 	for main, base := range nginxMain {
 		if lines[main] == nil {
 			continue
@@ -562,7 +599,7 @@ func (a *apache) read(file string) {
 }
 
 func apacheSites(out map[string]string) (sites []*site, missing []string) {
-	order, lines := files(out["apache_root"], out["apache"], out["apache_more"])
+	order, lines := configuration(out, "apache")
 	for main, base := range apacheMain {
 		if lines[main] == nil {
 			continue

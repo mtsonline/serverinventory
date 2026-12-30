@@ -178,7 +178,7 @@ func (m *Module) ask(ctx context.Context, r Runner, clock func() time.Time, env 
 		if before, ok := out[cmd.After]; ok && before.Reason == "incomplete" {
 			switch a.Reason {
 			case "": // the second way read it all
-				out[cmd.After] = Answer{Reason: "missing"}
+				out[cmd.After] = Answer{Reason: "missing", Out: before.Out}
 			case "needs_root": // that is what is missing for the rest
 				before.Reason = "part_root"
 				out[cmd.After] = before
@@ -189,11 +189,18 @@ func (m *Module) ask(ctx context.Context, r Runner, clock func() time.Time, env 
 	return out, env, nil
 }
 
+// firstWay is added to the id of a command whose incomplete answer was replaced
+// by the one with the rights of root. That one may show less of a file,
+// because rules for sudo keep its command as it is.
+const firstWay = "/first"
+
 func worked(answers map[string]Answer) map[string]string {
 	out := map[string]string{}
 	for id, a := range answers {
 		if a.Reason == "" || a.some() {
 			out[id] = a.Out
+		} else if a.Reason == "missing" && a.Out != "" {
+			out[id+firstWay] = a.Out
 		}
 	}
 	return out

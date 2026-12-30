@@ -49,7 +49,18 @@ server {
     server_name app.example.com;
     location / { proxy_pass http://127.0.0.1:3000; }
 }
+upstream pool {
+    server 127.0.0.1:3000;
+    server 127.0.0.1:3001;
+}
+server {
+    listen 80;
+    server_name pool.example.com;
+    location / { proxy_pass http://pool; }
+}
 CONF
+# a locked file in between, so the way with the rights of root is needed, too
+cp /etc/ssl/test/shop.key /etc/nginx/test.key && chmod 600 /etc/nginx/test.key
 cat > "$apache" <<'CONF'
 <VirtualHost *:8080>
     ServerName static.example.com

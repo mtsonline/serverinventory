@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -320,6 +321,54 @@ func TestWordPress(t *testing.T) {
 		out["core"] = mark + "/w\n" + compareCore(out, env, "/w", fine, complete)
 		if v = m.check(m.parse(out, env)); fmt.Sprint(v["installs"].([]Row)[1]["core"]) != want || len(v["files"].([]Row)) != 0 {
 			t.Errorf("complete %v: %v %v", complete, v["installs"], v["files"])
+		}
+	}
+}
+
+// byID answers each command by its id.
+type byID map[string]Answer
+
+func (b byID) Run(_ context.Context, o Order) (Answer, error) {
+	if a, ok := b[o.Command().ID]; ok {
+		return a, nil
+	}
+	return Answer{Reason: "missing"}, nil
+}
+
+// TestGroups: the rules for sudo do not let the command for root show the servers
+// of a group. What the login itself could read of them is kept.
+func TestGroups(t *testing.T) {
+	i := slices.IndexFunc(modules, func(m *Module) bool { return m.ID == "web" })
+	const main, site, group = "/etc/nginx/nginx.conf", "/etc/nginx/conf.d/shop.conf", "/etc/nginx/conf.d/app.conf"
+	mainText := "http {\n    include /etc/nginx/conf.d/*.conf;\n}\n"
+	siteText := "server {\n    listen 80;\n    server_name shop.example.com;\n    location / { proxy_pass http://app; }\n}\n"
+	full, less := "upstream app {\n    server 10.0.0.5:8080;\n    server 10.0.0.6:8080;\n}\n", "upstream app {\n}\n"
+	part := func(s string) Answer { return Answer{Out: s, Reason: "incomplete"} }
+	root := named(main, mainText) + named(group, less) + named(site, siteText)
+	const known, unknown = "http://10.0.0.5:8080, http://10.0.0.6:8080", "http://app"
+	balancer := "<VirtualHost *:80>\nServerName shop.example.com\nProxyPass / balancer://app/\n</VirtualHost>\n<Proxy balancer://app>\n"
+	const conf = "/etc/apache2/apache2.conf"
+	for name, x := range map[string]struct {
+		answers byID
+		want    string
+	}{
+		"only a key is locked":           {byID{"nginx": part(named(main, mainText) + named(group, full) + named(site, siteText)), "nginx_root": {Out: root}}, known},
+		"the main file is locked":        {byID{"nginx": part(named(group, full)), "nginx_root": {Out: root}}, known},
+		"the group is locked":            {byID{"nginx": part(named(main, mainText) + named(site, siteText)), "nginx_root": {Out: root}}, unknown},
+		"root could not read everything": {byID{"nginx": part(named(main, mainText) + named(group, full) + named(site, siteText)), "nginx_root": part(root)}, known},
+		"the answer broke off":           {byID{"nginx": part(named(main, mainText) + named(group, full) + named(site, "server {\n")), "nginx_root": {Out: root}}, known},
+		"no rights of root":              {byID{"nginx": part(named(main, mainText) + named(group, full) + named(site, siteText)), "nginx_root": {Reason: "needs_root"}}, known},
+		"the login reads everything":     {byID{"nginx": {Out: named(main, mainText) + named(group, full) + named(site, siteText)}}, known},
+		"Apache": {byID{"apache": part(named(conf, balancer+"BalancerMember http://10.0.0.5:8080\nBalancerMember http://10.0.0.6:8080\n</Proxy>\n")),
+			"apache_root": {Out: named(conf, balancer+"</Proxy>\n")}}, known},
+	} {
+		got, env, err := modules[i].ask(t.Context(), x.answers, time.Now, Env{Found: map[string]Values{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, _ := modules[i].parse(worked(got), env)["sites"].([]Row)
+		if len(rows) != 1 || rows[0]["name"] != "shop.example.com" || rows[0]["target"] != x.want {
+			t.Errorf("%s: %v", name, rows)
 		}
 	}
 }

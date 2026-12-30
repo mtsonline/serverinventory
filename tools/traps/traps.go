@@ -1630,4 +1630,11 @@ var traps = []trap{
 		New:  "h.id <> @id AND (true OR `+hostsWith(p, PermView)+`) ORDER",
 		Pkg:  srv, Tests: "^TestTargets$",
 	},
+	{
+		ID: "groups.broken", About: "an answer that broke off replaces what root has read of the web server",
+		File: "internal/probe/web.go",
+		Old:  "if !known || partOf(root, own[name]) {",
+		New:  "if !known || len(root) > 0 {",
+		Pkg:  "./internal/probe/", Tests: "^TestGroups$",
+	},
 }
