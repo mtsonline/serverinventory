@@ -367,6 +367,7 @@ curl -sf -H "$H" "$B/backups/counts?by=state"                     # wie viele in
 curl -sf -H "$H" "$B/hosts/$HOST/backups"                         # wie ein Server gesichert wird
 curl -sf -H "$H" "$B/hosts?backup=none"                           # Server, für die keine Sicherung bekannt ist
 curl -sf -H "$H" "$B/backups/export.csv"                          # alles
+NAS=$(curl -sf -H "$H" $B/hosts -d '{"name":"nas","address":"10.1.0.20"}' | jq .id)
 curl -sf -H "$H" -X POST "$B/hosts/$NAS/backup-places" -d '{"kind":"files","path":"/backup/shop","pattern":"*.sql.gz","hours":26,"bytes":1000000,"covers":{"id":'$HOST'},"active":true,"note":""}'
 ```
 
