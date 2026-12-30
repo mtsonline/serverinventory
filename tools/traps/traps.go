@@ -1218,6 +1218,20 @@ var traps = []trap{
 		Pkg:  "./internal/probe/", Tests: "^TestAccessJobs$",
 	},
 	{
+		ID: "access.package", About: "a changed service hides behind the timer of a package",
+		File: "internal/probe/access.go",
+		Old:  "add(first(first(u.own, s.own), u.file)",
+		New:  "add(first(u.file, first(u.own, s.own))",
+		Pkg:  "./internal/probe/", Tests: "^TestAccessJobs$",
+	},
+	{
+		ID: "access.shared-home", About: "one key of root is reported again for every account that shares the home",
+		File: "internal/probe/access.go",
+		Old:  "if mute[f.account] && slices",
+		New:  "if false && slices",
+		Pkg:  "./internal/probe/", Tests: "^TestAccessKeys$",
+	},
+	{
 		ID: "access.unread", About: "that keys cannot be read is taken for no keys",
 		File: "internal/probe/access.go",
 		Old:  "if !env.whole(\"sshd\", \"key_files\", \"keys\") {",
