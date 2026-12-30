@@ -1,13 +1,13 @@
 // The own account: data, view, notifications, passkeys, API keys, download and deletion.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.17.0';
-import { api, get, post, put, del, ApiError } from '../api.js?v=0.17.0';
-import { t, fmtDate, deviceZone } from '../i18n.js?v=0.17.0';
-import { state, app, refreshMe, goto } from '../state.js?v=0.17.0';
-import { page, errBox, formError, confirmDialog, fold, download, onLogin } from '../ui.js?v=0.17.0';
-import { VIEW_KEY, viewSetting, applyView, appView } from '../appview.js?v=0.17.0';
-import * as passkey from '../passkey.js?v=0.17.0';
-import { noticeSettings } from '../warn/notices.js?v=0.17.0';
-import * as notify from '../notify.js?v=0.17.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
+import { api, get, post, put, del, ApiError } from '../api.js?v=0.18.0';
+import { t, fmtDate, deviceZone } from '../i18n.js?v=0.18.0';
+import { state, app, refreshMe, goto } from '../state.js?v=0.18.0';
+import { page, errBox, formError, confirmDialog, fold, download, onLogin } from '../ui.js?v=0.18.0';
+import { VIEW_KEY, viewSetting, applyView, appView } from '../appview.js?v=0.18.0';
+import * as passkey from '../passkey.js?v=0.18.0';
+import { noticeSettings } from '../warn/notices.js?v=0.18.0';
+import * as notify from '../notify.js?v=0.18.0';
 
 export async function profile() {
   if (!state.me) return onLogin.view();
