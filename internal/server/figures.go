@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -8,99 +10,37 @@ import (
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/inventory"
 	"github.com/mtsonline/serverinventory/internal/notice"
+	"github.com/mtsonline/serverinventory/internal/warn"
 )
 
 // figuresRoutes adds what puts the inventory together: counts, history,
 // updates, changes, what ends when, the search and the tables to take along.
-func (s *Server) figuresRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/hosts/counts", s.seen(s.hostCounts))
-	h("GET /api/v1/warnings/counts", s.seen(s.warningCounts))
-	h("GET /api/v1/warnings/export.csv", s.user(s.exportWarnings))
+func (s *Server) figuresRoutes(h register) {
+	h("GET /api/v1/hosts/counts", s.seen(counts(hostFilter, s.Inventory.HostShares)))
+	h("GET /api/v1/warnings/counts", s.seen(counts(warningFilter, s.Warn.Shares)))
+	h("GET /api/v1/warnings/export.csv", s.user(export("warnings.csv", warningFilter, func(ctx context.Context, p *auth.Principal, f warn.Filter, sep rune, to io.Writer) error {
+		return s.Warn.Export(ctx, s.Inventory, p, f, notice.Describe, sep, to)
+	})))
 	h("GET /api/v1/warnings/history", s.seen(s.warningHistory))
 	for _, kind := range []string{"sites", "apps", "containers"} {
-		h("GET /api/v1/"+kind+"/counts", s.seen(s.itemCounts(kind)))
-		h("GET /api/v1/"+kind+"/export.csv", s.user(s.exportItems(kind)))
-		h("POST /api/v1/"+kind+"/duties", s.user(s.changeDuties(kind)))
+		h("GET /api/v1/"+kind+"/counts", s.seen(counts(itemFilter, func(ctx context.Context, p *auth.Principal, f inventory.ItemFilter, by string) (*inventory.Shares, error) {
+			return s.Inventory.ItemShares(ctx, p, kind, f, by)
+		})))
+		h("GET /api/v1/"+kind+"/export.csv", s.user(export(kind+".csv", itemFilter, func(ctx context.Context, p *auth.Principal, f inventory.ItemFilter, sep rune, to io.Writer) error {
+			return s.Inventory.ExportItems(ctx, p, kind, f, sep, to)
+		})))
+		h("POST /api/v1/"+kind+"/duties", s.user(store(func(ctx context.Context, p *auth.Principal, in inventory.DutyChange) error {
+			return s.Inventory.ChangeDuties(ctx, p, kind, in)
+		})))
 	}
-	h("GET /api/v1/updates", s.seen(s.updates))
-	h("GET /api/v1/updates/export.csv", s.user(s.exportUpdates))
-	h("GET /api/v1/changes", s.seen(s.allChanges))
-	h("GET /api/v1/changes/export.csv", s.user(s.exportChanges))
+	h("GET /api/v1/updates", s.seen(list(updateFilter, s.Inventory.Updates)))
+	h("GET /api/v1/updates/export.csv", s.user(export("updates.csv", updateFilter, s.Inventory.ExportUpdates)))
+	h("GET /api/v1/changes", s.seen(list(changeFilter, s.Inventory.Changes)))
+	h("GET /api/v1/changes/export.csv", s.user(export("changes.csv", changeFilter, func(ctx context.Context, p *auth.Principal, f inventory.ChangeFilter, sep rune, to io.Writer) error {
+		return s.Inventory.ExportChanges(ctx, p, f, func(module, field string) string { return fieldName(p, module, field) }, sep, to)
+	})))
 	h("GET /api/v1/calendar", s.seen(s.calendar))
 	h("GET /api/v1/search", s.user(s.search))
-}
-
-func separator(r *http.Request) rune {
-	if r.URL.Query().Get("sep") == "semicolon" {
-		return ';'
-	}
-	return ','
-}
-
-func (s *Server) hostCounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := hostFilter(r)
-	if err != nil {
-		return err
-	}
-	v, err := s.Inventory.HostShares(r.Context(), p, f, r.URL.Query().Get("by"))
-	return answer(w, v, err)
-}
-
-func (s *Server) itemCounts(kind string) personFunc {
-	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-		f, err := itemFilter(r)
-		if err != nil {
-			return err
-		}
-		v, err := s.Inventory.ItemShares(r.Context(), p, kind, f, r.URL.Query().Get("by"))
-		return answer(w, v, err)
-	}
-}
-
-func (s *Server) exportItems(kind string) personFunc {
-	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-		f, err := itemFilter(r)
-		if err != nil {
-			return err
-		}
-		return s.Inventory.ExportItems(r.Context(), p, kind, f, separator(r), &csvAnswer{w: w, name: kind + ".csv"})
-	}
-}
-
-func (s *Server) changeDuties(kind string) personFunc {
-	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-		var in inventory.DutyChange
-		if err := readJSON(r, &in); err != nil {
-			return err
-		}
-		return ok(w, s.Inventory.ChangeDuties(r.Context(), p, kind, in))
-	}
-}
-
-func (s *Server) warningCounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := warningFilter(r)
-	if err != nil {
-		return err
-	}
-	v, err := s.Warn.Shares(r.Context(), p, f, r.URL.Query().Get("by"))
-	return answer(w, v, err)
-}
-
-func (s *Server) exportWarnings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := warningFilter(r)
-	if err != nil {
-		return err
-	}
-	return s.Warn.Export(r.Context(), s.Inventory, p, f, notice.Describe, separator(r), &csvAnswer{w: w, name: "warnings.csv"})
-}
-
-// area reads the filter by network and list.
-func area(r *http.Request) (network, list int64, err error) {
-	if network, err = number(r, "network"); err != nil {
-		return
-	}
-	list, err = number(r, "list")
-	return
 }
 
 func (s *Server) warningHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
@@ -121,84 +61,23 @@ func (s *Server) warningHistory(w http.ResponseWriter, r *http.Request, p *auth.
 func updateFilter(r *http.Request) (inventory.UpdateFilter, error) {
 	q := r.URL.Query()
 	f := inventory.UpdateFilter{Search: q.Get("q"), Kind: q.Get("kind"), Sort: q.Get("sort")}
-	var err error
-	if f.Network, f.List, err = area(r); err != nil {
+	if err := numbers(r, map[string]*int64{"network": &f.Network, "list": &f.List}); err != nil {
 		return f, err
 	}
+	var err error
 	f.Page, f.Limit, err = paging(r)
 	return f, err
-}
-
-// paging reads page and limit; which limits there are, says the list.
-func paging(r *http.Request) (page, limit int, err error) {
-	for name, to := range map[string]*int{"page": &page, "limit": &limit} {
-		n, err := number(r, name)
-		if err != nil || n < 0 || name == "limit" && n > 1000 {
-			return 0, 0, apperr.BadRequest("err.limit")
-		}
-		*to = int(min(n, 1_000_000))
-	}
-	return page, limit, nil
-}
-
-func (s *Server) updates(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := updateFilter(r)
-	if err != nil {
-		return err
-	}
-	v, err := s.Inventory.Updates(r.Context(), p, f)
-	return answer(w, v, err)
-}
-
-func (s *Server) exportUpdates(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := updateFilter(r)
-	if err != nil {
-		return err
-	}
-	return s.Inventory.ExportUpdates(r.Context(), p, f, separator(r), &csvAnswer{w: w, name: "updates.csv"})
 }
 
 func changeFilter(r *http.Request) (inventory.ChangeFilter, error) {
 	q := r.URL.Query()
 	f := inventory.ChangeFilter{Module: q.Get("module"), Field: q.Get("field"), Search: q.Get("q"), From: q.Get("from"), To: q.Get("to")}
-	var err error
-	if f.Network, f.List, err = area(r); err != nil {
+	if err := numbers(r, map[string]*int64{"host": &f.Host, "before": &f.Before, "network": &f.Network, "list": &f.List}); err != nil {
 		return f, err
 	}
-	for name, to := range map[string]*int64{"host": &f.Host, "before": &f.Before} {
-		if *to, err = number(r, name); err != nil {
-			return f, err
-		}
-	}
+	var err error
 	f.Days, err = days(r)
 	return f, err
-}
-
-// days reads a span counted from today; 0: none was asked for.
-func days(r *http.Request) (int, error) {
-	n, err := number(r, "days")
-	if err != nil || n < 0 || n > 3650 {
-		return 0, apperr.BadRequest("err.filter")
-	}
-	return int(n), nil
-}
-
-func (s *Server) allChanges(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := changeFilter(r)
-	if err != nil {
-		return err
-	}
-	v, err := s.Inventory.Changes(r.Context(), p, f)
-	return answer(w, v, err)
-}
-
-func (s *Server) exportChanges(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := changeFilter(r)
-	if err != nil {
-		return err
-	}
-	label := func(module, field string) string { return fieldName(p, module, field) }
-	return s.Inventory.ExportChanges(r.Context(), p, f, label, separator(r), &csvAnswer{w: w, name: "changes.csv"})
 }
 
 func (s *Server) calendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

@@ -10,15 +10,15 @@ import (
 )
 
 // privacyRoutes adds the data protection overview and what people enter for it.
-func (s *Server) privacyRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/privacy", s.seen(s.privacyList))
-	h("GET /api/v1/privacy/counts", s.seen(s.privacyCounts))
-	h("GET /api/v1/privacy/areas", s.user(s.privacyAreas))
-	h("GET /api/v1/privacy/export.csv", s.user(s.exportPrivacy))
-	h("GET /api/v1/privacy/register", s.user(s.register))
+func (s *Server) privacyRoutes(h register) {
+	h("GET /api/v1/privacy", s.seen(list(privacyFilter, s.Privacy.List)))
+	h("GET /api/v1/privacy/counts", s.seen(counts(privacyFilter, s.Privacy.Shares)))
+	h("GET /api/v1/privacy/areas", s.user(show(s.Privacy.Areas)))
+	h("GET /api/v1/privacy/export.csv", s.user(export("privacy.csv", privacyFilter, noting(s.Inventory, s.Privacy.Export))))
+	h("GET /api/v1/privacy/register", s.user(show(s.Privacy.Records)))
 	h("GET /api/v1/privacy/register.csv", s.user(s.exportRegister))
-	h("GET /api/v1/privacy/settings", s.user(s.privacySettings))
-	h("PUT /api/v1/privacy/settings", s.user(s.savePrivacySettings))
+	h("GET /api/v1/privacy/settings", s.user(show(s.Privacy.Settings)))
+	h("PUT /api/v1/privacy/settings", s.user(store(s.Privacy.SaveSettings)))
 	h("GET /api/v1/privacy/{kind}/{id}", s.user(s.privacyDetail))
 	h("POST /api/v1/privacy/{kind}", s.user(s.savePrivacy))
 }
@@ -26,59 +26,16 @@ func (s *Server) privacyRoutes(h func(pattern string, fn func(w http.ResponseWri
 func privacyFilter(r *http.Request) (privacy.Filter, error) {
 	q := r.URL.Query()
 	f := privacy.Filter{Kind: q.Get("kind"), Search: q.Get("q"), Missing: q.Get("missing"), Personal: q.Get("personal"), Data: q.Get("data"), Legal: q.Get("legal"), Subjects: q.Get("subjects"), Transfer: q.Get("transfer"), Activity: q.Get("activity"), Review: q.Get("review"), Test: q.Get("test"), Sort: q.Get("sort")}
-	var page, limit int64
-	for name, to := range map[string]*int64{"host": &f.Host, "network": &f.Network, "list": &f.List, "contact": &f.Contact, "page": &page, "limit": &limit} {
-		n, err := number(r, name)
-		if err != nil {
-			return f, err
-		}
-		*to = n
+	if err := numbers(r, map[string]*int64{"host": &f.Host, "network": &f.Network, "list": &f.List, "contact": &f.Contact}); err != nil {
+		return f, err
 	}
-	if page < 0 || limit < 0 || limit > 1000 || page > 1_000_000 {
-		return f, apperr.BadRequest("err.limit")
-	}
-	f.Page, f.Limit = int(page), int(limit)
-	return f, nil
-}
-
-func (s *Server) privacyList(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := privacyFilter(r)
-	if err != nil {
-		return err
-	}
-	v, err := s.Privacy.List(r.Context(), p, f)
-	return answer(w, v, err)
-}
-
-func (s *Server) privacyCounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := privacyFilter(r)
-	if err != nil {
-		return err
-	}
-	v, err := s.Privacy.Shares(r.Context(), p, f, r.URL.Query().Get("by"))
-	return answer(w, v, err)
-}
-
-func (s *Server) privacyAreas(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	v, err := s.Privacy.Areas(r.Context(), p)
-	return answer(w, v, err)
-}
-
-func (s *Server) exportPrivacy(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := privacyFilter(r)
-	if err != nil {
-		return err
-	}
-	return s.Privacy.Export(r.Context(), s.Inventory, p, f, separator(r), &csvAnswer{w: w, name: "privacy.csv"})
+	var err error
+	f.Page, f.Limit, err = paging(r)
+	return f, err
 }
 
 func (s *Server) privacyDetail(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	v, err := s.Privacy.Detail(r.Context(), p, r.PathValue("kind"), id)
-	return answer(w, v, err)
+	return showOf(r.PathValue("kind"), s.Privacy.Detail)(w, r, p)
 }
 
 func (s *Server) savePrivacy(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
@@ -93,24 +50,6 @@ func (s *Server) savePrivacy(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	return ok(w, s.Privacy.Save(r.Context(), p, kind, in))
 }
 
-func (s *Server) register(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	v, err := s.Privacy.Records(r.Context(), p)
-	return answer(w, v, err)
-}
-
 func (s *Server) exportRegister(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
 	return s.Privacy.ExportRecords(r.Context(), s.Inventory, p, separator(r), &csvAnswer{w: w, name: "register.csv"})
-}
-
-func (s *Server) privacySettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	v, err := s.Privacy.Settings(r.Context(), p)
-	return answer(w, v, err)
-}
-
-func (s *Server) savePrivacySettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	var in privacy.Settings
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
-	return ok(w, s.Privacy.SaveSettings(r.Context(), p, in))
 }

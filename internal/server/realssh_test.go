@@ -2,13 +2,14 @@ package server_test
 
 import (
 	"fmt"
-	"github.com/mtsonline/serverinventory/internal/notice"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mtsonline/serverinventory/internal/notice"
 
 	"github.com/mtsonline/serverinventory/internal/connect"
 	"github.com/mtsonline/serverinventory/internal/doors"

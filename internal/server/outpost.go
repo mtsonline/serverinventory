@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -17,13 +18,13 @@ const (
 
 // outpostRoutes adds what people do with outposts, what outposts call, and the
 // place where the collector meets them.
-func (s *Server) outpostRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/outposts", s.user(s.outposts))
-	h("POST /api/v1/outposts", s.fresh(s.addOutpost))
-	h("PUT /api/v1/outposts/{id}", s.fresh(s.changeOutpost))
-	h("DELETE /api/v1/outposts/{id}", s.user(s.deleteOutpost))
-	h("POST /api/v1/outposts/{id}/code", s.fresh(s.outpostCode))
-	h("POST /api/v1/outposts/{id}/block", s.user(s.blockOutpost)) // at once, also with an older login: it only takes rights away
+func (s *Server) outpostRoutes(h register) {
+	h("GET /api/v1/outposts", s.user(show(s.Remote.Outposts)))
+	h("POST /api/v1/outposts", s.fresh(ask(s.addOutpost)))
+	h("PUT /api/v1/outposts/{id}", s.fresh(storeOne(s.changeOutpost)))
+	h("DELETE /api/v1/outposts/{id}", s.user(act(s.Remote.DeleteOutpost)))
+	h("POST /api/v1/outposts/{id}/code", s.fresh(showOne(s.Remote.OutpostCode)))
+	h("POST /api/v1/outposts/{id}/block", s.user(act(s.Remote.BlockOutpost))) // at once, also with an older login: it only takes rights away
 
 	h("POST /api/v1/outpost/join", s.limitedTokens(s.outpostJoin))
 	h("POST /api/v1/outpost/about", s.token(outpostScheme, s.outpostAbout))
@@ -32,66 +33,22 @@ func (s *Server) outpostRoutes(h func(pattern string, fn func(w http.ResponseWri
 	h("GET /api/v1/outpost/meet", s.token(ticketScheme, s.outpostMeet))
 }
 
-func (s *Server) outposts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	v, err := s.Remote.Outposts(r.Context(), p)
-	return answer(w, v, err)
-}
-
-type outpostName struct {
+func (s *Server) addOutpost(ctx context.Context, p *auth.Principal, in struct {
 	Name string `json:"name"`
-}
-
-func (s *Server) addOutpost(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	var in outpostName
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
-	id, err := s.Remote.AddOutpost(r.Context(), p, in.Name)
-	return answer(w, map[string]int64{"id": id}, err)
+}) (map[string]int64, error) {
+	id, err := s.Remote.AddOutpost(ctx, p, in.Name)
+	return map[string]int64{"id": id}, err
 }
 
 // changeOutpost renames it or changes who logs in; what is not sent stays.
-func (s *Server) changeOutpost(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	var in struct {
-		Name   *string `json:"name"`
-		LogsIn *bool   `json:"logs_in"`
-	}
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
+func (s *Server) changeOutpost(ctx context.Context, p *auth.Principal, id int64, in struct {
+	Name   *string `json:"name"`
+	LogsIn *bool   `json:"logs_in"`
+}) error {
 	if in.Name == nil && in.LogsIn == nil {
 		return apperr.BadRequest("err.outpost_name")
 	}
-	return ok(w, s.Remote.ChangeOutpost(r.Context(), p, id, in.Name, in.LogsIn))
-}
-
-func (s *Server) deleteOutpost(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return ok(w, s.Remote.DeleteOutpost(r.Context(), p, id))
-}
-
-func (s *Server) outpostCode(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	v, err := s.Remote.OutpostCode(r.Context(), p, id)
-	return answer(w, v, err)
-}
-
-func (s *Server) blockOutpost(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return ok(w, s.Remote.BlockOutpost(r.Context(), p, id))
+	return s.Remote.ChangeOutpost(ctx, p, id, in.Name, in.LogsIn)
 }
 
 func (s *Server) outpostJoin(w http.ResponseWriter, r *http.Request) error {
@@ -145,7 +102,7 @@ func (s *Server) outpostMeet(w http.ResponseWriter, r *http.Request, ticket stri
 }
 
 // token lets programs in that show a token of their own kind. Whoever tries tokens is slowed down.
-func (s *Server) token(scheme string, fn func(w http.ResponseWriter, r *http.Request, token string) error) func(http.ResponseWriter, *http.Request) error {
+func (s *Server) token(scheme string, fn func(w http.ResponseWriter, r *http.Request, token string) error) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), scheme)
 		if !ok || token == "" {
@@ -153,8 +110,7 @@ func (s *Server) token(scheme string, fn func(w http.ResponseWriter, r *http.Req
 		}
 		err := fn(w, r, token)
 		if err != nil && apperr.As(err).Status == http.StatusUnauthorized && !s.tokens.allow(s.clientIP(r)) {
-			w.Header().Set("Retry-After", "60")
-			return apperr.RateLimited("err.rate_limited")
+			return slowDown(w, 60)
 		}
 		return err
 	}

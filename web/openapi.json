@@ -623,13 +623,13 @@
     }
    }
   },
-  "/users/{uid}": {
+  "/users/{id}": {
    "put": {
     "operationId": "updateUser",
     "summary": "Change an account (admin); disabling ends its sessions – fresh login",
     "parameters": [
      {
-      "name": "uid",
+      "name": "id",
       "in": "path",
       "required": true,
       "schema": {
@@ -724,13 +724,13 @@
     }
    }
   },
-  "/groups/{gid}": {
+  "/groups/{id}": {
    "put": {
     "operationId": "updateGroup",
     "summary": "Rename a group and set its roles (core.admin) – fresh login",
     "parameters": [
      {
-      "name": "gid",
+      "name": "id",
       "in": "path",
       "required": true,
       "schema": {
@@ -773,7 +773,7 @@
     "summary": "Delete a group (admin) – fresh login",
     "parameters": [
      {
-      "name": "gid",
+      "name": "id",
       "in": "path",
       "required": true,
       "schema": {
@@ -863,13 +863,13 @@
     }
    }
   },
-  "/roles/{rid}": {
+  "/roles/{id}": {
    "put": {
     "operationId": "updateRole",
     "summary": "Change a role (admin); the admin role keeps core.admin – fresh login",
     "parameters": [
      {
-      "name": "rid",
+      "name": "id",
       "in": "path",
       "required": true,
       "schema": {
@@ -912,7 +912,7 @@
     "summary": "Delete a role and its assignments (admin); built-in roles stay – fresh login",
     "parameters": [
      {
-      "name": "rid",
+      "name": "id",
       "in": "path",
       "required": true,
       "schema": {
@@ -1372,13 +1372,13 @@
     }
    }
   },
-  "/users/{uid}/welcome": {
+  "/users/{id}/welcome": {
    "post": {
     "operationId": "sendWelcome",
     "summary": "Send the welcome mail again (admin): a new login link valid for 7 days; the earlier one stops working. Only for accounts that have not logged in yet – fresh login",
     "parameters": [
      {
-      "name": "uid",
+      "name": "id",
       "in": "path",
       "required": true,
       "schema": {
