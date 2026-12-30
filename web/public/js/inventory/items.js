@@ -1,17 +1,17 @@
 // The websites, applications and containers found on the servers: lists with filter, and a page for each.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.18.0';
-import { get, post, del } from '../api.js?v=0.18.0';
-import { t, fmtDate } from '../i18n.js?v=0.18.0';
-import { goto } from '../state.js?v=0.18.0';
-import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.18.0';
-import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.18.0';
-import { createList, listHref } from '../lists/list.js?v=0.18.0';
-import { num } from '../lists/shares.js?v=0.18.0';
-import { privacySection } from '../privacy/common.js?v=0.18.0';
-import { suggestionsSection } from '../sources/suggestions.js?v=0.18.0';
-import { targetsSection } from './targets.js?v=0.18.0';
-import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.18.0';
-import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.18.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.19.0';
+import { get, post, del } from '../api.js?v=0.19.0';
+import { t, fmtDate } from '../i18n.js?v=0.19.0';
+import { goto } from '../state.js?v=0.19.0';
+import { page, errBox, formError, showError, table, confirmDialog } from '../ui.js?v=0.19.0';
+import { CONTACTS, EDIT, can, canSomewhere, seesContacts, areaName, hostsHref } from './common.js?v=0.19.0';
+import { createList, listHref } from '../lists/list.js?v=0.19.0';
+import { num } from '../lists/shares.js?v=0.19.0';
+import { privacySection } from '../privacy/common.js?v=0.19.0';
+import { suggestionsSection } from '../sources/suggestions.js?v=0.19.0';
+import { targetsSection } from './targets.js?v=0.19.0';
+import { testBadge, testDialog, testFact, testFilter, testGroup } from './tests.js?v=0.19.0';
+import { DUTIES, facts, commentList, responsibleList, dutiesDialog } from './notes.js?v=0.19.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const LOOK = { soft: ['soft', '◆'], ok: ['good', '✓'], soon: ['soft', '◆'], ended: ['hard', '▲'], unknown: ['none', '○'], package: ['none', '□'], expired: ['critical', '✕'], changed: ['critical', '✕'], gone: ['none', '○'],
