@@ -1249,7 +1249,7 @@ var traps = []trap{
 		ID: "backups.option-read", About: "servers are asked about backups although that is switched off",
 		File: "internal/collect/helper.go",
 		Old:  " || !on && backups.Reads(m.ID)",
-		New:  "",
+		New:  " || !on && m.ID == \"\"",
 		Pkg:  srv, Tests: "^TestBackup(sOption|Helper)$",
 	},
 	{

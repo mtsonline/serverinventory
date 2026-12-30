@@ -341,7 +341,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await expect(page.locator('#nav').getByRole('link', { name: 'Benutzer' })).toBeHidden();
   await adminBtn.click();
   await expect(adminBtn).toHaveAttribute('aria-expanded', 'true');
-  const areas = ['Benutzer', 'Gruppen', 'Rollen', 'Vorgaben für Menü und Startseite', 'Anmeldung', 'Verzeichnis (LDAP)', 'Angemeldet bleiben', 'Aussehen', 'Mailvorlagen', 'Mitteilungen', 'Aufbewahrung', 'Datenschutz', 'Protokoll'];
+  const areas = ['Benutzer', 'Gruppen', 'Rollen', 'Vorgaben für Menü und Startseite', 'Anmeldung', 'Verzeichnis (LDAP)', 'Angemeldet bleiben', 'Aussehen', 'Mailvorlagen', 'Mitteilungen', 'Aufbewahrung', 'Datenschutz', 'Sicherungen', 'Protokoll'];
   await expect(page.locator('#nav-admin a')).toHaveText(['Alle Bereiche', ...areas]);
   await checkA11y(page, 'menu');
   await page.keyboard.press('Escape');
