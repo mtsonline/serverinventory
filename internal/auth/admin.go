@@ -99,9 +99,11 @@ func cleanLang(l string) string {
 // admin, the sync with LDAP, SCIM), so that each sees what the other decided.
 // Take it before writing to user_identities or scim_users.
 func LockAccount(ctx context.Context, tx pgx.Tx, id int64) error {
-	_, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE`, id)
+	_, err := tx.Exec(ctx, lockAccount, id)
 	return err
 }
+
+const lockAccount = `SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE`
 
 // SaveUser creates (id 0) or changes an account (admin).
 func (s *Service) SaveUser(ctx context.Context, p *Principal, id int64, in UserInput) (int64, error) {

@@ -390,7 +390,7 @@ func store(ctx context.Context, tx pgx.Tx, u *user) error {
 		return err
 	}
 	var email, name, username string
-	if err := tx.QueryRow(ctx, `SELECT email, name, coalesce(username, '') FROM users WHERE id=$1 FOR UPDATE`, u.uid).Scan(&email, &name, &username); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT email, name, coalesce(username, '') FROM users WHERE id=$1`, u.uid).Scan(&email, &name, &username); err != nil {
 		return err
 	}
 	if email != u.Email {

@@ -226,8 +226,8 @@ var traps = []trap{
 	{
 		ID: "account.at-once", About: "two that enable or disable an account at the same moment do not see each other",
 		File: "internal/auth/admin.go",
-		Old:  "WHERE id=$1 FOR NO KEY UPDATE`, id)",
-		New:  "WHERE id=$1`, id)",
+		Old:  "WHERE id=$1 FOR NO KEY UPDATE`",
+		New:  "WHERE id=$1`",
 		Pkg:  srv, Tests: "^TestSCIMAndDirectoryAtOnce$",
 	},
 	{

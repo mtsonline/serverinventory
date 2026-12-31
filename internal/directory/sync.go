@@ -447,6 +447,9 @@ func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Ent
 			return 0, err
 		}
 	}
+	if err := auth.LockAccount(ctx, tx, uid); err != nil {
+		return 0, err
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO user_identities (provider, subject, user_id) VALUES ($1,$2,$3)`, Provider, e.Subject, uid); err != nil {
 		return 0, err
 	}

@@ -594,6 +594,9 @@ func (s *Service) externalAccount(ctx context.Context, tx pgx.Tx, x external, un
 		if disabled {
 			return 0, apperr.Forbidden("err.disabled")
 		}
+		if err = LockAccount(ctx, tx, uid); err != nil {
+			return 0, err
+		}
 		_, err = tx.Exec(ctx, `UPDATE user_identities SET last_login=now() WHERE provider=$1 AND subject=$2`, x.provider, x.subject)
 		return uid, err
 	}
@@ -659,6 +662,9 @@ func (s *Service) externalAccount(ctx context.Context, tx pgx.Tx, x external, un
 }
 
 func (s *Service) linkIdentity(ctx context.Context, tx pgx.Tx, x external, uid int64) error {
+	if err := LockAccount(ctx, tx, uid); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO user_identities (provider, subject, user_id) VALUES ($1,$2,$3)`, x.provider, x.subject, uid); err != nil {
 		return err
 	}

@@ -23,8 +23,11 @@ func (s *Service) DeleteSelf(ctx context.Context, p *Principal, confirm string) 
 	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
 		steps := []string{
-			`DELETE FROM sessions WHERE user_id=$1`,
+			// the order of a login: first what it uses up, then the account (LockAccount), then the rest
 			`DELETE FROM passkeys WHERE user_id=$1`,
+			`DELETE FROM login_links WHERE email=(SELECT email FROM users WHERE id=$1)`,
+			lockAccount,
+			`DELETE FROM sessions WHERE user_id=$1`,
 			`DELETE FROM user_identities WHERE user_id=$1`, // links to OIDC / proxy logins
 			`DELETE FROM scim_users WHERE user_id=$1`,      // what the identity provider sent
 			`DELETE FROM api_keys WHERE user_id=$1`,
@@ -36,11 +39,7 @@ func (s *Service) DeleteSelf(ctx context.Context, p *Principal, confirm string) 
 			`DELETE FROM webauthn_challenges WHERE user_id=$1`,
 			`DELETE FROM user_groups WHERE user_id=$1`,
 			`DELETE FROM role_members WHERE user_id=$1`,
-			`DELETE FROM login_links WHERE email=(SELECT email FROM users WHERE id=$1)`,
 			`DELETE FROM mail_outbox WHERE to_addr=(SELECT email FROM users WHERE id=$1) AND sent_at IS NULL`,
-		}
-		if err := LockAccount(ctx, tx, p.UserID); err != nil {
-			return err
 		}
 		for _, q := range steps {
 			if _, err := tx.Exec(ctx, q, p.UserID); err != nil {
