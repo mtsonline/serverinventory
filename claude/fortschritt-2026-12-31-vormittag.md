@@ -26,3 +26,5 @@ Migration 0028. An den vorhandenen Wegen ändert sich nichts, außer den beiden 
   Konto (`standing` in `internal/directory/sync.go`), nach dem Verknüpfen: Ein im Verzeichnis gesperrter Eintrag sperrt immer, ein
   fehlender nur, wenn kein anderer da ist. Vorher wurde so ein Konto abwechselnd gesperrt und freigegeben. Test
   `TestDirectoryReplacedEntry`, Fallen `ldap.replaced` und `ldap.off-wins`. In tickytally derselbe Fehler, dort 0.11.3.
+- Die Grenze „höchstens so viel Prozent sperren“ wird erst nach dem Verknüpfen geprüft und zählt Konten, auch solche, die der Lauf gerade
+  erst verknüpft. Ein abgelehnter Lauf ändert nichts. Test `TestDirectoryLimit`.
