@@ -138,7 +138,9 @@ test('guide in the menu is accessible', async ({ page }) => {
   await expect(upd).toBeHidden();
   await expect(page.locator('main')).toBeFocused();
   // a new version loaded by hand (F5): the device still knows the older one, so the dialog comes too
+  await page.evaluate(() => sessionStorage.setItem('si-updated', '0'));
   await page.reload();
+  await page.waitForFunction(() => sessionStorage.getItem('si-updated') === null); // the start has compared the versions; before, it would overwrite the older one below
   await expect(upd).toHaveCount(0); // same version again: nothing
   await page.evaluate(() => localStorage.setItem('si-version', '1'));
   await page.reload();

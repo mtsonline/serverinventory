@@ -19,3 +19,4 @@ Migration 0028. An den vorhandenen Wegen ändert sich nichts, außer den beiden 
 - Sperrt oder entsperrt ein Admin ein Konto von Hand, vergessen LDAP und SCIM ihre eigene Sperre. Vorher konnte der Abgleich mit LDAP ein
   Konto entsperren, das ein Admin nach einer früheren Sperre durch den Abgleich gesperrt hatte.
 - Kennen LDAP und SCIM dieselbe Person, ist sie nur aktiv, wenn keiner von beiden sie gesperrt hat.
+- Der Browser-Test zur Anleitung hing von der Geschwindigkeit ab (Neuladen, bevor die App die Version verglichen hatte) und wartet jetzt darauf.
