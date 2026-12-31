@@ -95,6 +95,14 @@ func cleanLang(l string) string {
 	return "de"
 }
 
+// LockAccount makes others wait who enable or disable the same account (an
+// admin, the sync with LDAP, SCIM), so that each sees what the other decided.
+// Take it before changing sync_disabled.
+func LockAccount(ctx context.Context, tx pgx.Tx, id int64) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE`, id)
+	return err
+}
+
 // SaveUser creates (id 0) or changes an account (admin).
 func (s *Service) SaveUser(ctx context.Context, p *Principal, id int64, in UserInput) (int64, error) {
 	if err := needAdmin(p); err != nil {
@@ -127,6 +135,9 @@ func (s *Service) SaveUser(ctx context.Context, p *Principal, id int64, in UserI
 			}
 			created = true
 		} else {
+			if err := LockAccount(ctx, tx, id); err != nil {
+				return err
+			}
 			// what an admin decides counts from now on: a sync no longer takes back a lock of its own
 			for _, table := range []string{"user_identities", "scim_users"} {
 				if _, err := tx.Exec(ctx, `UPDATE `+table+` i SET sync_disabled=false FROM users u WHERE i.user_id=$1 AND u.id=$1 AND i.sync_disabled

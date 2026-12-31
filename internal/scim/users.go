@@ -429,6 +429,9 @@ func store(ctx context.Context, tx pgx.Tx, u *user) error {
 // setActive enables or disables an account. What an administrator or the sync
 // with LDAP has disabled stays disabled: the provider only takes back its own.
 func setActive(ctx context.Context, tx pgx.Tx, uid int64, on bool) error {
+	if err := auth.LockAccount(ctx, tx, uid); err != nil {
+		return err
+	}
 	action := "user.enable"
 	if on {
 		var free bool

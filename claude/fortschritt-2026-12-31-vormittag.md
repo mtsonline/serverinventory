@@ -28,3 +28,11 @@ Migration 0028. An den vorhandenen Wegen ändert sich nichts, außer den beiden 
   `TestDirectoryReplacedEntry`, Fallen `ldap.replaced` und `ldap.off-wins`. In tickytally derselbe Fehler, dort 0.11.3.
 - Die Grenze „höchstens so viel Prozent sperren“ wird erst nach dem Verknüpfen geprüft und zählt Konten, auch solche, die der Lauf gerade
   erst verknüpft. Ein abgelehnter Lauf ändert nichts. Test `TestDirectoryLimit`.
+- Aus der Durchsicht von CodeRabbit (nur auf dessen Webseite zu lesen, nicht am PR):
+  - Ein neuer Eintrag mit der Adresse oder dem Benutzernamen eines Kontos, das der Abgleich gesperrt hat, bekommt dieses Konto nicht mehr:
+    Es könnte jemand anderes mit einer neu vergebenen Adresse sein. Der Lauf zählt ihn unter „nicht übernommen, Konto gesperrt“. Ist es
+    dieselbe Person, entsperrt ein Admin das Konto, der nächste Lauf verknüpft es. Falle `ldap.handover`.
+  - LDAP, SCIM und Admins warten aufeinander, wenn sie dasselbe Konto gleichzeitig sperren oder entsperren (`auth.LockAccount`), und die
+    Prozentgrenze zählt den Stand danach. Test `TestSCIMAndDirectoryAtOnce`, Fallen `ldap.at-once` und `account.at-once`.
+  - Offen: Für jemand anderen mit derselben Adresse legt der Abgleich kein Konto an, solange das alte sie hat; ein Admin kann die
+    Adresse eines Kontos bisher nicht ändern. Und SCIM gibt einer neu angelegten Person mit der Adresse einer entfernten deren Konto zurück.

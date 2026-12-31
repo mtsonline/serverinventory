@@ -210,6 +210,27 @@ var traps = []trap{
 		Pkg:  srv, Tests: "^TestDirectoryReplacedEntry$",
 	},
 	{
+		ID: "ldap.handover", About: "a new directory entry with the address of a locked person gets their account",
+		File: "internal/directory/sync.go",
+		Old:  "\tcase held[uid]:\n",
+		New:  "\tcase held[uid] && false:\n",
+		Pkg:  srv, Tests: "^TestDirectoryReplacedEntry$",
+	},
+	{
+		ID: "ldap.at-once", About: "the sync decides on what the identity provider is just changing",
+		File: "internal/directory/sync.go",
+		Old:  "ORDER BY id FOR NO KEY UPDATE`, ids)",
+		New:  "ORDER BY id`, ids)",
+		Pkg:  srv, Tests: "^TestSCIMAndDirectoryAtOnce$",
+	},
+	{
+		ID: "account.at-once", About: "two that enable or disable an account at the same moment do not see each other",
+		File: "internal/auth/admin.go",
+		Old:  "WHERE id=$1 FOR NO KEY UPDATE`, id)",
+		New:  "WHERE id=$1`, id)",
+		Pkg:  srv, Tests: "^TestSCIMAndDirectoryAtOnce$",
+	},
+	{
 		ID: "ldap.group-rename", About: "a group from the directory can be renamed by hand",
 		File: "internal/auth/admin.go",
 		Old:  "if e := tx.QueryRow(ctx, `SELECT `+syncedGroup+` FROM groups g WHERE g.id=$1 AND g.name <> $2`, id, name).Scan(&synced); e == nil && synced {",

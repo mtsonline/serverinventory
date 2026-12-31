@@ -174,13 +174,21 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 	}
 	// the accounts linked to the directory, and all that are active
 	have, active := map[string]int64{}, map[int64]bool{}
+	// locked by the directory: a new entry with the same address may be somebody
+	// else, so it does not get the account (an admin can enable it first)
+	held := map[int64]bool{}
 	var sub string
 	var id int64
-	rows, err := tx.Query(ctx, `SELECT i.subject, u.id FROM user_identities i JOIN users u ON u.id=i.user_id WHERE i.provider=$1 AND u.kind <> 'deleted'`, Provider)
+	var marked bool
+	rows, err := tx.Query(ctx, `SELECT i.subject, u.id, i.sync_disabled FROM user_identities i JOIN users u ON u.id=i.user_id WHERE i.provider=$1 AND u.kind <> 'deleted'`, Provider)
 	if err != nil {
 		return err
 	}
-	if _, err = pgx.ForEachRow(rows, []any{&sub, &id}, func() error { have[sub] = id; return nil }); err != nil {
+	if _, err = pgx.ForEachRow(rows, []any{&sub, &id, &marked}, func() error {
+		have[sub] = id
+		held[id] = held[id] || marked || off[sub]
+		return nil
+	}); err != nil {
 		return err
 	}
 	if rows, err = tx.Query(ctx, `SELECT id FROM users WHERE disabled_at IS NULL AND kind <> 'deleted'`); err != nil {
@@ -207,7 +215,7 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 	members := map[string][]int64{} // group DN -> accounts
 	names := map[string]string{}
 	for _, e := range entries {
-		uid, err := s.account(ctx, tx, st, e, have, off[e.Subject], rep)
+		uid, err := s.account(ctx, tx, st, e, have, held, off[e.Subject], rep)
 		if err != nil {
 			return err
 		}
@@ -221,6 +229,20 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 			members[g.DN] = append(members[g.DN], uid)
 			names[g.DN] = g.Name
 		}
+	}
+	// what others change at the same time on the accounts to be locked is over now
+	var ids []int64
+	for uid, p := range people {
+		if p.lock(st) {
+			ids = append(ids, uid)
+		}
+	}
+	var on bool
+	if rows, err = tx.Query(ctx, `SELECT id, disabled_at IS NULL FROM users WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`, ids); err != nil {
+		return err
+	}
+	if _, err = pgx.ForEachRow(rows, []any{&id, &on}, func() error { active[id] = on; return nil }); err != nil {
+		return err
 	}
 	// how many would be disabled, of the accounts that were there and active before
 	toDisable, before := 0, 0
@@ -278,6 +300,9 @@ func (p *standing) lock(st Settings) bool {
 // enable takes back a lock of the sync, never one of an admin. The account stays
 // locked while the identity provider (SCIM) has disabled it, too.
 func enable(ctx context.Context, tx pgx.Tx, uid int64, counts map[string]int) error {
+	if err := auth.LockAccount(ctx, tx, uid); err != nil {
+		return err
+	}
 	tag, err := tx.Exec(ctx, `UPDATE user_identities SET sync_disabled=false WHERE user_id=$1 AND provider=$2 AND sync_disabled`, uid, Provider)
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
@@ -316,14 +341,15 @@ func disable(ctx context.Context, tx pgx.Tx, uid int64, counts map[string]int) e
 
 // account finds, links or creates the account of a directory entry and
 // brings name and address up to date. It returns 0 for entries that are
-// skipped (no valid address, no account and none to be created).
-func (s *Service) account(ctx context.Context, tx pgx.Tx, st Settings, e Entry, have map[string]int64, off bool, rep *Report) (int64, error) {
+// skipped (no valid address, no account and none to be created, or one that
+// the directory has locked for another entry).
+func (s *Service) account(ctx context.Context, tx pgx.Tx, st Settings, e Entry, have map[string]int64, held map[int64]bool, off bool, rep *Report) (int64, error) {
 	uname, ok := auth.ValidUsername(e.Username)
 	if !ok {
 		rep.Notes = append(rep.Notes, "username_invalid:"+e.Subject)
 		uname = ""
 	}
-	uid, err := s.findAccount(ctx, tx, st, e, uname, have, off, rep)
+	uid, err := s.findAccount(ctx, tx, st, e, uname, have, held, off, rep)
 	if err != nil || uid == 0 || uname == "" {
 		return uid, err
 	}
@@ -349,7 +375,7 @@ func (s *Service) account(ctx context.Context, tx pgx.Tx, st Settings, e Entry, 
 	return uid, nil
 }
 
-func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Entry, uname string, have map[string]int64, off bool, rep *Report) (int64, error) {
+func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Entry, uname string, have map[string]int64, held map[int64]bool, off bool, rep *Report) (int64, error) {
 	c := rep.Counts
 	email, err := auth.NormEmail(e.Email)
 	if uid, ok := have[e.Subject]; ok {
@@ -406,6 +432,14 @@ func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Ent
 		c["created"]++
 	case err != nil:
 		return 0, err
+	case held[uid]:
+		var cur string // found by its user name, it can have another address
+		if err := tx.QueryRow(ctx, `SELECT email FROM users WHERE id=$1`, uid).Scan(&cur); err != nil {
+			return 0, err
+		}
+		rep.Notes = append(rep.Notes, "locked:"+cur)
+		c["held"]++
+		return 0, nil
 	default:
 		c["linked"]++
 		// from now on the directory gives the name
