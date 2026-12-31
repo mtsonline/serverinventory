@@ -1,9 +1,9 @@
 // Administration: SCIM, through which an identity provider keeps accounts and groups up to date.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.0';
-import { get, post, put, del } from '../api.js?v=0.28.0';
-import { t, fmtDate } from '../i18n.js?v=0.28.0';
-import { app } from '../state.js?v=0.28.0';
-import { page, errBox, formError, formDialog, confirmDialog, table, rowButton } from '../ui.js?v=0.28.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.1';
+import { get, post, put, del } from '../api.js?v=0.28.1';
+import { t, fmtDate } from '../i18n.js?v=0.28.1';
+import { app } from '../state.js?v=0.28.1';
+import { page, errBox, formError, formDialog, confirmDialog, table, rowButton } from '../ui.js?v=0.28.1';
 
 /** A text to copy: it is selected as soon as it has the focus. */
 const copyable = (value) => h('input', { type: 'text', readonly: true, value, spellcheck: false, onfocus: (ev) => ev.currentTarget.select() });

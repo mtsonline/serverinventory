@@ -1,8 +1,8 @@
 // Building blocks of the pages: page frame, errors, questions, tables, forms that ask before they are left.
-import { h, field, dialog, uid, announce } from './dom.js?v=0.28.0';
-import { ApiError } from './api.js?v=0.28.0';
-import { t, tx, errText, num } from './i18n.js?v=0.28.0';
-import { state, main, setTitle, app } from './state.js?v=0.28.0';
+import { h, field, dialog, uid, announce } from './dom.js?v=0.28.1';
+import { ApiError } from './api.js?v=0.28.1';
+import { t, tx, errText, num } from './i18n.js?v=0.28.1';
+import { state, main, setTitle, app } from './state.js?v=0.28.1';
 
 /** typed: something was typed on this page (an update of the app then waits). */
 export const unsaved = { typed: false };

@@ -1,14 +1,14 @@
 // Connections: the collector, the settings for everywhere, the credentials, and what runs on the servers.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.0';
-import { get, post, put, del } from '../api.js?v=0.28.0';
-import { t, tx, fmtDate } from '../i18n.js?v=0.28.0';
-import { app, state } from '../state.js?v=0.28.0';
-import { page, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.28.0';
-import { can, areaName, hostsHref } from '../inventory/common.js?v=0.28.0';
-import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.28.0';
-import { connectionSection } from './settings.js?v=0.28.0';
-import { loadModules } from './status.js?v=0.28.0';
-import { ownNetCard } from './ownnet.js?v=0.28.0';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.1';
+import { get, post, put, del } from '../api.js?v=0.28.1';
+import { t, tx, fmtDate } from '../i18n.js?v=0.28.1';
+import { app, state } from '../state.js?v=0.28.1';
+import { page, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.28.1';
+import { can, areaName, hostsHref } from '../inventory/common.js?v=0.28.1';
+import { CHANGE, STATES, mayTrust, stateBadge, copyBox } from './common.js?v=0.28.1';
+import { connectionSection } from './settings.js?v=0.28.1';
+import { loadModules } from './status.js?v=0.28.1';
+import { ownNetCard } from './ownnet.js?v=0.28.1';
 
 const PRIVILEGES = ['none', 'sudo', 'sudo_password', 'doas', 'root'];
 

@@ -1,9 +1,9 @@
 // Administration: texts of the mails.
-import { h, field, announce, uid } from '../dom.js?v=0.28.0';
-import { get, put, del } from '../api.js?v=0.28.0';
-import { t } from '../i18n.js?v=0.28.0';
-import { app } from '../state.js?v=0.28.0';
-import { page, confirmDialog, table, rowButton, formDialog } from '../ui.js?v=0.28.0';
+import { h, field, announce, uid } from '../dom.js?v=0.28.1';
+import { get, put, del } from '../api.js?v=0.28.1';
+import { t } from '../i18n.js?v=0.28.1';
+import { app } from '../state.js?v=0.28.1';
+import { page, confirmDialog, table, rowButton, formDialog } from '../ui.js?v=0.28.1';
 
 const langName = (l) => (l === 'en' ? 'English' : 'Deutsch');
 const mailName = (m) => `${t('mailtpl.' + m.key)} (${langName(m.lang)})`;

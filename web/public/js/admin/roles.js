@@ -1,9 +1,9 @@
 // Administration: roles and their permissions.
-import { h, field, announce, uid } from '../dom.js?v=0.28.0';
-import { get, post, put, del } from '../api.js?v=0.28.0';
-import { t, tx } from '../i18n.js?v=0.28.0';
-import { state, app } from '../state.js?v=0.28.0';
-import { page, confirmDialog, table, rowButton, roleName, permLabel, formDialog } from '../ui.js?v=0.28.0';
+import { h, field, announce, uid } from '../dom.js?v=0.28.1';
+import { get, post, put, del } from '../api.js?v=0.28.1';
+import { t, tx } from '../i18n.js?v=0.28.1';
+import { state, app } from '../state.js?v=0.28.1';
+import { page, confirmDialog, table, rowButton, roleName, permLabel, formDialog } from '../ui.js?v=0.28.1';
 
 /** What a role for data protection needs: the overview and who is responsible, nothing technical. */
 const PRIVACY = ['privacy.view', 'privacy.edit', 'inventory.contacts.read'];

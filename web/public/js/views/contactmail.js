@@ -1,9 +1,9 @@
 // Where the link in a mail to somebody responsible ends: agree to the warnings, or stop them. Needs no account.
-import { h } from '../dom.js?v=0.28.0';
-import { post } from '../api.js?v=0.28.0';
-import { t } from '../i18n.js?v=0.28.0';
-import { page, errBox, formError } from '../ui.js?v=0.28.0';
-import { LEVELS } from '../warn/common.js?v=0.28.0';
+import { h } from '../dom.js?v=0.28.1';
+import { post } from '../api.js?v=0.28.1';
+import { t } from '../i18n.js?v=0.28.1';
+import { page, errBox, formError } from '../ui.js?v=0.28.1';
+import { LEVELS } from '../warn/common.js?v=0.28.1';
 
 export async function contactMailView(token) {
   let x;

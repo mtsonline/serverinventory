@@ -229,3 +229,88 @@ func TestDirectorySync(t *testing.T) {
 	a.must("PUT", "/directory", with(map[string]any{"enabled": false}), nil, 200)
 	a.must("PUT", fmt.Sprintf("/groups/%d", gid), map[string]any{"name": "Chor alt", "roles": []int64{}}, nil, 200)
 }
+
+// TestDirectoryKeepsAdminLock: the sync only takes back a lock that it set
+// itself; what an admin decided in the meantime counts.
+func TestDirectoryKeepsAdminLock(t *testing.T) {
+	e := newEnv(t)
+	a := e.admin()
+	var s map[string]any
+	a.must("GET", "/directory", nil, &s, 200)
+	for k, v := range map[string]any{"enabled": true, "url": "ldaps://ldap.example.com", "base_dn": "dc=example,dc=com", "group_mode": "none", "max_disable_percent": 100} {
+		s[k] = v
+	}
+	a.must("PUT", "/directory", s, nil, 200)
+	sync := func(entries []directory.Entry, off ...string) directory.Report {
+		t.Helper()
+		e.dir.set(entries, off...)
+		var r directory.Report
+		a.must("POST", "/directory/run", map[string]any{}, &r, 200)
+		if r.Status != "ok" {
+			t.Fatalf("run: %+v", r)
+		}
+		return r
+	}
+	admin := func(id int64, name string, off bool) {
+		t.Helper()
+		a.must("PUT", fmt.Sprintf("/users/%d", id), map[string]any{"name": name, "disabled": off}, nil, 200)
+	}
+	locked := func(id int64) bool {
+		t.Helper()
+		return e.count(`SELECT count(*) FROM users WHERE id=$1 AND disabled_at IS NOT NULL`, id) == 1
+	}
+	bert := []directory.Entry{{Subject: "u-bert", Email: "bert@example.com", Name: "Bert"}}
+	sync(bert)
+	userID := func(email string) int64 {
+		t.Helper()
+		return int64(e.count(`SELECT id FROM users WHERE email=$1`, email))
+	}
+	id := userID("bert@example.com")
+
+	// locked by the sync, unlocked by an admin, locked by an admin: stays locked
+	if r := sync(bert, "u-bert"); r.Counts["disabled"] != 1 || !locked(id) {
+		t.Fatalf("not locked by the sync: %+v", r)
+	}
+	admin(id, "Bert", false)
+	admin(id, "Bert", true)
+	if r := sync(bert); r.Counts["enabled"] != 0 || !locked(id) {
+		t.Fatalf("the sync took back the lock of an admin: %+v", r)
+	}
+	// saved without a change of the lock: the sync still takes back its own
+	admin(id, "Bert", false)
+	sync(bert, "u-bert")
+	admin(id, "Berti", true)
+	if r := sync(bert); r.Counts["enabled"] != 1 || locked(id) {
+		t.Fatalf("own lock not taken back: %+v", r)
+	}
+
+	// locked by an admin before the directory knows the person, and disabled there, too
+	a.must("POST", "/users", map[string]any{"email": "carla@example.com", "name": "Carla"}, nil, 200)
+	id = userID("carla@example.com")
+	admin(id, "Carla", true)
+	both := append(bert, directory.Entry{Subject: "u-carla", Email: "carla@example.com", Name: "Carla"})
+	if r := sync(both, "u-carla"); r.Counts["linked"] != 1 || r.Counts["disabled"] != 0 {
+		t.Errorf("linked: %+v", r)
+	}
+	if r := sync(both); r.Counts["enabled"] != 0 || !locked(id) {
+		t.Fatalf("the sync took back an older lock of an admin: %+v", r)
+	}
+
+	// locked by the identity provider (SCIM) when it is linked: each takes back its own lock
+	a.must("POST", "/users", map[string]any{"email": "dora@example.com", "name": "Dora"}, nil, 200)
+	id = userID("dora@example.com")
+	if _, err := e.pool.Exec(t.Context(), `INSERT INTO scim_users (user_id, user_name, sync_disabled) VALUES ($1,'dora',true)`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(t.Context(), `UPDATE users SET disabled_at=now() WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	all := append(both, directory.Entry{Subject: "u-dora", Email: "dora@example.com", Name: "Dora"})
+	sync(all, "u-dora")
+	if e.count(`SELECT count(*) FROM user_identities WHERE user_id=$1 AND sync_disabled`, id) != 1 {
+		t.Fatal("lock of the directory next to the one of the identity provider not remembered")
+	}
+	if sync(all); !locked(id) {
+		t.Fatal("the sync took back the lock of the identity provider")
+	}
+}

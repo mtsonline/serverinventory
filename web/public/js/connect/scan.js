@@ -1,11 +1,11 @@
 // Search for servers in a network, and what the searches found. A find becomes a server only when a person takes it over.
-import { h, field, announce, uid } from '../dom.js?v=0.28.0';
-import { get, post, put } from '../api.js?v=0.28.0';
-import { t, fmtDate } from '../i18n.js?v=0.28.0';
-import { app, goto } from '../state.js?v=0.28.0';
-import { page, errBox, formError, table, rowButton, formDialog, firstOf } from '../ui.js?v=0.28.0';
-import { EDIT, canSomewhere, parseTags, listBoxes } from '../inventory/common.js?v=0.28.0';
-import { mayScan, outpostDetail } from './common.js?v=0.28.0';
+import { h, field, announce, uid } from '../dom.js?v=0.28.1';
+import { get, post, put } from '../api.js?v=0.28.1';
+import { t, fmtDate } from '../i18n.js?v=0.28.1';
+import { app, goto } from '../state.js?v=0.28.1';
+import { page, errBox, formError, table, rowButton, formDialog, firstOf } from '../ui.js?v=0.28.1';
+import { EDIT, canSomewhere, parseTags, listBoxes } from '../inventory/common.js?v=0.28.1';
+import { mayScan, outpostDetail } from './common.js?v=0.28.1';
 
 const LEVEL = { ok: 'good', new: 'none', stopped: 'none', outside: 'none', jump: 'hard', outpost: 'hard', unreachable: 'hard', error: 'hard' };
 const SIGN = { good: '✓', none: '○', hard: '▲' };
