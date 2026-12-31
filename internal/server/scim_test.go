@@ -607,6 +607,7 @@ func TestSCIMAndDirectoryAtOnce(t *testing.T) {
 	locked(false)
 	during(func() { p.patch("/Users/"+id, 200, obj{"op": "replace", "path": "displayName", "value": "Anna B."}) })
 
+	entry[0].Name = "Anna B." // otherwise the new name makes it wait already
 	// the directory links a further entry while the provider changes the address
 	entry = append(entry, directory.Entry{Subject: "3", Email: "anna@example.com", Name: "Anna B."})
 	during(func() { run("ok") }, `UPDATE users SET email='anna@example.com' WHERE id=`+who)
