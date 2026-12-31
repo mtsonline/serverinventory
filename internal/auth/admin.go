@@ -27,19 +27,20 @@ type User struct {
 	Confirmed bool      `json:"confirmed"` // has logged in at least once
 }
 
-// syncedGroup (SQL on groups g): the group comes from the directory (LDAP) or
-// from the groups claim of OpenID Connect, and that is on; its name and
+// syncedGroup (SQL on groups g): the group comes from the directory (LDAP),
+// from the groups claim of OpenID Connect or through SCIM, and that is on; its name and
 // members are then set from there only.
 const syncedGroup = `coalesce(g.external_source = 'ldap' AND (SELECT enabled FROM directory_settings)
-	OR g.external_source = 'oidc' AND (SELECT oidc_enabled AND oidc_claim_groups <> '' FROM login_settings), false)`
+	OR g.external_source = 'oidc' AND (SELECT oidc_enabled AND oidc_claim_groups <> '' FROM login_settings)
+	OR g.external_source = 'scim' AND (SELECT enabled FROM scim_settings) AND EXISTS (SELECT 1 FROM scim_groups x WHERE x.group_id = g.id AND x.deleted_at IS NULL), false)`
 
 type Group struct {
 	ID      int64   `json:"id"`
 	Name    string  `json:"name"`
 	Members int     `json:"members"`
 	Roles   []int64 `json:"roles"`
-	Synced  bool    `json:"synced"`           // from the directory or OIDC: name and members are set from there
-	Source  string  `json:"source,omitempty"` // ldap or oidc (while Synced)
+	Synced  bool    `json:"synced"`           // from the directory, OIDC or SCIM: name and members are set from there
+	Source  string  `json:"source,omitempty"` // ldap, oidc or scim (while Synced)
 }
 
 func needAdmin(p *Principal) error {
@@ -126,6 +127,13 @@ func (s *Service) SaveUser(ctx context.Context, p *Principal, id int64, in UserI
 			}
 			created = true
 		} else {
+			// what an admin decides counts from now on: a sync no longer takes back a lock of its own
+			for _, table := range []string{"user_identities", "scim_users"} {
+				if _, err := tx.Exec(ctx, `UPDATE `+table+` i SET sync_disabled=false FROM users u WHERE i.user_id=$1 AND u.id=$1 AND i.sync_disabled
+					AND (u.disabled_at IS NOT NULL) <> $2`, id, in.Disabled); err != nil {
+					return err
+				}
+			}
 			tag, err := tx.Exec(ctx, `UPDATE users SET name=$2, lang=$3, disabled_at = CASE WHEN $4 THEN coalesce(disabled_at, now()) END WHERE id=$1 AND kind <> 'deleted'`,
 				id, in.Name, in.Lang, in.Disabled)
 			if err != nil {

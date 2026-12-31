@@ -271,6 +271,7 @@ curl -sf -H "$H" $B/session-days              # wie lange Anmeldungen halten
 curl -sf -H "$H" $B/login-settings            # Knopftexte, OpenID Connect, Proxy
 curl -sf -H "$H" $B/directory                 # Verzeichnis-Abgleich (LDAP)
 curl -sf -H "$H" $B/directory/runs            # letzte Läufe
+curl -sf -H "$H" $B/scim                      # SCIM: Stand, Adresse und Token (ohne die Token selbst)
 ```
 
 - Anmeldung ändern: `PUT /login-settings` mit dem ganzen Datensatz aus `GET` (Secrets leer lassen, dann
@@ -292,6 +293,41 @@ curl -sf -H "$H" $B/directory/runs            # letzte Läufe
   dem Verzeichnis; hat ihn schon ein anderes Konto, bleibt er weg und der Lauf nennt das in `notes`.
 - Verzeichnis: `PUT /directory` (ganzer Datensatz), Vorschau ohne Änderungen mit
   `POST /directory/run` und `{"preview":true}`, sofort abgleichen mit `{"preview":false}`.
+
+## SCIM 2.0 für Identitätsanbieter
+
+Über SCIM (RFC 7643, RFC 7644) legt ein Identitätsanbieter Personen und Gruppen an, ändert und sperrt sie. Die
+Schnittstelle liegt unter `<SI_BASE_URL>/scim/v2`, nicht unter `/api/v1`, und hat eigene Token: API-Schlüssel und
+Sitzungen gelten dort nicht, und mit einem SCIM-Token kommt niemand in die übrige API.
+
+Einrichten:
+
+1. In der Verwaltung unter „Identitätsanbieter (SCIM)“ einschalten und einen Token erzeugen (`PUT /scim`,
+   `POST /scim/tokens`, beides nur mit frischer Anmeldung).
+2. Beim Anbieter Adresse und Token eintragen. Entra ID: Unternehmensanwendung, Bereitstellung, „Mandanten-URL“ und „Geheimes
+   Token“. Okta: SCIM 2.0 mit „HTTP Header“ (Bearer), eindeutiges Feld `userName`.
+3. Den Gruppen, die danach in der Verwaltung stehen, Rollen geben. Ohne Rolle hat niemand Rechte.
+
+Was unterstützt wird:
+
+- `/Users` und `/Groups` mit `GET`, `POST`, `PUT`, `PATCH` und `DELETE`; `/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas`.
+- Filter mit allen Operatoren, `and`, `or`, `not`, Klammern und Wertpfaden wie `emails[type eq "work"].value`; seitenweise mit
+  `startIndex` und `count` (höchstens 200); `attributes` und `excludedAttributes`. Nicht: Sortieren, ETag, Bulk,
+  Gruppen in Gruppen.
+- Gespeichert werden `userName`, `externalId`, `displayName`, `name`, `active` und eine Mail-Adresse (die primäre, sonst die vom
+  Typ `work`, sonst die erste; ohne `emails` muss `userName` eine Adresse sein). Alles andere wird angenommen, aber nicht
+  gespeichert; `/Schemas` nennt genau, was bleibt.
+
+Was dabei gilt:
+
+- Der Anbieter sieht nur, was von ihm kommt oder mit ihm verknüpft ist. Gibt es zu Mail-Adresse oder Benutzername schon ein
+  Konto, wird es verknüpft; das lässt sich abschalten (`link_existing`), dann kommt `409`.
+- `active: false` sperrt das Konto und beendet seine Sitzungen. `DELETE` sperrt es ebenfalls; gelöscht wird nichts. Kommt die Person
+  zurück, bekommt sie dasselbe Konto mit neuer Kennung.
+- Wen Admins oder der Verzeichnis-Abgleich gesperrt haben, den entsperrt der Anbieter nicht.
+- Eine Gruppe, deren Name in der Verwaltung schon vergeben ist, wird nicht übernommen (`409`), damit niemand über den Anbieter an ihre
+  Rollen kommt. Nach `DELETE` bleibt eine Gruppe ohne Mitglieder mit ihren Rollen stehen; Admins können sie löschen.
+- Würde niemand mit Verwaltungsrecht übrig bleiben, lehnt die App mit `403` ab.
 
 ## Warnungen und Meldungen
 

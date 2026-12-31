@@ -1,8 +1,8 @@
 // Host keys that wait for a decision. Nobody logs in to a server before its key is confirmed.
-import { h, uid } from '../dom.js?v=0.27.0';
-import { get, post } from '../api.js?v=0.27.0';
-import { t, fmtDate } from '../i18n.js?v=0.27.0';
-import { page, table, rowButton, formDialog } from '../ui.js?v=0.27.0';
+import { h, uid } from '../dom.js?v=0.28.0';
+import { get, post } from '../api.js?v=0.28.0';
+import { t, fmtDate } from '../i18n.js?v=0.28.0';
+import { page, table, rowButton, formDialog } from '../ui.js?v=0.28.0';
 
 /** Question before host keys are confirmed or refused, with all fingerprints. */
 export function decideDialog(keys, trust) {

@@ -1,13 +1,13 @@
 // Who gets into the servers and what runs there at set times: accounts with the rights of an administrator,
 // SSH keys and scheduled jobs. What is new stays open until somebody says that it belongs there.
-import { h, field, uid } from '../dom.js?v=0.27.0';
-import { get, post } from '../api.js?v=0.27.0';
-import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
-import { table, rowButton, formDialog, firstOf } from '../ui.js?v=0.27.0';
-import { canSomewhere, liveCard } from '../inventory/common.js?v=0.27.0';
-import { createList } from '../lists/list.js?v=0.27.0';
-import { areaFields } from '../lists/common.js?v=0.27.0';
-import { SEE_DOORS } from './common.js?v=0.27.0';
+import { h, field, uid } from '../dom.js?v=0.28.0';
+import { get, post } from '../api.js?v=0.28.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.0';
+import { table, rowButton, formDialog, firstOf } from '../ui.js?v=0.28.0';
+import { canSomewhere, liveCard } from '../inventory/common.js?v=0.28.0';
+import { createList } from '../lists/list.js?v=0.28.0';
+import { areaFields } from '../lists/common.js?v=0.28.0';
+import { SEE_DOORS } from './common.js?v=0.28.0';
 
 const KINDS = ['admin', 'key', 'job'], STATES = ['open', 'known', 'gone'];
 const LOOK = { open: ['soft', '◆'], known: ['good', '✓'], gone: ['none', '○'] };

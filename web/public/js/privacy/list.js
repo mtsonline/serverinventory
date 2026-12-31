@@ -1,13 +1,13 @@
 // The data protection overview: what runs where, who is responsible, with which data, and what is missing.
-import { h, uid } from '../dom.js?v=0.27.0';
-import { get } from '../api.js?v=0.27.0';
-import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
-import { state } from '../state.js?v=0.27.0';
-import { formError, errBox } from '../ui.js?v=0.27.0';
-import { seesContacts } from '../inventory/common.js?v=0.27.0';
-import { testBadge } from '../inventory/tests.js?v=0.27.0';
-import { createList, listHref } from '../lists/list.js?v=0.27.0';
-import { DATA, KINDS, LEGAL, SPECIAL, SUBJECTS, FIELDS, gapNames, gaps, manyDialog, names, privacyHref, reviewed, said, shorten } from './common.js?v=0.27.0';
+import { h, uid } from '../dom.js?v=0.28.0';
+import { get } from '../api.js?v=0.28.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.0';
+import { state } from '../state.js?v=0.28.0';
+import { formError, errBox } from '../ui.js?v=0.28.0';
+import { seesContacts } from '../inventory/common.js?v=0.28.0';
+import { testBadge } from '../inventory/tests.js?v=0.28.0';
+import { createList, listHref } from '../lists/list.js?v=0.28.0';
+import { DATA, KINDS, LEGAL, SPECIAL, SUBJECTS, FIELDS, gapNames, gaps, manyDialog, names, privacyHref, reviewed, said, shorten } from './common.js?v=0.28.0';
 
 const TRANSFER = ['some', 'none', 'unknown'];
 const none = () => h('span', { class: 'muted' }, t('empty'));

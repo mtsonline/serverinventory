@@ -26,6 +26,7 @@ func (s *Service) DeleteSelf(ctx context.Context, p *Principal, confirm string) 
 			`DELETE FROM sessions WHERE user_id=$1`,
 			`DELETE FROM passkeys WHERE user_id=$1`,
 			`DELETE FROM user_identities WHERE user_id=$1`, // links to OIDC / proxy logins
+			`DELETE FROM scim_users WHERE user_id=$1`,      // what the identity provider sent
 			`DELETE FROM api_keys WHERE user_id=$1`,
 			`DELETE FROM push_subscriptions WHERE user_id=$1`,
 			`DELETE FROM push_outbox WHERE user_id=$1`,

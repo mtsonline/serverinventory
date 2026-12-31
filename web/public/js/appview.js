@@ -1,6 +1,6 @@
 // Web or app view (per device).
-import { state } from './state.js?v=0.27.0';
-import { standalone } from './pwa.js?v=0.27.0';
+import { state } from './state.js?v=0.28.0';
+import { standalone } from './pwa.js?v=0.28.0';
 
 // The app view: a bar with the main areas at the bottom.
 // Per device: automatic (installed app or phone), always app, always web.

@@ -21,6 +21,7 @@ type MyData struct {
 	Roles          []map[string]any `json:"roles"`
 	Passkeys       []map[string]any `json:"passkeys"`
 	Identities     []map[string]any `json:"identities"` // links to logins through OpenID Connect or a proxy
+	SCIM           []map[string]any `json:"scim"`       // what an identity provider sent through SCIM
 	APIKeys        []map[string]any `json:"api_keys"`
 	Devices        []map[string]any `json:"devices"` // devices that get notifications (push service, not the full address)
 	Sessions       []map[string]any `json:"sessions"`
@@ -86,6 +87,7 @@ func (s *Service) ExportMine(ctx context.Context, p *auth.Principal) (*MyData, e
 			WHERE m.user_id=$1 OR m.group_id IN (SELECT group_id FROM user_groups WHERE user_id=$1) ORDER BY m.id`},
 		{&d.Passkeys, `SELECT name, created_at, last_used FROM passkeys WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Identities, `SELECT provider, subject, created_at, last_login FROM user_identities WHERE user_id=$1 ORDER BY created_at`},
+		{&d.SCIM, `SELECT id::text, external_id, user_name, display_name, formatted, given_name, family_name, created_at, updated_at, deleted_at AS removed_at FROM scim_users WHERE user_id=$1`},
 		{&d.APIKeys, `SELECT name, created_at, last_used FROM api_keys WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Devices, `SELECT substring(endpoint from '^https://[^/]+') AS push_service, created_at, last_ok, urgency FROM push_subscriptions WHERE user_id=$1 ORDER BY created_at`},
 		{&d.Sessions, `SELECT created_at, expires_at, oidc_issuer AS oidc_provider FROM sessions WHERE user_id=$1 AND expires_at > now() ORDER BY created_at`},

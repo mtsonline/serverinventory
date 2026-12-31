@@ -326,11 +326,16 @@ func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Ent
 		}
 		// back in the directory: an account the sync disabled is enabled again
 		if l.disabled && l.syncDisabled && !off {
-			if _, err := tx.Exec(ctx, `UPDATE users SET disabled_at=NULL WHERE id=$1;`, l.uid); err != nil {
-				return 0, err
-			}
 			if _, err := tx.Exec(ctx, `UPDATE user_identities SET sync_disabled=false WHERE user_id=$1 AND provider=$2`, l.uid, Provider); err != nil {
 				return 0, err
+			}
+			// unless the identity provider has disabled it, too (SCIM)
+			tag, err := tx.Exec(ctx, `UPDATE users SET disabled_at=NULL WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM scim_users WHERE user_id=$1 AND sync_disabled)`, l.uid)
+			if err != nil {
+				return 0, err
+			}
+			if tag.RowsAffected() == 0 {
+				return l.uid, nil
 			}
 			if err := audit.Log(ctx, tx, 0, "user.enable", "user", l.uid, nil, map[string]any{"via": "directory"}); err != nil {
 				return 0, err

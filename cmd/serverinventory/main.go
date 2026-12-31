@@ -35,6 +35,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/privacy"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/remote"
+	"github.com/mtsonline/serverinventory/internal/scim"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
 	"github.com/mtsonline/serverinventory/internal/sources"
@@ -267,7 +268,7 @@ func serve(ctx context.Context) error {
 	}()
 	protection := &privacy.Service{Pool: a.manage.Pool}
 	s := &server.Server{Auth: a.auth, Manage: a.manage, Web: web.Public(), OpenAPI: web.OpenAPI, Version: version,
-		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Doors: entries, Backups: &backups.Service{Pool: a.manage.Pool}, Privacy: protection, Sources: &sources.Service{Pool: a.manage.Pool, Inventory: a.inv, Privacy: protection}, Versions: online, Notice: notices, Layout: layouts}
+		TrustProxy: cfg.TrustProxy, Wake: wake, Push: a.push, Directory: a.dir, SCIM: &scim.Service{Pool: a.manage.Pool, BaseURL: cfg.BaseURL}, Inventory: a.inv, Connect: &connect.Service{Pool: a.manage.Pool}, Remote: helpers, Helpers: cfg.Helpers, Warn: warnings, Folders: &folders.Service{Pool: a.manage.Pool}, Doors: entries, Backups: &backups.Service{Pool: a.manage.Pool}, Privacy: protection, Sources: &sources.Service{Pool: a.manage.Pool, Inventory: a.inv, Privacy: protection}, Versions: online, Notice: notices, Layout: layouts}
 	handler := s.Handler() // it also tells the reports how to read the lists
 	go layouts.Run(ctx)
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second,

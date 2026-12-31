@@ -105,7 +105,7 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   nirgends, auch nicht in Zahlen, Filtern oder im Export.
 - **Anmeldung ohne Passwort:** Passkeys (Fingerabdruck, Gesicht, Geräte-PIN) und Anmelde-Link per Mail. Der Link gilt
   einmal und 15 Minuten und wird erst durch einen Klick auf der Seite eingelöst, damit Mail-Scanner ihn nicht verbrauchen.
-- **Konten legen Admins an**, oder sie kommen aus OpenID Connect, einem Proxy oder dem Verzeichnis. Ein neues Konto
+- **Konten legen Admins an**, oder sie kommen aus OpenID Connect, einem Proxy, dem Verzeichnis oder über SCIM. Ein neues Konto
   hat keine Rechte, bis es eine Rolle bekommt. Frei registrieren kann sich niemand.
 - **Wichtige Änderungen verlangen eine frische Anmeldung** (höchstens 15 Minuten alt): Benutzer, Gruppen, Rollen,
   Anmelde-Einstellungen, Passkeys und API-Schlüssel. Die App fragt dann nach, ohne dass Eingaben verloren gehen.
@@ -116,6 +116,10 @@ Oberfläche auf Deutsch und Englisch, WCAG 2.2 AA.
   Back-Channel Logout `<SI_BASE_URL>/api/v1/auth/oidc/backchannel-logout`.
 - **Verzeichnis-Abgleich (Verwaltung > Verzeichnis):** Personen und Gruppen aus LDAP oder Active Directory, nur über
   ldaps:// oder StartTLS. Mit Vorschau, Zeitplan und Obergrenze, wie viele Konten ein Lauf sperren darf.
+- **Identitätsanbieter über SCIM 2.0 (Verwaltung > Identitätsanbieter):** Entra ID, Okta und andere legen Personen und
+  Gruppen selbst an, ändern und sperren sie. Adresse für den Anbieter: `<SI_BASE_URL>/scim/v2`, dazu ein Token aus der
+  Verwaltung. Der Anbieter sieht nur seine eigenen Personen und Gruppen, kann Gesperrtes der Admins nicht entsperren und
+  die letzte Administration nicht sperren. Einzelheiten: `docs/api.md`.
 - **Rollen:** frei anlegbar, für Personen und Gruppen. Die letzte Administration lässt sich nicht entfernen.
 - **Geheimnisse verschlüsselt:** Client-Secret, Verzeichnis-Passwort, Texte wartender Mails und weitere Geheimnisse
   liegen nur verschlüsselt in der Datenbank (AES-256-GCM). Der Schlüssel steht außerhalb der Datenbank.
@@ -336,6 +340,7 @@ internal/db/          PostgreSQL und Migrationen
 internal/secret/      Verschlüsselung der Geheimnisse in der Datenbank
 internal/auth/        Anmeldung, Sitzungen, API-Schlüssel, Benutzer, Gruppen, Rollen, Protokoll
 internal/directory/   Verzeichnis-Abgleich (LDAP)
+internal/scim/        SCIM 2.0 für Identitätsanbieter
 internal/manage/      Aufbewahrung, Mailvorlagen, eigene Daten
 internal/inventory/   Server, Netze, Listen, Kommentare, Zuständige
 internal/layout/      Gespeicherte Ansichten, eigene Einrichtung, Vorgaben, Berichte per Mail
