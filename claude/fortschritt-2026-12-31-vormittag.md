@@ -20,3 +20,9 @@ Migration 0028. An den vorhandenen Wegen ändert sich nichts, außer den beiden 
   Konto entsperren, das ein Admin nach einer früheren Sperre durch den Abgleich gesperrt hatte.
 - Kennen LDAP und SCIM dieselbe Person, ist sie nur aktiv, wenn keiner von beiden sie gesperrt hat.
 - Der Browser-Test zur Anleitung hing von der Geschwindigkeit ab (Neuladen, bevor die App die Version verglichen hatte) und wartet jetzt darauf.
+
+## Nachtrag, Version 0.28.2
+- Eine Person kann mehrere Einträge im LDAP-Verzeichnis haben (alter ersetzt durch neuen). Der Abgleich entscheidet jetzt einmal je
+  Konto (`standing` in `internal/directory/sync.go`), nach dem Verknüpfen: Ein im Verzeichnis gesperrter Eintrag sperrt immer, ein
+  fehlender nur, wenn kein anderer da ist. Vorher wurde so ein Konto abwechselnd gesperrt und freigegeben. Test
+  `TestDirectoryReplacedEntry`, Fallen `ldap.replaced` und `ldap.off-wins`. In tickytally derselbe Fehler, dort 0.11.3.

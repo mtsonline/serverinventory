@@ -1,13 +1,13 @@
 // One place: what applies to it, where that comes from, and what is entered here.
-import { h } from '../dom.js?v=0.28.1';
-import { get } from '../api.js?v=0.28.1';
-import { t, fmtDate } from '../i18n.js?v=0.28.1';
-import { app } from '../state.js?v=0.28.1';
-import { page, showError } from '../ui.js?v=0.28.1';
-import { VIEW, canSomewhere } from '../inventory/common.js?v=0.28.1';
-import { DUTIES, contactInfo } from '../inventory/notes.js?v=0.28.1';
-import { listHref } from '../lists/list.js?v=0.28.1';
-import { FIELDS, gaps, origin, privacyDialog, privacyHref, reviewed, said, testNotice } from './common.js?v=0.28.1';
+import { h } from '../dom.js?v=0.28.2';
+import { get } from '../api.js?v=0.28.2';
+import { t, fmtDate } from '../i18n.js?v=0.28.2';
+import { app } from '../state.js?v=0.28.2';
+import { page, showError } from '../ui.js?v=0.28.2';
+import { VIEW, canSomewhere } from '../inventory/common.js?v=0.28.2';
+import { DUTIES, contactInfo } from '../inventory/notes.js?v=0.28.2';
+import { listHref } from '../lists/list.js?v=0.28.2';
+import { FIELDS, gaps, origin, privacyDialog, privacyHref, reviewed, said, testNotice } from './common.js?v=0.28.2';
 
 const row = (label, content, from) => [h('dt', {}, label), h('dd', {}, content, from ? h('span', { class: 'muted block' }, from) : null)];
 

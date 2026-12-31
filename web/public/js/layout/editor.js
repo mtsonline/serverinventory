@@ -1,11 +1,11 @@
 // The form in which a person arranges start page, tiles and menu, and admins preset them; both decide the same things.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.1';
-import { t } from '../i18n.js?v=0.28.1';
-import { state } from '../state.js?v=0.28.1';
-import { markDirty, rowButton } from '../ui.js?v=0.28.1';
-import { partsOf } from '../lists/kinds.js?v=0.28.1';
-import { KINDS, seesKind, known, findView, refOf, viewName } from './common.js?v=0.28.1';
-import { TYPES, tileName } from './tiles.js?v=0.28.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.2';
+import { t } from '../i18n.js?v=0.28.2';
+import { state } from '../state.js?v=0.28.2';
+import { markDirty, rowButton } from '../ui.js?v=0.28.2';
+import { partsOf } from '../lists/kinds.js?v=0.28.2';
+import { KINDS, seesKind, known, findView, refOf, viewName } from './common.js?v=0.28.2';
+import { TYPES, tileName } from './tiles.js?v=0.28.2';
 
 /** The pages a menu can have, in its order; the server knows the same. */
 export const PAGES = ['search', 'notices', 'warnings', 'maintenance', 'history', 'hosts', 'sites', 'apps', 'containers', 'updates', 'changes', 'calendar', 'folders', 'doors', 'backups', 'privacy', 'register', 'suggestions', 'networks', 'lists', 'contacts', 'found', 'connections', 'helpers', 'outposts', 'hostkeys', 'sources'];

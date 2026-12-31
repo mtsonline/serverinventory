@@ -1,9 +1,9 @@
 // Administration: name, colours and logo.
-import { h, field, announce } from '../dom.js?v=0.28.1';
-import { put, del, ApiError } from '../api.js?v=0.28.1';
-import { t } from '../i18n.js?v=0.28.1';
-import { state, app, reloadBrand } from '../state.js?v=0.28.1';
-import { page, errBox, formError, confirmDialog } from '../ui.js?v=0.28.1';
+import { h, field, announce } from '../dom.js?v=0.28.2';
+import { put, del, ApiError } from '../api.js?v=0.28.2';
+import { t } from '../i18n.js?v=0.28.2';
+import { state, app, reloadBrand } from '../state.js?v=0.28.2';
+import { page, errBox, formError, confirmDialog } from '../ui.js?v=0.28.2';
 
 export function brandingView() {
   const brand = state.site.brand || {};

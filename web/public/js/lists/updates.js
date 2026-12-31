@@ -1,11 +1,11 @@
 // The missing updates by package, and what has changed on all servers.
-import { h } from '../dom.js?v=0.28.1';
-import { get } from '../api.js?v=0.28.1';
-import { t, tx, fmtDate, num } from '../i18n.js?v=0.28.1';
-import { listHref, createList } from './list.js?v=0.28.1';
-import { areaFields } from './common.js?v=0.28.1';
-import { value } from '../connect/common.js?v=0.28.1';
-import { loadModules, changed } from '../connect/status.js?v=0.28.1';
+import { h } from '../dom.js?v=0.28.2';
+import { get } from '../api.js?v=0.28.2';
+import { t, tx, fmtDate, num } from '../i18n.js?v=0.28.2';
+import { listHref, createList } from './list.js?v=0.28.2';
+import { areaFields } from './common.js?v=0.28.2';
+import { value } from '../connect/common.js?v=0.28.2';
+import { loadModules, changed } from '../connect/status.js?v=0.28.2';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 

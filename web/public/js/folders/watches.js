@@ -1,12 +1,12 @@
 // Which folders are watched: everywhere, in a network, on a list or on one server.
-import { h, field, announce, uid } from '../dom.js?v=0.28.1';
-import { get, post, put, del } from '../api.js?v=0.28.1';
-import { t, fmtDate } from '../i18n.js?v=0.28.1';
-import { app } from '../state.js?v=0.28.1';
-import { page, table, rowButton, confirmDialog, formDialog } from '../ui.js?v=0.28.1';
-import { can, canSomewhere, liveCard } from '../inventory/common.js?v=0.28.1';
-import { wordpressSection } from './suspects.js?v=0.28.1';
-import { SEE_FOLDERS, EDIT_FOLDERS, folderBadge, folderHref, openText } from './common.js?v=0.28.1';
+import { h, field, announce, uid } from '../dom.js?v=0.28.2';
+import { get, post, put, del } from '../api.js?v=0.28.2';
+import { t, fmtDate } from '../i18n.js?v=0.28.2';
+import { app } from '../state.js?v=0.28.2';
+import { page, table, rowButton, confirmDialog, formDialog } from '../ui.js?v=0.28.2';
+import { can, canSomewhere, liveCard } from '../inventory/common.js?v=0.28.2';
+import { wordpressSection } from './suspects.js?v=0.28.2';
+import { SEE_FOLDERS, EDIT_FOLDERS, folderBadge, folderHref, openText } from './common.js?v=0.28.2';
 
 const LEVELS = [0, 1, 2, 3];
 

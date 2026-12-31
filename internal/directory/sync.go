@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -164,9 +165,8 @@ func (s *Service) run(ctx context.Context, actor int64, preview, force bool) (*R
 }
 
 type linked struct {
-	uid          int64
-	disabled     bool // the account is disabled
-	syncDisabled bool // ... by the sync
+	uid      int64
+	disabled bool // the account is disabled
 }
 
 // apply makes the accounts and groups match the directory (in tx).
@@ -178,7 +178,7 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 		off[d] = true
 	}
 	// the accounts linked to the directory
-	rows, err := tx.Query(ctx, `SELECT i.subject, u.id, u.disabled_at IS NOT NULL, i.sync_disabled FROM user_identities i JOIN users u ON u.id=i.user_id
+	rows, err := tx.Query(ctx, `SELECT i.subject, u.id, u.disabled_at IS NOT NULL FROM user_identities i JOIN users u ON u.id=i.user_id
 		WHERE i.provider=$1 AND u.kind <> 'deleted'`, Provider)
 	if err != nil {
 		return err
@@ -187,7 +187,7 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 	for rows.Next() {
 		var sub string
 		var l linked
-		if err := rows.Scan(&sub, &l.uid, &l.disabled, &l.syncDisabled); err != nil {
+		if err := rows.Scan(&sub, &l.uid, &l.disabled); err != nil {
 			rows.Close()
 			return err
 		}
@@ -202,20 +202,31 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 	for _, e := range entries {
 		seen[e.Subject] = true
 	}
-	var toDisable []int64
-	active := 0
+	people := map[int64]*standing{}
+	at := func(uid int64) *standing {
+		if people[uid] == nil {
+			people[uid] = &standing{}
+		}
+		return people[uid]
+	}
 	for sub, l := range have {
-		if l.disabled {
+		p := at(l.uid)
+		p.active = !l.disabled
+		p.add(seen[sub], off[sub])
+	}
+	toDisable, active := 0, 0
+	for _, p := range people {
+		if !p.active {
 			continue
 		}
 		active++
-		if off[sub] || (st.DisableMissing && !seen[sub]) {
-			toDisable = append(toDisable, l.uid)
+		if p.lock(st) {
+			toDisable++
 		}
 	}
-	if active > 0 && len(toDisable)*100 > active*st.MaxDisablePercent && !force {
+	if active > 0 && toDisable*100 > active*st.MaxDisablePercent && !force {
 		rep.Status, rep.Message = "refused", "err.ldap_too_many_disabled"
-		c["would_disable"], c["active"] = len(toDisable), active
+		c["would_disable"], c["active"] = toDisable, active
 		return nil
 	}
 	members := map[string][]int64{} // group DN -> accounts
@@ -228,13 +239,25 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 		if uid == 0 {
 			continue
 		}
+		if _, known := have[e.Subject]; !known { // linked just now
+			at(uid).add(true, off[e.Subject])
+		}
 		for _, g := range e.Groups {
 			members[g.DN] = append(members[g.DN], uid)
 			names[g.DN] = g.Name
 		}
 	}
-	for _, uid := range toDisable {
-		if err := disable(ctx, tx, uid, c); err != nil {
+	// only now, with the entries linked in this run: one decision per account
+	for _, uid := range slices.Sorted(maps.Keys(people)) {
+		p := people[uid]
+		var err error
+		switch {
+		case p.lock(st):
+			err = disable(ctx, tx, uid, c)
+		case p.present && !p.off:
+			err = enable(ctx, tx, uid, c)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -244,6 +267,36 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 		}
 	}
 	return nil
+}
+
+// standing is what the directory says about one account, over all entries
+// linked to it (a replaced entry leaves the old one behind).
+type standing struct{ active, present, missing, off bool }
+
+func (p *standing) add(seen, off bool) {
+	p.present, p.missing, p.off = p.present || seen, p.missing || !seen, p.off || off
+}
+
+// lock: an entry disabled in the directory locks the account; a missing one
+// only when no other entry of the person is there.
+func (p *standing) lock(st Settings) bool {
+	return p.off || (st.DisableMissing && p.missing && !p.present)
+}
+
+// enable takes back a lock of the sync, never one of an admin. The account stays
+// locked while the identity provider (SCIM) has disabled it, too.
+func enable(ctx context.Context, tx pgx.Tx, uid int64, counts map[string]int) error {
+	tag, err := tx.Exec(ctx, `UPDATE user_identities SET sync_disabled=false WHERE user_id=$1 AND provider=$2 AND sync_disabled`, uid, Provider)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	tag, err = tx.Exec(ctx, `UPDATE users SET disabled_at=NULL WHERE id=$1 AND disabled_at IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM scim_users WHERE user_id=$1 AND sync_disabled)`, uid)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	counts["enabled"]++
+	return audit.Log(ctx, tx, 0, "user.enable", "user", uid, nil, map[string]any{"via": "directory"})
 }
 
 // disable locks an account and remembers that the sync did it. A lock an admin
@@ -333,24 +386,6 @@ func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Ent
 			}
 			c["updated"]++
 		}
-		// back in the directory: an account the sync disabled is enabled again
-		if l.disabled && l.syncDisabled && !off {
-			if _, err := tx.Exec(ctx, `UPDATE user_identities SET sync_disabled=false WHERE user_id=$1 AND provider=$2`, l.uid, Provider); err != nil {
-				return 0, err
-			}
-			// unless the identity provider has disabled it, too (SCIM)
-			tag, err := tx.Exec(ctx, `UPDATE users SET disabled_at=NULL WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM scim_users WHERE user_id=$1 AND sync_disabled)`, l.uid)
-			if err != nil {
-				return 0, err
-			}
-			if tag.RowsAffected() == 0 {
-				return l.uid, nil
-			}
-			if err := audit.Log(ctx, tx, 0, "user.enable", "user", l.uid, nil, map[string]any{"via": "directory"}); err != nil {
-				return 0, err
-			}
-			c["enabled"]++
-		}
 		return l.uid, nil
 	}
 	if err != nil {
@@ -388,11 +423,6 @@ func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Ent
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO user_identities (provider, subject, user_id) VALUES ($1,$2,$3)`, Provider, e.Subject, uid); err != nil {
 		return 0, err
-	}
-	if off {
-		if err := disable(ctx, tx, uid, c); err != nil {
-			return 0, err
-		}
 	}
 	return uid, nil
 }

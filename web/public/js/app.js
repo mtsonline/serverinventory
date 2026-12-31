@@ -1,23 +1,23 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.28.1';
-import { get, post } from './api.js?v=0.28.1';
-import { t, loadLang } from './i18n.js?v=0.28.1';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.28.1';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.28.1';
-import { applyView } from './appview.js?v=0.28.1';
-import { install, installApp, update, applyUpdate, registerSW, setupOnline } from './pwa.js?v=0.28.1';
-import * as notify from './notify.js?v=0.28.1';
-import './fresh.js?v=0.28.1';
-import { contactMailView } from './views/contactmail.js?v=0.28.1';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.28.1';
-import { homeView, overviewView } from './views/home.js?v=0.28.1';
-import { profile } from './views/profile.js?v=0.28.1';
-import { helpView, aboutView } from './views/help.js?v=0.28.1';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.28.1';
-import { refreshBell } from './warn/notices.js?v=0.28.1';
-import { menuViews, refOf, viewName } from './layout/common.js?v=0.28.1';
-import { layoutRoutes } from './layout/pages.js?v=0.28.1';
-import { adminPages, adminView } from './admin/index.js?v=0.28.1';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.28.2';
+import { get, post } from './api.js?v=0.28.2';
+import { t, loadLang } from './i18n.js?v=0.28.2';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.28.2';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.28.2';
+import { applyView } from './appview.js?v=0.28.2';
+import { install, installApp, update, applyUpdate, registerSW, setupOnline } from './pwa.js?v=0.28.2';
+import * as notify from './notify.js?v=0.28.2';
+import './fresh.js?v=0.28.2';
+import { contactMailView } from './views/contactmail.js?v=0.28.2';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.28.2';
+import { homeView, overviewView } from './views/home.js?v=0.28.2';
+import { profile } from './views/profile.js?v=0.28.2';
+import { helpView, aboutView } from './views/help.js?v=0.28.2';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.28.2';
+import { refreshBell } from './warn/notices.js?v=0.28.2';
+import { menuViews, refOf, viewName } from './layout/common.js?v=0.28.2';
+import { layoutRoutes } from './layout/pages.js?v=0.28.2';
+import { adminPages, adminView } from './admin/index.js?v=0.28.2';
 
 // ------------------------------------------------------------ start
 

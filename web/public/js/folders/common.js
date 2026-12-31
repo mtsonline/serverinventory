@@ -1,8 +1,8 @@
 // Shared by the pages about watched folders: rights, states, what a change says.
-import { h } from '../dom.js?v=0.28.1';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.1';
-import { canSomewhere } from '../inventory/common.js?v=0.28.1';
-import { bytes } from '../connect/common.js?v=0.28.1';
+import { h } from '../dom.js?v=0.28.2';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
+import { canSomewhere } from '../inventory/common.js?v=0.28.2';
+import { bytes } from '../connect/common.js?v=0.28.2';
 
 export const SEE_FOLDERS = 'folders.view', EDIT_FOLDERS = 'folders.edit';
 export const seesFolders = (who) => canSomewhere(SEE_FOLDERS, who);

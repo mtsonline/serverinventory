@@ -1,12 +1,12 @@
 // What the collector found out about one server: result of the check, host key, data, history.
-import { h, announce } from '../dom.js?v=0.28.1';
-import { get, post } from '../api.js?v=0.28.1';
-import { t, tx, fmtDate } from '../i18n.js?v=0.28.1';
-import { state } from '../state.js?v=0.28.1';
-import { errBox, formError } from '../ui.js?v=0.28.1';
-import { facts } from '../inventory/notes.js?v=0.28.1';
-import { stateBadge, value, outpostDetail } from './common.js?v=0.28.1';
-import { decideDialog } from './keys.js?v=0.28.1';
+import { h, announce } from '../dom.js?v=0.28.2';
+import { get, post } from '../api.js?v=0.28.2';
+import { t, tx, fmtDate } from '../i18n.js?v=0.28.2';
+import { state } from '../state.js?v=0.28.2';
+import { errBox, formError } from '../ui.js?v=0.28.2';
+import { facts } from '../inventory/notes.js?v=0.28.2';
+import { stateBadge, value, outpostDetail } from './common.js?v=0.28.2';
+import { decideDialog } from './keys.js?v=0.28.2';
 
 let modules = null, withBackups = false;
 /** What the check modules declare: names of fields, their types, the commands. */

@@ -1,16 +1,16 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.1';
-import { get, post, put } from '../api.js?v=0.28.1';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.1';
-import { app, goto } from '../state.js?v=0.28.1';
-import { errBox, formError, confirmDialog, formDialog, table } from '../ui.js?v=0.28.1';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.28.1';
-import { kindName, badge, support, day, flaws } from './items.js?v=0.28.1';
-import { createList } from '../lists/list.js?v=0.28.1';
-import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.28.1';
-import { seesBackups } from '../backups/common.js?v=0.28.1';
-import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.28.1';
-import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.28.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.2';
+import { get, post, put } from '../api.js?v=0.28.2';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
+import { app, goto } from '../state.js?v=0.28.2';
+import { errBox, formError, confirmDialog, formDialog, table } from '../ui.js?v=0.28.2';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.28.2';
+import { kindName, badge, support, day, flaws } from './items.js?v=0.28.2';
+import { createList } from '../lists/list.js?v=0.28.2';
+import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.28.2';
+import { seesBackups } from '../backups/common.js?v=0.28.2';
+import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.28.2';
+import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.28.2';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** Missing updates; "not known" is never "none". */
