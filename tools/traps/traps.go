@@ -248,7 +248,7 @@ var traps = []trap{
 		ID: "scim.sessions", About: "a person the identity provider disables stays logged in",
 		File: "internal/scim/users.go",
 		Old:  "DELETE FROM sessions WHERE user_id=$1`, uid",
-		New:  "DELETE FROM sessions WHERE user_id=-$1`, uid",
+		New:  "DELETE FROM sessions WHERE user_id=$1 AND false`, uid",
 		Pkg:  srv, Tests: "^TestSCIMUsers$",
 	},
 	{

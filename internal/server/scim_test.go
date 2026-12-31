@@ -245,6 +245,7 @@ func TestSCIMUsers(t *testing.T) {
 	if x := p.patch("/Users/"+id, 200, obj{"op": "replace", "value": obj{"active": true}}); x["active"] != true {
 		t.Fatalf("enabled: %v", x)
 	}
+	u.must("GET", "/me/passkeys", nil, nil, 401) // the old login does not come back
 	// what an admin has disabled stays disabled, also after the provider disabled it before
 	uid := e.count(`SELECT user_id::int FROM scim_users`)
 	path := fmt.Sprintf("/users/%d", uid)
