@@ -234,10 +234,9 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 		}
 	}
 	for _, uid := range toDisable {
-		if err := disable(ctx, tx, uid); err != nil {
+		if err := disable(ctx, tx, uid, c); err != nil {
 			return err
 		}
-		c["disabled"]++
 	}
 	if st.GroupMode != "none" {
 		if err := syncGroups(ctx, tx, members, names, rep); err != nil {
@@ -247,13 +246,23 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, st Settings, entries []E
 	return nil
 }
 
-func disable(ctx context.Context, tx pgx.Tx, uid int64) error {
-	if _, err := tx.Exec(ctx, `UPDATE users SET disabled_at = coalesce(disabled_at, now()) WHERE id=$1;`, uid); err != nil {
+// disable locks an account and remembers that the sync did it. A lock an admin
+// set before stays the decision of the admin; next to one of the identity
+// provider (SCIM), the directory remembers its own.
+func disable(ctx context.Context, tx pgx.Tx, uid int64, counts map[string]int) error {
+	tag, err := tx.Exec(ctx, `UPDATE users SET disabled_at=now() WHERE id=$1 AND disabled_at IS NULL`, uid)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE user_identities SET sync_disabled=true WHERE user_id=$1 AND provider=$2`, uid, Provider); err != nil {
+	locked := tag.RowsAffected() > 0
+	if _, err := tx.Exec(ctx, `UPDATE user_identities SET sync_disabled=true WHERE user_id=$1 AND provider=$2
+		AND ($3 OR EXISTS (SELECT 1 FROM scim_users WHERE user_id=$1 AND sync_disabled))`, uid, Provider, locked); err != nil {
 		return err
 	}
+	if !locked {
+		return nil
+	}
+	counts["disabled"]++
 	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, uid); err != nil {
 		return err
 	}
@@ -381,10 +390,9 @@ func (s *Service) findAccount(ctx context.Context, tx pgx.Tx, st Settings, e Ent
 		return 0, err
 	}
 	if off {
-		if err := disable(ctx, tx, uid); err != nil {
+		if err := disable(ctx, tx, uid, c); err != nil {
 			return 0, err
 		}
-		c["disabled"]++
 	}
 	return uid, nil
 }

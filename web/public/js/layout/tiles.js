@@ -1,17 +1,17 @@
 // The tiles of the start page. Each loads by itself: a slow or broken one keeps none of the others waiting.
-import { h, uid } from '../dom.js?v=0.28.0';
-import { ApiError, get } from '../api.js?v=0.28.0';
-import { t, errText, num } from '../i18n.js?v=0.28.0';
-import { state } from '../state.js?v=0.28.0';
-import { VIEW, canSomewhere, hostsHref } from '../inventory/common.js?v=0.28.0';
-import { mayTrust, mayScan, seesConnections } from '../connect/common.js?v=0.28.0';
-import { WORST, seesWarnings, levelBadge } from '../warn/common.js?v=0.28.0';
-import { shareTable } from '../lists/shares.js?v=0.28.0';
-import { historyChart } from '../lists/history.js?v=0.28.0';
-import { listHref } from '../lists/list.js?v=0.28.0';
-import { partsOf } from '../lists/kinds.js?v=0.28.0';
-import { KINDS, seesKind, findView, known, viewName, viewHref, params, plain } from './common.js?v=0.28.0';
-import { table } from '../ui.js?v=0.28.0';
+import { h, uid } from '../dom.js?v=0.28.1';
+import { ApiError, get } from '../api.js?v=0.28.1';
+import { t, errText, num } from '../i18n.js?v=0.28.1';
+import { state } from '../state.js?v=0.28.1';
+import { VIEW, canSomewhere, hostsHref } from '../inventory/common.js?v=0.28.1';
+import { mayTrust, mayScan, seesConnections } from '../connect/common.js?v=0.28.1';
+import { WORST, seesWarnings, levelBadge } from '../warn/common.js?v=0.28.1';
+import { shareTable } from '../lists/shares.js?v=0.28.1';
+import { historyChart } from '../lists/history.js?v=0.28.1';
+import { listHref } from '../lists/list.js?v=0.28.1';
+import { partsOf } from '../lists/kinds.js?v=0.28.1';
+import { KINDS, seesKind, findView, known, viewName, viewHref, params, plain } from './common.js?v=0.28.1';
+import { table } from '../ui.js?v=0.28.1';
 
 /** What a tile can show, and of which lists. */
 export const TYPES = {

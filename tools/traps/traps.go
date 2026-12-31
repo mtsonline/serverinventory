@@ -189,6 +189,13 @@ var traps = []trap{
 		Pkg:  srv, Tests: "^TestDirectorySync$",
 	},
 	{
+		ID: "ldap.older-lock", About: "the sync takes over, and later back, a lock an admin set before",
+		File: "internal/directory/sync.go",
+		Old:  "locked := tag.RowsAffected() > 0",
+		New:  "locked := tag.RowsAffected() >= 0",
+		Pkg:  srv, Tests: "^TestDirectoryKeepsAdminLock$",
+	},
+	{
 		ID: "ldap.group-rename", About: "a group from the directory can be renamed by hand",
 		File: "internal/auth/admin.go",
 		Old:  "if e := tx.QueryRow(ctx, `SELECT `+syncedGroup+` FROM groups g WHERE g.id=$1 AND g.name <> $2`, id, name).Scan(&synced); e == nil && synced {",
