@@ -33,6 +33,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/privacy"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/remote"
+	"github.com/mtsonline/serverinventory/internal/scim"
 	"github.com/mtsonline/serverinventory/internal/sources"
 	"github.com/mtsonline/serverinventory/internal/versions"
 	"github.com/mtsonline/serverinventory/internal/warn"
@@ -67,6 +68,7 @@ type Server struct {
 	Layout     *layout.Service
 	Versions   *versions.Service
 	Directory  *directory.Service // sync with LDAP (nil: off)
+	SCIM       *scim.Service      // an identity provider creates and changes accounts and groups
 	limiter    *limiter           // requests that send mails (login links)
 	tokens     *limiter           // other requests without login that check a token
 	devices    *limiter           // adding devices for notifications, per account
@@ -134,6 +136,10 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/v1/directory", s.fresh(s.synced(store(s.Directory.Save))))
 	h("GET /api/v1/directory/runs", s.user(s.synced(show(s.Directory.Runs))))
 	h("POST /api/v1/directory/run", s.user(s.synced(ask(s.directoryRun))))
+	h("GET /api/v1/scim", s.user(show(s.SCIM.Get)))
+	h("PUT /api/v1/scim", s.fresh(store(s.SCIM.Save)))
+	h("POST /api/v1/scim/tokens", s.fresh(ask(s.SCIM.AddToken)))
+	h("DELETE /api/v1/scim/tokens/{id}", s.user(act(s.SCIM.DeleteToken)))
 	h("GET /api/v1/login-settings", s.user(show(s.Auth.GetLoginSettings)))
 	h("PUT /api/v1/login-settings", s.fresh(store(s.Auth.SaveLoginSettings)))
 	h("GET /api/v1/auth/oidc/start", s.limited(s.oidcStart))
@@ -211,6 +217,12 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		hd.Set("Cross-Origin-Resource-Policy", "same-origin")
 		if s.Auth.BaseURL.Scheme == "https" {
 			hd.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+		}
+		// the identity provider has its own access and its own answers; a session
+		// or an API key does not count there, so there is no CSRF either
+		if r.URL.Path == scim.Path || strings.HasPrefix(r.URL.Path, scim.Path+"/") {
+			s.SCIM.Serve(w, r, func() bool { return s.tokens.allow(s.clientIP(r)) })
+			return
 		}
 		limit := int64(maxBody)
 		if r.URL.Path == reportPath || r.URL.Path == folderPath || r.URL.Path == textsPath {

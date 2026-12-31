@@ -50,6 +50,7 @@ import (
 	"github.com/mtsonline/serverinventory/internal/privacy"
 	"github.com/mtsonline/serverinventory/internal/push"
 	"github.com/mtsonline/serverinventory/internal/remote"
+	"github.com/mtsonline/serverinventory/internal/scim"
 	"github.com/mtsonline/serverinventory/internal/secret"
 	"github.com/mtsonline/serverinventory/internal/server"
 	"github.com/mtsonline/serverinventory/internal/sources"
@@ -141,6 +142,7 @@ func newEnv(t *testing.T) *env {
 		Directory: &directory.Service{Pool: pool, Reader: e.dir}}
 	s.Connect = &connect.Service{Pool: pool}
 	s.Remote = &remote.Service{Pool: pool}
+	s.SCIM = &scim.Service{Pool: pool, BaseURL: base}
 	s.Helpers = os.Getenv("SI_HELPER_DIR")
 	s.Warn = &warn.Service{Pool: pool}
 	s.Folders = &folders.Service{Pool: pool}

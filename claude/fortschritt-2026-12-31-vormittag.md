@@ -1,0 +1,22 @@
+# Fortschritt am 31. Dezember 2026, Vormittag
+
+Martin wünscht SCIM zusätzlich zu den vorhandenen Wegen, Personen und Gruppen abzugleichen (LDAP, OpenID Connect, Proxy). Version 0.28.0,
+Migration 0028. An den vorhandenen Wegen ändert sich nichts, außer den beiden Punkten unter „Nebenbei“.
+
+- `internal/scim/`: SCIM 2.0 als Server unter `/scim/v2`; der Identitätsanbieter legt an, ändert und sperrt. Eigene Token, nur als Hash
+  gespeichert; Sitzungen und API-Schlüssel gelten dort nicht. Beschrieben in `docs/api.md`.
+- Verwaltung, „Identitätsanbieter (SCIM)“: ein- und ausschalten (Vorgabe aus), vorhandene Konten verknüpfen (Vorgabe an), Token.
+- `internal/server/scim_test.go` stellt die Anfragen von Entra ID, Okta und nach dem Standard nach; ein echter Anbieter wurde nicht
+  angebunden. Zehn Fallen `scim.*` in `tools/traps`.
+
+## Annahmen von Claude (von Martin noch nicht bestätigt)
+- Entfernt der Anbieter eine Person, wird das Konto gesperrt, nicht gelöscht. Entfernt er eine Gruppe, bleibt sie ohne Mitglieder.
+- Gruppen der Verwaltung mit gleichem Namen werden nie übernommen (wie bei LDAP), vorhandene Konten schon (abschaltbar).
+- Neue Konten bekommen wie bei LDAP keine Willkommensmail.
+- Die letzte Person mit Verwaltungsrecht kann der Anbieter nicht sperren.
+
+## Nebenbei
+- Sperrt oder entsperrt ein Admin ein Konto von Hand, vergessen LDAP und SCIM ihre eigene Sperre. Vorher konnte der Abgleich mit LDAP ein
+  Konto entsperren, das ein Admin nach einer früheren Sperre durch den Abgleich gesperrt hatte.
+- Kennen LDAP und SCIM dieselbe Person, ist sie nur aktiv, wenn keiner von beiden sie gesperrt hat.
+- Der Browser-Test zur Anleitung hing von der Geschwindigkeit ab (Neuladen, bevor die App die Version verglichen hatte) und wartet jetzt darauf.

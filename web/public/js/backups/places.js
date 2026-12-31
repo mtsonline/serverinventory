@@ -1,13 +1,13 @@
 // Where backups are and how old the last one may be: everywhere, in a network, on a list or on one server.
-import { h, field, announce, uid } from '../dom.js?v=0.27.0';
-import { get, post, put, del } from '../api.js?v=0.27.0';
-import { t, num } from '../i18n.js?v=0.27.0';
-import { app } from '../state.js?v=0.27.0';
-import { page, table, rowButton, confirmDialog, formDialog, missing } from '../ui.js?v=0.27.0';
-import { can, canSomewhere } from '../inventory/common.js?v=0.27.0';
-import { bytes } from '../connect/common.js?v=0.27.0';
-import { hostPicker } from '../connect/settings.js?v=0.27.0';
-import { seesBackups, EDIT_BACKUPS } from './common.js?v=0.27.0';
+import { h, field, announce, uid } from '../dom.js?v=0.28.0';
+import { get, post, put, del } from '../api.js?v=0.28.0';
+import { t, num } from '../i18n.js?v=0.28.0';
+import { app } from '../state.js?v=0.28.0';
+import { page, table, rowButton, confirmDialog, formDialog, missing } from '../ui.js?v=0.28.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.28.0';
+import { bytes } from '../connect/common.js?v=0.28.0';
+import { hostPicker } from '../connect/settings.js?v=0.28.0';
+import { seesBackups, EDIT_BACKUPS } from './common.js?v=0.28.0';
 
 const MIB = 1024 * 1024;
 const said = (b) => (b.kind === 'stated' ? b.note || t('backup.kind_stated') : `${b.path}${b.pattern ? ` (${b.pattern})` : ''}`);

@@ -1,18 +1,19 @@
 // Administration: one page per area, each loads only what it shows.
-import { h } from '../dom.js?v=0.27.0';
-import { t } from '../i18n.js?v=0.27.0';
-import { state } from '../state.js?v=0.27.0';
-import { page, onLogin } from '../ui.js?v=0.27.0';
-import { usersView } from './users.js?v=0.27.0';
-import { groupsView } from './groups.js?v=0.27.0';
-import { rolesView } from './roles.js?v=0.27.0';
-import { loginSettingsView } from './login.js?v=0.27.0';
-import { directoryView } from './directory.js?v=0.27.0';
-import { brandingView } from './branding.js?v=0.27.0';
-import { presetsView } from './presets.js?v=0.27.0';
-import { mailView } from './mail.js?v=0.27.0';
-import { privacySettingsView, backupSettingsView, retentionView, sessionView, pushView } from './settings.js?v=0.27.0';
-import { auditView } from './audit.js?v=0.27.0';
+import { h } from '../dom.js?v=0.28.0';
+import { t } from '../i18n.js?v=0.28.0';
+import { state } from '../state.js?v=0.28.0';
+import { page, onLogin } from '../ui.js?v=0.28.0';
+import { usersView } from './users.js?v=0.28.0';
+import { groupsView } from './groups.js?v=0.28.0';
+import { rolesView } from './roles.js?v=0.28.0';
+import { loginSettingsView } from './login.js?v=0.28.0';
+import { directoryView } from './directory.js?v=0.28.0';
+import { scimView } from './scim.js?v=0.28.0';
+import { brandingView } from './branding.js?v=0.28.0';
+import { presetsView } from './presets.js?v=0.28.0';
+import { mailView } from './mail.js?v=0.28.0';
+import { privacySettingsView, backupSettingsView, retentionView, sessionView, pushView } from './settings.js?v=0.28.0';
+import { auditView } from './audit.js?v=0.28.0';
 
 /** The areas in the order of the menu; perm: who may open it (administrators may open all). */
 const PAGES = [
@@ -22,6 +23,7 @@ const PAGES = [
   { id: 'presets', title: 'preset.title', view: presetsView, perm: 'core.admin' },
   { id: 'login', title: 'loginset.title', view: loginSettingsView, perm: 'core.admin' },
   { id: 'directory', title: 'directory.title', view: directoryView, perm: 'core.admin' },
+  { id: 'scim', title: 'scim.title', view: scimView, perm: 'core.admin' },
   { id: 'session', title: 'session.title', view: sessionView, perm: 'core.admin' },
   { id: 'branding', title: 'brand.title', view: brandingView, perm: 'core.admin' },
   { id: 'mail', title: 'mailtpl.title', view: mailView, perm: 'core.admin' },

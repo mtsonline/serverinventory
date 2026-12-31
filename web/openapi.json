@@ -1400,6 +1400,119 @@
     }
    }
   },
+  "/scim": {
+   "get": {
+    "operationId": "getSCIM",
+    "summary": "SCIM for an identity provider: settings, address to enter there, tokens (core.admin)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SCIMSettings"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "operationId": "saveSCIM",
+    "summary": "Switch SCIM on or off (core.admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SCIMInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/scim/tokens": {
+   "post": {
+    "operationId": "createSCIMToken",
+    "summary": "Create a token for the identity provider; it is returned only here (core.admin) – fresh login",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SCIMTokenInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "integer"
+          },
+          "token": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/FreshLogin"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/scim/tokens/{id}": {
+   "delete": {
+    "operationId": "deleteSCIMToken",
+    "summary": "Delete a token of the identity provider; it is refused at once (core.admin)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": ""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/login-settings": {
    "get": {
     "operationId": "getLoginSettings",
@@ -16820,13 +16933,14 @@
      "source": {
       "enum": [
        "ldap",
-       "oidc"
+       "oidc",
+       "scim"
       ],
       "description": "only while synced: where name and members come from"
      },
      "synced": {
       "type": "boolean",
-      "description": "name and members come from the directory or OpenID Connect"
+      "description": "name and members come from the directory, OpenID Connect or SCIM"
      }
     }
    },
@@ -16923,6 +17037,13 @@
       "items": {
        "type": "object"
       }
+     },
+     "scim": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "what an identity provider sent through SCIM"
      },
      "api_keys": {
       "type": "array",
@@ -25398,6 +25519,102 @@
      "next",
      "can_edit"
     ]
+   },
+   "SCIMInput": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "link_existing": {
+      "type": "boolean",
+      "description": "take existing accounts with the same address or user name (off: the provider gets 409)"
+     }
+    }
+   },
+   "SCIMTokenInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650,
+      "description": "valid for so many days; 0: without end"
+     }
+    }
+   },
+   "SCIMSettings": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "link_existing": {
+      "type": "boolean",
+      "description": "take existing accounts with the same address or user name (off: the provider gets 409)"
+     },
+     "url": {
+      "type": "string",
+      "description": "base address of the SCIM 2.0 interface, to enter at the provider"
+     },
+     "users": {
+      "type": "integer"
+     },
+     "groups": {
+      "type": "integer"
+     },
+     "last_request_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "tokens": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "created_at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "expires_at": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time",
+         "description": "null: never"
+        },
+        "last_used": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time"
+        },
+        "expired": {
+         "type": "boolean"
+        },
+        "expires_soon": {
+         "type": "boolean",
+         "description": "within 30 days"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "responses": {

@@ -138,7 +138,9 @@ test('guide in the menu is accessible', async ({ page }) => {
   await expect(upd).toBeHidden();
   await expect(page.locator('main')).toBeFocused();
   // a new version loaded by hand (F5): the device still knows the older one, so the dialog comes too
+  await page.evaluate(() => sessionStorage.setItem('si-updated', '0'));
   await page.reload();
+  await page.waitForFunction(() => sessionStorage.getItem('si-updated') === null); // the start has compared the versions; before, it would overwrite the older one below
   await expect(upd).toHaveCount(0); // same version again: nothing
   await page.evaluate(() => localStorage.setItem('si-version', '1'));
   await page.reload();
@@ -341,7 +343,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await expect(page.locator('#nav').getByRole('link', { name: 'Benutzer' })).toBeHidden();
   await adminBtn.click();
   await expect(adminBtn).toHaveAttribute('aria-expanded', 'true');
-  const areas = ['Benutzer', 'Gruppen', 'Rollen', 'Vorgaben für Menü und Startseite', 'Anmeldung', 'Verzeichnis (LDAP)', 'Angemeldet bleiben', 'Aussehen', 'Mailvorlagen', 'Mitteilungen', 'Aufbewahrung', 'Datenschutz', 'Prüfung von Sicherungen', 'Protokoll'];
+  const areas = ['Benutzer', 'Gruppen', 'Rollen', 'Vorgaben für Menü und Startseite', 'Anmeldung', 'Verzeichnis (LDAP)', 'Identitätsanbieter (SCIM)', 'Angemeldet bleiben', 'Aussehen', 'Mailvorlagen', 'Mitteilungen', 'Aufbewahrung', 'Datenschutz', 'Prüfung von Sicherungen', 'Protokoll'];
   await expect(page.locator('#nav-admin a')).toHaveText(['Alle Bereiche', ...areas]);
   await checkA11y(page, 'menu');
   await page.keyboard.press('Escape');
@@ -548,6 +550,47 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await dir.getByRole('button', { name: 'Jetzt abgleichen' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Fehlgeschlagen.' })).toHaveCount(2); // the preview is recorded too
   await checkA11y(page, 'admin directory');
+  // SCIM: switch it on, make a token, and the identity provider brings a person and a group
+  await menu(page, 'Identitätsanbieter (SCIM)');
+  await expect(page.getByText('Der Anbieter hat sich noch nicht gemeldet.')).toBeVisible();
+  await page.getByLabel('SCIM einschalten').check();
+  await saves(page, '/scim', () => page.getByRole('button', { name: 'Speichern' }).click());
+  await page.getByRole('button', { name: 'Neuer Token' }).click();
+  const tokenDlg = page.getByRole('dialog', { name: 'Neuer Token' });
+  await tokenDlg.getByRole('button', { name: 'Token erzeugen' }).click();
+  await expect(tokenDlg.getByRole('alert')).toBeVisible(); // it needs a name
+  await tokenDlg.getByLabel('Name des Tokens').fill('Entra ID');
+  await expect(tokenDlg.getByLabel('Gültigkeit')).toHaveValue('365');
+  await checkA11y(page, 'new SCIM token');
+  await tokenDlg.getByRole('button', { name: 'Token erzeugen' }).click();
+  const made = page.getByRole('dialog', { name: 'Token erzeugt' });
+  await expect(made.getByLabel('Token', { exact: true })).toBeFocused();
+  await checkA11y(page, 'SCIM token');
+  const scimToken = await made.getByLabel('Token', { exact: true }).inputValue();
+  const scimURL = new URL(await made.getByLabel('Adresse (Basis-URL)').inputValue()).pathname;
+  await made.getByRole('button', { name: 'Schließen' }).click();
+  const provision = async (kind, data) => {
+    const res = await page.request.post(`${scimURL}/${kind}`, { headers: { Authorization: `Bearer ${scimToken}`, 'Content-Type': 'application/scim+json' }, data });
+    expect(res.status()).toBe(201);
+    return (await res.json()).id;
+  };
+  const scimPerson = await provision('Users', { userName: 'clara@example.com', displayName: 'Clara Celan' });
+  await provision('Groups', { displayName: 'Betrieb', members: [{ value: scimPerson }] });
+  await page.reload();
+  await expect(page.getByText(/Vom Anbieter: Personen: 1, Gruppen: 1\. Letzte Anfrage:/)).toBeVisible();
+  await expect(page.getByRole('row', { name: /Entra ID/ })).toBeVisible();
+  await checkA11y(page, 'admin SCIM');
+  await menu(page, 'Gruppen');
+  const provided = page.getByRole('row', { name: /Betrieb \(vom Identitätsanbieter\)/ });
+  await expect(provided.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+  await provided.getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Name der Gruppe')).toHaveAttribute('readonly', '');
+  await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
+  await menu(page, 'Identitätsanbieter (SCIM)');
+  await page.getByRole('row', { name: /Entra ID/ }).getByRole('button', { name: 'Löschen' }).click();
+  await page.getByRole('dialog', { name: 'Token löschen?' }).getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByText('Noch keine Token.')).toBeVisible();
+  expect((await page.request.get(`${scimURL}/Users`, { headers: { Authorization: `Bearer ${scimToken}` } })).status()).toBe(401);
   // change log: loaded only on request, filtered, with details of what changed, and as CSV
   await menu(page, 'Protokoll');
   const changes = page.getByRole('heading', { level: 2, name: 'Änderungen' }).locator('xpath=..'); // its own section
@@ -624,7 +667,7 @@ test('small screens: no horizontal scrolling (WCAG 1.4.10 reflow)', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
   // every page of the administration
   await loginByMail(page, 'admin@example.com');
-  for (const id of ['', '/users', '/groups', '/roles', '/login', '/directory', '/session', '/branding', '/mail', '/push', '/retention', '/privacy', '/audit']) {
+  for (const id of ['', '/users', '/groups', '/roles', '/login', '/directory', '/scim', '/session', '/branding', '/mail', '/push', '/retention', '/privacy', '/audit']) {
     await page.goto(`/#/admin${id}`);
     await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(/Übersicht|gefunden/);
     await noOverflow(`admin${id}`);

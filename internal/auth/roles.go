@@ -193,3 +193,6 @@ func setRoles(ctx context.Context, tx pgx.Tx, col string, id int64, roles []int6
 	}
 	return nil
 }
+
+// HasAdmin is hasAdmin for the parts that change accounts and groups from outside.
+func HasAdmin(ctx context.Context, q db.Querier) bool { return hasAdmin(ctx, q) }
