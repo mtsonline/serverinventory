@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/directory"
@@ -514,4 +515,106 @@ func TestSCIMAndDirectory(t *testing.T) {
 	active(false)
 	run()
 	active(true)
+}
+
+// TestSCIMAndDirectoryAtOnce: the provider and the directory change the same
+// account at the same moment. The second one waits and then sees what the first decided.
+func TestSCIMAndDirectoryAtOnce(t *testing.T) {
+	e := newEnv(t)
+	a := e.admin()
+	p := newProvider(e, a)
+	a.must("GET", "/directory", nil, nil, 200)
+	e.exec(`UPDATE directory_settings SET enabled=true, url='ldaps://ldap.example.com', base_dn='dc=example,dc=com', disable_missing=true, max_disable_percent=100`)
+	entry := []directory.Entry{{Subject: "1", Email: "anna@example.com", Name: "Anna"}, {Subject: "2", Email: "bert@example.com", Name: "Bert"}}
+	run := func(want string, off ...string) {
+		t.Helper()
+		e.dir.set(entry, off...)
+		var r directory.Report
+		a.must("POST", "/directory/run", obj{}, &r, 200)
+		if r.Status != want {
+			t.Fatalf("want %s: %+v", want, r)
+		}
+	}
+	run("ok")
+	id := p.do("POST", "/Users", person("anna", "anna@example.com"), 201)["id"].(string)
+	const who = `(SELECT id FROM users WHERE email='anna@example.com')`
+	// state sets who has locked the account
+	state := func(ldap, scim bool) {
+		e.exec(`UPDATE user_identities SET sync_disabled=$1 WHERE user_id=`+who, ldap)
+		e.exec(`UPDATE scim_users SET sync_disabled=$1 WHERE user_id=`+who, scim)
+		e.exec(`UPDATE users SET disabled_at=CASE WHEN $1 THEN now() END WHERE id=`+who, ldap || scim)
+	}
+	// during runs do while other changes to the account are not committed yet
+	during := func(do func(), other ...string) {
+		t.Helper()
+		tx, err := e.pool.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(t.Context())
+		for _, q := range append([]string{`SELECT 1 FROM users WHERE id=` + who + ` FOR NO KEY UPDATE`}, other...) {
+			if _, err := tx.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		done := make(chan struct{})
+		go func() { defer close(done); do() }()
+		for waiting := false; !waiting; {
+			select {
+			case <-done:
+				t.Fatal("it did not wait for the other change")
+			case <-time.After(10 * time.Millisecond):
+				waiting = e.count(`SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`) > 0
+			}
+		}
+		// whoever waits for the account must not hold what comes after it already (deadlock)
+		for _, table := range []string{"scim_users", "user_identities"} {
+			if _, err := tx.Exec(t.Context(), `SELECT 1 FROM `+table+` WHERE user_id=`+who+` FOR UPDATE`); err != nil {
+				t.Fatal(table, err)
+			}
+		}
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+	}
+	locked := func(want bool) {
+		t.Helper()
+		if got := e.count(`SELECT count(*) FROM users WHERE disabled_at IS NOT NULL AND id=`+who) == 1; got != want {
+			t.Fatalf("locked %v, want %v", got, want)
+		}
+	}
+	scimFree := `UPDATE scim_users SET sync_disabled=false WHERE user_id=` + who
+	ldapFree := `UPDATE user_identities SET sync_disabled=false WHERE user_id=` + who
+	enable := `UPDATE users SET disabled_at=NULL WHERE id=` + who
+
+	state(false, true) // the provider enables, the directory disables
+	during(func() { run("ok", "1") }, scimFree, enable)
+	locked(true)
+	run("ok")
+	locked(false)
+
+	state(true, true) // both take back their lock
+	during(func() { run("ok") }, scimFree)
+	locked(false)
+
+	state(true, false) // the directory enables, the provider removes the person
+	during(func() { p.do("DELETE", "/Users/"+id, nil, 204) }, ldapFree, enable)
+	locked(true)
+
+	// the provider brings the person back, then changes the name
+	during(func() { id = p.do("POST", "/Users", person("anna", "anna@example.com"), 201)["id"].(string) })
+	locked(false)
+	during(func() { p.patch("/Users/"+id, 200, obj{"op": "replace", "path": "displayName", "value": "Anna B."}) })
+
+	entry[0].Name = "Anna B." // otherwise the new name makes it wait already
+	// the directory links a further entry while the provider changes the address
+	entry = append(entry, directory.Entry{Subject: "3", Email: "anna@example.com", Name: "Anna B."})
+	during(func() { run("ok") }, `UPDATE users SET email='anna@example.com' WHERE id=`+who)
+	entry = entry[:2]
+
+	e.exec(`UPDATE directory_settings SET max_disable_percent=10`)
+	state(false, true) // the account counts for the limit once it is active again
+	during(func() { run("refused", "1") }, scimFree, enable)
+	locked(false)
 }

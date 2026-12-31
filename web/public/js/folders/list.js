@@ -1,10 +1,10 @@
 // All watched folders, those with changes first.
-import { h } from '../dom.js?v=0.28.1';
-import { get } from '../api.js?v=0.28.1';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.1';
-import { createList } from '../lists/list.js?v=0.28.1';
-import { areaFields } from '../lists/common.js?v=0.28.1';
-import { FOLDER_STATES, folderBadge, folderHref, openText } from './common.js?v=0.28.1';
+import { h } from '../dom.js?v=0.28.2';
+import { get } from '../api.js?v=0.28.2';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
+import { createList } from '../lists/list.js?v=0.28.2';
+import { areaFields } from '../lists/common.js?v=0.28.2';
+import { FOLDER_STATES, folderBadge, folderHref, openText } from './common.js?v=0.28.2';
 
 const LEVELS = ['3', '2', '1', '0'];
 const none = () => h('span', { class: 'muted' }, t('empty'));

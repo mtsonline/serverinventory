@@ -1,12 +1,12 @@
 // The records of processing activities (Art. 30 GDPR), made from what the overview knows: one section for each purpose.
-import { h, announce } from '../dom.js?v=0.28.1';
-import { get } from '../api.js?v=0.28.1';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.1';
-import { state } from '../state.js?v=0.28.1';
-import { page, download, errBox, formError } from '../ui.js?v=0.28.1';
-import { DUTIES } from '../inventory/notes.js?v=0.28.1';
-import { listHref } from '../lists/list.js?v=0.28.1';
-import { list, said, shorten } from './common.js?v=0.28.1';
+import { h, announce } from '../dom.js?v=0.28.2';
+import { get } from '../api.js?v=0.28.2';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
+import { state } from '../state.js?v=0.28.2';
+import { page, download, errBox, formError } from '../ui.js?v=0.28.2';
+import { DUTIES } from '../inventory/notes.js?v=0.28.2';
+import { listHref } from '../lists/list.js?v=0.28.2';
+import { list, said, shorten } from './common.js?v=0.28.2';
 
 const muted = (key) => h('span', { class: 'muted' }, t(key));
 const row = (label, content) => [h('dt', {}, label), h('dd', {}, content)];

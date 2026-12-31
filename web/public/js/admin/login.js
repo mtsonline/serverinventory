@@ -1,9 +1,9 @@
 // Administration: ways to log in (button texts, OpenID Connect, reverse proxy).
-import { h, field, announce } from '../dom.js?v=0.28.1';
-import { get, put } from '../api.js?v=0.28.1';
-import { t } from '../i18n.js?v=0.28.1';
-import { state } from '../state.js?v=0.28.1';
-import { page, errBox, formError } from '../ui.js?v=0.28.1';
+import { h, field, announce } from '../dom.js?v=0.28.2';
+import { get, put } from '../api.js?v=0.28.2';
+import { t } from '../i18n.js?v=0.28.2';
+import { state } from '../state.js?v=0.28.2';
+import { page, errBox, formError } from '../ui.js?v=0.28.2';
 
 /** Labels of the login buttons, OpenID Connect and login through a reverse proxy. */
 function loginSettingsForm(ls) {

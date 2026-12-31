@@ -1,8 +1,8 @@
 // What the whole interface shares: who is logged in, the site, and the parts app.js provides.
-import { get } from './api.js?v=0.28.1';
-import { loadLang, lang, setZone } from './i18n.js?v=0.28.1';
+import { get } from './api.js?v=0.28.2';
+import { loadLang, lang, setZone } from './i18n.js?v=0.28.2';
 
-export const APP_VERSION = '0.28.1';
+export const APP_VERSION = '0.28.2';
 
 export const state = { me: null, perms: [], scoped: [], admin: false, site: null, title: '', layout: null, register: false, backups: false };
 export const main = () => document.getElementById('main');

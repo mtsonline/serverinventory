@@ -1,8 +1,8 @@
 // Administration: sync of accounts and groups from a directory (LDAP).
-import { h, field, announce } from '../dom.js?v=0.28.1';
-import { get, post, put } from '../api.js?v=0.28.1';
-import { t, fmtDate } from '../i18n.js?v=0.28.1';
-import { page, errBox, formError } from '../ui.js?v=0.28.1';
+import { h, field, announce } from '../dom.js?v=0.28.2';
+import { get, post, put } from '../api.js?v=0.28.2';
+import { t, fmtDate } from '../i18n.js?v=0.28.2';
+import { page, errBox, formError } from '../ui.js?v=0.28.2';
 
 /** Sync of people and groups from a directory (LDAP), with preview, run and the newest runs. */
 function directoryPart(ds, runs) {

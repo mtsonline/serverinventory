@@ -1,10 +1,10 @@
 // One field for everything: servers, addresses, domains, applications, containers, packages, networks, lists, people.
-import { h, field } from '../dom.js?v=0.28.1';
-import { get } from '../api.js?v=0.28.1';
-import { t, num } from '../i18n.js?v=0.28.1';
-import { goto } from '../state.js?v=0.28.1';
-import { page, errBox, formError } from '../ui.js?v=0.28.1';
-import { listHref } from './list.js?v=0.28.1';
+import { h, field } from '../dom.js?v=0.28.2';
+import { get } from '../api.js?v=0.28.2';
+import { t, num } from '../i18n.js?v=0.28.2';
+import { goto } from '../state.js?v=0.28.2';
+import { page, errBox, formError } from '../ui.js?v=0.28.2';
+import { listHref } from './list.js?v=0.28.2';
 
 const SHORTEST = 2; // letters the API wants
 

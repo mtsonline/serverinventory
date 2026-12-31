@@ -1,11 +1,11 @@
 // What ends when: certificates and the support of systems and applications, as a list by month or as a sheet of one month.
-import { h, field, uid } from '../dom.js?v=0.28.1';
-import { get } from '../api.js?v=0.28.1';
-import { t, lang, zone, num } from '../i18n.js?v=0.28.1';
-import { page, errBox, formError } from '../ui.js?v=0.28.1';
-import { listHref } from './list.js?v=0.28.1';
-import { areaFields, dayText, plusDays, today, chooser } from './common.js?v=0.28.1';
-import { plain, viewBar } from '../layout/common.js?v=0.28.1';
+import { h, field, uid } from '../dom.js?v=0.28.2';
+import { get } from '../api.js?v=0.28.2';
+import { t, lang, zone, num } from '../i18n.js?v=0.28.2';
+import { page, errBox, formError } from '../ui.js?v=0.28.2';
+import { listHref } from './list.js?v=0.28.2';
+import { areaFields, dayText, plusDays, today, chooser } from './common.js?v=0.28.2';
+import { plain, viewBar } from '../layout/common.js?v=0.28.2';
 
 const BACK = 10950, AHEAD = 730; // days shown in the list
 const MOST = 2000; // entries the API gives

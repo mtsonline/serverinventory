@@ -1,19 +1,19 @@
 // Administration: one page per area, each loads only what it shows.
-import { h } from '../dom.js?v=0.28.1';
-import { t } from '../i18n.js?v=0.28.1';
-import { state } from '../state.js?v=0.28.1';
-import { page, onLogin } from '../ui.js?v=0.28.1';
-import { usersView } from './users.js?v=0.28.1';
-import { groupsView } from './groups.js?v=0.28.1';
-import { rolesView } from './roles.js?v=0.28.1';
-import { loginSettingsView } from './login.js?v=0.28.1';
-import { directoryView } from './directory.js?v=0.28.1';
-import { scimView } from './scim.js?v=0.28.1';
-import { brandingView } from './branding.js?v=0.28.1';
-import { presetsView } from './presets.js?v=0.28.1';
-import { mailView } from './mail.js?v=0.28.1';
-import { privacySettingsView, backupSettingsView, retentionView, sessionView, pushView } from './settings.js?v=0.28.1';
-import { auditView } from './audit.js?v=0.28.1';
+import { h } from '../dom.js?v=0.28.2';
+import { t } from '../i18n.js?v=0.28.2';
+import { state } from '../state.js?v=0.28.2';
+import { page, onLogin } from '../ui.js?v=0.28.2';
+import { usersView } from './users.js?v=0.28.2';
+import { groupsView } from './groups.js?v=0.28.2';
+import { rolesView } from './roles.js?v=0.28.2';
+import { loginSettingsView } from './login.js?v=0.28.2';
+import { directoryView } from './directory.js?v=0.28.2';
+import { scimView } from './scim.js?v=0.28.2';
+import { brandingView } from './branding.js?v=0.28.2';
+import { presetsView } from './presets.js?v=0.28.2';
+import { mailView } from './mail.js?v=0.28.2';
+import { privacySettingsView, backupSettingsView, retentionView, sessionView, pushView } from './settings.js?v=0.28.2';
+import { auditView } from './audit.js?v=0.28.2';
 
 /** The areas in the order of the menu; perm: who may open it (administrators may open all). */
 const PAGES = [

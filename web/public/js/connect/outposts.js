@@ -1,12 +1,12 @@
 // Outposts: the way into networks the collector does not reach itself. Add, set up, block, delete.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.1';
-import { get, post, put, del } from '../api.js?v=0.28.1';
-import { t, fmtDate } from '../i18n.js?v=0.28.1';
-import { app } from '../state.js?v=0.28.1';
-import { page, showError, confirmDialog, table, rowButton, formDialog } from '../ui.js?v=0.28.1';
-import { can } from '../inventory/common.js?v=0.28.1';
-import { CHANGE, copyBox } from './common.js?v=0.28.1';
-import { programBox } from './helpers.js?v=0.28.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.2';
+import { get, post, put, del } from '../api.js?v=0.28.2';
+import { t, fmtDate } from '../i18n.js?v=0.28.2';
+import { app } from '../state.js?v=0.28.2';
+import { page, showError, confirmDialog, table, rowButton, formDialog } from '../ui.js?v=0.28.2';
+import { can } from '../inventory/common.js?v=0.28.2';
+import { CHANGE, copyBox } from './common.js?v=0.28.2';
+import { programBox } from './helpers.js?v=0.28.2';
 
 const LEVEL = { on: 'good', off: 'hard', blocked: 'none', new: 'none' };
 const SIGN = { good: '✓', none: '○', hard: '▲' };

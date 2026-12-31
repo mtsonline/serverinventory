@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
@@ -312,5 +313,172 @@ func TestDirectoryKeepsAdminLock(t *testing.T) {
 	}
 	if sync(all); !locked(id) {
 		t.Fatal("the sync took back the lock of the identity provider")
+	}
+}
+
+// TestDirectoryReplacedEntry: a person whose entry in the directory was replaced
+// (old one gone, new one with the same address) has one stable state.
+func TestDirectoryReplacedEntry(t *testing.T) {
+	e := newEnv(t)
+	a := e.admin()
+	var s map[string]any
+	a.must("GET", "/directory", nil, &s, 200)
+	for k, v := range map[string]any{"enabled": true, "url": "ldaps://ldap.example.com", "base_dn": "dc=example,dc=com", "group_mode": "none",
+		"max_disable_percent": 50, "disable_missing": true} {
+		s[k] = v
+	}
+	a.must("PUT", "/directory", s, nil, 200)
+	entry := func(sub, name string) directory.Entry {
+		return directory.Entry{Subject: sub, Email: name + "@example.com", Name: name}
+	}
+	stay := []directory.Entry{entry("u-1", "eins"), entry("u-2", "zwei"), entry("u-3", "drei")}
+	sync := func(who []directory.Entry, off ...string) directory.Report {
+		t.Helper()
+		e.dir.set(append(slices.Clone(stay), who...), off...)
+		var r directory.Report
+		a.must("POST", "/directory/run", map[string]any{}, &r, 200)
+		if r.Status != "ok" {
+			t.Fatalf("run: %+v", r)
+		}
+		return r
+	}
+	locked := func(name string) bool {
+		t.Helper()
+		return e.count(`SELECT count(*) FROM users WHERE email=$1 AND disabled_at IS NOT NULL`, name+"@example.com") == 1
+	}
+	// several runs that must not change anything
+	stable := func(name string, want bool, who []directory.Entry, off ...string) {
+		t.Helper()
+		for n := range 3 {
+			if r := sync(who, off...); r.Counts["disabled"]+r.Counts["enabled"] != 0 || locked(name) != want {
+				t.Fatalf("%s, run %d: locked %v, %+v", name, n, !want, r)
+			}
+		}
+	}
+	old, repl := []directory.Entry{entry("old", "bert")}, []directory.Entry{entry("new", "bert")}
+
+	// control: one entry, gone and back
+	sync(old)
+	if r := sync(nil); r.Counts["disabled"] != 1 || !locked("bert") {
+		t.Fatalf("gone: %+v", r)
+	}
+	stable("bert", true, nil)
+	if r := sync(old); r.Counts["enabled"] != 1 || locked("bert") {
+		t.Fatalf("back: %+v", r)
+	}
+	// replaced in one run: never locked
+	if r := sync(repl); r.Counts["linked"] != 1 || r.Counts["disabled"] != 0 || locked("bert") {
+		t.Fatalf("replaced: %+v", r)
+	}
+	stable("bert", false, repl)
+	// both gone: locked once; one of them back: unlocked once
+	if r := sync(nil); r.Counts["disabled"] != 1 || !locked("bert") {
+		t.Fatalf("both gone: %+v", r)
+	}
+	stable("bert", true, nil)
+	if r := sync(old); r.Counts["enabled"] != 1 || locked("bert") {
+		t.Fatalf("the old one back: %+v", r)
+	}
+	stable("bert", false, old)
+
+	// the new entry comes later, to a locked account
+	carla, carla2 := []directory.Entry{entry("c-old", "carla"), old[0]}, []directory.Entry{entry("c-new", "carla"), old[0]}
+	sync(carla)
+	sync(old)
+	if !locked("carla") {
+		t.Fatal("carla is not locked")
+	}
+	// it may be somebody else with the address: the account stays locked and unlinked, by address and by user name
+	byName := carla2[0]
+	byName.Email, byName.Username = "other@example.com", "carla"
+	e.exec(`UPDATE users SET username='carla' WHERE email='carla@example.com'`)
+	for _, x := range []directory.Entry{carla2[0], byName} {
+		who := []directory.Entry{x, old[0]}
+		if r := sync(who); r.Counts["held"] != 1 || r.Counts["linked"]+r.Counts["created"] != 0 || !slices.Contains(r.Notes, "locked:carla@example.com") {
+			t.Fatalf("a new entry at a locked account: %+v", r)
+		}
+		stable("carla", true, who)
+	}
+	if n := e.count(`SELECT count(*) FROM user_identities WHERE subject='c-new'`); n != 0 {
+		t.Fatal("the locked account was linked to the new entry")
+	}
+	// the entry it was locked for still gets it back
+	if r := sync(append(slices.Clone(carla2), carla[0])); r.Counts["enabled"] != 1 || locked("carla") {
+		t.Fatalf("the old entry back: %+v", r)
+	}
+	sync(old)
+	// an admin says that it is the same person: linked by the next run
+	var id int64
+	if err := e.pool.QueryRow(t.Context(), `SELECT id FROM users WHERE email='carla@example.com'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	a.must("PUT", fmt.Sprintf("/users/%d", id), map[string]any{"name": "carla", "disabled": false}, nil, 200)
+	sync(carla2)
+	stable("carla", false, carla2)
+
+	// disabled in the directory while a new entry comes in the same run: not handed over
+	if r := sync([]directory.Entry{old[0], {Subject: "b-3", Email: "bert@example.com", Name: "bert"}, carla2[0]}, "old"); r.Counts["held"] != 1 || !locked("bert") {
+		t.Fatalf("disabled and a new entry: %+v", r)
+	}
+	if r := sync(append([]directory.Entry{{Subject: "b-3", Email: "bert@example.com", Name: "bert"}}, carla2[0])); r.Counts["enabled"] != 0 || !locked("bert") {
+		t.Fatalf("the disabled entry gone: %+v", r)
+	}
+	sync(carla2)
+
+	// an entry disabled in the directory locks, also beside an enabled one
+	both := append(slices.Clone(carla2), carla[0])
+	if r := sync(both, "c-old"); r.Counts["disabled"] != 1 || !locked("carla") {
+		t.Fatalf("disabled in the directory: %+v", r)
+	}
+	stable("carla", true, both, "c-old")
+	if r := sync(both); r.Counts["enabled"] != 1 || locked("carla") {
+		t.Fatalf("enabled in the directory: %+v", r)
+	}
+}
+
+// TestDirectoryLimit: the limit on how many accounts a run may disable counts
+// what is linked in the same run, and a refused run changes nothing.
+func TestDirectoryLimit(t *testing.T) {
+	e := newEnv(t)
+	a := e.admin()
+	var s map[string]any
+	a.must("GET", "/directory", nil, &s, 200)
+	for k, v := range map[string]any{"enabled": true, "url": "ldaps://ldap.example.com", "base_dn": "dc=example,dc=com", "group_mode": "none",
+		"max_disable_percent": 10, "disable_missing": true} {
+		s[k] = v
+	}
+	a.must("PUT", "/directory", s, nil, 200)
+	entry := func(sub, name string) directory.Entry {
+		return directory.Entry{Subject: sub, Email: name + "@example.com", Name: name}
+	}
+	run := func(status string, entries []directory.Entry, off ...string) directory.Report {
+		t.Helper()
+		e.dir.set(entries, off...)
+		var r directory.Report
+		a.must("POST", "/directory/run", map[string]any{}, &r, 200)
+		if r.Status != status {
+			t.Fatalf("want %s: %+v", status, r)
+		}
+		return r
+	}
+	disabled := func() int { return e.count(`SELECT count(*) FROM users WHERE disabled_at IS NOT NULL`) }
+	run("ok", []directory.Entry{entry("u-1", "eins"), entry("u-2", "zwei"), entry("old", "bert")})
+
+	// replaced: nobody would be locked, so the limit does not stop the run
+	now := []directory.Entry{entry("u-1", "eins"), entry("u-2", "zwei"), entry("new", "bert")}
+	if r := run("ok", now); r.Counts["linked"] != 1 || disabled() != 0 {
+		t.Fatalf("replaced: %+v", r)
+	}
+	// a further entry of the same person, disabled there, and an account of the
+	// administration that the run would link and lock: both count
+	a.must("POST", "/users", map[string]any{"email": "carla@example.com", "name": "Carla"}, nil, 200)
+	for _, x := range []directory.Entry{entry("third", "bert"), entry("c", "carla")} {
+		r := run("refused", append(slices.Clone(now), x, entry("fresh", "neu")), x.Subject)
+		if r.Counts["would_disable"] != 1 || r.Counts["linked"]+r.Counts["created"] != 0 || disabled() != 0 {
+			t.Fatalf("%s: %+v", x.Subject, r)
+		}
+		if n := e.count(`SELECT count(*) FROM user_identities WHERE subject IN ('third', 'c', 'fresh')`); n != 0 {
+			t.Fatalf("a refused run left %d links", n)
+		}
 	}
 }

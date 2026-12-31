@@ -1,11 +1,11 @@
 // People and units that are responsible for servers. They need no account.
-import { h, field, announce, uid } from '../dom.js?v=0.28.1';
-import { get, post, put, del } from '../api.js?v=0.28.1';
-import { t, lang, fmtDate } from '../i18n.js?v=0.28.1';
-import { app } from '../state.js?v=0.28.1';
-import { page, confirmDialog, table, rowButton, filterRows, formDialog, missing } from '../ui.js?v=0.28.1';
-import { LEVELS } from '../warn/common.js?v=0.28.1';
-import { CONTACTS_EDIT, CONTACT_MAIL, can, hostsHref } from './common.js?v=0.28.1';
+import { h, field, announce, uid } from '../dom.js?v=0.28.2';
+import { get, post, put, del } from '../api.js?v=0.28.2';
+import { t, lang, fmtDate } from '../i18n.js?v=0.28.2';
+import { app } from '../state.js?v=0.28.2';
+import { page, confirmDialog, table, rowButton, filterRows, formDialog, missing } from '../ui.js?v=0.28.2';
+import { LEVELS } from '../warn/common.js?v=0.28.2';
+import { CONTACTS_EDIT, CONTACT_MAIL, can, hostsHref } from './common.js?v=0.28.2';
 
 /** Dialog to add (c missing) or change a contact. */
 function contactDialog(c) {
