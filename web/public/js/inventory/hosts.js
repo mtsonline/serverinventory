@@ -1,17 +1,16 @@
 // The servers: list with filter, adding, importing, changing several at once.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app, goto } from '../state.js?v=0.26.1';
-import { errBox, formError, confirmDialog } from '../ui.js?v=0.26.1';
-import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.26.1';
-import { kindName, badge, support, day, flaws } from './items.js?v=0.26.1';
-import { createList } from '../lists/list.js?v=0.26.1';
-import { num } from '../lists/shares.js?v=0.26.1';
-import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.26.1';
-import { seesBackups } from '../backups/common.js?v=0.26.1';
-import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.26.1';
-import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.26.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.27.0';
+import { get, post, put } from '../api.js?v=0.27.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
+import { app, goto } from '../state.js?v=0.27.0';
+import { errBox, formError, confirmDialog, formDialog, table } from '../ui.js?v=0.27.0';
+import { CHECK, STATES, stateBadge } from '../connect/common.js?v=0.27.0';
+import { kindName, badge, support, day, flaws } from './items.js?v=0.27.0';
+import { createList } from '../lists/list.js?v=0.27.0';
+import { WARN, WORST, healthOf, levelBadge } from '../warn/common.js?v=0.27.0';
+import { seesBackups } from '../backups/common.js?v=0.27.0';
+import { testBadge, testDialog, testFilter, testGroup } from './tests.js?v=0.27.0';
+import { EDIT, seesContacts, can, canSomewhere, areaName, joined, tagLinks, parseTags, listBoxes } from './common.js?v=0.27.0';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 /** Missing updates; "not known" is never "none". */
@@ -113,22 +112,14 @@ export async function hostsView(query = '') {
 function tagsDialog(n, present, change) {
   const add = h('input', { type: 'text', autocomplete: 'off' });
   const boxes = present.map(x => h('input', { type: 'checkbox', value: x }));
-  const err = errBox();
-  const dlg = dialog(t('host.change_tags_title', { n }), [field(t('host.add_tags'), add, { help: t('host.tags_help') }),
-    present.length ? h('fieldset', { class: 'choices' }, h('legend', {}, t('host.remove_tags')), present.map((x, i) => field(x, boxes[i]))) : null, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await change({ add_tags: parseTags(add.value), remove_tags: boxes.filter(b => b.checked).map(b => b.value) }); dlg.close(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('host.change_tags_title', { n }), [field(t('host.add_tags'), add, { help: t('host.tags_help') }),
+    present.length ? h('fieldset', { class: 'choices' }, h('legend', {}, t('host.remove_tags')), present.map((x, i) => field(x, boxes[i]))) : null], () => change({ add_tags: parseTags(add.value), remove_tags: boxes.filter(b => b.checked).map(b => b.value) }), { said: null, then: null });
 }
 
 function listsDialog(n, lists, change) {
   const mine = lists.filter(l => l.can_edit);
   const add = listBoxes(mine, [], t('host.add_lists')), remove = listBoxes(mine, [], t('host.remove_lists'));
-  const err = errBox();
-  const dlg = dialog(t('host.change_lists_title', { n }), [add.el, remove.el, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await change({ add_lists: add.ids(), remove_lists: remove.ids() }); dlg.close(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('host.change_lists_title', { n }), [add.el, remove.el], () => change({ add_lists: add.ids(), remove_lists: remove.ids() }), { said: null, then: null });
 }
 
 export const trashDialog = (n, action) => confirmDialog(t('host.trash_title', { n }), t('host.trash_text'), t('host.to_trash'), action);
@@ -141,17 +132,12 @@ export function hostDialog(x, lists) {
   const desc = h('textarea', { rows: '3', maxlength: '5000' });
   desc.value = x?.description || '';
   const boxes = listBoxes(x || can(EDIT) ? lists : lists.filter(l => l.can_edit), x?.lists.map(l => l.id) || [], t('host.lists'));
-  const err = errBox();
-  const dlg = dialog(x ? t('host.edit_title', { name: x.name }) : t('host.new'), [
+  formDialog(x ? t('host.edit_title', { name: x.name }) : t('host.new'), [
     field(t('host.address'), address, { required: true, help: t('host.address_help') }), field(t('host.name'), name, { help: t('host.name_help') }),
-    field(t('host.tags'), tags, { help: t('host.tags_help') }), field(t('host.description'), desc), boxes.el, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const body = { address: address.value, name: name.value, description: desc.value, tags: parseTags(tags.value), lists: boxes.ids() };
-      try {
-        const { id } = x ? await put(`/hosts/${x.id}`, body) : await post('/hosts', body);
-        dlg.close(); announce(t('saved')); goto(`#/hosts/${id}`);
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    field(t('host.tags'), tags, { help: t('host.tags_help') }), field(t('host.description'), desc), boxes.el], () => {
+    const body = { address: address.value, name: name.value, description: desc.value, tags: parseTags(tags.value), lists: boxes.ids() };
+    return x ? put(`/hosts/${x.id}`, body) : post('/hosts', body);
+  }, { then: ({ id }) => goto(`#/hosts/${id}`) });
 }
 
 /** Dialog to add many servers from text: first a preview, then the import. */
@@ -177,10 +163,9 @@ function importDialog(lists) {
     status.textContent = t('import.summary', { new: n('new'), exists: n('exists'), error: n('error') });
     run.hidden = n('error') > 0 || !n('new');
     status.id = cap;
-    result.replaceChildren(h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-labelledby': cap }, h('table', { 'aria-labelledby': cap },
-      h('thead', {}, h('tr', {}, ['import.line', 'host.address', 'host.name', 'host.tags', 'import.status'].map(k => h('th', { scope: 'col' }, t(k))))),
-      h('tbody', {}, [...l].sort((a, b) => (b.status === 'error') - (a.status === 'error') || a.line - b.line).slice(0, 200).map(x => h('tr', {}, h('td', {}, String(x.line)), h('th', { scope: 'row' }, x.address || t('empty')), h('td', {}, x.name), h('td', {}, x.tags.join(', ')),
-        h('td', {}, x.status === 'error' ? h('strong', { class: 'error' }, `✕ ${t(x.error)}`) : t(`import.${x.status}`))))))), l.length > 200 ? h('p', { class: 'muted' }, t('import.more', { n: l.length - 200 })) : '');
+    result.replaceChildren(table(cap, ['import.line', 'host.address', 'host.name', 'host.tags', 'import.status'].map(k => t(k)),
+      [...l].sort((a, b) => (b.status === 'error') - (a.status === 'error') || a.line - b.line).slice(0, 200).map(x => h('tr', {}, h('td', {}, String(x.line)), h('th', { scope: 'row' }, x.address || t('empty')), h('td', {}, x.name), h('td', {}, x.tags.join(', ')),
+        h('td', {}, x.status === 'error' ? h('strong', { class: 'error' }, `✕ ${t(x.error)}`) : t(`import.${x.status}`))))), l.length > 200 ? h('p', { class: 'muted' }, t('import.more', { n: l.length - 200 })) : '');
   };
   for (const el of [text, tags]) el.addEventListener('input', () => { run.hidden = true; }); // only what was checked is imported
   const dlg = dialog(t('import.title'), [field(t('import.text'), text, { required: true, help: t('import.help') }), field(t('import.tags'), tags, { help: t('host.tags_help') }), boxes.el, err, status, result], [

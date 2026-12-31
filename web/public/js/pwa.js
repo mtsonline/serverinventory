@@ -1,8 +1,8 @@
 // The app on the device: installing, connection state, updates, tapped notifications.
-import { h, dialog, announce } from './dom.js?v=0.26.1';
-import { t } from './i18n.js?v=0.26.1';
-import { app, goto, main, APP_VERSION } from './state.js?v=0.26.1';
-import { leave, unsaved } from './ui.js?v=0.26.1';
+import { h, dialog, announce } from './dom.js?v=0.27.0';
+import { t } from './i18n.js?v=0.27.0';
+import { app, goto, main, APP_VERSION } from './state.js?v=0.27.0';
+import { leave, unsaved } from './ui.js?v=0.27.0';
 
 // Install as an app: Chrome/Edge/Android offer a prompt, iPhone/iPad need "Add to Home Screen".
 export const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -19,7 +19,7 @@ export async function installApp() {
 }
 
 // Connection state for everyone, also screen reader users (WCAG 4.1.3).
-function setupOnline() {
+export function setupOnline() {
   const bar = document.getElementById('offline');
   const show = () => { bar.hidden = navigator.onLine; bar.textContent = navigator.onLine ? '' : t('offline.text'); };
   window.addEventListener('online', () => { show(); announce(t('offline.back')); });
@@ -63,7 +63,6 @@ function offerUpdate() {
 }
 
 export function registerSW() {
-  setupOnline();
   showUpdated();
   document.addEventListener('input', (ev) => { if (!ev.target.closest?.('#menu')) unsaved.typed = true; });
   if (!('serviceWorker' in navigator)) return;

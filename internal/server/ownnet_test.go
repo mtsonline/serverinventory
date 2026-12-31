@@ -224,6 +224,7 @@ func TestTargets(t *testing.T) {
 		t.Errorf("%+v", two)
 	}
 	// a server nobody knows waits for a decision
+	f.e.wait("the unknown server", func() bool { return len(f.a.found("")) > 0 }) // written down after the answer
 	if l := f.a.found(""); ips(l) != "10.1.0.20" || l[0].Name != "neu.example.com" || l[0].Ports[0] != 3000 {
 		t.Errorf("found: %+v", l)
 	}

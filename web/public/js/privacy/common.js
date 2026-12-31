@@ -1,12 +1,12 @@
 // Data protection: rights, words and the dialog to enter it, shared by the overview and the pages of the inventory.
-import { h, field, announce, dialog } from '../dom.js?v=0.26.1';
-import { get, post } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app, state } from '../state.js?v=0.26.1';
-import { errBox, formError } from '../ui.js?v=0.26.1';
-import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.26.1';
+import { h, field, announce } from '../dom.js?v=0.27.0';
+import { get, post } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { state } from '../state.js?v=0.27.0';
+import { formDialog, firstOf } from '../ui.js?v=0.27.0';
+import { canSomewhere, joined, rowsEditor } from '../inventory/common.js?v=0.27.0';
 
-const VIEW = 'privacy.view', EDIT = 'privacy.edit';
+const VIEW = 'privacy.view';
 export const KINDS = ['sites', 'apps', 'containers', 'hosts'];
 /** What can be missing; some of it only when the overview is used as the records of processing activities. */
 export const gapNames = () => ['responsible', 'personal', ...(state.register ? ['subjects'] : []), 'data', 'purpose', 'legal', 'retention', 'processing', 'contract', ...(state.register ? ['recipients', 'transfer', 'safeguard', 'measures'] : [])];
@@ -19,7 +19,6 @@ export const SPECIAL = ['health', 'origin', 'politics', 'religion', 'union', 'ge
 export const LEGAL = ['a', 'b', 'c', 'd', 'e', 'f'];
 
 export const seesPrivacy = (who) => canSomewhere(VIEW, who);
-export const editsPrivacy = () => canSomewhere(EDIT);
 export const privacyHref = (x) => `#/privacy/${x.kind}/${x.id}`;
 
 /** Values from a list with their words, and what was written in addition. */
@@ -113,31 +112,27 @@ function editor(name, e) {
 
 const EMPTY = { personal: '', subjects: [], subjects_other: '', data: [], data_other: '', purpose: '', legal: [], retention: '', processing: '', processors: [], disclosure: '', recipients: [], transfer: '', transfers: [], measures: [], measures_other: '', note: '' };
 
-/** Sends it and closes the dialog. */
-const saving = (dlg, err, kind, body, done) => async (ev) => {
-  const b = ev.target;
-  b.disabled = true;
-  try { await post(`/privacy/${kind}`, body()); dlg().close(); announce(t('saved')); done(); } catch (e) { formError(err, e); } finally { b.disabled = false; }
-};
-
 /** Dialog: all that is entered at one place. */
 export function privacyDialog(d) {
-  const names = [...FIELDS, 'note'], parts = names.map(n => editor(n, d.own)), err = errBox();
-  const dlg = dialog(t('privacy.edit_title', { name: d.name }), [h('p', { class: 'help' }, t(d.thing ? 'privacy.edit_help' : 'privacy.edit_help_area')), parts.map(p => p.el), err], [
-    h('button', { class: 'btn primary', onclick: saving(() => dlg, err, d.kind, () => { const entry = { ...EMPTY }; for (const p of parts) p.take(entry); return { ids: [d.id], fields: names, entry }; }, () => app.route()) }, t('save')),
-    h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  const names = [...FIELDS, 'note'], parts = names.map(n => editor(n, d.own));
+  formDialog(t('privacy.edit_title', { name: d.name }), [h('p', { class: 'help' }, t(d.thing ? 'privacy.edit_help' : 'privacy.edit_help_area')), parts.map(p => p.el)], () => {
+    const entry = { ...EMPTY };
+    for (const p of parts) p.take(entry);
+    return post(`/privacy/${d.kind}`, { ids: [d.id], fields: names, entry });
+  });
 }
 
 /** Dialog: one statement for several things at once; the others stay. */
 export function manyDialog(kind, things, done) {
-  const what = h('select', {}, FIELDS.map(n => h('option', { value: n }, t(`privacy.field_${n}`)))), box = h('div', {}), err = errBox();
+  const what = h('select', {}, FIELDS.map(n => h('option', { value: n }, t(`privacy.field_${n}`)))), box = h('div', {});
   let part;
   const show = () => { part = editor(what.value, EMPTY); box.replaceChildren(part.el); };
   what.addEventListener('change', show); show();
-  const dlg = dialog(t('privacy.many_title', { n: things.length }), [h('p', { class: 'help' }, t('privacy.many_help')), h('ul', { class: 'plain' }, things.slice(0, 10).map(x => h('li', {}, x.host ? `${x.name} (${x.host.name})` : x.name))),
-    things.length > 10 ? h('p', { class: 'muted' }, t('import.more', { n: things.length - 10 })) : null, field(t('privacy.many_what'), what), box, err], [
-    h('button', { class: 'btn primary', onclick: saving(() => dlg, err, kind, () => { const entry = { ...EMPTY }; part.take(entry); return { ids: things.map(x => x.id), fields: [what.value], entry }; }, done) }, t('save')),
-    h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('privacy.many_title', { n: things.length }), [h('p', { class: 'help' }, t('privacy.many_help')), firstOf(things, 10, x => x.host ? `${x.name} (${x.host.name})` : x.name), field(t('privacy.many_what'), what), box], () => {
+    const entry = { ...EMPTY };
+    part.take(entry);
+    return post(`/privacy/${kind}`, { ids: things.map(x => x.id), fields: [what.value], entry });
+  }, { then: done });
 }
 
 /** Notes that somebody has looked at it and that it is right. */

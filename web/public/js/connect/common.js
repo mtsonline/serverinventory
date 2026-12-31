@@ -1,7 +1,7 @@
 // Shared by the pages about connections: rights, states, values the collector found.
-import { h } from '../dom.js?v=0.26.1';
-import { t, tx, lang, fmtDate } from '../i18n.js?v=0.26.1';
-import { can, canSomewhere } from '../inventory/common.js?v=0.26.1';
+import { h } from '../dom.js?v=0.27.0';
+import { t, tx, lang, fmtDate, num } from '../i18n.js?v=0.27.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.27.0';
 
 export const SEE = 'connect.view', CHANGE = 'connect.edit', TRUST = 'connect.trust', CHECK = 'connect.check', SCAN = 'connect.scan';
 /** The person may see all connections and credentials. */
@@ -35,10 +35,11 @@ export function value(f, v) {
   switch (f?.type) {
     case 'bytes': return bytes(v);
     case 'time': return fmtDate(new Date(v * 1000).toISOString());
-    case 'seconds': return v === 0 ? t('value.exact') : t('value.seconds', { n: new Intl.NumberFormat(lang).format(v) });
+    case 'seconds': return v === 0 ? t('value.exact') : t('value.seconds', { n: num(v) });
     case 'choice': return tx(f.options.find(o => o.id === v)?.label) || v;
-    case 'number': return new Intl.NumberFormat(lang).format(v);
-    case 'table': return v.length ? h('div', { class: 'table-wrap inner', tabindex: '0', role: 'region', 'aria-label': tx(f.label) }, h('table', { 'aria-label': tx(f.label) },
+    case 'number': return num(v);
+    // a group and no landmark: a page can have many of them with the same name
+    case 'table': return v.length ? h('div', { class: 'table-wrap inner', tabindex: '0', role: 'group', 'aria-label': tx(f.label) }, h('table', { 'aria-label': tx(f.label) },
       h('thead', {}, h('tr', {}, f.columns.map(c => h('th', { scope: 'col' }, tx(c.label))))),
       h('tbody', {}, v.map(r => h('tr', {}, f.columns.map((c, i) => h(i ? 'td' : 'th', i ? {} : { scope: 'row' }, value(c, r[c.id]) ?? t('empty')))))))) : t('value.no_rows');
     default: return typeof v === 'object' ? JSON.stringify(v) : String(v);

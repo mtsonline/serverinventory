@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -67,58 +69,30 @@ func pageParam(v string) (int, error) {
 	return n, nil
 }
 
-func (s *Server) auditLog(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := auditFilter(r)
-	if err != nil {
-		return err
-	}
-	page, err := s.Auth.AuditLog(r.Context(), p, f)
-	if err != nil {
-		return err
-	}
-	return writeJSON(w, 200, page)
-}
-
 func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	f, err := auditFilter(r)
-	if err != nil {
-		return err
-	}
-	sep := ','
-	if r.URL.Query().Get("sep") == "semicolon" {
-		sep = ';'
-	}
 	lang := "de"
 	if r.URL.Query().Get("lang") == "en" {
 		lang = "en"
 	}
-	var buf strings.Builder
-	if err := s.Auth.AuditExport(r.Context(), p, f, sep, lang, s.auditLabel(lang), &buf); err != nil {
+	return export("serverinventar-protokoll.csv", auditFilter, func(ctx context.Context, p *auth.Principal, f auth.AuditFilter, sep rune, to io.Writer) error {
+		var buf bytes.Buffer // an error on the way still gets its own status
+		if err := s.Auth.AuditExport(ctx, p, f, sep, lang, s.auditLabel(lang), &buf); err != nil {
+			return err
+		}
+		_, err := buf.WriteTo(to)
 		return err
-	}
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="serverinventar-protokoll.csv"`)
-	w.Header().Set("Cache-Control", "no-store")
-	_, err = io.WriteString(w, buf.String())
-	return err
+	})(w, r, p)
 }
 
-func (s *Server) mailLog(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+func mailLogFilter(r *http.Request) (auth.MailLogFilter, error) {
 	q := r.URL.Query()
-	var f auth.MailLogFilter
+	f := auth.MailLogFilter{Search: q.Get("q")}
 	var err error
 	if f.From, f.To, err = timeRange(q.Get("from"), q.Get("to")); err != nil {
-		return err
+		return f, err
 	}
-	if f.Page, err = pageParam(q.Get("page")); err != nil {
-		return err
-	}
-	f.Search = q.Get("q")
-	page, err := s.Auth.MailLog(r.Context(), p, f)
-	if err != nil {
-		return err
-	}
-	return writeJSON(w, 200, page)
+	f.Page, err = pageParam(q.Get("page"))
+	return f, err
 }
 
 var (

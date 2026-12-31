@@ -15,7 +15,6 @@ import (
 // folders in the place of those under /etc and /var/log.
 type realFiles struct {
 	t     *testing.T
-	root  string
 	moved map[string]string
 	ran   []string
 }

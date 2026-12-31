@@ -1,14 +1,13 @@
 // The warnings: list with filter, acknowledging, muting, and the part on the page of a server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post } from '../api.js?v=0.26.1';
-import { t, fmtDate, fromZoneInput, toZoneInput } from '../i18n.js?v=0.26.1';
-import { app, state } from '../state.js?v=0.26.1';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.26.1';
-import { canSomewhere } from '../inventory/common.js?v=0.26.1';
-import { createList } from '../lists/list.js?v=0.26.1';
-import { areaFields } from '../lists/common.js?v=0.26.1';
-import { num } from '../lists/shares.js?v=0.26.1';
-import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.26.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.27.0';
+import { get, post } from '../api.js?v=0.27.0';
+import { t, fmtDate, fromZoneInput, toZoneInput, num } from '../i18n.js?v=0.27.0';
+import { app, state } from '../state.js?v=0.27.0';
+import { errBox, formError, table, rowButton, formDialog, missing, firstOf } from '../ui.js?v=0.27.0';
+import { canSomewhere } from '../inventory/common.js?v=0.27.0';
+import { createList } from '../lists/list.js?v=0.27.0';
+import { areaFields } from '../lists/common.js?v=0.27.0';
+import { WARN, LEVELS, WORST, levelBadge, healthOf, describe } from './common.js?v=0.27.0';
 
 const STATES = ['open', 'new', 'acked', 'muted', 'resolved'];
 const RULE_IDS = ['security', 'updates', 'flaws', 'reboot', 'support', 'certificate', 'disk', 'wordpress', 'wordpress_files', 'wordpress_flaws', 'admins', 'keys', 'jobs', 'folders', 'backup', 'backup_failed', 'backup_unread', 'backup_none', 'container_flaws', 'container_health', 'container_image', 'container_restarts', 'container_stopped', 'host_key', 'unreachable', 'login', 'list_age', 'clock'];
@@ -19,19 +18,14 @@ function handleDialog(list, mute) {
   const note = h('input', { type: 'text', maxlength: '500', autocomplete: 'off' });
   const until = h('input', { type: 'datetime-local', value: toZoneInput(new Date(Date.now() + 7 * 864e5).toISOString()) });
   const forever = h('input', { type: 'checkbox', onchange: () => { until.disabled = forever.checked; } });
-  const err = errBox();
-  const dlg = dialog(t(mute ? 'warn.mute_title' : 'warn.ack_title', { n: list.length }), [h('p', {}, t(mute ? 'warn.mute_text' : 'warn.ack_text')),
-    h('ul', { class: 'plain' }, list.slice(0, 20).map(w => h('li', {}, what(w)))), list.length > 20 ? h('p', { class: 'muted' }, t('import.more', { n: list.length - 20 })) : null,
+  formDialog(t(mute ? 'warn.mute_title' : 'warn.ack_title', { n: list.length }), [h('p', {}, t(mute ? 'warn.mute_text' : 'warn.ack_text')),
+    firstOf(list, 20, w => what(w)),
     mute ? [field(t('warn.until'), until), field(t('warn.forever'), forever)] : null,
-    field(t('warn.note'), note, mute ? { required: true, help: t('warn.note_help') } : { help: t('warn.note_help') }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const end = mute && !forever.checked ? fromZoneInput(until.value) : null;
-      if (mute && !forever.checked && !end) { err.textContent = t('err.warning_until'); err.hidden = false; return; }
-      try {
-        await post('/warnings/handle', { ids: list.map(w => w.id), action: mute ? 'mute' : 'ack', note: note.value, until: end });
-        dlg.close(); announce(t(mute ? 'warn.muted' : 'warn.acked', { n: list.length })); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t(mute ? 'warn.mute' : 'warn.ack')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    field(t('warn.note'), note, mute ? { required: true, help: t('warn.note_help') } : { help: t('warn.note_help') })], async () => {
+    const end = mute && !forever.checked ? fromZoneInput(until.value) : null;
+    if (mute && !forever.checked && !end) throw missing('err.warning_until');
+    await post('/warnings/handle', { ids: list.map(w => w.id), action: mute ? 'mute' : 'ack', note: note.value, until: end });
+  }, { label: t(mute ? 'warn.mute' : 'warn.ack'), said: t(mute ? 'warn.muted' : 'warn.acked', { n: list.length }) });
 }
 
 const KINDS = { raised: 'warn.event_raised', higher: 'warn.event_higher', more: 'warn.event_more', lower: 'warn.event_lower', resolved: 'warn.event_resolved', unmuted: 'warn.event_unmuted' };

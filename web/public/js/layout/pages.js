@@ -1,13 +1,13 @@
 // The pages about saved views, the own arrangement and reports by mail.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t, fmtDate, lang } from '../i18n.js?v=0.26.1';
-import { state, app, refreshMe } from '../state.js?v=0.26.1';
-import { page, errBox, formError, confirmDialog, table, rowButton, onLogin, guardForm, saved } from '../ui.js?v=0.26.1';
-import { inventoryPages } from '../inventory/index.js?v=0.26.1';
-import { KINDS, seesKind, findView, known, refOf, viewName, viewHref, viewDialog } from './common.js?v=0.26.1';
-import { SUPPLIED } from './tiles.js?v=0.26.1';
-import { layoutForm, viewOptions } from './editor.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, fmtDate, lang } from '../i18n.js?v=0.27.0';
+import { state, app, refreshMe } from '../state.js?v=0.27.0';
+import { page, errBox, formError, confirmDialog, table, rowButton, onLogin, guardForm, saved, formDialog } from '../ui.js?v=0.27.0';
+import { inventoryPages } from '../inventory/index.js?v=0.27.0';
+import { KINDS, seesKind, findView, known, refOf, viewName, viewHref, viewDialog } from './common.js?v=0.27.0';
+import { SUPPLIED } from './tiles.js?v=0.27.0';
+import { layoutForm, viewOptions } from './editor.js?v=0.27.0';
 
 /** #/view/12: goes on to the list with the filter of the view. */
 async function openView(ref) {
@@ -78,13 +78,11 @@ function reportDialog(r) {
   };
   days();
   const skip = h('input', { type: 'checkbox', checked: !!r?.skip_empty }), paused = h('input', { type: 'checkbox', checked: !!r?.paused });
-  const err = errBox(), id = uid('form');
-  const dlg = dialog(t(r ? 'report.edit_title' : 'report.new'), h('form', { id, onsubmit: async (ev) => {
-    ev.preventDefault();
+  formDialog(t(r ? 'report.edit_title' : 'report.new'), [field(t('tile.view'), view), field(t('report.rhythm'), often), dayField,
+    field(t('report.hour'), at, { help: state.me.time_zone ? t('report.hour_help', { zone: state.me.time_zone }) : t('report.hour_auto') }), field(t('report.skip_empty'), skip), field(t('report.paused'), paused)], () => {
     const body = { view: view.value, rhythm: often.value, day: often.value === 'daily' ? 0 : Number(day.value), hour: Number(at.value), skip_empty: skip.checked, paused: paused.checked };
-    try { if (r) await put(`/me/reports/${r.id}`, body); else await post('/me/reports', body); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-  } }, field(t('tile.view'), view), field(t('report.rhythm'), often), dayField, field(t('report.hour'), at, { help: state.me.time_zone ? t('report.hour_help', { zone: state.me.time_zone }) : t('report.hour_auto') }), field(t('report.skip_empty'), skip), field(t('report.paused'), paused), err), [
-    h('button', { class: 'btn primary', type: 'submit', form: id }, t('save')), h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    return r ? put(`/me/reports/${r.id}`, body) : post('/me/reports', body);
+  });
 }
 
 async function reportsView() {

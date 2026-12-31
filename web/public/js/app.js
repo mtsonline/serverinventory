@@ -1,36 +1,40 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.26.1';
-import { get, post } from './api.js?v=0.26.1';
-import { t, loadLang } from './i18n.js?v=0.26.1';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.26.1';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.26.1';
-import { applyView } from './appview.js?v=0.26.1';
-import { install, installApp, update, applyUpdate, registerSW } from './pwa.js?v=0.26.1';
-import * as notify from './notify.js?v=0.26.1';
-import './fresh.js?v=0.26.1';
-import { contactMailView } from './views/contactmail.js?v=0.26.1';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.26.1';
-import { homeView, overviewView } from './views/home.js?v=0.26.1';
-import { profile } from './views/profile.js?v=0.26.1';
-import { helpView, aboutView } from './views/help.js?v=0.26.1';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.26.1';
-import { refreshBell } from './warn/notices.js?v=0.26.1';
-import { menuViews, refOf, viewName } from './layout/common.js?v=0.26.1';
-import { layoutRoutes } from './layout/pages.js?v=0.26.1';
-import { adminPages, adminView } from './admin/index.js?v=0.26.1';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.27.0';
+import { get, post } from './api.js?v=0.27.0';
+import { t, loadLang } from './i18n.js?v=0.27.0';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.27.0';
+import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.27.0';
+import { applyView } from './appview.js?v=0.27.0';
+import { install, installApp, update, applyUpdate, registerSW, setupOnline } from './pwa.js?v=0.27.0';
+import * as notify from './notify.js?v=0.27.0';
+import './fresh.js?v=0.27.0';
+import { contactMailView } from './views/contactmail.js?v=0.27.0';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.27.0';
+import { homeView, overviewView } from './views/home.js?v=0.27.0';
+import { profile } from './views/profile.js?v=0.27.0';
+import { helpView, aboutView } from './views/help.js?v=0.27.0';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.27.0';
+import { refreshBell } from './warn/notices.js?v=0.27.0';
+import { menuViews, refOf, viewName } from './layout/common.js?v=0.27.0';
+import { layoutRoutes } from './layout/pages.js?v=0.27.0';
+import { adminPages, adminView } from './admin/index.js?v=0.27.0';
 
 // ------------------------------------------------------------ start
 
 async function start() {
   const pref = (navigator.language || 'de').startsWith('de') ? 'de' : 'en';
   await loadLang(localStorage.getItem('si-lang') || pref);
+  setupOnline();
   state.site = await get('/site');
   applyBrand();
   await refreshMe();
   setupMenu();
-  // window width without the scroll bar, for tables wider than the content (app.css --vw)
+  // for app.css: window width without the scroll bar (tables wider than the content), height of the bars
   const root = document.documentElement;
-  new ResizeObserver(() => root.style.setProperty('--vw', `${root.clientWidth}px`)).observe(root);
+  const measure = (el, name, size) => new ResizeObserver(() => root.style.setProperty(name, `${size(el)}px`)).observe(el);
+  measure(root, '--vw', el => el.clientWidth);
+  measure(document.querySelector('.topbar'), '--bar', el => el.offsetHeight);
+  measure(document.getElementById('tabbar'), '--tabs', el => el.offsetHeight);
   // the skip link jumps to the content without changing the address (the address is the page)
   document.querySelector('.skip-link')?.addEventListener('click', (ev) => { ev.preventDefault(); main().focus(); main().scrollIntoView(); });
   window.addEventListener('hashchange', onHashChange);
@@ -198,4 +202,4 @@ async function route() {
 
 app.route = route;
 app.chrome = renderChrome;
-start().catch(showError);
+start().catch(e => showError(e, () => location.reload())); // e.g. opened without a connection

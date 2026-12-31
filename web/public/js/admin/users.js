@@ -1,10 +1,10 @@
 // Administration: accounts.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put } from '../api.js?v=0.26.1';
-import { t, errText } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, table, rowButton, filterRows } from '../ui.js?v=0.26.1';
-import { roleBoxes, roleFieldset } from './rolepick.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put } from '../api.js?v=0.27.0';
+import { t, errText } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, table, rowButton, filterRows, formDialog } from '../ui.js?v=0.27.0';
+import { roleBoxes, roleFieldset } from './rolepick.js?v=0.27.0';
 
 const welcomeOpen = (u) => u.kind !== 'deleted' && !u.confirmed && !u.disabled;
 /** Dialog to add (u missing) or change an account. */
@@ -16,19 +16,17 @@ function userDialog(u, groups, roles) {
   const dis = h('input', { type: 'checkbox', checked: !!u?.disabled });
   const gb = groups.map(g => h('input', { type: 'checkbox', value: String(g.id), checked: u?.groups.includes(g.id), disabled: g.synced }));
   const pb = roleBoxes(roles, u?.roles);
-  const err = errBox();
-  const dlg = dialog(u ? t('admin.user_edit', { email: u.email }) : t('admin.user_new'), [
+  formDialog(u ? t('admin.user_edit', { email: u.email }) : t('admin.user_new'), [
     field(t('login.email'), email, { required: true, help: u ? undefined : t('admin.welcome_help') }), field(t('profile.name'), name),
     field(t('admin.username'), uname, { help: t('admin.username_help') }), field(t('profile.lang'), lng),
     u ? field(t('admin.disabled'), dis, { help: t('admin.disabled_help') }) : null,
     groups.length ? h('fieldset', {}, h('legend', {}, t('admin.groups')), groups.some(g => g.synced) ? h('p', { class: 'help' }, t('synced.groups_help')) : null,
       groups.map((g, i) => field(g.synced ? `${g.name} (${t('synced.' + g.source)})` : g.name, gb[i]))) : null,
-    roleFieldset(roles, pb), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const body = { email: email.value.trim(), name: name.value, username: uname.value.trim(), lang: lng.value, disabled: dis.checked,
-        groups: gb.filter(b => b.checked && !b.disabled).map(b => Number(b.value)), roles: pb.filter(b => b.checked).map(b => Number(b.value)) };
-      try { if (u) await put(`/users/${u.id}`, body); else await post('/users', body); dlg.close(); announce(u ? t('saved') : t('admin.welcome_sent', { email: body.email })); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    roleFieldset(roles, pb)], () => {
+    const body = { email: email.value.trim(), name: name.value, username: uname.value.trim(), lang: lng.value, disabled: dis.checked,
+      groups: gb.filter(b => b.checked && !b.disabled).map(b => Number(b.value)), roles: pb.filter(b => b.checked).map(b => Number(b.value)) };
+    return u ? put(`/users/${u.id}`, body) : post('/users', body);
+  }, { said: null, then: () => { announce(u ? t('saved') : t('admin.welcome_sent', { email: email.value.trim() })); app.route(); } });
 }
 
 export async function usersView() {

@@ -496,8 +496,6 @@ func TestOpenAPIWarningRules(t *testing.T) {
 	}
 }
 
-var reviewRe = regexp.MustCompile(`#/review/([\w-]+)`)
-
 func TestBootstrapFirst(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

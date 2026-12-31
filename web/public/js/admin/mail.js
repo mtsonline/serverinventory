@@ -1,9 +1,9 @@
 // Administration: texts of the mails.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, put, del } from '../api.js?v=0.26.1';
-import { t } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, confirmDialog, table, rowButton } from '../ui.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, put, del } from '../api.js?v=0.27.0';
+import { t } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, confirmDialog, table, rowButton, formDialog } from '../ui.js?v=0.27.0';
 
 const langName = (l) => (l === 'en' ? 'English' : 'Deutsch');
 const mailName = (m) => `${t('mailtpl.' + m.key)} (${langName(m.lang)})`;
@@ -11,7 +11,6 @@ const mailDialog = (m) => {
   const subject = h('input', { type: 'text', maxlength: '200', value: m.text.subject, lang: m.lang, spellcheck: true });
   const body = h('textarea', { rows: '12', maxlength: '5000', lang: m.lang, spellcheck: true }, m.text.body);
   const vars = m.vars.map(v => `{{${v}}} ${t('mailtpl.var.' + v)}`).join(', ');
-  const err = errBox();
   // insert a placeholder where the cursor was last (subject or text)
   let target = body;
   subject.addEventListener('focus', () => { target = subject; });
@@ -23,16 +22,12 @@ const mailDialog = (m) => {
     target.focus();
     announce(t('mailtpl.inserted', { v: text, field: t(target === subject ? 'mailtpl.subject' : 'mailtpl.body') }));
   } }, t('mailtpl.insert'));
-  const dlg = dialog(t('mailtpl.edit_title', { name: mailName(m) }), [
+  formDialog(t('mailtpl.edit_title', { name: mailName(m) }), [
     h('p', { class: 'help' }, t('mailtpl.help')),
     field(t('mailtpl.subject'), subject, { required: true }),
     field(t('mailtpl.body'), body, { required: true, help: t('mailtpl.vars', { vars }) }),
-    h('div', { class: 'inline-fields' }, field(t('mailtpl.var_choose'), varSel, { help: t('mailtpl.insert_help') }), h('p', {}, insert)), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await put(`/mail-templates/${m.key}/${m.lang}`, { subject: subject.value, body: body.value }); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')),
-    h('button', { class: 'btn', onclick: () => { subject.value = m.default.subject; body.value = m.default.body; announce(t('mailtpl.default_filled')); } }, t('mailtpl.fill_default')),
-    h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    h('div', { class: 'inline-fields' }, field(t('mailtpl.var_choose'), varSel, { help: t('mailtpl.insert_help') }), h('p', {}, insert))], () => put(`/mail-templates/${m.key}/${m.lang}`, { subject: subject.value, body: body.value }), {
+    more: h('button', { type: 'button', class: 'btn', onclick: () => { subject.value = m.default.subject; body.value = m.default.body; announce(t('mailtpl.default_filled')); } }, t('mailtpl.fill_default')) });
 };
 
 export async function mailView() {

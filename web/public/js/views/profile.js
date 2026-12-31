@@ -1,13 +1,13 @@
 // The own account: data, view, notifications, passkeys, API keys, download and deletion.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { api, get, post, put, del, ApiError } from '../api.js?v=0.26.1';
-import { t, fmtDate, deviceZone } from '../i18n.js?v=0.26.1';
-import { state, app, refreshMe, goto } from '../state.js?v=0.26.1';
-import { page, errBox, formError, confirmDialog, fold, download, onLogin } from '../ui.js?v=0.26.1';
-import { VIEW_KEY, viewSetting, applyView, appView } from '../appview.js?v=0.26.1';
-import * as passkey from '../passkey.js?v=0.26.1';
-import { noticeSettings } from '../warn/notices.js?v=0.26.1';
-import * as notify from '../notify.js?v=0.26.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.27.0';
+import { api, get, post, put, del, ApiError } from '../api.js?v=0.27.0';
+import { t, fmtDate, deviceZone } from '../i18n.js?v=0.27.0';
+import { state, app, refreshMe, goto } from '../state.js?v=0.27.0';
+import { page, errBox, formError, confirmDialog, fold, download, onLogin, formDialog } from '../ui.js?v=0.27.0';
+import { VIEW_KEY, viewSetting, applyView, appView } from '../appview.js?v=0.27.0';
+import * as passkey from '../passkey.js?v=0.27.0';
+import { noticeSettings } from '../warn/notices.js?v=0.27.0';
+import * as notify from '../notify.js?v=0.27.0';
 
 export async function profile() {
   if (!state.me) return onLogin.view();
@@ -98,23 +98,15 @@ export async function profile() {
       } catch (e) { formError(dataErr, e); }
     } }, t('mydata.download')));
   const delEmail = h('input', { type: 'email', autocomplete: 'off', spellcheck: false });
-  const delErr = errBox();
   const delAcc = fold('delete', t('account.delete_title'), h('p', {}, t('account.delete_text')),
     h('button', { class: 'btn danger', onclick: () => {
       delEmail.value = '';
-      formError(delErr, null);
-      const dlg = dialog(t('account.delete_title'), [h('p', {}, t('account.delete_confirm_text')),
-        field(t('account.delete_confirm', { email: state.me.email }), delEmail, { required: true }), delErr], [
-        h('button', { class: 'btn danger', onclick: async () => {
-          try {
-            await api('DELETE', '/me', { confirm: delEmail.value });
-            dlg.close();
-            await refreshMe();
-            announce(t('account.deleted'));
-            goto('#/');
-          } catch (e) { formError(delErr, e); }
-        } }, t('account.delete_button')),
-        h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+      formDialog(t('account.delete_title'), [h('p', {}, t('account.delete_confirm_text')), field(t('account.delete_confirm', { email: state.me.email }), delEmail, { required: true })],
+        () => api('DELETE', '/me', { confirm: delEmail.value }), { label: t('account.delete_button'), danger: true, said: null, then: async () => {
+          await refreshMe();
+          announce(t('account.deleted'));
+          goto('#/');
+        } });
     } }, t('account.delete_button')));
   const everywhere = fold('everywhere', t('session.all_title'), h('p', {}, t('session.all_text')),
     h('button', { class: 'btn', onclick: () => confirmDialog(t('session.all_title'), t('session.all_confirm'), t('session.all_button'), async () => {

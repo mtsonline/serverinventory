@@ -1,10 +1,10 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"time"
 
-	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/auth"
 	"github.com/mtsonline/serverinventory/internal/probe"
 	"github.com/mtsonline/serverinventory/internal/remote"
@@ -22,13 +22,13 @@ const (
 )
 
 // helperRoutes adds what people do with helpers, and what helpers call.
-func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error)) {
-	h("GET /api/v1/helpers", s.seen(s.helpers))
-	h("POST /api/v1/helper-codes", s.fresh(s.makeHelperCode))
-	h("DELETE /api/v1/helper-codes/{id}", s.user(s.deleteHelperCode))
-	h("POST /api/v1/helpers/{id}/confirm", s.fresh(s.confirmHelper))
-	h("DELETE /api/v1/helpers/{id}", s.user(s.removeHelper)) // at once, also with an older login: it only takes rights away
-	h("GET /api/v1/hosts/{id}/helper", s.user(s.hostHelper))
+func (s *Server) helperRoutes(h register) {
+	h("GET /api/v1/helpers", s.seen(show(s.Remote.Overview)))
+	h("POST /api/v1/helper-codes", s.fresh(ask(s.Remote.MakeCode)))
+	h("DELETE /api/v1/helper-codes/{id}", s.user(act(s.Remote.DeleteCode)))
+	h("POST /api/v1/helpers/{id}/confirm", s.fresh(storeOne(s.confirmHelper)))
+	h("DELETE /api/v1/helpers/{id}", s.user(act(s.Remote.Remove))) // at once, also with an older login: it only takes rights away
+	h("GET /api/v1/hosts/{id}/helper", s.user(showOne(s.hostHelper)))
 
 	h("GET /api/v1/helper-programs", s.user(s.helperPrograms))
 	h("GET /api/v1/helper/program/{name}", s.helperProgram)
@@ -45,57 +45,15 @@ func (s *Server) helperRoutes(h func(pattern string, fn func(w http.ResponseWrit
 	h("POST /api/v1/helper/leave", s.token(helperScheme, s.helperLeave))
 }
 
-func (s *Server) helpers(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	v, err := s.Remote.Overview(r.Context(), p)
-	return answer(w, v, err)
+func (s *Server) confirmHelper(ctx context.Context, p *auth.Principal, id int64, in struct {
+	HostID int64 `json:"host_id"`
+}) error {
+	return s.Remote.Confirm(ctx, p, id, in.HostID)
 }
 
-func (s *Server) makeHelperCode(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	var in remote.NewCode
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
-	v, err := s.Remote.MakeCode(r.Context(), p, in)
-	return answer(w, v, err)
-}
-
-func (s *Server) deleteHelperCode(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return ok(w, s.Remote.DeleteCode(r.Context(), p, id))
-}
-
-func (s *Server) confirmHelper(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	var in struct {
-		HostID int64 `json:"host_id"`
-	}
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
-	return ok(w, s.Remote.Confirm(r.Context(), p, id, in.HostID))
-}
-
-func (s *Server) removeHelper(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	return ok(w, s.Remote.Remove(r.Context(), p, id))
-}
-
-func (s *Server) hostHelper(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return err
-	}
-	v, err := s.Remote.OfHost(r.Context(), p, id)
-	return answer(w, map[string]any{"helper": v}, err)
+func (s *Server) hostHelper(ctx context.Context, p *auth.Principal, id int64) (map[string]*remote.Helper, error) {
+	v, err := s.Remote.OfHost(ctx, p, id)
+	return map[string]*remote.Helper{"helper": v}, err
 }
 
 func (s *Server) helperJoin(w http.ResponseWriter, r *http.Request) error {
@@ -146,8 +104,7 @@ func (s *Server) large(w http.ResponseWriter, r *http.Request, token string, in 
 	case <-r.Context().Done():
 		return r.Context().Err()
 	case <-time.After(20 * time.Second):
-		w.Header().Set("Retry-After", "30")
-		return apperr.RateLimited("err.rate_limited")
+		return slowDown(w, 30)
 	}
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(2 * time.Minute))
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(3 * time.Minute))

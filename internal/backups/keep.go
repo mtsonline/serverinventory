@@ -16,17 +16,9 @@ const maxDue = 100 // places for one check
 // those that waited longest first: all when somebody asked for the check,
 // none while backups are switched off.
 func Due(ctx context.Context, q db.Querier, host int64) ([]probe.Backup, error) {
-	rows, err := q.Query(ctx, `SELECT b.kind, b.path, b.pattern, b.hours, b.bytes FROM host_backups b JOIN host_checks k ON k.host_id=b.host_id
+	return db.List(ctx, q, pgx.RowToStructByPos[probe.Backup], `SELECT b.kind, b.path, b.pattern, b.hours, b.bytes FROM host_backups b JOIN host_checks k ON k.host_id=b.host_id
 		WHERE b.host_id=$1 AND b.kind IN ('files', 'folders') AND (SELECT backups FROM settings) AND (b.due_at <= now() OR k.asked_at IS NOT NULL)
 		GROUP BY 1, 2, 3, 4, 5 ORDER BY min(b.tried_at) NULLS FIRST, b.path, b.pattern LIMIT $2`, host, maxDue)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[probe.Backup])
-	if out == nil {
-		out = []probe.Backup{}
-	}
-	return out, err
 }
 
 // Keep writes down what was found in a place, if it is still wanted in

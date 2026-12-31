@@ -185,11 +185,7 @@ func Store(ctx context.Context, pool *pgxpool.Pool, id int64, visit bool, items 
 		if kept == nil {
 			kept = []string{}
 		}
-		rows, err := tx.Query(ctx, `DELETE FROM suggestion_places WHERE `+from+`=$1 AND NOT file = ANY($2) RETURNING suggestion_id`, id, kept)
-		if err != nil {
-			return err
-		}
-		before, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		before, err := db.List(ctx, tx, pgx.RowTo[int64], `DELETE FROM suggestion_places WHERE `+from+`=$1 AND NOT file = ANY($2) RETURNING suggestion_id`, id, kept)
 		if err != nil {
 			return err
 		}
@@ -288,16 +284,8 @@ func sweep(ctx context.Context, tx pgx.Tx) error {
 
 // DueFolders are the folders on a server to read with the check that starts now.
 func DueFolders(ctx context.Context, q db.Querier, host int64) ([]string, error) {
-	rows, err := q.Query(ctx, `SELECT x.path FROM sources x JOIN host_checks k ON k.host_id=x.on_host_id WHERE x.on_host_id=$1 AND x.enabled AND (x.next_at <= now() OR k.asked_at IS NOT NULL)
+	return db.List(ctx, q, pgx.RowTo[string], `SELECT x.path FROM sources x JOIN host_checks k ON k.host_id=x.on_host_id WHERE x.on_host_id=$1 AND x.enabled AND (x.next_at <= now() OR k.asked_at IS NOT NULL)
 		GROUP BY x.path ORDER BY min(x.next_at) LIMIT $2`, host, probe.MaxTextFolders)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if out == nil {
-		out = []string{}
-	}
-	return out, err
 }
 
 // KeepFolder takes what a check read in a folder of a server, for every source with this folder.
@@ -353,9 +341,5 @@ func KeepFolder(ctx context.Context, pool *pgxpool.Pool, host int64, t probe.Tex
 }
 
 func filesOf(ctx context.Context, q db.Querier, source int64) ([]string, error) {
-	rows, err := q.Query(ctx, `SELECT DISTINCT file FROM suggestion_places WHERE source_id=$1`, source)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return db.List(ctx, q, pgx.RowTo[string], `SELECT DISTINCT file FROM suggestion_places WHERE source_id=$1`, source)
 }

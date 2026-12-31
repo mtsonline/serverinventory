@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"regexp"
 	"sort"
 	"strconv"
@@ -28,6 +29,16 @@ type Querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// List reads all rows of a query. Without rows it is an empty list, not nil
+// (in JSON [], not null).
+func List[T any](ctx context.Context, q Querier, scan pgx.RowToFunc[T], sql string, args ...any) ([]T, error) {
+	rows, err := q.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scan)
 }
 
 // Open connects to PostgreSQL and checks the connection.
@@ -79,6 +90,30 @@ func Tx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// Drain works through an outbox until ctx ends: every 10 seconds and when wake
+// says so, as long as send, which returns how many entries it handled, has something to do.
+func Drain(ctx context.Context, name string, wake <-chan struct{}, send func(context.Context) (int, error)) {
+	t := time.NewTicker(10 * time.Second)
+	defer t.Stop()
+	for {
+		for {
+			n, err := send(ctx)
+			if err != nil {
+				slog.Error(name, "err", err)
+			}
+			if n == 0 || err != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-wake:
+		}
+	}
 }
 
 // IsUniqueViolation reports a unique constraint error (23505).

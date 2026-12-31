@@ -68,14 +68,10 @@ func (s *Service) Contacts(ctx context.Context, p *auth.Principal) ([]Contact, e
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Contact, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Contact, error) {
 		var c Contact
 		return c, r.Scan(c.fields()...)
 	})
-	if out == nil {
-		out = []Contact{}
-	}
-	return out, err
 }
 
 // SaveContact creates (id 0) or changes a contact.
@@ -189,11 +185,7 @@ func (s *Service) PurgeContacts(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, `SELECT contact_days FROM settings`).Scan(&days); err != nil || days == 0 {
 			return err
 		}
-		rows, err := tx.Query(ctx, `DELETE FROM contacts c WHERE unused_since < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM duties d WHERE d.contact_id=c.id) RETURNING id`, days)
-		if err != nil {
-			return err
-		}
-		gone, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		gone, err := db.List(ctx, tx, pgx.RowTo[int64], `DELETE FROM contacts c WHERE unused_since < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM duties d WHERE d.contact_id=c.id) RETURNING id`, days)
 		if err != nil {
 			return err
 		}
@@ -311,28 +303,16 @@ func (s *Service) ObjectDuties(ctx context.Context, p *auth.Principal, kind stri
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Entry, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Entry, error) {
 		var e Entry
 		c := &e.Contact
 		err := r.Scan(append([]any{&e.Duty, &e.ContactID}, c.fields()...)...)
 		return e, err
 	})
-	if out == nil {
-		out = []Entry{}
-	}
-	return out, err
 }
 
 func objectDuties(ctx context.Context, q db.Querier, k Kind, id int64) ([]Assigned, error) {
-	rows, err := q.Query(ctx, `SELECT duty, contact_id FROM duties WHERE `+k.column+`=$1 ORDER BY duty, contact_id`, id)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Assigned])
-	if out == nil {
-		out = []Assigned{}
-	}
-	return out, err
+	return db.List(ctx, q, pgx.RowToStructByPos[Assigned], `SELECT duty, contact_id FROM duties WHERE `+k.column+`=$1 ORDER BY duty, contact_id`, id)
 }
 
 // SaveDuties replaces what is entered at the object itself.

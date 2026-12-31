@@ -1,16 +1,17 @@
 // The tiles of the start page. Each loads by itself: a slow or broken one keeps none of the others waiting.
-import { h, uid } from '../dom.js?v=0.26.1';
-import { ApiError, get } from '../api.js?v=0.26.1';
-import { t, errText } from '../i18n.js?v=0.26.1';
-import { state } from '../state.js?v=0.26.1';
-import { VIEW, canSomewhere, hostsHref } from '../inventory/common.js?v=0.26.1';
-import { mayTrust, mayScan, seesConnections } from '../connect/common.js?v=0.26.1';
-import { WORST, seesWarnings, levelBadge } from '../warn/common.js?v=0.26.1';
-import { shareTable, num } from '../lists/shares.js?v=0.26.1';
-import { historyChart } from '../lists/history.js?v=0.26.1';
-import { listHref } from '../lists/list.js?v=0.26.1';
-import { partsOf } from '../lists/kinds.js?v=0.26.1';
-import { KINDS, seesKind, findView, known, viewName, viewHref, params, plain } from './common.js?v=0.26.1';
+import { h, uid } from '../dom.js?v=0.27.0';
+import { ApiError, get } from '../api.js?v=0.27.0';
+import { t, errText, num } from '../i18n.js?v=0.27.0';
+import { state } from '../state.js?v=0.27.0';
+import { VIEW, canSomewhere, hostsHref } from '../inventory/common.js?v=0.27.0';
+import { mayTrust, mayScan, seesConnections } from '../connect/common.js?v=0.27.0';
+import { WORST, seesWarnings, levelBadge } from '../warn/common.js?v=0.27.0';
+import { shareTable } from '../lists/shares.js?v=0.27.0';
+import { historyChart } from '../lists/history.js?v=0.27.0';
+import { listHref } from '../lists/list.js?v=0.27.0';
+import { partsOf } from '../lists/kinds.js?v=0.27.0';
+import { KINDS, seesKind, findView, known, viewName, viewHref, params, plain } from './common.js?v=0.27.0';
+import { table } from '../ui.js?v=0.27.0';
 
 /** What a tile can show, and of which lists. */
 export const TYPES = {
@@ -103,8 +104,7 @@ const SHOW = {
     }
     const ids = params(v.query).columns?.split(' ') || p.standard;
     const cols = ids ? rest.filter(c => ids.includes(c.id)) : rest;
-    return h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-labelledby': id }, h('table', { 'aria-labelledby': id }, h('thead', {}, h('tr', {}, [head, ...cols].map(c => h('th', { scope: 'col' }, c.label)))),
-      h('tbody', {}, rows.map(e => h('tr', {}, h('th', { scope: 'row' }, head.cell(e)), cols.map(c => h('td', {}, c.cell(e))))))));
+    return table(id, [head, ...cols].map(c => c.label), rows.map(e => h('tr', {}, h('th', { scope: 'row' }, head.cell(e)), cols.map(c => h('td', {}, c.cell(e))))));
   },
 };
 

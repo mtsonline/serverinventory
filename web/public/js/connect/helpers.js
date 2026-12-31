@@ -1,12 +1,12 @@
 // Helpers: small programs on the servers that report on their own. Set up, confirm, block.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, del } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, showError, confirmDialog, table, rowButton } from '../ui.js?v=0.26.1';
-import { can, canSomewhere, hostsHref, EDIT } from '../inventory/common.js?v=0.26.1';
-import { CHANGE, SEE, copyBox } from './common.js?v=0.26.1';
-import { hostPicker } from './settings.js?v=0.26.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.27.0';
+import { get, post, del } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, showError, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.27.0';
+import { can, canSomewhere, hostsHref, EDIT } from '../inventory/common.js?v=0.27.0';
+import { CHANGE, SEE, copyBox } from './common.js?v=0.27.0';
+import { hostPicker } from './settings.js?v=0.27.0';
 
 const NAMES = { linux: 'Linux', windows: 'Windows', darwin: 'macOS', freebsd: 'FreeBSD' };
 const ARCH = { amd64: 'x86-64', arm64: 'ARM 64 Bit', arm: 'ARM 32 Bit', 386: 'x86 32 Bit', riscv64: 'RISC-V' };
@@ -73,15 +73,9 @@ function codeDialog() {
   const name = h('input', { type: 'text', maxlength: '200', autocomplete: 'off' });
   const uses = h('input', { type: 'number', min: '1', max: '10000', value: '50' });
   const days = h('input', { type: 'number', min: '1', max: '90', value: '7' });
-  const err = errBox();
-  const dlg = dialog(t('helper.new_code'), [h('p', {}, t('helper.many_help')), field(t('helper.code_name'), name, { required: true, help: t('helper.code_name_help') }),
-    field(t('helper.uses'), uses, { required: true }), field(t('helper.days'), days, { required: true }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        const c = await post('/helper-codes', { host_id: 0, name: name.value, uses: Math.trunc(Number(uses.value)), hours: Math.trunc(Number(days.value) * 24) });
-        dlg.close(); await guide(c, true);
-      } catch (e) { formError(err, e); }
-    } }, t('helper.make_code')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('helper.new_code'), [h('p', {}, t('helper.many_help')), field(t('helper.code_name'), name, { required: true, help: t('helper.code_name_help') }),
+    field(t('helper.uses'), uses, { required: true }), field(t('helper.days'), days, { required: true })],
+  () => post('/helper-codes', { host_id: 0, name: name.value, uses: Math.trunc(Number(uses.value)), hours: Math.trunc(Number(days.value) * 24) }), { label: t('helper.make_code'), said: null, then: (c) => guide(c, true) });
 }
 
 /** Dialog: which server is this helper on? */
@@ -95,20 +89,15 @@ async function decide(x) {
   const parts = { known: h('div', {}, known ? h('p', { class: 'help' }, t('helper.known_help')) : null, pick.el), new: h('div', {}, field(t('host.name'), name, { required: true }), field(t('host.address'), address, { required: true, help: t('helper.new_address_help') })) };
   const show = () => { parts.known.hidden = where.value !== 'known'; parts.new.hidden = where.value !== 'new'; };
   where.addEventListener('change', show); show();
-  const err = errBox();
   let made = null; // the server is there already when only the second step failed
-  const dlg = dialog(t('helper.confirm_title', { name: x.hostname || t('helper.nameless') }), [h('p', {}, t('helper.confirm_text')),
+  formDialog(t('helper.confirm_title', { name: x.hostname || t('helper.nameless') }), [h('p', {}, t('helper.confirm_text')),
     h('dl', { class: 'facts' }, [['helper.address', x.address], ['helper.system', x.system], ['helper.code_name', x.code_name], ['helper.joined', fmtDate(x.joined_at)]].flatMap(([k, v]) => [h('dt', {}, t(k)), h('dd', {}, v || t('empty'))])),
-    field(t('helper.where'), where), parts.known, parts.new, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        let host = pick.get();
-        if (where.value === 'new') host = made ??= (await post('/hosts', { name: name.value.trim(), address: address.value.trim(), description: '', tags: [], lists: [] })).id;
-        if (!host) { err.textContent = t('helper.choose'); err.hidden = false; return; }
-        await post(`/helpers/${x.id}/confirm`, { host_id: host });
-        dlg.close(); announce(t('helper.confirmed')); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t('helper.confirm')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    field(t('helper.where'), where), parts.known, parts.new], async () => {
+    let host = pick.get();
+    if (where.value === 'new') host = made ??= (await post('/hosts', { name: name.value.trim(), address: address.value.trim(), description: '', tags: [], lists: [] })).id;
+    if (!host) throw missing('helper.choose');
+    await post(`/helpers/${x.id}/confirm`, { host_id: host });
+  }, { label: t('helper.confirm'), said: t('helper.confirmed') });
 }
 
 export async function helpersView() {

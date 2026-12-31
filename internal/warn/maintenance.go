@@ -189,11 +189,7 @@ func windows(ctx context.Context, q db.Querier, sql string, a pgx.NamedArgs) ([]
 	if err := q.QueryRow(ctx, `SELECT now()`).Scan(&now); err != nil {
 		return nil, now, err
 	}
-	rows, err := q.Query(ctx, sql, a)
-	if err != nil {
-		return nil, now, err
-	}
-	out, err := pgx.CollectRows(rows, scanWindow)
+	out, err := db.List(ctx, q, scanWindow, sql, a)
 	return out, now, err
 }
 

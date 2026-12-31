@@ -79,13 +79,9 @@ func (s *Service) Roles(ctx context.Context, p *Principal) ([]Role, error) {
 	if err := needAdmin(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT r.id, coalesce(r.builtin,''), r.name, r.perms,
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Role], `SELECT r.id, coalesce(r.builtin,''), r.name, r.perms,
 		(SELECT count(*) FROM role_members m WHERE m.role_id=r.id)
 		FROM roles r ORDER BY r.builtin NULLS LAST, lower(r.name)`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Role])
 }
 
 // SaveRole creates (id 0) or changes a role (admin).

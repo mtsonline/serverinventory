@@ -102,15 +102,7 @@ func (s *Service) Places(ctx context.Context, p *auth.Principal, kind string, id
 	if err := may(ctx, s.Pool, p, kind, id, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, placeCols(p)+at(kind)+` ORDER BY b.kind = 'stated', b.path, b.pattern, b.id`, inventory.Args(p, pgx.NamedArgs{"at": id}))
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, scanPlace)
-	if out == nil {
-		out = []Place{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, scanPlace, placeCols(p)+at(kind)+` ORDER BY b.kind = 'stated', b.path, b.pattern, b.id`, inventory.Args(p, pgx.NamedArgs{"at": id}))
 }
 
 func (x *Place) clean(kind string, host int64) error {

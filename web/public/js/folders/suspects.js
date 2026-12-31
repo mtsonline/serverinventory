@@ -1,13 +1,11 @@
 // Files of a WordPress that somebody may have smuggled in: why, when, and what the logs say about it.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { errBox, formError, table, rowButton } from '../ui.js?v=0.26.1';
-import { can, canSomewhere } from '../inventory/common.js?v=0.26.1';
-import { bytes } from '../connect/common.js?v=0.26.1';
-import { num } from '../lists/shares.js?v=0.26.1';
-import { SEE_FOLDERS, EDIT_FOLDERS } from './common.js?v=0.26.1';
+import { h, field, uid } from '../dom.js?v=0.27.0';
+import { get, post, put } from '../api.js?v=0.27.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
+import { table, rowButton, formDialog, firstOf } from '../ui.js?v=0.27.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.27.0';
+import { bytes } from '../connect/common.js?v=0.27.0';
+import { SEE_FOLDERS, EDIT_FOLDERS } from './common.js?v=0.27.0';
 
 const time = (at) => (at ? fmtDate(at) : t('empty'));
 const isOpen = (s) => !s.gone_at && !s.accepted_at;
@@ -15,16 +13,7 @@ const isOpen = (s) => !s.gone_at && !s.accepted_at;
 /** Dialog: these files were looked at. as: fine (they belong there) or removed (somebody has deleted them). */
 function lookDialog(path, list, as) {
   const note = h('input', { type: 'text', maxlength: '500', autocomplete: 'off' });
-  const err = errBox();
-  const ok = h('button', { class: 'btn primary', onclick: async () => {
-    ok.disabled = true;
-    try {
-      await post(`${path}/look`, { ids: list.map(s => s.id), seq: Math.max(...list.map(s => s.seq)), as, note: note.value });
-      dlg.close(); announce(t('saved')); app.route();
-    } catch (e) { formError(err, e); } finally { ok.disabled = false; }
-  } }, t(`suspect.${as}`));
-  const dlg = dialog(t(`suspect.${as}_title`, { n: num(list.length) }), [h('p', {}, t(`suspect.${as}_text`)), h('ul', { class: 'plain' }, list.slice(0, 20).map(s => h('li', {}, h('code', {}, s.file)))),
-    list.length > 20 ? h('p', { class: 'muted' }, t('import.more', { n: num(list.length - 20) })) : null, field(t('warn.note'), note, { help: t('suspect.note_help') }), err], [ok, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t(`suspect.${as}_title`, { n: num(list.length) }), [h('p', {}, t(`suspect.${as}_text`)), firstOf(list, 20, s => h('code', {}, s.file)), field(t('warn.note'), note, { help: t('suspect.note_help') })], () => post(`${path}/look`, { ids: list.map(s => s.id), seq: Math.max(...list.map(s => s.seq)), as, note: note.value }), { label: t(`suspect.${as}`) });
 }
 
 const reasons = (s) => h('ul', { class: 'plain' }, s.reasons.map(r => h('li', {}, t(`suspect.reason_${r}`))));
@@ -69,16 +58,8 @@ function settingDialog(w) {
   const watch = h('input', { type: 'checkbox', checked: w.watch });
   const level = h('select', {}, [0, 1, 2, 3].map(v => h('option', { value: String(v), selected: v === w.level }, t(`folder.level_${v}`))));
   const days = h('input', { type: 'number', min: '1', max: '90', step: '1', value: String(w.trace_days) });
-  const err = errBox();
-  const save = h('button', { class: 'btn primary', onclick: async () => {
-    save.disabled = true;
-    try {
-      await put('/folders/wordpress', { watch: watch.checked, level: Number(level.value), trace_days: Number(days.value) });
-      dlg.close(); announce(t('saved')); app.route();
-    } catch (e) { formError(err, e); } finally { save.disabled = false; }
-  } }, t('save'));
-  const dlg = dialog(t('folder.wordpress'), [field(t('folder.wordpress_watch'), watch, { help: t('folder.wordpress_watch_help') }), field(t('folder.level'), level, { help: t('folder.wordpress_level_help') }),
-    field(t('folder.trace_days'), days, { required: true, help: t('folder.trace_days_help') }), err], [save, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('folder.wordpress'), [field(t('folder.wordpress_watch'), watch, { help: t('folder.wordpress_watch_help') }), field(t('folder.level'), level, { help: t('folder.wordpress_level_help') }),
+    field(t('folder.trace_days'), days, { required: true, help: t('folder.trace_days_help') })], () => put('/folders/wordpress', { watch: watch.checked, level: Number(level.value), trace_days: Number(days.value) }));
 }
 
 /** How every WordPress is watched, on the page with what is set for all servers. */

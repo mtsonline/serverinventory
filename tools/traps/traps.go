@@ -604,8 +604,8 @@ var traps = []trap{
 	{
 		ID: "connect.fresh", About: "credentials can be added without a fresh login",
 		File: "internal/server/connect.go",
-		Old:  "h(\"POST /api/v1/credentials\", s.fresh(s.saveCredential))",
-		New:  "h(\"POST /api/v1/credentials\", s.user(s.saveCredential))",
+		Old:  "h(\"POST /api/v1/credentials\", s.fresh(change(s.Connect.SaveCredential)))",
+		New:  "h(\"POST /api/v1/credentials\", s.user(change(s.Connect.SaveCredential)))",
 		Pkg:  srv, Tests: "^TestFreshLogin$",
 	},
 	{

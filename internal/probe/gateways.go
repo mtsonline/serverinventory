@@ -62,15 +62,13 @@ var (
 // websites into those names. One that says more stays as it is.
 func fromPattern(s string) []string {
 	rest := strings.TrimSuffix(strings.TrimPrefix(s, "^"), "$")
-	more := []string{}
+	more := []string{""}
 	if m := optionalLabel.FindString(rest); m != "" {
 		rest, more = rest[len(m):], []string{"", "www."}
 	} else if m := optionalSub.FindString(rest); m != "" {
 		rest, more = rest[len(m):], []string{"", "*."}
 	} else if m := anyLabel.FindString(rest); m != "" {
 		rest, more = rest[len(m):], []string{"*."}
-	} else {
-		more = []string{""}
 	}
 	rest = strings.NewReplacer(`\.`, ".", `[.]`, ".").Replace(rest)
 	if !plainName.MatchString(rest) {

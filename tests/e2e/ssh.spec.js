@@ -101,7 +101,7 @@ test('from a login for the servers to the data of a server', async ({ page, requ
   await state(page, '✓ Vollständig gelesen');
   const data = card(page, 'System');
   await expect(data).toContainText('Debian GNU/Linux 13 (trixie)');
-  const missing = page.getByRole('region', { name: 'Updates im Einzelnen' });
+  const missing = page.getByRole('group', { name: 'Updates im Einzelnen' });
   await expect(missing.getByRole('row', { name: /^openssl Sicherheit/ })).toContainText('3.5.1-1+deb13u1');
   await expect(missing.getByRole('row', { name: /^tzdata normal/ })).toContainText('2025b-1');
   await expect(data).toContainText('7,8 GiB');
@@ -193,6 +193,14 @@ test('host keys of several servers, jump host, filters', async ({ page }) => {
   await page.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }).click();
   await page.getByRole('button', { name: 'Jetzt prüfen' }).click();
   await expect(page.getByText('0 Server ausgewählt')).toBeVisible();
+
+  // ssh1 directly again: ssh2 goes into the trash later, and what is behind it cannot be read any more then
+  await page.getByRole('link', { name: 'ssh1', exact: true }).click();
+  await h1(page, 'ssh1');
+  await card(page, 'Verbindung').getByRole('button', { name: 'Verbindung ändern' }).click();
+  await dialog(page).getByLabel('Weg').selectOption('direct');
+  await confirm(page);
+  await expect(card(page, 'Verbindung').getByRole('link', { name: 'ssh2' })).toHaveCount(0);
 
   // a list with a setting of its own
   await menu(page, 'Listen');

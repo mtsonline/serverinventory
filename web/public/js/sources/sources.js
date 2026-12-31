@@ -1,14 +1,13 @@
 // Sources: Git repositories and folders with texts about servers and websites. Add, change, read, delete.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, showError, confirmDialog, table, rowButton } from '../ui.js?v=0.26.1';
-import { picker } from '../connect/settings.js?v=0.26.1';
-import { copyBox } from '../connect/common.js?v=0.26.1';
-import { listHref } from '../lists/list.js?v=0.26.1';
-import { num } from '../lists/shares.js?v=0.26.1';
-import { follow, mark } from './common.js?v=0.26.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, errBox, formError, showError, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.27.0';
+import { picker } from '../connect/settings.js?v=0.27.0';
+import { copyBox } from '../connect/common.js?v=0.27.0';
+import { listHref } from '../lists/list.js?v=0.27.0';
+import { follow, mark } from './common.js?v=0.27.0';
 
 const KINDS = ['git', 'folder', 'server'];
 const ABOUT = ['hosts', 'lists', 'networks', 'sites'];
@@ -43,13 +42,9 @@ function keyDialog(s) {
 
 /** Question before the key of the Git server is confirmed. */
 function trustDialog(s) {
-  const err = errBox();
-  const dlg = dialog(t('source.trust_title', { name: s.name }), [h('p', {}, t('source.trust_text')),
+  formDialog(t('source.trust_title', { name: s.name }), [h('p', {}, t('source.trust_text')),
     s.host_key ? h('p', { class: 'notice' }, h('strong', {}, `✕ ${t('source.trust_changed')}`)) : null,
-    h('dl', { class: 'facts' }, h('dt', {}, t('source.trust_now')), h('dd', {}, h('code', {}, s.offered_key)), s.host_key ? [h('dt', {}, t('key.before')), h('dd', {}, h('code', {}, s.host_key))] : null), err], [
-    h('button', { class: `btn ${s.host_key ? 'danger' : 'primary'}`, onclick: async () => {
-      try { await post(`/sources/${s.id}/trust`, { fingerprint: s.offered_key }); dlg.close(); announce(t('key.trusted')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('key.trust')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    h('dl', { class: 'facts' }, h('dt', {}, t('source.trust_now')), h('dd', {}, h('code', {}, s.offered_key)), s.host_key ? [h('dt', {}, t('key.before')), h('dd', {}, h('code', {}, s.host_key))] : null)], () => post(`/sources/${s.id}/trust`, { fingerprint: s.offered_key }), { label: t('key.trust'), danger: s.host_key, said: t('key.trusted') });
 }
 
 /** Dialog to add (s missing) or change a source. */
@@ -97,22 +92,18 @@ async function sourceDialog(s) {
   for (const c of [kind, login, what]) c.addEventListener('change', show);
   url.addEventListener('input', show); show();
 
-  const err = errBox();
-  const dlg = dialog(s ? t('area.edit_title', { name: s.name }) : t('source.new'), [field(t('source.name'), name, { required: true }), field(t('source.kind'), kind), git, folder, server,
-    field(t('source.about'), what, { help: t('source.about_help') }), ABOUT.map(k => about[k].el), field(t('source.hours'), hours, { required: true }), field(t('source.enabled'), enabled), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const isGit = kind.value === 'git', how = isGit ? login.value : 'none', id = what.value ? about[what.value].get() : null;
-      if (what.value && !id || kind.value === 'server' && !on.get()) { err.textContent = t('source.choose'); err.hidden = false; return; }
-      const body = { name: name.value, kind: kind.value, url: isGit ? url.value : '', branch: isGit ? branch.value.trim() : '', path: paths[kind.value].value, on_host_id: kind.value === 'server' ? on.get() : null,
-        about: what.value ? { kind: what.value, id } : null, login: how, username: how === 'password' && !ssh ? user.value.trim() : '', password: how === 'password' ? password.value : '',
-        new_key: how === 'key' && fresh.checked, every_hours: Number(hours.value), enabled: enabled.checked };
-      try {
-        const now = s ? await put(`/sources/${s.id}`, body) : await post('/sources', body);
-        dlg.close(); announce(t('saved'));
-        await app.route();
-        if (now.public_key && now.public_key !== s?.public_key) keyDialog(now);
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(s ? t('area.edit_title', { name: s.name }) : t('source.new'), [field(t('source.name'), name, { required: true }), field(t('source.kind'), kind), git, folder, server,
+    field(t('source.about'), what, { help: t('source.about_help') }), ABOUT.map(k => about[k].el), field(t('source.hours'), hours, { required: true }), field(t('source.enabled'), enabled)], () => {
+    const isGit = kind.value === 'git', how = isGit ? login.value : 'none', id = what.value ? about[what.value].get() : null;
+    if (what.value && !id || kind.value === 'server' && !on.get()) throw missing('source.choose');
+    const body = { name: name.value, kind: kind.value, url: isGit ? url.value : '', branch: isGit ? branch.value.trim() : '', path: paths[kind.value].value, on_host_id: kind.value === 'server' ? on.get() : null,
+      about: what.value ? { kind: what.value, id } : null, login: how, username: how === 'password' && !ssh ? user.value.trim() : '', password: how === 'password' ? password.value : '',
+      new_key: how === 'key' && fresh.checked, every_hours: Number(hours.value), enabled: enabled.checked };
+    return s ? put(`/sources/${s.id}`, body) : post('/sources', body);
+  }, { then: async (now) => {
+    await app.route();
+    if (now.public_key && now.public_key !== s?.public_key) keyDialog(now);
+  } });
 }
 
 function where(s) {

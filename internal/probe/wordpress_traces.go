@@ -321,8 +321,6 @@ type suspect struct {
 	size      int64
 	written   int64 // the time programs see and can set
 	placed    int64 // when the file system last touched it
-	near      []nearby
-	nears     int64
 }
 
 type nearby struct {
@@ -544,11 +542,11 @@ func foreignLog(env Env, dir, file string) bool {
 
 // trace is something in a log that may have to do with a suspicious file.
 type trace struct {
-	file              string // of the suspect
-	kind              string // call, request, login, transfer
-	first, last       int64
-	count             int64
-	address, what, at string // at: the log
+	file          string // of the suspect
+	kind          string // call, request, login, transfer
+	first, last   int64
+	count         int64
+	address, what string
 }
 
 type traces map[string]*trace

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/mtsonline/serverinventory/internal/apperr"
 	"github.com/mtsonline/serverinventory/internal/auth"
+	"github.com/mtsonline/serverinventory/internal/db"
 )
 
 // like returns the condition that every word is somewhere in col.
@@ -51,12 +52,7 @@ func (s *Service) Updates(ctx context.Context, p *auth.Principal, f UpdateFilter
 	if err := needSomewhere(p, PermView); err != nil {
 		return nil, err
 	}
-	if f.Limit == 0 {
-		f.Limit = 50
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	StartPage(&f.Page, &f.Limit)
 	order, ok := map[string]string{"": `hosts DESC, name`, "hosts": `hosts DESC, name`, "-hosts": `hosts, name DESC`, "name": `lower(name), name`, "-name": `lower(name) DESC, name DESC`, "since": `since, name`, "-since": `since DESC, name DESC`,
 		"security": `security DESC, hosts DESC, name`, "-security": `security, hosts, name DESC`}[f.Sort]
 	if !ok {
@@ -181,15 +177,11 @@ func (s *Service) Changes(ctx context.Context, p *auth.Principal, f ChangeFilter
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (HostChange, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (HostChange, error) {
 		var c HostChange
 		err := r.Scan(&c.ID, &c.Host.ID, &c.Host.Name, &c.Module, &c.Field, &c.Old, &c.New, &c.At)
 		return c, err
 	})
-	if out == nil {
-		out = []HostChange{}
-	}
-	return out, err
 }
 
 // today is the day it is for the person, at midnight UTC.
@@ -232,7 +224,7 @@ func (s *Service) Calendar(ctx context.Context, p *auth.Principal, from, to stri
 		return nil, err
 	}
 	args["from"], args["to"], args["zone"] = a, b, Zone(p)
-	rows, err := s.Pool.Query(ctx, `WITH h AS MATERIALIZED (SELECT h.id FROM hosts h WHERE `+where+`)
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Expiry], `WITH h AS MATERIALIZED (SELECT h.id FROM hosts h WHERE `+where+`)
 		SELECT day::text, kind, name, version, n FROM (
 			SELECT (w.cert_until AT TIME ZONE @zone)::date AS day, 'certificate' AS kind, CASE WHEN count(*) = 1 THEN min(w.name) ELSE '' END AS name, '' AS version, count(*) AS n
 			FROM sites w WHERE w.gone_at IS NULL AND w.host_id IN (SELECT id FROM h) AND w.cert_until >= @from::date::timestamp AT TIME ZONE @zone AND w.cert_until < (@to::date + 1)::timestamp AT TIME ZONE @zone GROUP BY 1
@@ -242,14 +234,6 @@ func (s *Service) Calendar(ctx context.Context, p *auth.Principal, from, to stri
 			UNION ALL SELECT r.ends_on, 'containers', x.os_name, r.release, sum(x.n) FROM (SELECT c.os_name, c.product, c.os_version, count(*) AS n FROM containers c WHERE c.gone_at IS NULL AND c.product <> '' AND c.host_id IN (SELECT id FROM h) GROUP BY 1, 2, 3) x,
 				release_of(x.product, x.os_version) r WHERE r.ends_on BETWEEN @from AND @to GROUP BY 1, 3, 4
 		) x ORDER BY day, kind, name, version LIMIT 2000`, args)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Expiry])
-	if out == nil {
-		out = []Expiry{}
-	}
-	return out, err
 }
 
 // Hit is one result of the search over everything.

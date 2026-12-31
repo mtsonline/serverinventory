@@ -67,15 +67,11 @@ func (k Kind) areas(ctx context.Context, q db.Querier, p *auth.Principal, id int
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Area, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Area, error) {
 		var a Area
 		err := r.Scan(&a.ID, &a.Name, &a.CIDR, &a.Description, &a.Created, &a.Updated, &a.Hosts, &a.Parent, &a.Comments, &a.CanEdit, &a.CanComment)
 		return a, err
 	})
-	if out == nil {
-		out = []Area{}
-	}
-	return out, err
 }
 
 // Areas lists the lists or the networks the person may see.

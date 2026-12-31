@@ -68,11 +68,11 @@ curl -sf -H "$H" $B/groups                    # Gruppen mit ihren Rollen
 curl -sf -H "$H" $B/roles                     # Rollen mit ihren Rechten
 ```
 
-Ändern geht nur mit frischer Anmeldung (siehe oben): `POST /users`, `PUT /users/{uid}`, `POST /groups`,
-`PUT` und `DELETE /groups/{gid}`, `POST /roles`, `PUT` und `DELETE /roles/{rid}`.
+Ändern geht nur mit frischer Anmeldung (siehe oben): `POST /users`, `PUT /users/{id}`, `POST /groups`,
+`PUT` und `DELETE /groups/{id}`, `POST /roles`, `PUT` und `DELETE /roles/{id}`.
 
 - Rechte vergibt man nur über Rollen; welche es gibt, nennt `GET /site` (`permissions`).
-- Neue Konten bekommen eine Willkommensmail; erneut senden: `POST /users/{uid}/welcome`.
+- Neue Konten bekommen eine Willkommensmail; erneut senden: `POST /users/{id}/welcome`.
 
 ## Inventar: Server, Netze und Listen
 

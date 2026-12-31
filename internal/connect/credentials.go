@@ -68,15 +68,7 @@ func (s *Service) Credentials(ctx context.Context, p *auth.Principal) ([]Credent
 	if err := need(p, PermView, PermEdit); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+credentialCols+` FROM credentials c ORDER BY lower(c.name)`)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, scanCredential)
-	if out == nil {
-		out = []Credential{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, scanCredential, `SELECT `+credentialCols+` FROM credentials c ORDER BY lower(c.name)`)
 }
 
 // CredentialInput is what a person sends. Secrets only go in: an answer

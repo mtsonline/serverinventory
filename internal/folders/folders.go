@@ -79,15 +79,7 @@ func (s *Service) Watches(ctx context.Context, p *auth.Principal, kind string, i
 	if err := may(ctx, s.Pool, p, kind, id, PermView); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT id, path, excludes, content, level, hours, active, note FROM watches WHERE `+place(kind)+` ORDER BY path`, id)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Watch])
-	if out == nil {
-		out = []Watch{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Watch], `SELECT id, path, excludes, content, level, hours, active, note FROM watches WHERE `+place(kind)+` ORDER BY path`, id)
 }
 
 func (w *Watch) clean() error {
@@ -293,8 +285,6 @@ type Page struct {
 	Limit   int      `json:"limit"`
 }
 
-const pageSize = 50
-
 func somewhere(p *auth.Principal) error {
 	if !p.HasSomewhere(PermView) {
 		return apperr.Forbidden("err.forbidden")
@@ -316,12 +306,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if !ok {
 		return nil, apperr.BadRequest("err.sort")
 	}
-	if f.Limit == 0 {
-		f.Limit = pageSize
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	inventory.StartPage(&f.Page, &f.Limit)
 	out := &Page{Page: f.Page, Limit: f.Limit}
 	from := ` FROM ` + folderFrom + ` WHERE ` + where
 	if err := s.Pool.QueryRow(ctx, `SELECT count(*)`+from, a).Scan(&out.Total); err != nil {
@@ -333,14 +318,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 		order = ` DESC NULLS LAST`
 	}
 	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
-	rows, err := s.Pool.Query(ctx, `SELECT `+folderCols(p)+from+` ORDER BY `+col+order+`, h.name, f.path, f.id LIMIT @limit OFFSET @offset`, a)
-	if err != nil {
-		return nil, err
-	}
-	out.Folders, err = pgx.CollectRows(rows, scanFolder)
-	if out.Folders == nil {
-		out.Folders = []Folder{}
-	}
+	out.Folders, err = db.List(ctx, s.Pool, scanFolder, `SELECT `+folderCols(p)+from+` ORDER BY `+col+order+`, h.name, f.path, f.id LIMIT @limit OFFSET @offset`, a)
 	return out, err
 }
 
@@ -524,11 +502,7 @@ func (s *Service) Accept(ctx context.Context, p *auth.Principal, id int64, in Ac
 		if in.Changes != nil {
 			only, ids = `id = ANY($4)`, slices.Compact(slices.Sorted(slices.Values(*in.Changes)))
 		}
-		rows, err := tx.Query(ctx, `UPDATE folder_changes SET settled_at=now(), settled_as='accepted', settled_by=$2, note=$3 WHERE folder_id=$1 AND settled_at IS NULL AND `+only+` AND $4::bigint[] IS NOT NULL RETURNING path`, id, p.UserID, note, ids)
-		if err != nil {
-			return err
-		}
-		paths, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		paths, err := db.List(ctx, tx, pgx.RowTo[string], `UPDATE folder_changes SET settled_at=now(), settled_as='accepted', settled_by=$2, note=$3 WHERE folder_id=$1 AND settled_at IS NULL AND `+only+` AND $4::bigint[] IS NOT NULL RETURNING path`, id, p.UserID, note, ids)
 		if err != nil {
 			return err
 		}

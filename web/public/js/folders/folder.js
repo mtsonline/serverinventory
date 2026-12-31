@@ -1,29 +1,19 @@
 // One watched folder of a server: how it is, what has changed, accepting changes, what was before.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, table } from '../ui.js?v=0.26.1';
-import { num } from '../lists/shares.js?v=0.26.1';
-import { folderBadge, openText, changeText, entryText } from './common.js?v=0.26.1';
+import { h, field, uid } from '../dom.js?v=0.27.0';
+import { get, post } from '../api.js?v=0.27.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
+import { page, errBox, formError, table, formDialog, firstOf } from '../ui.js?v=0.27.0';
+import { folderBadge, openText, changeText, entryText } from './common.js?v=0.27.0';
 
 const name = (f, c) => c.path || f.path;
 
 /** Dialog: these changes were meant to be. list: the chosen ones, null: all of them. */
 function acceptDialog(f, list) {
   const note = h('input', { type: 'text', maxlength: '500', autocomplete: 'off' });
-  const err = errBox();
   const n = list ? list.length : f.added + f.changed + f.gone;
-  const ok = h('button', { class: 'btn primary', onclick: async () => {
-    ok.disabled = true;
-    try {
-      await post(`/folders/${f.id}/accept`, { seq: f.seq, changes: list && list.map(c => c.id), note: note.value });
-      dlg.close(); announce(t('folder.accepted', { n: num(n) })); app.route();
-    } catch (e) { formError(err, e); } finally { ok.disabled = false; }
-  } }, t('folder.accept_do'));
-  const dlg = dialog(t('folder.accept_title', { n: num(n) }), [h('p', {}, t('folder.accept_text')),
-    list ? h('ul', { class: 'plain' }, list.slice(0, 20).map(c => h('li', {}, name(f, c)))) : null, list?.length > 20 ? h('p', { class: 'muted' }, t('import.more', { n: num(list.length - 20) })) : null,
-    field(t('warn.note'), note, { help: t('folder.note_help') }), err], [ok, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('folder.accept_title', { n: num(n) }), [h('p', {}, t('folder.accept_text')),
+    list && firstOf(list, 20, c => name(f, c)),
+    field(t('warn.note'), note, { help: t('folder.note_help') })], () => post(`/folders/${f.id}/accept`, { seq: f.seq, changes: list && list.map(c => c.id), note: note.value }), { label: t('folder.accept_do'), said: t('folder.accepted', { n: num(n) }) });
 }
 
 /** A list of changes with pages; settled: those that are over. */

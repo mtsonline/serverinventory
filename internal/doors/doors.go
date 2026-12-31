@@ -156,8 +156,6 @@ type Page struct {
 	Limit int    `json:"limit"`
 }
 
-const pageSize = 50
-
 // List returns the entries the person sees, those nobody has looked at first.
 func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page, error) {
 	if err := somewhere(p); err != nil {
@@ -172,12 +170,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if !ok {
 		return nil, apperr.BadRequest("err.sort")
 	}
-	if f.Limit == 0 {
-		f.Limit = pageSize
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	inventory.StartPage(&f.Page, &f.Limit)
 	out := &Page{Page: f.Page, Limit: f.Limit}
 	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM `+from+` WHERE `+where, a).Scan(&out.Total); err != nil {
 		return nil, err
@@ -186,14 +179,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 		col += ` DESC`
 	}
 	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
-	rows, err := s.Pool.Query(ctx, `SELECT `+cols(p)+` FROM `+from+` WHERE `+where+` ORDER BY `+col+`, h.name, array_position('{admin,key,job}', d.kind), d.account, d.file, d.id LIMIT @limit OFFSET @offset`, a)
-	if err != nil {
-		return nil, err
-	}
-	out.Doors, err = pgx.CollectRows(rows, scan)
-	if out.Doors == nil {
-		out.Doors = []Door{}
-	}
+	out.Doors, err = db.List(ctx, s.Pool, scan, `SELECT `+cols(p)+` FROM `+from+` WHERE `+where+` ORDER BY `+col+`, h.name, array_position('{admin,key,job}', d.kind), d.account, d.file, d.id LIMIT @limit OFFSET @offset`, a)
 	return out, err
 }
 

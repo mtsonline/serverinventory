@@ -129,8 +129,6 @@ type Page struct {
 	Limit   int      `json:"limit"`
 }
 
-const pageSize = 50
-
 // List returns the backups the person sees, those that need somebody first.
 func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page, error) {
 	if err := s.somewhere(ctx, p); err != nil {
@@ -145,12 +143,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if !ok {
 		return nil, apperr.BadRequest("err.sort")
 	}
-	if f.Limit == 0 {
-		f.Limit = pageSize
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	inventory.StartPage(&f.Page, &f.Limit)
 	out := &Page{Page: f.Page, Limit: f.Limit}
 	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM `+from+` WHERE `+where, a).Scan(&out.Total); err != nil {
 		return nil, err
@@ -159,14 +152,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 		col += ` DESC`
 	}
 	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
-	rows, err := s.Pool.Query(ctx, `SELECT `+cols(p)+` FROM `+from+` WHERE `+where+` ORDER BY `+col+` NULLS LAST, h.name, b.path, b.pattern, b.id LIMIT @limit OFFSET @offset`, a)
-	if err != nil {
-		return nil, err
-	}
-	out.Backups, err = pgx.CollectRows(rows, scan)
-	if out.Backups == nil {
-		out.Backups = []Backup{}
-	}
+	out.Backups, err = db.List(ctx, s.Pool, scan, `SELECT `+cols(p)+` FROM `+from+` WHERE `+where+` ORDER BY `+col+` NULLS LAST, h.name, b.path, b.pattern, b.id LIMIT @limit OFFSET @offset`, a)
 	return out, err
 }
 
@@ -254,12 +240,8 @@ func (s *Service) Host(ctx context.Context, p *auth.Principal, id int64) (*OfHos
 	if !jobs || checked {
 		return out, nil
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT name, what, file FROM host_doors WHERE host_id=$1 AND kind='job' AND gone_at IS NULL
+	hints, err := db.List(ctx, s.Pool, pgx.RowToStructByPos[Hint], `SELECT name, what, file FROM host_doors WHERE host_id=$1 AND kind='job' AND gone_at IS NULL
 		AND name || ' ' || file ~* '(backup|sicherung|restic|borg|rsnapshot|duplicity|duplicati|kopia|rdiff|pgbackrest|barman|mysqldump|mariadb-dump|pg_dump|pg_basebackup|vzdump)' AND file !~ '/(dpkg|rpm)[^/]*$' ORDER BY file, name LIMIT 10`, id)
-	if err != nil {
-		return nil, err
-	}
-	hints, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Hint])
 	if hints != nil {
 		out.Hints = hints
 	}

@@ -1,7 +1,8 @@
 // Shared by the pages that put the inventory together: the fields for network and list, days.
-import { get } from '../api.js?v=0.26.1';
-import { t, lang } from '../i18n.js?v=0.26.1';
-import { areaName } from '../inventory/common.js?v=0.26.1';
+import { get } from '../api.js?v=0.27.0';
+import { t, lang } from '../i18n.js?v=0.27.0';
+import { areaName } from '../inventory/common.js?v=0.27.0';
+import { h, field } from '../dom.js?v=0.27.0';
 
 /** Somebody may see warnings but not the inventory: then there is nothing to choose from. */
 export const orNone = (e) => { if (e.status === 403) return []; throw e; };
@@ -12,6 +13,12 @@ export async function areaFields(select) {
   return [networks.length ? select('network', t('host.network'), networks.map(n => [n.id, areaName(n)])) : null,
     lists.length ? select('list', t('host.lists'), lists.map(x => [x.id, x.name])) : null];
 }
+
+/** Fields that choose a value of the filter f and load again; any: what no choice is called. */
+export const chooser = (f, load) => (key, label, options, any = t('any')) => {
+  const s = h('select', { onchange: () => { if (s.value) f[key] = s.value; else delete f[key]; load(); } }, h('option', { value: '' }, any), options.map(([v, x]) => h('option', { value: String(v), selected: f[key] === String(v) }, x)));
+  return field(label, s);
+};
 
 const locale = () => (lang === 'en' ? 'en-GB' : 'de-AT');
 const noon = (s) => new Date(`${s}T12:00:00Z`);

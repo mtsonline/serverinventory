@@ -1,12 +1,12 @@
 // The frame all long lists share: filter in the address, columns, table, cards, chart, groups, pages,
 // several at once, CSV and print. The page of a list says what its columns, filters and actions are.
-import { h, field, announce, uid } from '../dom.js?v=0.26.1';
-import { get } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, download } from '../ui.js?v=0.26.1';
-import { shareTable, remarks, num } from './shares.js?v=0.26.1';
-import { lookOf, plain, viewBar } from '../layout/common.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get } from '../api.js?v=0.27.0';
+import { t, fmtDate, num } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, errBox, formError, download } from '../ui.js?v=0.27.0';
+import { shareTable, remarks } from './shares.js?v=0.27.0';
+import { lookOf, plain, viewBar } from '../layout/common.js?v=0.27.0';
 
 /** Settings of a list on this device. */
 const pref = (kind, key, value) => {
@@ -69,6 +69,9 @@ export function createList(spec, query) {
   let timer;
   search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => set('q', search.value.trim()), 250); });
 
+  /** The focus goes to the filter: to the search, in a list without one to its first field, or to what opens the fields. */
+  const toFilter = () => (search.isConnected ? search : document.querySelector('.filters details[open] :is(select, input)') || document.querySelector('.filters summary'))?.focus();
+
   /** A field to choose the value of a filter; any: what no choice is called. */
   function select(key, label, options, { any = t('any'), change } = {}) {
     const s = h('select', { onchange: () => { change?.(s.value); set(key, s.value); } });
@@ -97,7 +100,7 @@ export function createList(spec, query) {
   /** A filter that came with a link and has no field: said above the list, with a way out. always: it can also be set on the page. */
   function origin(key, text, clear, always) {
     if (!f[key] && !always) return null;
-    const box = h('p', { class: 'notice', hidden: !f[key] }, text, ' ', h('button', { type: 'button', class: 'btn small', onclick: () => { set(key, ''); search.focus(); } }, clear));
+    const box = h('p', { class: 'notice', hidden: !f[key] }, text, ' ', h('button', { type: 'button', class: 'btn small', onclick: () => { set(key, ''); toFilter(); } }, clear));
     controls.push({ key, show: () => { box.hidden = !f[key]; } });
     return box;
   }
@@ -106,7 +109,7 @@ export function createList(spec, query) {
     for (const k of spec.filters) delete f[k];
     delete f.page; chosen.clear(); search.value = '';
     for (const c of controls) c.show();
-    spec.onReset?.(); load(); search.focus();
+    spec.onReset?.(); load(); toFilter();
   } }, t('filter.reset'));
 
   function set(key, value) {

@@ -1,8 +1,8 @@
 // What the whole interface shares: who is logged in, the site, and the parts app.js provides.
-import { get } from './api.js?v=0.26.1';
-import { loadLang, lang, setZone } from './i18n.js?v=0.26.1';
+import { get } from './api.js?v=0.27.0';
+import { loadLang, lang, setZone } from './i18n.js?v=0.27.0';
 
-export const APP_VERSION = '0.26.1';
+export const APP_VERSION = '0.27.0';
 
 export const state = { me: null, perms: [], scoped: [], admin: false, site: null, title: '', layout: null, register: false, backups: false };
 export const main = () => document.getElementById('main');
@@ -16,7 +16,10 @@ export function goto(hash) {
   location.hash = hash;
 }
 
-export const setTitle = () => { document.title = state.title ? `${state.title} – ${state.site.brand_name}` : state.site.brand_name; };
+export const setTitle = () => {
+  const name = state.site?.brand_name || 'Serverinventar'; // opened without a connection the site is not known
+  document.title = state.title ? `${state.title} – ${name}` : name;
+};
 
 /** Shows the name, logo and browser colour set by admins. */
 export function applyBrand() {

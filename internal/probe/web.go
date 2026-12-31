@@ -519,133 +519,140 @@ func (a *apache) read(file string) {
 			return s
 		})
 		if name, ok := strings.CutPrefix(line, "</"); ok {
-			name = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(name, ">")))
-			if name == "virtualhost" {
-				a.now, a.blocks = nil, nil
-			} else if len(a.blocks) > 0 {
-				a.blocks = a.blocks[:len(a.blocks)-1]
+			a.leave(strings.ToLower(strings.TrimSpace(strings.TrimSuffix(name, ">"))))
+		} else if inside, ok := strings.CutPrefix(line, "<"); ok {
+			if w := words(strings.TrimSuffix(inside, ">")); len(w) > 0 {
+				a.enter(file, w)
 			}
-			continue
-		}
-		if inside, ok := strings.CutPrefix(line, "<"); ok {
-			w := words(strings.TrimSuffix(inside, ">"))
-			if len(w) == 0 {
-				continue
-			}
-			word := strings.ToLower(w[0])
-			switch {
-			case word == "virtualhost":
-				a.now, a.blocks = &site{server: "apache", config: file}, nil
-				for _, x := range w[1:] {
-					if l, ok := address(x, 0); ok || l.port == 0 && !strings.Contains(x, ":") {
-						a.now.listen(l)
-					}
-				}
-				a.sites = append(a.sites, a.now)
-			case strings.HasPrefix(word, "if"), word == "location" && len(w) == 2 && w[1] == "/":
-				a.blocks = append(a.blocks, "")
-			default:
-				if a.blocks = append(a.blocks, word); word == "proxy" && len(w) > 1 {
-					a.pool = strings.TrimPrefix(w[1], "balancer://")
-					a.found[a.pool] = file
-				}
-			}
-			continue
-		}
-		w := words(line)
-		if len(w) < 2 {
-			continue
-		}
-		word := strings.ToLower(w[0])
-		switch word {
-		case "define":
-			if len(w) > 2 {
-				a.defined[w[1]] = w[2]
-			}
-			continue
-		case "include", "includeoptional":
-			for _, f := range a.included(w[1]) {
-				a.read(f)
-			}
-			continue
-		case "serverroot":
-			if strings.HasPrefix(w[1], "/") && a.now == nil {
-				a.base = w[1]
-			}
-			continue
-		}
-		if word == "balancermember" { // BalancerMember [balancer://name] address [key=value ...]
-			name := a.pool
-			if x, ok := strings.CutPrefix(w[1], "balancer://"); ok && len(w) > 2 {
-				name, w = x, w[1:]
-			}
-			a.pools[name] = append(a.pools[name], w[1])
-			continue
-		}
-		if slices.ContainsFunc(a.blocks, func(b string) bool { return b != "" }) {
-			continue
-		}
-		s := a.now
-		if s == nil {
-			s = a.main
-		}
-		all := func(p string) bool {
-			return p == "/" || p == "^/" || p == "^/?(.*)" || p == "^(.*)$" || p == "^/(.*)$" || p == "^"
-		}
-		switch word {
-		case "listen":
-			if l, ok := address(w[1], 80); ok && a.now == nil {
-				a.main.listen(l)
-			}
-		case "servername", "serveralias":
-			for _, n := range w[1:] {
-				if _, x, ok := strings.Cut(n, "://"); ok {
-					n = x
-				}
-				n, _, _ = strings.Cut(strings.ToLower(n), ":")
-				if word == "servername" {
-					s.names = slices.Insert(slices.DeleteFunc(s.names, func(o string) bool { return o == n }), 0, n)
-					break
-				}
-				if !slices.Contains(s.names, n) {
-					s.names = append(s.names, n)
-				}
-			}
-		case "documentroot":
-			s.dir = w[1]
-			if !strings.HasPrefix(s.dir, "/") && !strings.HasPrefix(s.dir, "$") {
-				s.dir = path.Join(a.base, s.dir)
-			}
-			s.dir = path.Clean(s.dir)
-		case "sslengine":
-			s.tls = strings.EqualFold(w[1], "on")
-		case "sslcertificatefile":
-			s.certificate = w[1]
-		case "redirect", "redirectpermanent", "redirecttemp", "redirectmatch":
-			w = w[1:]
-			if len(w) == 3 {
-				w = w[1:]
-			}
-			if len(w) == 2 && all(w[0]) {
-				s.redirect, s.target = true, w[1]
-			} else if len(w) == 1 { // inside <Location />
-				s.redirect, s.target = true, w[0]
-			}
-		case "rewriterule":
-			// one with conditions counts only where there is nothing else to show
-			if len(w) > 2 && (all(w[1]) || w[1] == ".*" || w[1] == "(.*)" || w[1] == "^.*$") && strings.HasPrefix(w[2], "http") && s.target == "" {
-				s.target = w[2]
-				s.redirect = !strings.Contains(strings.Join(w[3:], ""), "P]")
-			}
-		case "proxypass", "proxypassmatch":
-			if len(w) > 2 && all(w[1]) && w[2] != "!" {
-				s.redirect, s.target = false, w[2]
-			} else if len(w) == 2 {
-				s.redirect, s.target = false, w[1]
-			}
+		} else if w := words(line); len(w) > 1 {
+			a.directive(w)
 		}
 	}
 	a.depth--
+}
+
+// enter begins a block, e.g. <VirtualHost *:80>.
+func (a *apache) enter(file string, w []string) {
+	word := strings.ToLower(w[0])
+	switch {
+	case word == "virtualhost":
+		a.now, a.blocks = &site{server: "apache", config: file}, nil
+		for _, x := range w[1:] {
+			if l, ok := address(x, 0); ok || l.port == 0 && !strings.Contains(x, ":") {
+				a.now.listen(l)
+			}
+		}
+		a.sites = append(a.sites, a.now)
+	case strings.HasPrefix(word, "if"), word == "location" && len(w) == 2 && w[1] == "/":
+		a.blocks = append(a.blocks, "")
+	default:
+		if a.blocks = append(a.blocks, word); word == "proxy" && len(w) > 1 {
+			a.pool = strings.TrimPrefix(w[1], "balancer://")
+			a.found[a.pool] = file
+		}
+	}
+}
+
+func (a *apache) leave(name string) {
+	if name == "virtualhost" {
+		a.now, a.blocks = nil, nil
+	} else if len(a.blocks) > 0 {
+		a.blocks = a.blocks[:len(a.blocks)-1]
+	}
+}
+
+// directive reads one line with a word and at least one value.
+func (a *apache) directive(w []string) {
+	word := strings.ToLower(w[0])
+	switch word {
+	case "define":
+		if len(w) > 2 {
+			a.defined[w[1]] = w[2]
+		}
+	case "include", "includeoptional":
+		for _, f := range a.included(w[1]) {
+			a.read(f)
+		}
+	case "serverroot":
+		if strings.HasPrefix(w[1], "/") && a.now == nil {
+			a.base = w[1]
+		}
+	case "balancermember": // BalancerMember [balancer://name] address [key=value ...]
+		name := a.pool
+		if x, ok := strings.CutPrefix(w[1], "balancer://"); ok && len(w) > 2 {
+			name, w = x, w[1:]
+		}
+		a.pools[name] = append(a.pools[name], w[1])
+	default:
+		if slices.ContainsFunc(a.blocks, func(b string) bool { return b != "" }) {
+			return // it holds for a part of the website only
+		}
+		if a.now != nil {
+			a.now.apache(word, w, a.base, true)
+		} else {
+			a.main.apache(word, w, a.base, false)
+		}
+	}
+}
+
+// apache takes over what a directive of Apache says about the website;
+// inside: it stands in a <VirtualHost>.
+func (s *site) apache(word string, w []string, base string, inside bool) {
+	all := func(p string) bool {
+		return p == "/" || p == "^/" || p == "^/?(.*)" || p == "^(.*)$" || p == "^/(.*)$" || p == "^"
+	}
+	switch word {
+	case "listen":
+		if l, ok := address(w[1], 80); ok && !inside {
+			s.listen(l)
+		}
+	case "servername", "serveralias":
+		for _, n := range w[1:] {
+			if _, x, ok := strings.Cut(n, "://"); ok {
+				n = x
+			}
+			n, _, _ = strings.Cut(strings.ToLower(n), ":")
+			if word == "servername" {
+				s.names = slices.Insert(slices.DeleteFunc(s.names, func(o string) bool { return o == n }), 0, n)
+				break
+			}
+			if !slices.Contains(s.names, n) {
+				s.names = append(s.names, n)
+			}
+		}
+	case "documentroot":
+		s.dir = w[1]
+		if !strings.HasPrefix(s.dir, "/") && !strings.HasPrefix(s.dir, "$") {
+			s.dir = path.Join(base, s.dir)
+		}
+		s.dir = path.Clean(s.dir)
+	case "sslengine":
+		s.tls = strings.EqualFold(w[1], "on")
+	case "sslcertificatefile":
+		s.certificate = w[1]
+	case "redirect", "redirectpermanent", "redirecttemp", "redirectmatch":
+		w = w[1:]
+		if len(w) == 3 {
+			w = w[1:]
+		}
+		if len(w) == 2 && all(w[0]) {
+			s.redirect, s.target = true, w[1]
+		} else if len(w) == 1 { // inside <Location />
+			s.redirect, s.target = true, w[0]
+		}
+	case "rewriterule":
+		// one with conditions counts only where there is nothing else to show
+		if len(w) > 2 && (all(w[1]) || w[1] == ".*" || w[1] == "(.*)" || w[1] == "^.*$") && strings.HasPrefix(w[2], "http") && s.target == "" {
+			s.target = w[2]
+			s.redirect = !strings.Contains(strings.Join(w[3:], ""), "P]")
+		}
+	case "proxypass", "proxypassmatch":
+		if len(w) > 2 && all(w[1]) && w[2] != "!" {
+			s.redirect, s.target = false, w[2]
+		} else if len(w) == 2 {
+			s.redirect, s.target = false, w[1]
+		}
+	}
 }
 
 // groups reads the same lines of Apache with the rights of root.

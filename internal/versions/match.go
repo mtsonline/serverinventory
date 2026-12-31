@@ -156,11 +156,7 @@ func matchContainer(ctx context.Context, tx pgx.Tx) (bool, error) {
 		return false, err
 	}
 	// a container uses the kernel of the server, so flaws of its headers do not count
-	rows, err := tx.Query(ctx, `SELECT name, version, source, source_version, '' FROM container_packages WHERE container_id=$1 AND source <> 'linux'`, id)
-	if err != nil {
-		return false, err
-	}
-	packages, err := pgx.CollectRows(rows, scanInstalled)
+	packages, err := db.List(ctx, tx, scanInstalled, `SELECT name, version, source, source_version, '' FROM container_packages WHERE container_id=$1 AND source <> 'linux'`, id)
 	if err != nil {
 		return false, err
 	}

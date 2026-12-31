@@ -1,8 +1,7 @@
 // A distribution: one row for each value with its number, its share and a bar. Table and chart are the same thing.
-import { h, uid } from '../dom.js?v=0.26.1';
-import { t, lang } from '../i18n.js?v=0.26.1';
+import { h, uid } from '../dom.js?v=0.27.0';
+import { t, lang, num } from '../i18n.js?v=0.27.0';
 
-export const num = (n) => new Intl.NumberFormat(lang).format(n);
 
 /** What has to be said about counts: values left out, entries that count more than once or not at all. */
 export function remarks(d, g) {

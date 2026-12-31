@@ -78,8 +78,6 @@ type Page struct {
 	Limit    int       `json:"limit"`
 }
 
-const pageSize = 50
-
 // muted: 'infinity' has no end.
 const muted = `coalesce(w.muted_until > now(), false)`
 
@@ -107,12 +105,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if err != nil {
 		return nil, err
 	}
-	if f.Limit == 0 {
-		f.Limit = pageSize
-	}
-	if f.Page < 1 || f.Page > 1_000_000 {
-		f.Page = 1
-	}
+	inventory.StartPage(&f.Page, &f.Limit)
 	from := ` FROM ` + warningsFrom + ` WHERE ` + where
 	a["offset"], a["limit"] = (f.Page-1)*f.Limit, f.Limit
 	out := &Page{Page: f.Page, Limit: f.Limit}
@@ -123,16 +116,9 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, f Filter) (*Page,
 	if f.State == "resolved" {
 		order = `w.resolved_at DESC, w.id DESC`
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT w.id, w.host_id, h.name::text, w.rule, w.subject, w.level, w.value, w.detail, w.since, w.raised_at, w.resolved_at,
+	out.Warnings, err = db.List(ctx, s.Pool, pgx.RowToStructByPos[Warning], `SELECT w.id, w.host_id, h.name::text, w.rule, w.subject, w.level, w.value, w.detail, w.since, w.raised_at, w.resolved_at,
 		w.acked_at, coalesce((SELECT name FROM users WHERE id=w.acked_by), ''), `+muted+`, CASE WHEN isfinite(w.muted_until) THEN w.muted_until END,
 		coalesce((SELECT name FROM users WHERE id=w.muted_by), ''), w.note, `+inventory.HostsWith(p, PermHandle)+from+` ORDER BY `+order+` LIMIT @limit OFFSET @offset`, a)
-	if err != nil {
-		return nil, err
-	}
-	out.Warnings, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Warning])
-	if out.Warnings == nil {
-		out.Warnings = []Warning{}
-	}
 	return out, err
 }
 
@@ -155,15 +141,7 @@ func (s *Service) Events(ctx context.Context, p *auth.Principal, id int64) ([]Ev
 	if !ok {
 		return nil, apperr.NotFound("err.not_found")
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT kind, level, at FROM warning_events WHERE warning_id=$1 ORDER BY id LIMIT 500`, id)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Event])
-	if out == nil {
-		out = []Event{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Event], `SELECT kind, level, at FROM warning_events WHERE warning_id=$1 ORDER BY id LIMIT 500`, id)
 }
 
 // Summary counts what a person sees.

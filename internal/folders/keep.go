@@ -20,16 +20,8 @@ const (
 // Due are the folders of a host to read with the check that starts now, those
 // that waited longest first: all when somebody asked for the check.
 func Due(ctx context.Context, q db.Querier, host int64) ([]probe.Watch, error) {
-	rows, err := q.Query(ctx, `SELECT f.path, f.excludes, f.content FROM host_folders f JOIN host_checks k ON k.host_id=f.host_id
+	return db.List(ctx, q, pgx.RowToStructByPos[probe.Watch], `SELECT f.path, f.excludes, f.content FROM host_folders f JOIN host_checks k ON k.host_id=f.host_id
 		WHERE f.host_id=$1 AND f.watched AND (f.due_at <= now() OR k.asked_at IS NOT NULL) ORDER BY f.tried_at NULLS FIRST, f.path LIMIT $2`, host, maxDue)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[probe.Watch])
-	if out == nil {
-		out = []probe.Watch{}
-	}
-	return out, err
 }
 
 // Keep compares what was read with the state that counts as right, and

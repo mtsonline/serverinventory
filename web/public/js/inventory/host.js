@@ -1,37 +1,46 @@
 // One server with everything known about it.
-import { h, announce } from '../dom.js?v=0.26.1';
-import { get, post } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { goto } from '../state.js?v=0.26.1';
-import { page, errBox, formError, showError } from '../ui.js?v=0.26.1';
-import { CONTACTS, can, canSomewhere, areaName, joined, tagLinks } from './common.js?v=0.26.1';
-import { hostDialog, trashDialog } from './hosts.js?v=0.26.1';
-import { SEE, CHANGE } from '../connect/common.js?v=0.26.1';
-import { loadModules, fieldKeys, statusSections, historySection } from '../connect/status.js?v=0.26.1';
-import { warningsSection } from '../warn/list.js?v=0.26.1';
-import { rulesSection } from '../warn/rules.js?v=0.26.1';
-import { effectiveSection } from '../connect/settings.js?v=0.26.1';
-import { helperSection } from '../connect/helpers.js?v=0.26.1';
-import { privacySection } from '../privacy/common.js?v=0.26.1';
-import { suggestionsSection } from '../sources/suggestions.js?v=0.26.1';
-import { doorsSection } from '../doors/list.js?v=0.26.1';
-import { backupsSection } from '../backups/list.js?v=0.26.1';
-import { maintenanceSection } from '../warn/maintenance.js?v=0.26.1';
-import { placesSection } from '../backups/places.js?v=0.26.1';
-import { foldersSection, watchesSection } from '../folders/watches.js?v=0.26.1';
-import { leadingSection } from './targets.js?v=0.26.1';
-import { itemsSection } from './items.js?v=0.26.1';
-import { flawsSection } from './flaws.js?v=0.26.1';
-import { testFact } from './tests.js?v=0.26.1';
-import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.26.1';
+import { h, announce } from '../dom.js?v=0.27.0';
+import { get, post } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { goto } from '../state.js?v=0.27.0';
+import { page, errBox, formError, showError } from '../ui.js?v=0.27.0';
+import { CONTACTS, can, canSomewhere, areaName, joined, tagLinks } from './common.js?v=0.27.0';
+import { hostDialog, trashDialog } from './hosts.js?v=0.27.0';
+import { SEE, CHANGE } from '../connect/common.js?v=0.27.0';
+import { loadModules, fieldKeys, statusSections, historySection } from '../connect/status.js?v=0.27.0';
+import { warningsSection } from '../warn/list.js?v=0.27.0';
+import { rulesSection } from '../warn/rules.js?v=0.27.0';
+import { effectiveSection } from '../connect/settings.js?v=0.27.0';
+import { helperSection } from '../connect/helpers.js?v=0.27.0';
+import { privacySection } from '../privacy/common.js?v=0.27.0';
+import { suggestionsSection } from '../sources/suggestions.js?v=0.27.0';
+import { doorsSection } from '../doors/list.js?v=0.27.0';
+import { backupsSection } from '../backups/list.js?v=0.27.0';
+import { maintenanceSection } from '../warn/maintenance.js?v=0.27.0';
+import { placesSection } from '../backups/places.js?v=0.27.0';
+import { foldersSection, watchesSection } from '../folders/watches.js?v=0.27.0';
+import { leadingSection } from './targets.js?v=0.27.0';
+import { itemsSection } from './items.js?v=0.27.0';
+import { flawsSection } from './flaws.js?v=0.27.0';
+import { testFact } from './tests.js?v=0.27.0';
+import { facts, commentList, responsibleList, dutiesDialog, accessSection } from './notes.js?v=0.27.0';
+
+/** Waits for all of {name: promise} at once. */
+const together = async (o) => Object.fromEntries(await Promise.all(Object.entries(o).map(async ([k, v]) => [k, await v])));
 
 export async function hostView(id) {
   const path = `/hosts/${id}`;
   const x = await get(path);
   const mods = await loadModules();
-  const [status, history, connection, duties, comments, lists, access, warnings, rules, items, helper, folders, watches, privacy, suggestions, leading, flaws, doors, backups, places, maintenance] = await Promise.all([get(`${path}/status`), historySection(path, mods),
-    canSomewhere(SEE) || can(CHANGE) ? effectiveSection(path, x.name).catch(e => { if (e.status === 403) return null; throw e; }) : null,
-    get(`${path}/responsible`), get(`${path}/comments`), x.can_edit ? get('/lists') : [], accessSection(path, x.name), warningsSection(x), rulesSection(path, x.name), x.deleted_at ? null : itemsSection(x.id), helperSection(path, x), foldersSection(x), watchesSection(path, x.name), x.deleted_at ? null : privacySection('hosts', x.id), x.deleted_at ? null : suggestionsSection('hosts', x.id), x.deleted_at ? null : leadingSection(x.id), x.deleted_at ? null : flawsSection(x.id), doorsSection(x), backupsSection(x), placesSection(path, x.name), x.deleted_at ? null : maintenanceSection('hosts', x.id, x.name)]);
+  const alive = (section) => (x.deleted_at ? null : section()); // nothing of a server in the trash
+  const { status, history, connection, duties, comments, lists, access, warnings, rules, items, helper, folders, watches, privacy, suggestions, leading, flaws, doors, backups, places, maintenance } = await together({
+    status: get(`${path}/status`), history: historySection(path, mods), duties: get(`${path}/responsible`), comments: get(`${path}/comments`), lists: x.can_edit ? get('/lists') : [], access: accessSection(path, x.name),
+    connection: canSomewhere(SEE) || can(CHANGE) ? effectiveSection(path, x.name).catch(e => { if (e.status === 403) return null; throw e; }) : null, helper: helperSection(path, x),
+    warnings: warningsSection(x), rules: rulesSection(path, x.name), maintenance: alive(() => maintenanceSection('hosts', x.id, x.name)),
+    items: alive(() => itemsSection(x.id)), leading: alive(() => leadingSection(x.id)), flaws: alive(() => flawsSection(x.id)), doors: doorsSection(x),
+    folders: foldersSection(x), watches: watchesSection(path, x.name), backups: backupsSection(x), places: placesSection(path, x.name),
+    privacy: alive(() => privacySection('hosts', x.id)), suggestions: alive(() => suggestionsSection('hosts', x.id)),
+  });
   const err = errBox();
   const change = async (body, to) => { await post('/hosts/change', { ids: [x.id], ...body }); announce(t('saved')); goto(to); };
   const rows = [

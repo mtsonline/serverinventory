@@ -1,12 +1,12 @@
 // Which folders are watched: everywhere, in a network, on a list or on one server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, table, rowButton, confirmDialog } from '../ui.js?v=0.26.1';
-import { can, canSomewhere } from '../inventory/common.js?v=0.26.1';
-import { wordpressSection } from './suspects.js?v=0.26.1';
-import { SEE_FOLDERS, EDIT_FOLDERS, folderBadge, folderHref, openText } from './common.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, table, rowButton, confirmDialog, formDialog } from '../ui.js?v=0.27.0';
+import { can, canSomewhere, liveCard } from '../inventory/common.js?v=0.27.0';
+import { wordpressSection } from './suspects.js?v=0.27.0';
+import { SEE_FOLDERS, EDIT_FOLDERS, folderBadge, folderHref, openText } from './common.js?v=0.27.0';
 
 const LEVELS = [0, 1, 2, 3];
 
@@ -24,16 +24,10 @@ function watchDialog(path, w, name) {
     field(t('folder.level'), level, { help: t('folder.level_help') }), field(t('folder.hours'), hours, { required: true, help: t('folder.hours_help') }));
   const show = () => { details.hidden = off.checked; };
   off.addEventListener('change', show); show();
-  const err = errBox();
-  const save = h('button', { class: 'btn primary', onclick: async () => {
-    save.disabled = true;
-    try {
-      await (w ? put : post)(`${path}/watches${w ? `/${w.id}` : ''}`, { path: folder.value, excludes: excludes.value.split('\n').map(x => x.trim()).filter(Boolean), content: content.checked, level: Number(level.value), hours: Number(hours.value), active: !off.checked, note: note.value });
-      dlg.close(); announce(t('saved')); app.route();
-    } catch (e) { formError(err, e); } finally { save.disabled = false; }
-  } }, t('save'));
-  const dlg = dialog(`${t(w ? 'folder.watch_edit' : 'folder.watch_new')}${name ? ` (${name})` : ''}`, [field(t('folder.path'), folder, { required: true, help: t('folder.path_help') }),
-    path ? field(t('folder.off'), off, { help: t('folder.off_help') }) : null, details, field(t('folder.note'), note), err], [save, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(`${t(w ? 'folder.watch_edit' : 'folder.watch_new')}${name ? ` (${name})` : ''}`, [field(t('folder.path'), folder, { required: true, help: t('folder.path_help') }),
+    path ? field(t('folder.off'), off, { help: t('folder.off_help') }) : null, details, field(t('folder.note'), note)], async () => {
+    await (w ? put : post)(`${path}/watches${w ? `/${w.id}` : ''}`, { path: folder.value, excludes: excludes.value.split('\n').map(x => x.trim()).filter(Boolean), content: content.checked, level: Number(level.value), hours: Number(hours.value), active: !off.checked, note: note.value });
+  });
 }
 
 /** What is set at one place, with the buttons to change it. label: id of the text that names the table. */
@@ -67,20 +61,11 @@ export async function watchesSection(path, name) {
 /** The watched folders of server x with their state, drawn again after a check; null without the right. */
 export async function foldersSection(x) {
   if (!canSomewhere(SEE_FOLDERS) || x.deleted_at) return null;
-  const load = () => get(`/folders?host=${x.id}&limit=250`);
-  let d = await load().catch(e => { if (e.status === 403) return null; throw e; });
-  if (!d) return null;
-  const box = h('section', { class: 'card' });
-  const draw = () => {
+  return liveCard(() => get(`/folders?host=${x.id}&limit=250`), (box, d) => {
     box.hidden = !d.total;
     const id = uid('folders');
     box.replaceChildren(h('h2', { id }, t('nav.folders')), table(id, [t('folder.path'), t('folder.state'), t('folder.level'), t('folder.read')], d.folders.map(f => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: folderHref(f) }, f.path)),
       h('td', {}, folderBadge(f.state), openText(f) ? h('span', { class: 'block' }, openText(f)) : null), h('td', {}, t(`folder.level_${f.level}`)), h('td', {}, f.read_at ? fmtDate(f.read_at) : t('empty'))))),
     ...(d.total > d.folders.length ? [h('p', {}, h('a', { href: `#/folders?host=${x.id}` }, t('apps.all', { n: d.total })))] : []));
-  };
-  draw();
-  return Object.assign(box, { refresh: async () => {
-    if (box.contains(document.activeElement)) return;
-    try { d = await load(); draw(); } catch { /* what is shown stays; the next look asks again */ }
-  } });
+  });
 }

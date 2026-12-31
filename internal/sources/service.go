@@ -118,15 +118,7 @@ func (s *Service) Sources(ctx context.Context, p *auth.Principal) ([]Source, err
 	if err := need(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+sourceCols+` FROM sources q ORDER BY lower(q.name)`)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, scanSource)
-	if out == nil {
-		out = []Source{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, scanSource, `SELECT `+sourceCols+` FROM sources q ORDER BY lower(q.name)`)
 }
 
 func one(ctx context.Context, q db.Querier, id int64) (*Source, error) {
@@ -325,11 +317,7 @@ func (s *Service) Delete(ctx context.Context, p *auth.Principal, id int64) error
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `DELETE FROM suggestion_places WHERE source_id=$1 RETURNING suggestion_id`, id)
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		ids, err := db.List(ctx, tx, pgx.RowTo[int64], `DELETE FROM suggestion_places WHERE source_id=$1 RETURNING suggestion_id`, id)
 		if err != nil {
 			return err
 		}

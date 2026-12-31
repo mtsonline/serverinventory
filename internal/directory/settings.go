@@ -114,13 +114,6 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal) (Settings, error) 
 	return st, err
 }
 
-// Enabled reports whether the sync is on (synced groups are read-only then).
-func (s *Service) Enabled(ctx context.Context, q db.Querier) (bool, error) {
-	var on bool
-	err := q.QueryRow(ctx, `SELECT enabled FROM directory_settings`).Scan(&on)
-	return on, err
-}
-
 func oneLine(v string, max int) bool {
 	return utf8.RuneCountInString(v) <= max && !strings.ContainsAny(v, "\r\n\t")
 }

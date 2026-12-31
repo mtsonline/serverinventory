@@ -231,25 +231,7 @@ func Enqueue(ctx context.Context, q db.Querier, uid int64, to, subject, instead,
 
 // Run sends due notifications until ctx ends.
 func (s *Service) Run(ctx context.Context) {
-	t := time.NewTicker(10 * time.Second)
-	defer t.Stop()
-	for {
-		for {
-			n, err := s.SendDue(ctx)
-			if err != nil {
-				slog.Error("push outbox", "err", err)
-			}
-			if n == 0 || err != nil {
-				break
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		case <-s.wake:
-		}
-	}
+	db.Drain(ctx, "push outbox", s.wake, s.SendDue)
 }
 
 type device struct {

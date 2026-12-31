@@ -1,7 +1,7 @@
 // Shared by the pages of the inventory: rights, links, tags, editing in rows.
-import { h, field, announce } from '../dom.js?v=0.26.1';
-import { t } from '../i18n.js?v=0.26.1';
-import { state } from '../state.js?v=0.26.1';
+import { h, field, announce } from '../dom.js?v=0.27.0';
+import { t } from '../i18n.js?v=0.27.0';
+import { state } from '../state.js?v=0.27.0';
 
 export const VIEW = 'inventory.view', EDIT = 'inventory.edit', CONTACTS = 'inventory.contacts.read', CONTACTS_EDIT = 'inventory.contacts.edit', CONTACT_MAIL = 'warnings.duty';
 
@@ -62,4 +62,19 @@ export function rowsEditor(legend, addLabel, row, values, { ordered } = {}) {
   }
   values.forEach(put);
   return { el: h('fieldset', {}, h('legend', {}, legend), list, add), get: () => rows.map(r => r.get()).filter(Boolean) };
+}
+
+/**
+ * A card on the page of a server that is drawn again after a check. load: gets what it shows, draw(box, d): fills
+ * the card. null without the right to see it.
+ */
+export async function liveCard(load, draw) {
+  const d = await load().catch(e => { if (e.status === 403 || e.status === 404) return null; throw e; });
+  if (!d) return null;
+  const box = h('section', { class: 'card' });
+  draw(box, d);
+  return Object.assign(box, { refresh: async () => {
+    if (box.contains(document.activeElement)) return;
+    try { draw(box, await load()); } catch { /* what is shown stays; the next look asks again */ }
+  } });
 }

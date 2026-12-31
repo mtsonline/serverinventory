@@ -1,16 +1,16 @@
 // Saved views and what holds for how a person sees the app: finding, naming and saving a view.
-import { h, field, announce, dialog } from '../dom.js?v=0.26.1';
-import { get, post, put } from '../api.js?v=0.26.1';
-import { t } from '../i18n.js?v=0.26.1';
-import { state, goto, refreshMe } from '../state.js?v=0.26.1';
-import { errBox, formError } from '../ui.js?v=0.26.1';
-import { VIEW, canSomewhere } from '../inventory/common.js?v=0.26.1';
-import { seesWarnings } from '../warn/common.js?v=0.26.1';
-import { seesPrivacy } from '../privacy/common.js?v=0.26.1';
-import { seesFolders } from '../folders/common.js?v=0.26.1';
-import { seesDoors } from '../doors/common.js?v=0.26.1';
-import { seesBackups } from '../backups/common.js?v=0.26.1';
-import { listHref } from '../lists/list.js?v=0.26.1';
+import { h, field, announce } from '../dom.js?v=0.27.0';
+import { get, post, put } from '../api.js?v=0.27.0';
+import { t } from '../i18n.js?v=0.27.0';
+import { state, goto, refreshMe } from '../state.js?v=0.27.0';
+import { errBox, formError, formDialog } from '../ui.js?v=0.27.0';
+import { VIEW, canSomewhere } from '../inventory/common.js?v=0.27.0';
+import { seesWarnings } from '../warn/common.js?v=0.27.0';
+import { seesPrivacy } from '../privacy/common.js?v=0.27.0';
+import { seesFolders } from '../folders/common.js?v=0.27.0';
+import { seesDoors } from '../doors/common.js?v=0.27.0';
+import { seesBackups } from '../backups/common.js?v=0.27.0';
+import { listHref } from '../lists/list.js?v=0.27.0';
 
 /** The lists a view can be of. */
 export const KINDS = ['hosts', 'sites', 'apps', 'containers', 'warnings', 'updates', 'changes', 'calendar', 'folders', 'doors', 'backups', 'privacy', 'history'];
@@ -50,18 +50,13 @@ export function viewDialog(v, done) {
   const name = h('input', { type: 'text', maxlength: '100', autocomplete: 'off', value: v.name || '' });
   const shared = h('input', { type: 'checkbox', checked: !!v.shared });
   const everyone = h('input', { type: 'checkbox', checked: !!v.everyone, disabled: !!v.everyone && !!v.id });
-  const err = errBox();
-  const dlg = dialog(t(v.id ? 'views.edit_title' : 'views.save_title'), [h('form', { id: 'view-form', onsubmit: async (ev) => {
-    ev.preventDefault();
+  formDialog(t(v.id ? 'views.edit_title' : 'views.save_title'), [field(t('views.name'), name, { required: true }), field(t('views.shared'), shared, { help: t('views.shared_help') }),
+    state.admin ? field(t('views.everyone'), everyone, { help: t('views.everyone_help') }) : null], async () => {
     const body = { name: name.value, kind: v.kind, query: v.query, shared: shared.checked, everyone: everyone.checked };
-    try {
-      const { id } = v.id ? await put(`/views/${v.id}`, body) : await post('/views', body);
-      await refreshMe(); dlg.close(); announce(t('saved')); await done(id);
-    } catch (e) { formError(err, e); }
-  } }, field(t('views.name'), name, { required: true }), field(t('views.shared'), shared, { help: t('views.shared_help') }),
-  state.admin ? field(t('views.everyone'), everyone, { help: t('views.everyone_help') }) : null, err)], [
-    h('button', { class: 'btn primary', type: 'submit', form: 'view-form' }, t('save')), h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
-  name.focus();
+    const { id } = v.id ? await put(`/views/${v.id}`, body) : await post('/views', body);
+    await refreshMe();
+    return id;
+  }, { then: done });
 }
 
 /**

@@ -22,9 +22,16 @@ Für alle, die hier weiterbauen (Menschen und Claude). Überblick über die App:
 - Neue Rechte im Manifest anmelden, neue Routen in `web/openapi.json` beschreiben.
 - Änderungen, die dauerhaften Zugang geben, brauchen eine frische Anmeldung (`s.fresh(...)` in `server.go`).
 - Jede sicherheitskritische Stelle bekommt eine Falle in `tools/traps/traps.go`.
+- Eine Route, die nur einen Dienst aufruft, entsteht aus den Bausteinen in `internal/server/routes.go` (`show`,
+  `list`, `store`, `entry`, `act`, …), nicht als eigene Funktion. Die Rechte prüft immer der Dienst.
+- Listen aus der Datenbank mit `db.List` lesen (nie `null` in der Antwort).
 
 ## Oberfläche
 - Ein Modul je Ansicht, kein `innerHTML`: alles über `h()` aus `dom.js`.
+- Dialoge mit Eingaben über `formDialog` und Rückfragen über `confirmDialog` (`ui.js`): Fokus, Enter, Doppelklick
+  und Fehlermeldungen sind dort gelöst. Karten, die nach einer Prüfung neu geladen werden: `liveCard`
+  (`inventory/common.js`); lange Aufzählungen kürzen: `firstOf`.
+- Die installierte Webapp prüft `tests/e2e/webapp.spec.js`; neue wichtige Seiten dort in die Liste aufnehmen.
 - Texte in `web/public/i18n/de.json` und `en.json`, alphabetisch; `web/texts_test.go` prüft Vollständigkeit.
 - Nach Änderungen `node tools/release.mjs` (neue Versionsnummer für die Zwischenspeicher).
 

@@ -1,12 +1,12 @@
 // Outposts: the way into networks the collector does not reach itself. Add, set up, block, delete.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, showError, confirmDialog, table, rowButton } from '../ui.js?v=0.26.1';
-import { can } from '../inventory/common.js?v=0.26.1';
-import { CHANGE, copyBox } from './common.js?v=0.26.1';
-import { programBox } from './helpers.js?v=0.26.1';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, showError, confirmDialog, table, rowButton, formDialog } from '../ui.js?v=0.27.0';
+import { can } from '../inventory/common.js?v=0.27.0';
+import { CHANGE, copyBox } from './common.js?v=0.27.0';
+import { programBox } from './helpers.js?v=0.27.0';
 
 const LEVEL = { on: 'good', off: 'hard', blocked: 'none', new: 'none' };
 const SIGN = { good: '✓', none: '○', hard: '▲' };
@@ -30,14 +30,9 @@ async function guide(x) {
 
 function nameDialog(x) {
   const name = h('input', { type: 'text', maxlength: '200', autocomplete: 'off', value: x?.name || '' });
-  const err = errBox();
-  const dlg = dialog(t(x ? 'outpost.rename' : 'outpost.add'), [field(t('outpost.name'), name, { required: true, help: t('outpost.name_help') }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        if (x) await put(`/outposts/${x.id}`, { name: name.value }); else await post('/outposts', { name: name.value });
-        dlg.close(); announce(t('saved')); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t(x ? 'outpost.rename' : 'outpost.add'), [field(t('outpost.name'), name, { required: true, help: t('outpost.name_help') })], async () => {
+    if (x) await put(`/outposts/${x.id}`, { name: name.value }); else await post('/outposts', { name: name.value });
+  });
 }
 
 /** Dialog: who logs in to the servers behind outpost x. */
@@ -45,13 +40,9 @@ function loginDialog(x) {
   const name = uid('login');
   const own = h('input', { type: 'radio', name, checked: x.logs_in, disabled: !x.can_log_in && !x.logs_in });
   const collector = h('input', { type: 'radio', name, checked: !x.logs_in });
-  const err = errBox();
-  const dlg = dialog(t('outpost.login_title', { name: x.name }), [
+  formDialog(t('outpost.login_title', { name: x.name }), [
     h('fieldset', {}, h('legend', {}, t('outpost.login')), field(t('outpost.login_collector'), collector, { help: t('outpost.login_collector_help') }), field(t('outpost.login_own'), own, { help: t('outpost.login_own_help') })),
-    x.can_log_in ? null : h('p', { class: 'notice' }, t('outpost.login_no')), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await put(`/outposts/${x.id}`, { logs_in: own.checked }); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    x.can_log_in ? null : h('p', { class: 'notice' }, t('outpost.login_no'))], () => put(`/outposts/${x.id}`, { logs_in: own.checked }));
 }
 
 const act = (x, what, run) => confirmDialog(t(`outpost.${what}_title`), t(`outpost.${what}_text`, { name: x.name }), t(`outpost.${what}`), async () => { await run(); announce(t(`outpost.${what}_done`)); app.route(); });

@@ -30,11 +30,7 @@ const (
 
 // people loads everybody who can log in.
 func (s *Service) people(ctx context.Context) ([]*auth.Principal, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id FROM users WHERE kind='user' AND disabled_at IS NULL ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	ids, err := db.List(ctx, s.Pool, pgx.RowTo[int64], `SELECT id FROM users WHERE kind='user' AND disabled_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -107,11 +103,7 @@ func (s *Service) Tell(ctx context.Context) error {
 		return err
 	}
 	return db.Tx(ctx, s.Pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT e.id`+events+`WHERE e.told_at IS NULL AND NOT `+warn.Held+` ORDER BY e.id LIMIT 5000 FOR UPDATE OF e SKIP LOCKED`, pgx.NamedArgs{"windows": windows})
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		ids, err := db.List(ctx, tx, pgx.RowTo[int64], `SELECT e.id`+events+`WHERE e.told_at IS NULL AND NOT `+warn.Held+` ORDER BY e.id LIMIT 5000 FOR UPDATE OF e SKIP LOCKED`, pgx.NamedArgs{"windows": windows})
 		if err != nil || len(ids) == 0 {
 			return err
 		}
@@ -217,11 +209,7 @@ func (s *Service) Watch(ctx context.Context) error {
 
 // Send hands over to mail and devices what is due.
 func (s *Service) Send(ctx context.Context) error {
-	rows, err := s.Pool.Query(ctx, `SELECT DISTINCT user_id FROM notices WHERE push OR mail <> 'off'`)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	ids, err := db.List(ctx, s.Pool, pgx.RowTo[int64], `SELECT DISTINCT user_id FROM notices WHERE push OR mail <> 'off'`)
 	if err != nil {
 		return err
 	}

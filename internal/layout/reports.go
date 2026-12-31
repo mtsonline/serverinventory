@@ -99,11 +99,7 @@ func scanReport(row pgx.CollectableRow) (Report, error) {
 
 // Reports lists the reports of the person.
 func (s *Service) Reports(ctx context.Context, p *auth.Principal) ([]Report, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT `+reportColumns+` FROM reports r WHERE r.user_id=$1 ORDER BY r.id`, p.UserID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, scanReport)
+	out, err := db.List(ctx, s.Pool, scanReport, `SELECT `+reportColumns+` FROM reports r WHERE r.user_id=$1 ORDER BY r.id`, p.UserID)
 	if err != nil {
 		return nil, err
 	}

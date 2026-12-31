@@ -1,11 +1,11 @@
 // Search for servers in a network, and what the searches found. A find becomes a server only when a person takes it over.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { app, goto } from '../state.js?v=0.26.1';
-import { page, errBox, formError, table, rowButton } from '../ui.js?v=0.26.1';
-import { EDIT, canSomewhere, parseTags, listBoxes } from '../inventory/common.js?v=0.26.1';
-import { mayScan, outpostDetail } from './common.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { app, goto } from '../state.js?v=0.27.0';
+import { page, errBox, formError, table, rowButton, formDialog, firstOf } from '../ui.js?v=0.27.0';
+import { EDIT, canSomewhere, parseTags, listBoxes } from '../inventory/common.js?v=0.27.0';
+import { mayScan, outpostDetail } from './common.js?v=0.27.0';
 
 const LEVEL = { ok: 'good', new: 'none', stopped: 'none', outside: 'none', jump: 'hard', outpost: 'hard', unreachable: 'hard', error: 'hard' };
 const SIGN = { good: '✓', none: '○', hard: '▲' };
@@ -65,16 +65,10 @@ function settingsDialog(path, s, done) {
   const ports = h('input', { type: 'text', value: s.ports.join(', '), autocomplete: 'off', maxlength: '200' });
   const hours = h('input', { type: 'number', min: '0', max: '8760', value: String(s.every_hours) });
   const pace = h('input', { type: 'number', min: '1', max: '1000', value: String(s.per_second) });
-  const err = errBox();
-  const dlg = dialog(t('scan.edit'), [field(t('scan.ports'), ports, { required: true, help: t('scan.ports_help') }), field(t('scan.hours'), hours, { required: true, help: t('scan.hours_help') }),
-    field(t('scan.pace'), pace, { required: true, help: t('scan.pace_help') }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      // what is no number goes to the server as 0 and is refused there
-      try {
-        await put(path, { ports: ports.value.split(/[\s,;]+/).filter(Boolean).map(p => (/^\d{1,5}$/.test(p) ? Number(p) : 0)), every_hours: hours.value === '' ? -1 : Number(hours.value), per_second: Number(pace.value) });
-        dlg.close(); await done(); announce(t('saved'));
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('scan.edit'), [field(t('scan.ports'), ports, { required: true, help: t('scan.ports_help') }), field(t('scan.hours'), hours, { required: true, help: t('scan.hours_help') }),
+    field(t('scan.pace'), pace, { required: true, help: t('scan.pace_help') })],
+  // what is no number goes to the server as 0 and is refused there
+  () => put(path, { ports: ports.value.split(/[\s,;]+/).filter(Boolean).map(p => (/^\d{1,5}$/.test(p) ? Number(p) : 0)), every_hours: hours.value === '' ? -1 : Number(hours.value), per_second: Number(pace.value) }), { then: done });
 }
 
 /** Dialog: make servers of found addresses. */
@@ -82,16 +76,9 @@ async function adoptDialog(list) {
   const lists = await get('/lists');
   const boxes = listBoxes(lists.filter(l => l.can_edit), [], t('import.lists'));
   const tags = h('input', { type: 'text', autocomplete: 'off', maxlength: '1000' });
-  const err = errBox();
-  const dlg = dialog(t('found.adopt_title', { n: list.length }), [h('p', {}, t('found.adopt_text')),
-    h('ul', { class: 'plain' }, list.slice(0, 20).map(f => h('li', {}, f.name ? `${f.name} (${f.ip})` : f.ip))), list.length > 20 ? h('p', { class: 'muted' }, t('import.more', { n: list.length - 20 })) : null,
-    field(t('import.tags'), tags, { help: t('host.tags_help') }), boxes.el, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        await post('/found/adopt', { ids: list.map(f => f.id), tags: parseTags(tags.value), lists: boxes.ids() });
-        dlg.close(); announce(t('found.adopted', { n: list.length })); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t('found.adopt')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('found.adopt_title', { n: list.length }), [h('p', {}, t('found.adopt_text')),
+    firstOf(list, 20, f => f.name ? `${f.name} (${f.ip})` : f.ip),
+    field(t('import.tags'), tags, { help: t('host.tags_help') }), boxes.el], () => post('/found/adopt', { ids: list.map(f => f.id), tags: parseTags(tags.value), lists: boxes.ids() }), { label: t('found.adopt'), said: t('found.adopted', { n: list.length }) });
 }
 
 export async function foundView(query) {

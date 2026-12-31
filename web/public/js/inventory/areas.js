@@ -1,18 +1,18 @@
 // Networks and lists: both group servers and can give rights and responsible people to them.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { goto } from '../state.js?v=0.26.1';
-import { page, errBox, formError, confirmDialog, table, filterRows, showError } from '../ui.js?v=0.26.1';
-import { EDIT, CONTACTS, can, canSomewhere, areaName, hostsHref } from './common.js?v=0.26.1';
-import { connectionSection } from '../connect/settings.js?v=0.26.1';
-import { privacySection } from '../privacy/common.js?v=0.26.1';
-import { maintenanceSection } from '../warn/maintenance.js?v=0.26.1';
-import { placesSection } from '../backups/places.js?v=0.26.1';
-import { watchesSection } from '../folders/watches.js?v=0.26.1';
-import { rulesSection } from '../warn/rules.js?v=0.26.1';
-import { scanSection } from '../connect/scan.js?v=0.26.1';
-import { facts, commentList, assignedList, dutiesDialog, accessSection } from './notes.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { goto } from '../state.js?v=0.27.0';
+import { page, confirmDialog, table, filterRows, showError, formDialog } from '../ui.js?v=0.27.0';
+import { EDIT, CONTACTS, can, canSomewhere, areaName, hostsHref } from './common.js?v=0.27.0';
+import { connectionSection } from '../connect/settings.js?v=0.27.0';
+import { privacySection } from '../privacy/common.js?v=0.27.0';
+import { maintenanceSection } from '../warn/maintenance.js?v=0.27.0';
+import { placesSection } from '../backups/places.js?v=0.27.0';
+import { watchesSection } from '../folders/watches.js?v=0.27.0';
+import { rulesSection } from '../warn/rules.js?v=0.27.0';
+import { scanSection } from '../connect/scan.js?v=0.27.0';
+import { facts, commentList, assignedList, dutiesDialog, accessSection } from './notes.js?v=0.27.0';
 
 /** Dialog to add (a missing) or change a network or list. */
 function areaDialog(kind, a) {
@@ -21,16 +21,11 @@ function areaDialog(kind, a) {
   const cidr = h('input', { type: 'text', maxlength: '50', value: a?.cidr || '', autocomplete: 'off', spellcheck: false, disabled: !can(EDIT) });
   const desc = h('textarea', { rows: '3', maxlength: '5000' });
   desc.value = a?.description || '';
-  const err = errBox();
-  const dlg = dialog(a ? t('area.edit_title', { name: a.name }) : t(`kind.${kind}.new`), [field(t('area.name'), name, { required: true }),
-    net ? field(t('area.cidr'), cidr, { required: true, help: t('area.cidr_help') }) : null, field(t('host.description'), desc), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      const body = { name: name.value, description: desc.value, ...(net ? { cidr: cidr.value } : {}) };
-      try {
-        const { id } = a ? await put(`/${kind}/${a.id}`, body) : await post(`/${kind}`, body);
-        dlg.close(); announce(t('saved')); goto(`#/${kind}/${id}`);
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(a ? t('area.edit_title', { name: a.name }) : t(`kind.${kind}.new`), [field(t('area.name'), name, { required: true }),
+    net ? field(t('area.cidr'), cidr, { required: true, help: t('area.cidr_help') }) : null, field(t('host.description'), desc)], () => {
+    const body = { name: name.value, description: desc.value, ...(net ? { cidr: cidr.value } : {}) };
+    return a ? put(`/${kind}/${a.id}`, body) : post(`/${kind}`, body);
+  }, { then: ({ id }) => goto(`#/${kind}/${id}`) });
 }
 
 const hostsLink = (kind, a) => h('a', { href: hostsHref({ [kind === 'networks' ? 'network' : 'list']: a.id }) }, String(a.hosts), h('span', { class: 'sr-only' }, ` ${t('area.hosts_of', { name: a.name })}`));

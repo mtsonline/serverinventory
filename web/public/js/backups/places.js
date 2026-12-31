@@ -1,14 +1,13 @@
 // Where backups are and how old the last one may be: everywhere, in a network, on a list or on one server.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t } from '../i18n.js?v=0.26.1';
-import { app } from '../state.js?v=0.26.1';
-import { page, errBox, formError, table, rowButton, confirmDialog } from '../ui.js?v=0.26.1';
-import { can, canSomewhere } from '../inventory/common.js?v=0.26.1';
-import { bytes } from '../connect/common.js?v=0.26.1';
-import { hostPicker } from '../connect/settings.js?v=0.26.1';
-import { num } from '../lists/shares.js?v=0.26.1';
-import { seesBackups, EDIT_BACKUPS } from './common.js?v=0.26.1';
+import { h, field, announce, uid } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, num } from '../i18n.js?v=0.27.0';
+import { app } from '../state.js?v=0.27.0';
+import { page, table, rowButton, confirmDialog, formDialog, missing } from '../ui.js?v=0.27.0';
+import { can, canSomewhere } from '../inventory/common.js?v=0.27.0';
+import { bytes } from '../connect/common.js?v=0.27.0';
+import { hostPicker } from '../connect/settings.js?v=0.27.0';
+import { seesBackups, EDIT_BACKUPS } from './common.js?v=0.27.0';
 
 const MIB = 1024 * 1024;
 const said = (b) => (b.kind === 'stated' ? b.note || t('backup.kind_stated') : `${b.path}${b.pattern ? ` (${b.pattern})` : ''}`);
@@ -33,19 +32,13 @@ function placeDialog(path, b, name) {
   };
   for (const x of [kind, off, other]) x.addEventListener('change', show);
   show();
-  const err = errBox();
-  const save = h('button', { class: 'btn primary', onclick: async () => {
+  formDialog(`${t(b ? 'backup.place_edit' : 'backup.place_new')}${name ? ` (${name})` : ''}`, [field(t('backup.kind'), kind, { help: t('backup.kind_help') }), where,
+    path ? field(t('backup.off'), off, { help: t('backup.off_help') }) : null, field(t('backup.note'), note, { help: t('backup.note_help') })], async () => {
     const elsewhere = onHost && other.checked && kind.value !== 'stated';
-    if (elsewhere && !covers.get()) { err.textContent = t('backup.covers_missing'); err.hidden = false; return; }
-    save.disabled = true;
-    try {
-      await (b ? put : post)(`${path}/backup-places${b ? `/${b.id}` : ''}`, { kind: kind.value, path: folder.value, pattern: pattern.value, hours: Number(hours.value), bytes: Math.max(1, Math.round(Number(size.value) * MIB)),
-        covers: elsewhere ? { id: covers.get(), name: '' } : null, active: !off.checked, note: note.value });
-      dlg.close(); announce(t('saved')); app.route();
-    } catch (e) { formError(err, e); } finally { save.disabled = false; }
-  } }, t('save'));
-  const dlg = dialog(`${t(b ? 'backup.place_edit' : 'backup.place_new')}${name ? ` (${name})` : ''}`, [field(t('backup.kind'), kind, { help: t('backup.kind_help') }), where,
-    path ? field(t('backup.off'), off, { help: t('backup.off_help') }) : null, field(t('backup.note'), note, { help: t('backup.note_help') }), err], [save, h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    if (elsewhere && !covers.get()) throw missing('backup.covers_missing');
+    await (b ? put : post)(`${path}/backup-places${b ? `/${b.id}` : ''}`, { kind: kind.value, path: folder.value, pattern: pattern.value, hours: Number(hours.value), bytes: Math.max(1, Math.round(Number(size.value) * MIB)),
+      covers: elsewhere ? { id: covers.get(), name: '' } : null, active: !off.checked, note: note.value });
+  });
 }
 
 /** What is set at one place, with the buttons to change it. label: id of the text that names the table. */

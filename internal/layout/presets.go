@@ -35,15 +35,7 @@ func (s *Service) Presets(ctx context.Context, p *auth.Principal) ([]Preset, err
 	if err := needAdmin(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT id, user_id, group_id, role_id, rank, fixed, settings FROM presets ORDER BY user_id IS NULL, group_id IS NULL, role_id IS NULL, rank, id`)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Preset])
-	if out == nil {
-		out = []Preset{}
-	}
-	return out, err
+	return db.List(ctx, s.Pool, pgx.RowToStructByPos[Preset], `SELECT id, user_id, group_id, role_id, rank, fixed, settings FROM presets ORDER BY user_id IS NULL, group_id IS NULL, role_id IS NULL, rank, id`)
 }
 
 // SavePreset creates (id 0) or changes a preset. For whom it is does not change.

@@ -1,10 +1,10 @@
 // Comments, who is responsible, and roles for one server, list or network.
-import { h, field, announce, dialog } from '../dom.js?v=0.26.1';
-import { get, post, put, del } from '../api.js?v=0.26.1';
-import { t, fmtDate } from '../i18n.js?v=0.26.1';
-import { state, app } from '../state.js?v=0.26.1';
-import { errBox, formError, confirmDialog, rowButton, roleName, showError } from '../ui.js?v=0.26.1';
-import { rowsEditor, areaName } from './common.js?v=0.26.1';
+import { h, field, announce, dialog } from '../dom.js?v=0.27.0';
+import { get, post, put, del } from '../api.js?v=0.27.0';
+import { t, fmtDate } from '../i18n.js?v=0.27.0';
+import { state, app } from '../state.js?v=0.27.0';
+import { confirmDialog, rowButton, roleName, showError, formDialog } from '../ui.js?v=0.27.0';
+import { rowsEditor, areaName } from './common.js?v=0.27.0';
 
 export const DUTIES = ['technical', 'business', 'privacy'];
 
@@ -14,14 +14,9 @@ export const DUTIES = ['technical', 'business', 'privacy'];
 function commentDialog(path, fieldKey, about, c) {
   const body = h('textarea', { rows: '6', maxlength: '10000' });
   body.value = c?.body || '';
-  const err = errBox();
-  const dlg = dialog(t(c ? 'comment.edit_title' : 'comment.new_title', { about }), [field(t('comment.text'), body, { required: true, help: t('comment.help') }), err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try {
-        if (c) await put(`/comments/${c.id}`, { body: body.value }); else await post(`${path}/comments`, { field: fieldKey, body: body.value });
-        dlg.close(); announce(t('saved')); app.route();
-      } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t(c ? 'comment.edit_title' : 'comment.new_title', { about }), [field(t('comment.text'), body, { required: true, help: t('comment.help') })], async () => {
+    if (c) await put(`/comments/${c.id}`, { body: body.value }); else await post(`${path}/comments`, { field: fieldKey, body: body.value });
+  });
 }
 
 const authorName = (name) => name || t('comment.no_author');
@@ -101,11 +96,7 @@ export async function dutiesDialog(path, name, isHost) {
     const who = h('select', {}, h('option', { value: '' }, t('choose')), contacts.map(c => h('option', { value: String(c.id), selected: v?.contact_id === c.id }, c.email ? `${c.name} (${c.email})` : c.name)));
     return { fields: [field(t('duty.duty'), duty), field(t('duty.who'), who)], get: () => (who.value ? { duty: duty.value, contact_id: Number(who.value) } : null) };
   }, entries);
-  const err = errBox();
-  const dlg = dialog(t('duty.edit_title', { name }), [h('p', { class: 'help' }, t(isHost === 'item' ? 'duty.help_item' : isHost ? 'duty.help_host' : 'duty.help_area')), rows.el, err], [
-    h('button', { class: 'btn primary', onclick: async () => {
-      try { await put(`${path}/duties`, rows.get()); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-    } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+  formDialog(t('duty.edit_title', { name }), [h('p', { class: 'help' }, t(isHost === 'item' ? 'duty.help_item' : isHost ? 'duty.help_host' : 'duty.help_area')), rows.el], () => put(`${path}/duties`, rows.get()));
 }
 
 // ------------------------------------------------------------ roles for this object
@@ -129,11 +120,7 @@ export async function accessSection(path, name) {
         return person.value ? { role_id: Number(role.value), user_id: person.value[0] === 'u' ? id : null, group_id: person.value[0] === 'g' ? id : null } : null;
       } };
     }, entries);
-    const err = errBox();
-    const dlg = dialog(t('access.edit_title', { name }), [h('p', { class: 'help' }, t('access.help')), rows.el, err], [
-      h('button', { class: 'btn primary', onclick: async () => {
-        try { await put(`${path}/access`, rows.get()); dlg.close(); announce(t('saved')); app.route(); } catch (e) { formError(err, e); }
-      } }, t('save')), h('button', { class: 'btn', onclick: () => dlg.close() }, t('cancel'))]);
+    formDialog(t('access.edit_title', { name }), [h('p', { class: 'help' }, t('access.help')), rows.el], () => put(`${path}/access`, rows.get()));
   };
   return h('section', { class: 'card' }, h('h2', {}, t('access.title')), h('p', { class: 'help' }, t('access.help')),
     entries.length ? h('ul', {}, entries.map(e => h('li', {}, `${who(e)}: ${roleName(roles.find(r => r.id === e.role_id))}`))) : h('p', { class: 'muted' }, t('access.none')),

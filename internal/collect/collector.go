@@ -192,14 +192,10 @@ func scanTarget(r pgx.CollectableRow) (*target, error) {
 // claim takes hosts that are due, as many as there is room for: those a
 // person asked for first.
 func (c *Collector) claim(ctx context.Context, running int) ([]*target, error) {
-	rows, err := c.Pool.Query(ctx, `UPDATE host_checks k SET lease_until = now() + $2::interval, started_at = now() FROM hosts h WHERE h.id = k.host_id AND k.host_id IN (
+	return db.List(ctx, c.Pool, scanTarget, `UPDATE host_checks k SET lease_until = now() + $2::interval, started_at = now() FROM hosts h WHERE h.id = k.host_id AND k.host_id IN (
 		SELECT q.host_id FROM host_checks q JOIN hosts x ON x.id=q.host_id WHERE x.deleted_at IS NULL AND q.next_at <= now() AND (q.lease_until IS NULL OR q.lease_until < now())
 		AND NOT EXISTS (SELECT 1 FROM helpers f WHERE f.host_id=q.host_id AND f.used AND f.seen_at > now() - `+helperSilent+`)
 		ORDER BY q.asked_at IS NULL, q.next_at LIMIT greatest(0, (SELECT check_parallel FROM settings) - $1) FOR UPDATE OF q SKIP LOCKED) RETURNING `+targetCols, running, leaseTime)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, scanTarget)
 }
 
 // check does one host and writes down what came out.
@@ -475,12 +471,8 @@ func (c *Collector) credentials(ctx context.Context, e *connect.Effective) ([]cr
 	if e.OutpostLogsIn {
 		outpost = &e.Outpost
 	}
-	rows, err := c.Pool.Query(ctx, `SELECT id, kind, username, privilege, networks::text[], sealed_login, sealed_sudo FROM credentials
+	return db.List(ctx, c.Pool, pgx.RowToStructByPos[credential], `SELECT id, kind, username, privilege, networks::text[], sealed_login, sealed_sudo FROM credentials
 		WHERE id = ANY($1) AND enabled AND outpost_id IS NOT DISTINCT FROM $2 ORDER BY array_position($1, id)`, e.Credentials, outpost)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[credential])
 }
 
 // trusted returns the confirmed key of a host, nil if there is none.
