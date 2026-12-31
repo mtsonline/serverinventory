@@ -567,6 +567,12 @@ func TestSCIMAndDirectoryAtOnce(t *testing.T) {
 				waiting = e.count(`SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`) > 0
 			}
 		}
+		// whoever waits for the account must not hold the rest already (deadlock)
+		for _, table := range []string{"scim_users", "user_identities"} {
+			if _, err := tx.Exec(t.Context(), `SELECT 1 FROM `+table+` WHERE user_id=`+who+` FOR UPDATE`); err != nil {
+				t.Fatal(table, err)
+			}
+		}
 		if err := tx.Commit(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -595,6 +601,11 @@ func TestSCIMAndDirectoryAtOnce(t *testing.T) {
 	state(true, false) // the directory enables, the provider removes the person
 	during(func() { p.do("DELETE", "/Users/"+id, nil, 204) }, ldapFree, enable)
 	locked(true)
+
+	// the provider brings the person back, then changes the name
+	during(func() { id = p.do("POST", "/Users", person("anna", "anna@example.com"), 201)["id"].(string) })
+	locked(false)
+	during(func() { p.patch("/Users/"+id, 200, obj{"op": "replace", "path": "displayName", "value": "Anna B."}) })
 
 	e.exec(`UPDATE directory_settings SET max_disable_percent=10`)
 	state(false, true) // the account counts for the limit once it is active again

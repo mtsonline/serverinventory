@@ -39,6 +39,9 @@ func (s *Service) DeleteSelf(ctx context.Context, p *Principal, confirm string) 
 			`DELETE FROM login_links WHERE email=(SELECT email FROM users WHERE id=$1)`,
 			`DELETE FROM mail_outbox WHERE to_addr=(SELECT email FROM users WHERE id=$1) AND sent_at IS NULL`,
 		}
+		if err := LockAccount(ctx, tx, p.UserID); err != nil {
+			return err
+		}
 		for _, q := range steps {
 			if _, err := tx.Exec(ctx, q, p.UserID); err != nil {
 				return err

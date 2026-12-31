@@ -318,6 +318,9 @@ func (s *Service) create(ctx context.Context, body map[string]any) (user, error)
 				return err
 			}
 		}
+		if err := auth.LockAccount(ctx, tx, u.uid); err != nil {
+			return err
+		}
 		// back after it was removed: the same account with a new id
 		if err := tx.QueryRow(ctx, `INSERT INTO scim_users (user_id, user_name) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET id=gen_random_uuid(), user_name=$2,
 			created_at=now(), deleted_at=NULL RETURNING id::text`, u.uid, u.UserName).Scan(&u.ID); err != nil {
@@ -376,6 +379,9 @@ func replace(body map[string]any) func(*user) error {
 
 // store writes a person to the account.
 func store(ctx context.Context, tx pgx.Tx, u *user) error {
+	if err := auth.LockAccount(ctx, tx, u.uid); err != nil { // first, like everybody else: otherwise two could wait for each other
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE scim_users SET external_id=$2, user_name=$3, display_name=$4, formatted=$5, given_name=$6, family_name=$7, email_type=$8,
 		updated_at=now() WHERE user_id=$1`, u.uid, u.ExternalID, u.UserName, u.DisplayName, u.Formatted, u.Given, u.Family, u.EmailType); err != nil {
 		if db.IsUniqueViolation(err) {
