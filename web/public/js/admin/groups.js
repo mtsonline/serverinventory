@@ -1,10 +1,10 @@
 // Administration: groups and their roles.
-import { h, field, announce, uid } from '../dom.js?v=0.28.2';
-import { get, post, put, del } from '../api.js?v=0.28.2';
-import { t } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { page, confirmDialog, table, rowButton, filterRows, roleName, formDialog } from '../ui.js?v=0.28.2';
-import { roleBoxes, roleFieldset } from './rolepick.js?v=0.28.2';
+import { h, field, announce, uid } from '../dom.js?v=0.28.3';
+import { get, post, put, del } from '../api.js?v=0.28.3';
+import { t } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { page, confirmDialog, table, rowButton, filterRows, roleName, formDialog } from '../ui.js?v=0.28.3';
+import { roleBoxes, roleFieldset } from './rolepick.js?v=0.28.3';
 
 /** Dialog to add (g missing) or change a group. */
 function groupDialog(g, roles) {

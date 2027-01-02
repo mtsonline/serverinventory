@@ -1,14 +1,14 @@
 // What the whole interface shares: who is logged in, the site, and the parts app.js provides.
-import { get } from './api.js?v=0.28.2';
-import { loadLang, lang, setZone } from './i18n.js?v=0.28.2';
+import { get } from './api.js?v=0.28.3';
+import { loadLang, lang, setZone } from './i18n.js?v=0.28.3';
 
-export const APP_VERSION = '0.28.2';
+export const APP_VERSION = '0.28.3';
 
 export const state = { me: null, perms: [], scoped: [], admin: false, site: null, title: '', layout: null, register: false, backups: false };
 export const main = () => document.getElementById('main');
 
-/** Set by app.js at the start: route() draws the current page again, chrome() the menu and the bars. */
-export const app = { route: async () => {}, chrome: () => {} };
+/** Set by app.js at the start: route() draws the current page again, chrome() the menu and the bars, mark() shows where one is. */
+export const app = { route: async () => {}, chrome: () => {}, mark: () => {} };
 
 /** Goes to a page; when it is already open, it is drawn again. */
 export function goto(hash) {
@@ -30,9 +30,9 @@ export function applyBrand() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.site.theme_color);
 }
 
-/** Loads the look again after an admin changed it. */
-export async function reloadBrand() {
-  state.site = await get('/site');
+/** Loads name, look and login buttons again after an admin changed them. They are saved: when this fails, they show with the next start. */
+export async function reloadSite() {
+  try { state.site = await get('/site'); } catch { return; }
   applyBrand();
   const css = document.getElementById('theme-css');
   css.href = `theme.css?t=${Date.now()}`;

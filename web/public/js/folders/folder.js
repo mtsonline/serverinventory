@@ -1,9 +1,9 @@
 // One watched folder of a server: how it is, what has changed, accepting changes, what was before.
-import { h, field, uid } from '../dom.js?v=0.28.2';
-import { get, post } from '../api.js?v=0.28.2';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { page, errBox, formError, table, formDialog, firstOf } from '../ui.js?v=0.28.2';
-import { folderBadge, openText, changeText, entryText } from './common.js?v=0.28.2';
+import { h, field, uid } from '../dom.js?v=0.28.3';
+import { get, post } from '../api.js?v=0.28.3';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { page, errBox, formError, table, formDialog, firstOf } from '../ui.js?v=0.28.3';
+import { folderBadge, openText, changeText, entryText } from './common.js?v=0.28.3';
 
 const name = (f, c) => c.path || f.path;
 

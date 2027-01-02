@@ -1,14 +1,14 @@
 // The backups of the servers: how old the last one is, those that need somebody first.
-import { h, announce, uid } from '../dom.js?v=0.28.2';
-import { get, del } from '../api.js?v=0.28.2';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { table, rowButton, confirmDialog } from '../ui.js?v=0.28.2';
-import { liveCard } from '../inventory/common.js?v=0.28.2';
-import { bytes } from '../connect/common.js?v=0.28.2';
-import { createList } from '../lists/list.js?v=0.28.2';
-import { areaFields } from '../lists/common.js?v=0.28.2';
-import { seesBackups, BACKUP_STATES, BACKUP_KINDS, backupBadge } from './common.js?v=0.28.2';
+import { h, announce, uid } from '../dom.js?v=0.28.3';
+import { get, del } from '../api.js?v=0.28.3';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { table, rowButton, confirmDialog } from '../ui.js?v=0.28.3';
+import { liveCard } from '../inventory/common.js?v=0.28.3';
+import { bytes } from '../connect/common.js?v=0.28.3';
+import { createList } from '../lists/list.js?v=0.28.3';
+import { areaFields } from '../lists/common.js?v=0.28.3';
+import { seesBackups, BACKUP_STATES, BACKUP_KINDS, backupBadge } from './common.js?v=0.28.3';
 
 const none = () => h('span', { class: 'muted' }, t('empty'));
 const small = (...x) => h('span', { class: 'block normal muted' }, ...x);

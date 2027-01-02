@@ -14,7 +14,7 @@ const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const num = String.raw`\d+\.\d+\.\d+`;
 // every file the app needs offline
 const scripts = readdirSync(join(pub, 'js'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => 'js/' + f.replaceAll('\\', '/')).sort();
-const shell = ['./', 'index.html', 'app.css', 'manifest.webmanifest', ...scripts, ...['i18n', 'icons'].flatMap(d => readdirSync(join(pub, d)).sort().map(f => `${d}/${f}`))];
+const shell = ['app.css', 'manifest.webmanifest', ...scripts, ...['i18n', 'icons'].flatMap(d => readdirSync(join(pub, d)).sort().map(f => `${d}/${f}`))];
 const shellRe = /const SHELL = \[[^\]]*\];/;
 const shellText = `const SHELL = [\n${shell.map(f => `  '${f}',\n`).join('')}];`;
 // import … from './x.js' and import './x.js', with or without a version

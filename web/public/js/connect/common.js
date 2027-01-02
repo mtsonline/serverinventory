@@ -1,7 +1,7 @@
 // Shared by the pages about connections: rights, states, values the collector found.
-import { h } from '../dom.js?v=0.28.2';
-import { t, tx, lang, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { can, canSomewhere } from '../inventory/common.js?v=0.28.2';
+import { h } from '../dom.js?v=0.28.3';
+import { t, tx, lang, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { can, canSomewhere } from '../inventory/common.js?v=0.28.3';
 
 export const SEE = 'connect.view', CHANGE = 'connect.edit', TRUST = 'connect.trust', CHECK = 'connect.check', SCAN = 'connect.scan';
 /** The person may see all connections and credentials. */

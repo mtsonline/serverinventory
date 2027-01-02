@@ -1,9 +1,9 @@
 // Test systems: the mark, and the dialog to set it for one or several.
-import { h, field } from '../dom.js?v=0.28.2';
-import { post } from '../api.js?v=0.28.2';
-import { t } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { formDialog } from '../ui.js?v=0.28.2';
+import { h, field } from '../dom.js?v=0.28.3';
+import { post } from '../api.js?v=0.28.3';
+import { t } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { formDialog } from '../ui.js?v=0.28.3';
 
 /** Behind the name of a test system. */
 export const testBadge = (x) => (x.test ? [' ', h('span', { class: 'state none normal' }, h('span', { 'aria-hidden': 'true' }, '□ '), t('test.badge'))] : null);

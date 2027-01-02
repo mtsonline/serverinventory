@@ -1,14 +1,18 @@
 // Building blocks of the pages: page frame, errors, questions, tables, forms that ask before they are left.
-import { h, field, dialog, uid, announce } from './dom.js?v=0.28.2';
-import { ApiError } from './api.js?v=0.28.2';
-import { t, tx, errText, num } from './i18n.js?v=0.28.2';
-import { state, main, setTitle, app } from './state.js?v=0.28.2';
+import { h, field, dialog, uid, announce } from './dom.js?v=0.28.3';
+import { ApiError } from './api.js?v=0.28.3';
+import { t, tx, errText, num } from './i18n.js?v=0.28.3';
+import { state, main, setTitle, app } from './state.js?v=0.28.3';
 
 /** typed: something was typed on this page (an update of the app then waits). */
 export const unsaved = { typed: false };
 
-/** Replaces the main area, sets the title and moves the focus to the heading. */
+/** Thrown instead of drawing a page that nobody waits for any more; route() and showError() ignore it. */
+export class Left extends Error {}
+
+/** Replaces the main area, sets the title and moves the focus to the heading. A settingsForm in it is guarded. */
 export function page(title, ...content) {
+  if (typedMeanwhile()) throw new Left();
   state.title = title;
   setTitle();
   // the modern look (glass, gradient) for signed-in people; the login page stays as it is
@@ -16,7 +20,10 @@ export function page(title, ...content) {
   const h1 = h('h1', { tabindex: '-1' }, title);
   unsaved.typed = false;
   Object.assign(leave, { form: null, save: null, dirty: false, from: location.hash || '#/' });
-  main().replaceChildren(h1, ...content.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
+  const parts = content.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false);
+  main().replaceChildren(h1, ...parts);
+  const form = parts.find(c => guards.has(c));
+  if (form) guardForm(form, guards.get(form));
   h1.focus();
   // no slide-in of the page: in Chromium, animating <main> right after a modal dialog closed could leave
   // the whole content inert (nothing clickable or focusable) until the next dialog
@@ -25,6 +32,8 @@ export function page(title, ...content) {
 /** The page of an error; without a login the login page (set by views/login.js). */
 export const onLogin = { view: null };
 export function showError(e, again = () => app.route()) {
+  if (e instanceof Left) return;
+  leave.dirty = false;
   if (e instanceof ApiError && e.status === 401) return onLogin.view();
   const msg = e instanceof ApiError ? errText(e) : t('err.internal');
   if (!(e instanceof ApiError)) console.error(e);
@@ -134,14 +143,14 @@ export const permLabel = (k) => tx(state.site.permissions.find(p => p.key === k)
 
 // Leaving a form with changes not saved yet: first a question (save, discard or stay). Closing the
 // tab or the app gets the browser's own question. A page registers its form with guardForm().
-export const leave = { form: null, save: null, dirty: false, from: location.hash || '#/', next: null, asking: false };
+export const leave = { form: null, save: null, dirty: false, edits: 0, from: location.hash || '#/', next: null, asking: null };
 
 export function guardForm(form, save) {
   Object.assign(leave, { form, save, dirty: false });
 }
 
 /** Something in the guarded form (or in its dialogs, which change it) was changed. */
-export const markDirty = () => { if (leave.form?.isConnected) leave.dirty = true; };
+export const markDirty = () => { if (leave.form?.isConnected) { leave.dirty = true; leave.edits++; } };
 
 /** After a successful save: go on to where the person wanted to go, else to target. */
 export function saved(target) {
@@ -155,15 +164,23 @@ export function onHashChange() {
   if (leave.dirty && leave.form?.isConnected) {
     const to = location.hash || '#/';
     history.replaceState(null, '', leave.from); // stay until the person decides
-    if (!leave.asking) askLeave(to);
+    if (!leave.asking?.open) askLeave(to);
     return;
   }
-  leave.from = location.hash || '#/';
   app.route();
 }
 
+/** A page has arrived, but meanwhile something was typed in the one shown: that stays, and the person is asked (not for an older page). */
+export function typedMeanwhile() {
+  if (!leave.dirty || !leave.form?.isConnected) return false;
+  const to = location.hash || '#/';
+  history.replaceState(null, '', leave.from);
+  app.mark();
+  if (to !== leave.from && !leave.asking?.open) askLeave(to);
+  return true;
+}
+
 function askLeave(to) {
-  leave.asking = true;
   const err = errBox();
   const go = () => { leave.dirty = false; location.hash = to; };
   const dlg = dialog(t('leave.title'), [h('p', {}, t('leave.text')), err], [
@@ -175,5 +192,68 @@ function askLeave(to) {
     } }, t('leave.save')),
     h('button', { class: 'btn danger', onclick: () => { dlg.close(); go(); } }, t('leave.discard')),
     h('button', { class: 'btn', onclick: () => dlg.close() }, t('leave.stay'))]);
-  dlg.addEventListener('close', () => { leave.asking = false; });
+  leave.asking = dlg; // not the event "close": it can come so late that the next question is due already
+}
+
+const guards = new WeakMap();
+
+/**
+ * A form that saves in place and stays open. more(save, err): further buttons; save(said) saves first and says
+ * whether that worked. page() guards it, so leaving with unsaved changes asks first.
+ */
+export function settingsForm(content, action, more) {
+  const err = errBox();
+  const store = async (said) => {
+    const { edits } = leave;
+    try { await action(); } catch (e) { formError(err, e); return false; }
+    formError(err, null);
+    if (said) announce(t('saved'));
+    if (leave.form !== form) return true; // meanwhile on another page
+    if (leave.edits !== edits) { // typed while it was saved: still to be saved (maybe by the save that waits)
+      if (!waiting) leave.next = null;
+      return true;
+    }
+    leave.dirty = false;
+    if (leave.next) saved(); // the person was on the way to another page
+    return true;
+  };
+  // one after the other: an older save that is still on its way must not overwrite a newer one
+  let last = null, waiting = 0;
+  const save = (said = true) => {
+    const before = last;
+    const mine = (async () => {
+      if (before) {
+        waiting++;
+        const done = await before.finally(() => { waiting--; });
+        if (done && (leave.form !== form || !leave.dirty)) return true; // that one has saved everything
+      }
+      return store(said);
+    })();
+    last = mine;
+    return mine.finally(() => { if (last === mine) last = null; });
+  };
+  const form = h('form', { novalidate: true, onsubmit: (ev) => { ev.preventDefault(); return save(); } }, content, err,
+    h('div', { class: 'row-actions' }, h('button', { class: 'btn primary', type: 'submit' }, t('save')), more?.(save, err)));
+  guards.set(form, save);
+  return form;
+}
+
+/**
+ * The save of a form that leads on to another page. One save at a time: whoever asks again meanwhile gets the same one, and it
+ * goes on until nothing typed is left. form(): the guarded form; store() saves and gives false or what to do afterwards.
+ */
+export function saveOnce(form, store) {
+  let running = null;
+  return () => running ||= (async () => {
+    for (;;) {
+      const { edits } = leave;
+      const done = await store();
+      if (!done) return false;
+      const here = leave.form === form();
+      if (here && leave.edits !== edits) continue;
+      announce(t('saved'));
+      if (here) done();
+      return true;
+    }
+  })().finally(() => { running = null; });
 }

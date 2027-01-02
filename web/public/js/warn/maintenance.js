@@ -1,12 +1,12 @@
 // Maintenance windows: while work is planned, the messages about warnings wait.
-import { h, field, announce, uid } from '../dom.js?v=0.28.2';
-import { get, post, put, del } from '../api.js?v=0.28.2';
-import { t, lang, fmtDate, fmtDay, zone, deviceZone, toZoneInput, num } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { page, table, rowButton, confirmDialog, showError, formDialog, missing } from '../ui.js?v=0.28.2';
-import { can, canSomewhere, areaName } from '../inventory/common.js?v=0.28.2';
-import { hostPicker } from '../connect/settings.js?v=0.28.2';
-import { WARN, HANDLE } from './common.js?v=0.28.2';
+import { h, field, announce, uid } from '../dom.js?v=0.28.3';
+import { get, post, put, del } from '../api.js?v=0.28.3';
+import { t, lang, fmtDate, fmtDay, zone, deviceZone, toZoneInput, num } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { page, table, rowButton, confirmDialog, showError, formDialog, missing } from '../ui.js?v=0.28.3';
+import { can, canSomewhere, areaName } from '../inventory/common.js?v=0.28.3';
+import { hostPicker } from '../connect/settings.js?v=0.28.3';
+import { WARN, HANDLE } from './common.js?v=0.28.3';
 
 const EVERY = ['', 'day', 'week', 'month'];
 const wall = (w) => new Date(`${w.starts}:00Z`); // the time as written, read as UTC

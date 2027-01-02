@@ -1,7 +1,7 @@
 // Check boxes to give roles to an account or a group.
-import { h, field } from '../dom.js?v=0.28.2';
-import { t } from '../i18n.js?v=0.28.2';
-import { roleName } from '../ui.js?v=0.28.2';
+import { h, field } from '../dom.js?v=0.28.3';
+import { t } from '../i18n.js?v=0.28.3';
+import { roleName } from '../ui.js?v=0.28.3';
 
 /** The roles that can be given: "everyone" applies to each account by itself. */
 const given = (roles) => roles.filter(r => r.builtin !== 'everyone');

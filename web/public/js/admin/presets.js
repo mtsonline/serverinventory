@@ -1,13 +1,13 @@
 // Administration: what people find in menu and start page, for a person, a group, a role or everyone; and a look at what somebody sees.
-import { h, field, announce, uid } from '../dom.js?v=0.28.2';
-import { get, post, put, del } from '../api.js?v=0.28.2';
-import { t } from '../i18n.js?v=0.28.2';
-import { app, goto } from '../state.js?v=0.28.2';
-import { page, errBox, formError, confirmDialog, table, rowButton, roleName, guardForm, saved } from '../ui.js?v=0.28.2';
-import { inventoryPages } from '../inventory/index.js?v=0.28.2';
-import { known, menuViews, viewName } from '../layout/common.js?v=0.28.2';
-import { SUPPLIED, board } from '../layout/tiles.js?v=0.28.2';
-import { layoutForm } from '../layout/editor.js?v=0.28.2';
+import { h, field, announce, uid } from '../dom.js?v=0.28.3';
+import { get, post, put, del } from '../api.js?v=0.28.3';
+import { t } from '../i18n.js?v=0.28.3';
+import { app, goto } from '../state.js?v=0.28.3';
+import { page, errBox, formError, confirmDialog, table, rowButton, roleName, guardForm, saved, saveOnce } from '../ui.js?v=0.28.3';
+import { inventoryPages } from '../inventory/index.js?v=0.28.3';
+import { known, menuViews, viewName } from '../layout/common.js?v=0.28.3';
+import { SUPPLIED, board } from '../layout/tiles.js?v=0.28.3';
+import { layoutForm } from '../layout/editor.js?v=0.28.3';
 
 const PARTS = ['start', 'tiles', 'pages', 'views', 'looks'];
 const PLACE = '#/admin/presets';
@@ -56,12 +56,13 @@ async function editView(id) {
   show();
   const form = await layoutForm({ set: p.settings, now: { tiles: SUPPLIED }, preset: true });
   const err = errBox();
-  const save = async () => {
+  let savedId = id; // of a new one: known as soon as it is created
+  const save = saveOnce(() => el, async () => {
     const to = { user_id: null, group_id: null, role_id: null };
     if (!id && kind.value !== 'all') to[`${kind.value}_id`] = Number(one.value);
     const body = { ...to, rank: ranked() ? Number(rank.value) : 0, fixed: fixed.checked, settings: form.get() };
-    try { if (id) await put(`/presets/${id}`, body); else await post('/presets', body); announce(t('saved')); saved(PLACE); return true; } catch (e) { formError(err, e); return false; }
-  };
+    try { if (savedId) await put(`/presets/${savedId}`, body); else savedId = (await post('/presets', body)).id; return () => saved(PLACE); } catch (e) { formError(err, e); return false; }
+  });
   const el = h('form', { onsubmit: (ev) => { ev.preventDefault(); save(); } }, h('section', { class: 'card' }, h('h2', {}, t('preset.for')), id ? h('p', {}, who.of(p)) : [field(t('preset.kind'), kind), oneField], rankField, field(t('preset.fixed'), fixed, { help: t('preset.fixed_help') })),
     form.el, err, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'submit' }, t('save')), h('a', { class: 'btn', href: PLACE }, t('cancel'))));
   page(id ? t('preset.edit_title', { name: who.of(p) }) : t('preset.new'), h('p', { class: 'help' }, t('preset.edit_help')), el);

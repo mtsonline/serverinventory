@@ -1,12 +1,12 @@
 // The frame all long lists share: filter in the address, columns, table, cards, chart, groups, pages,
 // several at once, CSV and print. The page of a list says what its columns, filters and actions are.
-import { h, field, announce, uid } from '../dom.js?v=0.28.2';
-import { get } from '../api.js?v=0.28.2';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { page, errBox, formError, download } from '../ui.js?v=0.28.2';
-import { shareTable, remarks } from './shares.js?v=0.28.2';
-import { lookOf, plain, viewBar } from '../layout/common.js?v=0.28.2';
+import { h, field, announce, uid } from '../dom.js?v=0.28.3';
+import { get } from '../api.js?v=0.28.3';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { page, errBox, formError, download } from '../ui.js?v=0.28.3';
+import { shareTable, remarks } from './shares.js?v=0.28.3';
+import { lookOf, plain, viewBar } from '../layout/common.js?v=0.28.3';
 
 /** Settings of a list on this device. */
 const pref = (kind, key, value) => {
