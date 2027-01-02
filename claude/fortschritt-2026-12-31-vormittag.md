@@ -37,3 +37,16 @@ Migration 0028. An den vorhandenen Wegen ändert sich nichts, außer den beiden 
     Prozentgrenze zählt den Stand danach. Test `TestSCIMAndDirectoryAtOnce`, Fallen `ldap.at-once` und `account.at-once`.
   - Offen: Für jemand anderen mit derselben Adresse legt der Abgleich kein Konto an, solange das alte sie hat; ein Admin kann die
     Adresse eines Kontos bisher nicht ändern. Und SCIM gibt einer neu angelegten Person mit der Adresse einer entfernten deren Konto zurück.
+
+## Nachtrag, Version 0.28.3 (Martin am 2. Jänner 2027: „ja gerne“, übrige Funde von CodeRabbit beheben; in tickytally 0.11.7)
+- `sw.js`: Eine neue Version wird ganz installiert oder gar nicht (fehlende Datei, Seite einer anderen Version). Bisher wurde eine
+  unvollständige übernommen und die alte gelöscht, die App startete dann ohne Verbindung nicht.
+- `settingsForm` in `ui.js` für die Einstellungen der Verwaltung: speichert nacheinander und fragt beim Verlassen mit ungespeicherten
+  Änderungen (bisher gingen sie still verloren). `page()` meldet das Formular selbst dafür an. Für Formulare, die danach weiterführen
+  (Vorgaben, eigene Anordnung), gibt es `saveOnce`: „Speichern“ und gleich „Speichern und verlassen“ legte eine Vorgabe doppelt an.
+- `page()` ersetzt nie ein Formular mit ungespeicherten Änderungen (`typedMeanwhile`, `Left`): Wer noch tippt, während die nächste Seite
+  lädt, wird gefragt; eine verspätete ältere Seite ändert nichts.
+- Aussehen: Logo hochladen oder entfernen verwirft Getipptes nicht mehr. SCIM: nach Token-Änderungen wird nur deren Tabelle neu gezeichnet.
+- Gespeichert bleibt gespeichert, auch wenn danach nur das Neuladen von Name, Aussehen oder Menü scheitert.
+- API-Schlüssel mit Ablauf gibt es hier nicht; Einladungen, Konten und Zugänge verlangen ohnehin eine frische Anmeldung (`s.fresh`).
+- Offen: Formulare ohne Verlassen-Frage (z. B. Profil) schützt das nicht.

@@ -1,12 +1,12 @@
 // Helpers: small programs on the servers that report on their own. Set up, confirm, block.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.2';
-import { get, post, del } from '../api.js?v=0.28.2';
-import { t, fmtDate } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { page, showError, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.28.2';
-import { can, canSomewhere, hostsHref, EDIT } from '../inventory/common.js?v=0.28.2';
-import { CHANGE, SEE, copyBox } from './common.js?v=0.28.2';
-import { hostPicker } from './settings.js?v=0.28.2';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.3';
+import { get, post, del } from '../api.js?v=0.28.3';
+import { t, fmtDate } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { page, showError, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.28.3';
+import { can, canSomewhere, hostsHref, EDIT } from '../inventory/common.js?v=0.28.3';
+import { CHANGE, SEE, copyBox } from './common.js?v=0.28.3';
+import { hostPicker } from './settings.js?v=0.28.3';
 
 const NAMES = { linux: 'Linux', windows: 'Windows', darwin: 'macOS', freebsd: 'FreeBSD' };
 const ARCH = { amd64: 'x86-64', arm64: 'ARM 64 Bit', arm: 'ARM 32 Bit', 386: 'x86 32 Bit', riscv64: 'RISC-V' };

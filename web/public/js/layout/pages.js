@@ -1,13 +1,13 @@
 // The pages about saved views, the own arrangement and reports by mail.
-import { h, field, announce, uid } from '../dom.js?v=0.28.2';
-import { get, post, put, del } from '../api.js?v=0.28.2';
-import { t, fmtDate, lang } from '../i18n.js?v=0.28.2';
-import { state, app, refreshMe } from '../state.js?v=0.28.2';
-import { page, errBox, formError, confirmDialog, table, rowButton, onLogin, guardForm, saved, formDialog } from '../ui.js?v=0.28.2';
-import { inventoryPages } from '../inventory/index.js?v=0.28.2';
-import { KINDS, seesKind, findView, known, refOf, viewName, viewHref, viewDialog } from './common.js?v=0.28.2';
-import { SUPPLIED } from './tiles.js?v=0.28.2';
-import { layoutForm, viewOptions } from './editor.js?v=0.28.2';
+import { h, field, announce, uid } from '../dom.js?v=0.28.3';
+import { get, post, put, del } from '../api.js?v=0.28.3';
+import { t, fmtDate, lang } from '../i18n.js?v=0.28.3';
+import { state, app, refreshMe } from '../state.js?v=0.28.3';
+import { page, errBox, formError, confirmDialog, table, rowButton, onLogin, guardForm, saved, saveOnce, formDialog } from '../ui.js?v=0.28.3';
+import { inventoryPages } from '../inventory/index.js?v=0.28.3';
+import { KINDS, seesKind, findView, known, refOf, viewName, viewHref, viewDialog } from './common.js?v=0.28.3';
+import { SUPPLIED } from './tiles.js?v=0.28.3';
+import { layoutForm, viewOptions } from './editor.js?v=0.28.3';
 
 /** #/view/12: goes on to the list with the filter of the view. */
 async function openView(ref) {
@@ -47,9 +47,9 @@ async function setupView() {
   const set = await get('/me/layout');
   const l = state.layout, err = errBox();
   const form = await layoutForm({ set, now: { start: l.start, tiles: l.tiles || SUPPLIED, pages: l.pages }, fixed: l.fixed, pages: inventoryPages() });
-  const save = async () => {
-    try { await put('/me/layout', form.get()); await refreshMe(); announce(t('saved')); saved('#/overview'); return true; } catch (e) { formError(err, e); return false; }
-  };
+  const save = saveOnce(() => el, async () => {
+    try { await put('/me/layout', form.get()); await refreshMe(); return () => saved('#/overview'); } catch (e) { formError(err, e); return false; }
+  });
   const reset = () => confirmDialog(t('layout.reset'), t('layout.reset_text'), t('layout.reset'), async () => { await put('/me/layout', {}); await refreshMe(); announce(t('layout.reset_done')); saved('#/setup'); });
   const el = h('form', { onsubmit: (ev) => { ev.preventDefault(); save(); } }, form.el, err, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'submit' }, t('save')),
     Object.keys(set).length ? h('button', { type: 'button', class: 'btn', onclick: reset }, t('layout.reset')) : null));

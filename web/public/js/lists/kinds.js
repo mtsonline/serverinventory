@@ -1,13 +1,13 @@
 // What each kind of list has: path of the API, columns, groups. For tiles and presets, which show lists outside of their page.
-import { hostParts } from '../inventory/hosts.js?v=0.28.2';
-import { itemParts } from '../inventory/items.js?v=0.28.2';
-import { warningParts } from '../warn/list.js?v=0.28.2';
-import { updateParts, changeParts } from './updates.js?v=0.28.2';
-import { folderParts } from '../folders/list.js?v=0.28.2';
-import { doorParts } from '../doors/list.js?v=0.28.2';
-import { backupParts } from '../backups/list.js?v=0.28.2';
-import { privacyParts } from '../privacy/list.js?v=0.28.2';
-import { calendarParts } from './calendar.js?v=0.28.2';
+import { hostParts } from '../inventory/hosts.js?v=0.28.3';
+import { itemParts } from '../inventory/items.js?v=0.28.3';
+import { warningParts } from '../warn/list.js?v=0.28.3';
+import { updateParts, changeParts } from './updates.js?v=0.28.3';
+import { folderParts } from '../folders/list.js?v=0.28.3';
+import { doorParts } from '../doors/list.js?v=0.28.3';
+import { backupParts } from '../backups/list.js?v=0.28.3';
+import { privacyParts } from '../privacy/list.js?v=0.28.3';
+import { calendarParts } from './calendar.js?v=0.28.3';
 
 /** f: the filter, for links inside of the entries; who: whose rights decide what can be grouped by. */
 export async function partsOf(kind, { f = {}, who, fail = () => {} } = {}) {

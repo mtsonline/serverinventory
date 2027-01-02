@@ -1,23 +1,23 @@
 // Serverinventar – Oberfläche: Start, Menü und Seiten (Hash-Router). Die Seiten liegen in views/ und admin/.
-import { h, announce, clearAnnouncement } from './dom.js?v=0.28.2';
-import { get, post } from './api.js?v=0.28.2';
-import { t, loadLang } from './i18n.js?v=0.28.2';
-import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.28.2';
-import { page, showError, leave, markDirty, onHashChange } from './ui.js?v=0.28.2';
-import { applyView } from './appview.js?v=0.28.2';
-import { install, installApp, update, applyUpdate, registerSW, setupOnline } from './pwa.js?v=0.28.2';
-import * as notify from './notify.js?v=0.28.2';
-import './fresh.js?v=0.28.2';
-import { contactMailView } from './views/contactmail.js?v=0.28.2';
-import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.28.2';
-import { homeView, overviewView } from './views/home.js?v=0.28.2';
-import { profile } from './views/profile.js?v=0.28.2';
-import { helpView, aboutView } from './views/help.js?v=0.28.2';
-import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.28.2';
-import { refreshBell } from './warn/notices.js?v=0.28.2';
-import { menuViews, refOf, viewName } from './layout/common.js?v=0.28.2';
-import { layoutRoutes } from './layout/pages.js?v=0.28.2';
-import { adminPages, adminView } from './admin/index.js?v=0.28.2';
+import { h, announce, clearAnnouncement } from './dom.js?v=0.28.3';
+import { get, post } from './api.js?v=0.28.3';
+import { t, loadLang } from './i18n.js?v=0.28.3';
+import { state, main, app, applyBrand, refreshMe, goto } from './state.js?v=0.28.3';
+import { page, showError, leave, markDirty, onHashChange, typedMeanwhile, Left } from './ui.js?v=0.28.3';
+import { applyView } from './appview.js?v=0.28.3';
+import { install, installApp, update, applyUpdate, registerSW, setupOnline } from './pwa.js?v=0.28.3';
+import * as notify from './notify.js?v=0.28.3';
+import './fresh.js?v=0.28.3';
+import { contactMailView } from './views/contactmail.js?v=0.28.3';
+import { loginLink, confirmedView, offerPush } from './views/login.js?v=0.28.3';
+import { homeView, overviewView } from './views/home.js?v=0.28.3';
+import { profile } from './views/profile.js?v=0.28.3';
+import { helpView, aboutView } from './views/help.js?v=0.28.3';
+import { inventoryPages, inventoryRoutes } from './inventory/index.js?v=0.28.3';
+import { refreshBell } from './warn/notices.js?v=0.28.3';
+import { menuViews, refOf, viewName } from './layout/common.js?v=0.28.3';
+import { layoutRoutes } from './layout/pages.js?v=0.28.3';
+import { adminPages, adminView } from './admin/index.js?v=0.28.3';
 
 // ------------------------------------------------------------ start
 
@@ -182,24 +182,21 @@ async function route() {
   if (update.pending && !document.querySelector('dialog[open]:not(#menu)')) return applyUpdate(); // a new version waits: load it with the new page
   clearAnnouncement(1500); // old messages go with the page; one from the action that led here stays
   markCurrent();
-  const hash = location.hash || '#/';
-  for (const [re, fn] of routes) {
-    const m = hash.match(re);
-    if (m) {
-      const mine = ++started;
-      try { await fn(...m.slice(1)); } catch (e) { showError(e); }
-      if (mine < shown) return route(); // a slow page came after the one opened since: draw the current one again
-      if (mine < started) { mixed = true; return; } // it may have replaced the start of the newest one
-      shown = mine;
-      if (!mixed) return;
-      mixed = false;
-      return route();
-    }
+  const hash = location.hash || '#/', mine = ++started;
+  const [re, fn] = routes.find(([x]) => x.test(hash)) || [/^/, () => page(t('notfound.title'), h('p', {}, t('notfound.text')))];
+  try { await fn(...hash.match(re).slice(1)); } catch (e) {
+    if (e instanceof Left || mine < started || typedMeanwhile()) return; // what is shown stays
+    showError(e);
   }
-  shown = ++started;
-  page(t('notfound.title'), h('p', {}, t('notfound.text')));
+  if (mine < shown) return route(); // a slow page came after the one opened since: draw the current one again
+  if (mine < started) { mixed = true; return; } // it may have replaced the start of the newest one
+  shown = mine;
+  if (!mixed) return;
+  mixed = false;
+  return route();
 }
 
 app.route = route;
 app.chrome = renderChrome;
+app.mark = markCurrent;
 start().catch(e => showError(e, () => location.reload())); // e.g. opened without a connection

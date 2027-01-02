@@ -1,11 +1,11 @@
 // Files of a WordPress that somebody may have smuggled in: why, when, and what the logs say about it.
-import { h, field, uid } from '../dom.js?v=0.28.2';
-import { get, post, put } from '../api.js?v=0.28.2';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { table, rowButton, formDialog, firstOf } from '../ui.js?v=0.28.2';
-import { can, canSomewhere } from '../inventory/common.js?v=0.28.2';
-import { bytes } from '../connect/common.js?v=0.28.2';
-import { SEE_FOLDERS, EDIT_FOLDERS } from './common.js?v=0.28.2';
+import { h, field, uid } from '../dom.js?v=0.28.3';
+import { get, post, put } from '../api.js?v=0.28.3';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { table, rowButton, formDialog, firstOf } from '../ui.js?v=0.28.3';
+import { can, canSomewhere } from '../inventory/common.js?v=0.28.3';
+import { bytes } from '../connect/common.js?v=0.28.3';
+import { SEE_FOLDERS, EDIT_FOLDERS } from './common.js?v=0.28.3';
 
 const time = (at) => (at ? fmtDate(at) : t('empty'));
 const isOpen = (s) => !s.gone_at && !s.accepted_at;

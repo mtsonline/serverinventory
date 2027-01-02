@@ -1,16 +1,16 @@
 // Start page: what the person chose to begin with, or the overview with its tiles.
-import { h } from '../dom.js?v=0.28.2';
-import { get } from '../api.js?v=0.28.2';
-import { t } from '../i18n.js?v=0.28.2';
-import { state, APP_VERSION } from '../state.js?v=0.28.2';
-import { page, onLogin } from '../ui.js?v=0.28.2';
-import { adminPages } from '../admin/index.js?v=0.28.2';
-import { searchForm } from '../lists/search.js?v=0.28.2';
-import { VIEW, EDIT, canSomewhere } from '../inventory/common.js?v=0.28.2';
-import { inventoryPages } from '../inventory/index.js?v=0.28.2';
-import { seesWarnings } from '../warn/common.js?v=0.28.2';
-import { findView, seesKind } from '../layout/common.js?v=0.28.2';
-import { board } from '../layout/tiles.js?v=0.28.2';
+import { h } from '../dom.js?v=0.28.3';
+import { get } from '../api.js?v=0.28.3';
+import { t } from '../i18n.js?v=0.28.3';
+import { state, APP_VERSION } from '../state.js?v=0.28.3';
+import { page, onLogin } from '../ui.js?v=0.28.3';
+import { adminPages } from '../admin/index.js?v=0.28.3';
+import { searchForm } from '../lists/search.js?v=0.28.3';
+import { VIEW, EDIT, canSomewhere } from '../inventory/common.js?v=0.28.3';
+import { inventoryPages } from '../inventory/index.js?v=0.28.3';
+import { seesWarnings } from '../warn/common.js?v=0.28.3';
+import { findView, seesKind } from '../layout/common.js?v=0.28.3';
+import { board } from '../layout/tiles.js?v=0.28.3';
 
 /** Address of the page that comes first; empty for the overview, also when the page is gone or the right for it. */
 export async function startHref() {

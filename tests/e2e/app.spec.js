@@ -429,7 +429,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await page.locator('form').filter({ has: urgency }).getByRole('button', { name: 'Speichern' }).click();
   await expect(page.locator('#live')).toContainText('Gespeichert');
   await urgency.selectOption('high');
-  await page.locator('form').filter({ has: urgency }).getByRole('button', { name: 'Speichern' }).click();
+  await saves(page, '/push-urgency', () => page.locator('form').filter({ has: urgency }).getByRole('button', { name: 'Speichern' }).click());
   await checkA11y(page, 'notifications');
   // appearance: name and colours (contrast checked), logo upload and removal
   await menu(page, 'Aussehen');
@@ -444,13 +444,21 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await expect(page).toHaveTitle(/– Rechenzentrum$/);
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#005a32');
   await page.getByLabel('Logo', { exact: true }).setInputFiles('web/public/icons/icon-192.png');
+  await page.getByLabel('Akzentfarbe dunkel').fill('#a9a3ff'); // typed, not saved: the logo must not throw it away
+  // stored, but the page could not be read again: it counts as saved
+  await page.route('**/api/v1/site', r => r.fulfill({ status: 500, json: {} }), { times: 1 });
   await page.getByRole('button', { name: 'Logo hochladen' }).click();
-  await expect(page.locator('header .brand-logo')).toHaveAttribute('src', /^logo\.png\?v=1$/);
+  await expect(page.getByLabel('Logo', { exact: true })).toHaveValue('');
+  await page.getByLabel('Logo', { exact: true }).setInputFiles('web/public/icons/icon-192.png');
+  await page.getByRole('button', { name: 'Logo hochladen' }).click();
+  await expect(page.locator('header .brand-logo')).toHaveAttribute('src', /^logo\.png\?v=2$/);
   await checkA11y(page, 'admin appearance');
   await page.getByRole('button', { name: 'Logo entfernen' }).click();
   await dlg.getByRole('button', { name: 'Löschen' }).click();
   await expect(page.locator('header .brand-logo')).toHaveAttribute('src', /icons\/icon\.svg/);
-  await expect(page.getByRole('button', { name: 'Logo entfernen' })).toHaveCount(0); // the page is drawn anew: only then type
+  await expect(page.getByRole('button', { name: 'Logo entfernen' })).toHaveCount(0);
+  await expect(page.getByLabel('Akzentfarbe dunkel')).toHaveValue('#a9a3ff');
+  await page.getByLabel('Akzentfarbe dunkel').fill('');
   await page.getByLabel('Name der Seite').fill('');
   await page.getByLabel('Akzentfarbe hell').fill('');
   await page.locator('form').filter({ has: page.getByLabel('Name der Seite') }).getByRole('button', { name: 'Speichern' }).click();
@@ -546,7 +554,7 @@ test('admin creates a group and a user', async ({ page, browser }) => {
   await expect(dir.getByRole('alert')).toContainText('Unverschlüsselt (ldap:// ohne StartTLS) nur zum eigenen Rechner');
   await dir.getByLabel('Adresse des Verzeichnisses').fill('ldaps://127.0.0.1:9');
   await dir.getByRole('button', { name: 'Vorschau (ändert nichts)' }).click();
-  await expect(dir.getByText('Fehlgeschlagen. Das Verzeichnis ist nicht erreichbar')).toBeVisible();
+  await expect(page.getByRole('status').getByText('Fehlgeschlagen. Das Verzeichnis ist nicht erreichbar')).toBeVisible();
   await dir.getByRole('button', { name: 'Jetzt abgleichen' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Fehlgeschlagen.' })).toHaveCount(2); // the preview is recorded too
   await checkA11y(page, 'admin directory');

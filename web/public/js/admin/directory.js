@@ -1,8 +1,8 @@
 // Administration: sync of accounts and groups from a directory (LDAP).
-import { h, field, announce } from '../dom.js?v=0.28.2';
-import { get, post, put } from '../api.js?v=0.28.2';
-import { t, fmtDate } from '../i18n.js?v=0.28.2';
-import { page, errBox, formError } from '../ui.js?v=0.28.2';
+import { h, field } from '../dom.js?v=0.28.3';
+import { get, post, put } from '../api.js?v=0.28.3';
+import { t, fmtDate } from '../i18n.js?v=0.28.3';
+import { page, formError, settingsForm } from '../ui.js?v=0.28.3';
 
 /** Sync of people and groups from a directory (LDAP), with preview, run and the newest runs. */
 function directoryPart(ds, runs) {
@@ -28,7 +28,7 @@ function directoryPart(ds, runs) {
     for (const [k, el] of Object.entries(f)) b[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
     return b;
   };
-  const err = errBox();
+  let err;
   const result = h('div', { role: 'status' });
   const counts = (c) => Object.entries(c || {}).filter(([, n]) => n).map(([k, n]) => `${t('directory.count_' + k)}: ${n}`).join(', ');
   const show = (r) => {
@@ -43,7 +43,6 @@ function directoryPart(ds, runs) {
       if (!preview) renderRuns(await get('/directory/runs'));
     } catch (e) { formError(err, e); }
   };
-  const save = async () => { await put('/directory', body()); f.bind_password.value = ''; };
   const pwHelp = ds.password_env ? t('directory.password_env') : ds.password_set ? t('loginset.secret_set') : t('directory.password_help');
   const when = (x) => x ? fmtDate(x) : '';
   const runRows = (rs) => rs.map(r => h('li', {}, `${when(r.started_at)}: ${t('directory.status_' + r.status)}`, r.message ? ` ${t(r.message)}` : '',
@@ -51,10 +50,7 @@ function directoryPart(ds, runs) {
   const runBox = h('div', {});
   const renderRuns = (rs) => runBox.replaceChildren(rs.length ? h('ul', {}, runRows(rs)) : h('p', { class: 'muted' }, t('directory.no_runs')));
   renderRuns(runs);
-  const form = h('form', { novalidate: true, onsubmit: async (ev) => {
-    ev.preventDefault();
-    try { await save(); formError(err, null); announce(t('saved')); } catch (e) { formError(err, e); }
-  } }, h('p', { class: 'help' }, t('directory.help')),
+  const form = settingsForm([h('p', { class: 'help' }, t('directory.help')),
     field(t('directory.enabled'), f.enabled, { help: t('directory.enabled_help') }),
     h('fieldset', {}, h('legend', {}, t('directory.connection')),
       field(t('directory.url'), f.url, { help: t('directory.url_help') }), field(t('directory.start_tls'), f.start_tls),
@@ -74,12 +70,14 @@ function directoryPart(ds, runs) {
       field(t('directory.group_base_dn'), f.group_base_dn, { help: t('directory.group_base_help') }),
       field(t('directory.group_filter'), f.group_filter), field(t('directory.group_member_attr'), f.group_member_attr),
       field(t('directory.group_name_attr'), f.group_name_attr)),
-    field(t('directory.interval'), f.interval_minutes, { help: t('directory.interval_help') }),
-    err, h('div', { class: 'row-actions' }, h('button', { class: 'btn primary', type: 'submit' }, t('save')),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { try { await save(); await run(true); } catch (e) { formError(err, e); } } }, t('directory.preview')),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { try { await save(); await run(false); } catch (e) { formError(err, e); } } }, t('directory.run'))),
-    result);
-  return [form, h('h2', {}, t('directory.runs')), runBox];
+    field(t('directory.interval'), f.interval_minutes, { help: t('directory.interval_help') })],
+  async () => { const sent = body(); await put('/directory', sent); if (f.bind_password.value === sent.bind_password) f.bind_password.value = ''; }, (save, box) => {
+    err = box;
+    const first = (preview) => async () => { if (await save(false)) await run(preview); };
+    return [h('button', { class: 'btn', type: 'button', onclick: first(true) }, t('directory.preview')),
+      h('button', { class: 'btn', type: 'button', onclick: first(false) }, t('directory.run'))];
+  });
+  return [form, result, h('h2', {}, t('directory.runs')), runBox];
 }
 
 export async function directoryView() {

@@ -1,9 +1,9 @@
 // Administration: ways to log in (button texts, OpenID Connect, reverse proxy).
-import { h, field, announce } from '../dom.js?v=0.28.2';
-import { get, put } from '../api.js?v=0.28.2';
-import { t } from '../i18n.js?v=0.28.2';
-import { state } from '../state.js?v=0.28.2';
-import { page, errBox, formError } from '../ui.js?v=0.28.2';
+import { h, field } from '../dom.js?v=0.28.3';
+import { get, put } from '../api.js?v=0.28.3';
+import { t } from '../i18n.js?v=0.28.3';
+import { reloadSite } from '../state.js?v=0.28.3';
+import { page, settingsForm } from '../ui.js?v=0.28.3';
 
 /** Labels of the login buttons, OpenID Connect and login through a reverse proxy. */
 function loginSettingsForm(ls) {
@@ -41,18 +41,7 @@ function loginSettingsForm(ls) {
     proxy_new_accounts: newSel(ls.proxy_new_accounts),
   };
   const secretHelp = ls.oidc_secret_env ? t('loginset.secret_env') : ls.oidc_secret_set ? t('loginset.secret_set') : t('loginset.secret_help');
-  const err = errBox();
-  return h('form', { novalidate: true, onsubmit: async (ev) => {
-    ev.preventDefault();
-    const body = {};
-    for (const [k, el] of Object.entries(f)) body[k] = el.type === 'checkbox' ? el.checked : el.value;
-    try {
-      await put('/login-settings', body);
-      f.oidc_client_secret.value = '';
-      state.site = await get('/site');
-      formError(err, null); announce(t('saved'));
-    } catch (e) { formError(err, e); }
-  } }, h('p', { class: 'help' }, t('loginset.help')),
+  return settingsForm([h('p', { class: 'help' }, t('loginset.help')),
     h('fieldset', {}, h('legend', {}, t('loginset.buttons')),
       field(t('loginset.passkey_de'), f.passkey_label_de, { help: t('loginset.label_help') }), field(t('loginset.passkey_en'), f.passkey_label_en)),
     h('fieldset', {}, h('legend', {}, t('loginset.oidc')),
@@ -78,8 +67,14 @@ function loginSettingsForm(ls) {
       field(t('loginset.proxy_header'), f.proxy_header), field(t('loginset.proxy_match'), f.proxy_match, { help: t('loginset.proxy_match_help') }),
       field(t('loginset.proxy_name_header'), f.proxy_name_header), field(t('loginset.proxy_email_header'), f.proxy_email_header, { help: t('loginset.proxy_email_header_help') }),
       field(t('loginset.proxy_email_domain'), f.proxy_email_domain, { help: t('loginset.proxy_email_domain_help') }),
-      field(t('loginset.proxy_new'), f.proxy_new_accounts)),
-    err, h('button', { class: 'btn primary', type: 'submit' }, t('save')));
+      field(t('loginset.proxy_new'), f.proxy_new_accounts))],
+  async () => {
+    const body = {};
+    for (const [k, el] of Object.entries(f)) body[k] = el.type === 'checkbox' ? el.checked : el.value;
+    await put('/login-settings', body);
+    if (f.oidc_client_secret.value === body.oidc_client_secret) f.oidc_client_secret.value = ''; // else typed meanwhile
+    await reloadSite();
+  });
 }
 
 export async function loginSettingsView() {

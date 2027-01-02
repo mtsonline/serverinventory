@@ -1,14 +1,14 @@
 // Suggestions: what was found in sources and on websites. Nothing of it counts before a person accepts it.
-import { h, field, announce } from '../dom.js?v=0.28.2';
-import { get, post } from '../api.js?v=0.28.2';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { page, errBox, formError, rowButton, formDialog, missing } from '../ui.js?v=0.28.2';
-import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.28.2';
-import { DUTIES } from '../inventory/notes.js?v=0.28.2';
-import { LEGAL } from '../privacy/common.js?v=0.28.2';
-import { listHref } from '../lists/list.js?v=0.28.2';
-import { follow, mark, seesSources } from './common.js?v=0.28.2';
+import { h, field, announce } from '../dom.js?v=0.28.3';
+import { get, post } from '../api.js?v=0.28.3';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { page, errBox, formError, rowButton, formDialog, missing } from '../ui.js?v=0.28.3';
+import { CONTACTS_EDIT, can, joined, seesContacts } from '../inventory/common.js?v=0.28.3';
+import { DUTIES } from '../inventory/notes.js?v=0.28.3';
+import { LEGAL } from '../privacy/common.js?v=0.28.3';
+import { listHref } from '../lists/list.js?v=0.28.3';
+import { follow, mark, seesSources } from './common.js?v=0.28.3';
 
 const WHAT = ['contact', 'purpose', 'legal', 'retention', 'processor', 'subjects', 'recipient', 'measures', 'comment', 'created', 'changed'];
 const NOTES = ['comment', 'created', 'changed']; // these become a comment

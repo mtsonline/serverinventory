@@ -1,5 +1,5 @@
 // Rights for the accounts, keys and scheduled jobs of the servers.
-import { canSomewhere } from '../inventory/common.js?v=0.28.2';
+import { canSomewhere } from '../inventory/common.js?v=0.28.3';
 
 export const SEE_DOORS = 'doors.view';
 export const seesDoors = (who) => canSomewhere(SEE_DOORS, who);

@@ -1,13 +1,13 @@
 // Sources: Git repositories and folders with texts about servers and websites. Add, change, read, delete.
-import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.2';
-import { get, post, put, del } from '../api.js?v=0.28.2';
-import { t, fmtDate, num } from '../i18n.js?v=0.28.2';
-import { app } from '../state.js?v=0.28.2';
-import { page, errBox, formError, showError, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.28.2';
-import { picker } from '../connect/settings.js?v=0.28.2';
-import { copyBox } from '../connect/common.js?v=0.28.2';
-import { listHref } from '../lists/list.js?v=0.28.2';
-import { follow, mark } from './common.js?v=0.28.2';
+import { h, field, announce, dialog, uid } from '../dom.js?v=0.28.3';
+import { get, post, put, del } from '../api.js?v=0.28.3';
+import { t, fmtDate, num } from '../i18n.js?v=0.28.3';
+import { app } from '../state.js?v=0.28.3';
+import { page, errBox, formError, showError, confirmDialog, table, rowButton, formDialog, missing } from '../ui.js?v=0.28.3';
+import { picker } from '../connect/settings.js?v=0.28.3';
+import { copyBox } from '../connect/common.js?v=0.28.3';
+import { listHref } from '../lists/list.js?v=0.28.3';
+import { follow, mark } from './common.js?v=0.28.3';
 
 const KINDS = ['git', 'folder', 'server'];
 const ABOUT = ['hosts', 'lists', 'networks', 'sites'];
